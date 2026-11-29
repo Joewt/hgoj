@@ -227,7 +227,15 @@ docker compose -f /opt/hgoj/docker-compose.prod.yml --env-file /opt/hgoj/.env up
 重新生成分类：
 
 ```bash
-# 需要 data/fps-problems.csv（id, source, title, statement_md）与 data/cf-problems.json
+# 1. 导出待分类题目（在能访问数据库的机器上执行）
+docker exec hgoj-postgres-1 psql -U hgoj -d hgoj \
+  -c "COPY (select id,source,title,statement_md from problems where bank_id=4 or id between 34 and 38 order by id) TO STDOUT WITH CSV" \
+  > data/fps-problems.csv
+
+# 2. 拉取 Codeforces 官方元数据（约 2 MB）
+curl -s https://codeforces.com/api/problemset.problems -o data/cf-problems.json
+
+# 3. 生成分类
 python3 scripts/fps-classify.py
 # 输出 data/fps-classification.csv 与 data/fps-classification.sql
 
