@@ -213,3 +213,28 @@ docker compose -f /opt/hgoj/docker-compose.prod.yml --env-file /opt/hgoj/.env up
 - Codeforces 题面来自社区整理（educg.net），对外公开前请自行确认版权与来源标注；
 - 题面中的外部图片被整体跳过，以保证不会出现裂图。
 
+
+### 难度与算法标签
+
+导入完成后，已为 **2102 道题**（含早前 5 道试导题）补齐难度与算法标签：
+
+- 难度分布：`100 入门` 395、`200 简单` 410、`300 中等` 754、`400 困难` 543；
+- 平均每题 3.2 个标签，全部题目至少有一个算法标签；
+- Codeforces 题目通过官方 `problemset.problems` API 按标题匹配（1896 精确 + 1 前缀 + 3 模糊），使用官方 rating 与 tags；
+- LibreOJ/CSP-S 2024/一本通等使用规则匹配 + 人工映射；无法判定的题目标记为 `综合`；
+- 新增 18 个 HGOJ 标签（构造、树结构、网络流、组合数学、概率期望、博弈论、FFT/NTT、2-SAT 等），归入现有标签分组。
+
+重新生成分类：
+
+```bash
+# 需要 data/fps-problems.csv（id, source, title, statement_md）与 data/cf-problems.json
+python3 scripts/fps-classify.py
+# 输出 data/fps-classification.csv 与 data/fps-classification.sql
+
+# 应用前先备份，然后在服务器执行
+docker exec hgoj-postgres-1 pg_dump -U hgoj hgoj | gzip > /opt/hgoj/backup/hgoj-before-classify.sql.gz
+docker exec -i hgoj-postgres-1 psql -U hgoj -d hgoj -v ON_ERROR_STOP=1 < fps-classification.sql
+```
+
+难度阈值（Codeforces rating）：`<1200 → 100`、`1200–1599 → 200`、`1600–2199 → 300`、`>=2200 → 400`。
+
