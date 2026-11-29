@@ -1,0 +1,258 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { CopyDocument, Refresh } from '@element-plus/icons-vue'
+import { api, extractApiError, type SubmissionDetail } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
+import { useSubmissionEvents } from '@/composables/useSubmissionEvents'
+import ResultBadge from '@/components/ResultBadge.vue'
+import TestcaseGrid from '@/components/TestcaseGrid.vue'
+import CodeEditor from '@/components/CodeEditor.vue'
+
+const route = useRoute()
+const auth = useAuthStore()
+const { subscribe } = useSubmissionEvents()
+
+const subId = computed(() => Number(route.params.id))
+const loading = ref(true)
+const detail = ref<SubmissionDetail | null>(null)
+const source = ref<string | null>(null)
+const rejudging = ref(false)
+
+async function loadAll() {
+  loading.value = true
+  try {
+    const { data, error } = await api.GET('/api/v1/submissions/{id}', {
+      params: { path: { id: subId.value } },
+    })
+    if (error || !data) {
+      ElMessage.error(extractApiError(error, '加载提交记录失败'))
+      return
+    }
+    detail.value = data
+
+    if (data.can_view_source) {
+      const srcRes = await api.GET('/api/v1/submissions/{id}/source', {
+        params: { path: { id: subId.value } },
+      })
+      source.value = srcRes.data?.source ?? null
+    }
+
+    if (data.status === 'queued' || data.status === 'judging') {
+      subscribe(data.id, () => {
+        loadAll()
+      })
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleRejudge() {
+  rejudging.value = true
+  try {
+    const { error } = await api.POST('/api/v1/admin/rejudge', {
+      body: { scope: 'submission', id: subId.value },
+    })
+    if (error) throw new Error(extractApiError(error, '重判失败'))
+    ElMessage.success('已重新入队判题')
+    await loadAll()
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : '重判失败')
+  } finally {
+    rejudging.value = false
+  }
+}
+
+async function copySource() {
+  if (!source.value) return
+  await navigator.clipboard.writeText(source.value)
+  ElMessage.success('源码已复制')
+}
+
+onMounted(loadAll)
+</script>
+
+<template>
+  <div v-loading="loading" class="page-container">
+    <template v-if="detail">
+      <div class="surface-card summary-card">
+        <div class="summary-top">
+          <div class="summary-left">
+            <span class="mono sub-id">#{{ detail.id }}</span>
+            <ResultBadge :status="detail.status" :result="detail.result" />
+            <router-link :to="`/problems/${detail.problem_id}`" class="prob-link">
+              #{{ detail.problem_id }} {{ detail.problem_title }}
+            </router-link>
+          </div>
+          <el-button
+            v-if="auth.isAdmin"
+            size="small"
+            :icon="Refresh"
+            :loading="rejudging"
+            @click="handleRejudge"
+          >
+            重判此提交
+          </el-button>
+        </div>
+
+        <div class="metrics-row tabular-nums">
+          <div class="metric-item">
+            <span class="label">提交者</span>
+            <span class="val">{{ detail.nickname }} ({{ detail.username }})</span>
+          </div>
+          <div class="metric-item">
+            <span class="label">语言</span>
+            <span class="val">{{ detail.language_name }}</span>
+          </div>
+          <div class="metric-item">
+            <span class="label">耗时</span>
+            <span class="val">{{ detail.time_ms != null ? `${detail.time_ms} ms` : '-' }}</span>
+          </div>
+          <div class="metric-item">
+            <span class="label">内存</span>
+            <span class="val">
+              {{ detail.memory_kb != null ? `${(detail.memory_kb / 1024).toFixed(2)} MB` : '-' }}
+            </span>
+          </div>
+          <div class="metric-item">
+            <span class="label">代码长度</span>
+            <span class="val">{{ detail.code_length }} B</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="detail.compile_output" class="surface-card panel">
+        <h3>编译输出</h3>
+        <pre class="diag-box mono">{{ detail.compile_output }}</pre>
+      </div>
+
+      <div v-if="detail.runtime_output || detail.error_message" class="surface-card panel">
+        <h3>运行诊断</h3>
+        <pre v-if="detail.runtime_output" class="diag-box mono">{{ detail.runtime_output }}</pre>
+        <p v-if="detail.error_message" class="err-text">{{ detail.error_message }}</p>
+      </div>
+
+      <div v-if="detail.judge_detail.length" class="surface-card panel">
+        <h3>测试点明细 ({{ detail.judge_detail.length }})</h3>
+        <TestcaseGrid :cases="detail.judge_detail" />
+      </div>
+
+      <div v-if="source !== null" class="surface-card panel">
+        <div class="panel-head">
+          <h3>提交源码</h3>
+          <el-button size="small" text :icon="CopyDocument" @click="copySource">复制</el-button>
+        </div>
+        <div class="readonly-editor">
+          <CodeEditor :model-value="source" :language-code="detail.language_code" read-only />
+        </div>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.summary-card {
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.summary-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sub-id {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.prob-link {
+  color: var(--brand-primary);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.metrics-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-default);
+}
+
+.metric-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.metric-item .label {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.metric-item .val {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.panel {
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+
+.panel h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.panel-head h3 {
+  margin: 0;
+}
+
+.diag-box {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.err-text {
+  color: var(--verdict-wa);
+  margin: 8px 0 0;
+  font-size: 13.5px;
+}
+
+.readonly-editor {
+  height: 360px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  overflow: hidden;
+}
+</style>

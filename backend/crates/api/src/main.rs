@@ -1,0 +1,87 @@
+use anyhow::Result;
+use hgoj_api::routes::build_router;
+use hgoj_api::state::AppState;
+use std::path::PathBuf;
+use std::time::Duration;
+use tracing::{info, warn};
+
+fn env_or(key: &str, default: &str) -> String {
+    std::env::var(key).unwrap_or_else(|_| default.to_string())
+}
+
+fn env_bool(key: &str, default: bool) -> bool {
+    std::env::var(key)
+        .map(|v| matches!(v.to_lowercase().as_str(), "1" | "true" | "yes"))
+        .unwrap_or(default)
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    tracing_subscriber::fmt()
+        .with_env_filter(env_or("RUST_LOG", "info,hgoj_api=debug,tower_http=info"))
+        .init();
+
+    let database_url = env_or("DATABASE_URL", "postgres://hgoj:hgoj@127.0.0.1:5432/hgoj");
+    let bind_addr = env_or("BIND_ADDR", "0.0.0.0:8080");
+    let problems_data_dir = PathBuf::from(env_or("PROBLEMS_DATA_DIR", "/data/problems"));
+    let cookie_secure = env_bool("COOKIE_SECURE", false);
+
+    std::fs::create_dir_all(&problems_data_dir)?;
+
+    let pool = hgoj_db::connect_pool(&database_url, 20).await?;
+    hgoj_db::run_migrations(&pool).await?;
+
+    // Optional bootstrap admin ONLY when zero admins exist and env vars are explicitly provided
+    if let (Ok(admin_user), Ok(admin_email), Ok(admin_pass)) = (
+        std::env::var("INIT_ADMIN_USERNAME"),
+        std::env::var("INIT_ADMIN_EMAIL"),
+        std::env::var("INIT_ADMIN_PASSWORD"),
+    ) {
+        if hgoj_db::users::count_admins(&pool).await? == 0 {
+            let hash = hgoj_api::security::hash_password(&admin_pass)?;
+            hgoj_db::users::create_user(
+                &pool,
+                hgoj_db::users::CreateUserInput {
+                    username: &admin_user,
+                    email: &admin_email,
+                    password_hash: &hash,
+                    nickname: "Administrator",
+                    school: None,
+                    role: hgoj_domain::UserRole::Admin,
+                },
+            )
+            .await?;
+            info!(username = %admin_user, "Bootstrapped initial admin user on empty database");
+        }
+    }
+
+    let state = AppState::new(pool.clone(), problems_data_dir, cookie_secure);
+    state.spawn_event_listener();
+
+    // Periodic expired session cleanup
+    {
+        let pool_cleanup = pool.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(3600));
+            loop {
+                interval.tick().await;
+                if let Err(e) = hgoj_db::sessions::purge_expired_sessions(&pool_cleanup).await {
+                    warn!(error = %e, "Failed to purge expired sessions");
+                }
+            }
+        });
+    }
+
+    let app = build_router(state);
+    let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
+    info!(addr = %bind_addr, "hgoj-api listening (OpenAPI docs at /api/docs)");
+
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+            info!("Shutdown signal received, stopping hgoj-api");
+        })
+        .await?;
+
+    Ok(())
+}

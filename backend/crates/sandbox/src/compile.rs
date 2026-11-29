@@ -1,0 +1,146 @@
+use crate::{truncate_utf8, CompileOutcome, SandboxError, MAX_DIAGNOSTIC_BYTES};
+use sha2::{Digest, Sha256};
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+#[cfg(target_os = "linux")]
+use std::os::unix::process::CommandExt;
+
+/// Compile user source code inside `work_dir` with CPU/file-size/wall-clock limits.
+pub fn compile_command(
+    work_dir: &Path,
+    cmd_args: &[&str],
+    cpu_limit_sec: u64,
+) -> Result<CompileOutcome, SandboxError> {
+    if cmd_args.is_empty() {
+        return Err(SandboxError::Failed("empty compile command".into()));
+    }
+
+    let mut command = Command::new(cmd_args[0]);
+    command
+        .args(&cmd_args[1..])
+        .current_dir(work_dir)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .env("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+        .env("HOME", work_dir)
+        .env("GOCACHE", work_dir.join(".gocache"))
+        .env("GOPATH", work_dir.join(".gopath"))
+        .env("TMPDIR", work_dir);
+
+    #[cfg(target_os = "linux")]
+    unsafe {
+        let cpu = cpu_limit_sec;
+        command.pre_exec(move || {
+            let cpu_lim = libc::rlimit {
+                rlim_cur: cpu,
+                rlim_max: cpu + 2,
+            };
+            libc::setrlimit(libc::RLIMIT_CPU, &cpu_lim);
+
+            // Max compiled output file size: 64 MB
+            let fsize = libc::rlimit {
+                rlim_cur: 64 * 1024 * 1024,
+                rlim_max: 64 * 1024 * 1024,
+            };
+            libc::setrlimit(libc::RLIMIT_FSIZE, &fsize);
+
+            let core = libc::rlimit {
+                rlim_cur: 0,
+                rlim_max: 0,
+            };
+            libc::setrlimit(libc::RLIMIT_CORE, &core);
+
+            libc::setsid();
+            Ok(())
+        });
+    }
+
+    let mut child = command.spawn()?;
+    let deadline = Instant::now() + Duration::from_secs(cpu_limit_sec + 10);
+
+    loop {
+        if let Some(_status) = child.try_wait()? {
+            let output = child.wait_with_output()?;
+            let mut combined = Vec::new();
+            combined.extend_from_slice(&output.stderr);
+            if combined.is_empty() && !output.stdout.is_empty() {
+                combined.extend_from_slice(&output.stdout);
+            }
+            return Ok(CompileOutcome {
+                success: output.status.success(),
+                output: truncate_utf8(&combined, MAX_DIAGNOSTIC_BYTES),
+            });
+        }
+        if Instant::now() >= deadline {
+            #[cfg(unix)]
+            unsafe {
+                libc::kill(-(child.id() as i32), libc::SIGKILL);
+            }
+            let _ = child.kill();
+            let _ = child.wait();
+            return Ok(CompileOutcome {
+                success: false,
+                output: "Compilation timed out".to_string(),
+            });
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// Compile a Special Judge (`spj.c` or `spj.cc`) into `output_bin`, returning outcome + SHA-256 hex.
+pub fn compile_spj(
+    source_path: &Path,
+    output_bin: &Path,
+) -> Result<(CompileOutcome, Option<String>), SandboxError> {
+    let ext = source_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("");
+
+    let compiler = match ext {
+        "c" => "/usr/bin/gcc",
+        "cc" | "cpp" | "cxx" => "/usr/bin/g++",
+        _ => {
+            return Err(SandboxError::Failed(
+                "SPJ source must have .c, .cc, or .cpp extension".into(),
+            ))
+        }
+    };
+
+    let work_dir = source_path
+        .parent()
+        .ok_or_else(|| SandboxError::Failed("invalid spj source path".into()))?;
+    let src_str = source_path
+        .to_str()
+        .ok_or_else(|| SandboxError::Failed("non-utf8 spj source path".into()))?;
+    let out_str = output_bin
+        .to_str()
+        .ok_or_else(|| SandboxError::Failed("non-utf8 spj output path".into()))?;
+
+    let args: Vec<&str> = if compiler.ends_with("g++") {
+        vec![compiler, "-O2", "-std=c++17", src_str, "-o", out_str, "-lm"]
+    } else {
+        vec![compiler, "-O2", "-std=c11", src_str, "-o", out_str, "-lm"]
+    };
+
+    let outcome = compile_command(work_dir, &args, 20)?;
+    if !outcome.success {
+        return Ok((outcome, None));
+    }
+
+    let bin_bytes = std::fs::read(output_bin)?;
+    let mut hasher = Sha256::new();
+    hasher.update(&bin_bytes);
+    let sha256 = hex::encode(hasher.finalize());
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(output_bin, std::fs::Permissions::from_mode(0o755))?;
+    }
+
+    Ok((outcome, Some(sha256)))
+}

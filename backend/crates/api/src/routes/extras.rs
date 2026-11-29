@@ -1,0 +1,533 @@
+use crate::auth_extract::{load_session_context, require_admin, require_user, verify_csrf};
+use crate::error::ApiResult;
+use crate::routes::auth::UserInfo;
+use crate::routes::contests::PageQuery;
+use crate::security::hash_password;
+use crate::state::AppState;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::Json;
+use chrono::{DateTime, Utc};
+use hgoj_db::announcements::{
+    create_announcement, delete_announcement, get_announcement_by_id, list_announcements,
+    update_announcement, AnnouncementRow,
+};
+use hgoj_db::models::{SiteSettings, UserRow};
+use hgoj_db::sessions::delete_all_user_sessions;
+use hgoj_db::settings::{
+    get_site_settings, get_stats_overview, get_submission_trend, update_site_settings,
+    DailySubmissionStat, StatsOverview,
+};
+use hgoj_db::users::{
+    count_admins, find_by_id, get_user_submission_stats, list_users, update_password,
+    update_user_admin, update_user_profile,
+};
+use hgoj_domain::{AppError, PaginatedResponse, UserRole};
+use rand::Rng;
+use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct TrendQuery {
+    pub days: Option<i32>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PublicUserProfile {
+    pub id: i64,
+    pub username: String,
+    pub nickname: String,
+    pub school: Option<String>,
+    pub role: UserRole,
+    pub created_at: DateTime<Utc>,
+    pub total_submissions: i64,
+    pub accepted_submissions: i64,
+    pub solved_problem_ids: Vec<i64>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateProfileRequest {
+    pub nickname: String,
+    pub school: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct AdminUserItem {
+    pub id: i64,
+    pub username: String,
+    pub email: String,
+    pub nickname: String,
+    pub school: Option<String>,
+    pub role: UserRole,
+    pub is_active: bool,
+    pub must_change_password: bool,
+    pub created_at: DateTime<Utc>,
+    pub last_login_at: Option<DateTime<Utc>>,
+}
+
+impl From<UserRow> for AdminUserItem {
+    fn from(u: UserRow) -> Self {
+        Self {
+            id: u.id,
+            username: u.username,
+            email: u.email,
+            nickname: u.nickname,
+            school: u.school,
+            role: u.role,
+            is_active: u.is_active,
+            must_change_password: u.must_change_password,
+            created_at: u.created_at,
+            last_login_at: u.last_login_at,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct ListUsersQuery {
+    pub q: Option<String>,
+    pub role: Option<UserRole>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct AdminUpdateUserRequest {
+    pub role: Option<UserRole>,
+    pub is_active: Option<bool>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ResetPasswordResponse {
+    pub user_id: i64,
+    pub temporary_password: String,
+    pub must_change_password: bool,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CreateAnnouncementRequest {
+    pub title: String,
+    pub content_md: String,
+    #[serde(default)]
+    pub is_pinned: bool,
+    #[serde(default = "default_true")]
+    pub is_visible: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateAnnouncementRequest {
+    pub title: Option<String>,
+    pub content_md: Option<String>,
+    pub is_pinned: Option<bool>,
+    pub is_visible: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateSiteSettingsRequest {
+    pub name: Option<String>,
+    pub registration_enabled: Option<bool>,
+    pub captcha_enabled: Option<bool>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/stats/overview",
+    tag = "Stats",
+    responses((status = 200, body = StatsOverview))
+)]
+pub async fn stats_overview(State(state): State<AppState>) -> ApiResult<Json<StatsOverview>> {
+    let overview = get_stats_overview(&state.pool).await?;
+    Ok(Json(overview))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/stats/submissions",
+    tag = "Stats",
+    params(TrendQuery),
+    responses((status = 200, body = [DailySubmissionStat]))
+)]
+pub async fn stats_submissions(
+    State(state): State<AppState>,
+    Query(query): Query<TrendQuery>,
+) -> ApiResult<Json<Vec<DailySubmissionStat>>> {
+    let days = query.days.unwrap_or(7).clamp(1, 90);
+    let trend = get_submission_trend(&state.pool, days).await?;
+    Ok(Json(trend))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/users/{id}",
+    tag = "Users",
+    params(("id" = i64, Path, description = "User ID")),
+    responses((status = 200, body = PublicUserProfile))
+)]
+pub async fn get_public_user(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<PublicUserProfile>> {
+    let user = find_by_id(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+    let (total_submissions, accepted_submissions, solved_problem_ids) =
+        get_user_submission_stats(&state.pool, user.id).await?;
+
+    Ok(Json(PublicUserProfile {
+        id: user.id,
+        username: user.username,
+        nickname: user.nickname,
+        school: user.school,
+        role: user.role,
+        created_at: user.created_at,
+        total_submissions,
+        accepted_submissions,
+        solved_problem_ids,
+    }))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/users/me",
+    tag = "Users",
+    request_body = UpdateProfileRequest,
+    responses((status = 200, body = UserInfo))
+)]
+pub async fn update_my_profile(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<UpdateProfileRequest>,
+) -> ApiResult<Json<UserInfo>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_user(&ctx, false)?;
+    verify_csrf(&headers, session)?;
+
+    let nickname = req.nickname.trim();
+    if nickname.is_empty() || nickname.chars().count() > 64 {
+        return Err(AppError::validation("昵称不能为空且不超过 64 字符", None).into());
+    }
+    let school = req
+        .school
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    let updated = update_user_profile(&state.pool, user.id, nickname, school)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+
+    Ok(Json(UserInfo::from(&updated)))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/announcements",
+    tag = "Announcements",
+    params(PageQuery),
+    responses((status = 200, body = PaginatedResponse<AnnouncementRow>))
+)]
+pub async fn list_public_announcements(
+    State(state): State<AppState>,
+    Query(query): Query<PageQuery>,
+) -> ApiResult<Json<PaginatedResponse<AnnouncementRow>>> {
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(10).clamp(1, 50);
+    let (items, total) = list_announcements(&state.pool, false, page, page_size).await?;
+    Ok(Json(PaginatedResponse {
+        items,
+        total,
+        page,
+        page_size,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/announcements/{id}",
+    tag = "Announcements",
+    params(("id" = i64, Path, description = "Announcement ID")),
+    responses((status = 200, body = AnnouncementRow))
+)]
+pub async fn get_public_announcement(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<AnnouncementRow>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let item = get_announcement_by_id(&state.pool, id, is_admin)
+        .await?
+        .ok_or_else(|| AppError::not_found("公告不存在"))?;
+    Ok(Json(item))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/users",
+    tag = "Admin",
+    params(ListUsersQuery),
+    responses((status = 200, body = PaginatedResponse<AdminUserItem>))
+)]
+pub async fn admin_list_users(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<ListUsersQuery>,
+) -> ApiResult<Json<PaginatedResponse<AdminUserItem>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+
+    let (rows, total) = list_users(
+        &state.pool,
+        query.q.as_deref().filter(|s| !s.trim().is_empty()),
+        query.role,
+        page,
+        page_size,
+    )
+    .await?;
+
+    Ok(Json(PaginatedResponse {
+        items: rows.into_iter().map(AdminUserItem::from).collect(),
+        total,
+        page,
+        page_size,
+    }))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/users/{id}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "User ID")),
+    request_body = AdminUpdateUserRequest,
+    responses((status = 200, body = AdminUserItem))
+)]
+pub async fn admin_update_user(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(req): Json<AdminUpdateUserRequest>,
+) -> ApiResult<Json<AdminUserItem>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+
+    let target = find_by_id(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+
+    if target.id == admin.id && req.is_active == Some(false) {
+        return Err(AppError::bad_request("forbidden", "不能禁用当前登录的管理员自身").into());
+    }
+    if target.role.is_admin() && matches!(req.role, Some(r) if !r.is_admin()) {
+        if count_admins(&state.pool).await? <= 1 {
+            return Err(AppError::bad_request("forbidden", "至少需保留一名管理员").into());
+        }
+    }
+
+    let updated = update_user_admin(&state.pool, id, req.role, req.is_active)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+
+    if !updated.is_active {
+        delete_all_user_sessions(&state.pool, updated.id).await?;
+    }
+
+    Ok(Json(AdminUserItem::from(updated)))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/users/{id}/reset-password",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "User ID")),
+    responses((status = 200, body = ResetPasswordResponse))
+)]
+pub async fn admin_reset_user_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<ResetPasswordResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, _admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+
+    let _target = find_by_id(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+
+    const CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let temp_pwd: String = {
+        let mut rng = rand::thread_rng();
+        (0..12)
+            .map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char)
+            .collect()
+    };
+
+    let hash = hash_password(&temp_pwd)?;
+    update_password(&state.pool, id, &hash, true).await?;
+    delete_all_user_sessions(&state.pool, id).await?;
+
+    Ok(Json(ResetPasswordResponse {
+        user_id: id,
+        temporary_password: temp_pwd,
+        must_change_password: true,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/announcements",
+    tag = "Admin",
+    params(PageQuery),
+    responses((status = 200, body = PaginatedResponse<AnnouncementRow>))
+)]
+pub async fn admin_list_announcements(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<PageQuery>,
+) -> ApiResult<Json<PaginatedResponse<AnnouncementRow>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+    let (items, total) = list_announcements(&state.pool, true, page, page_size).await?;
+    Ok(Json(PaginatedResponse {
+        items,
+        total,
+        page,
+        page_size,
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/announcements",
+    tag = "Admin",
+    request_body = CreateAnnouncementRequest,
+    responses((status = 201, body = AnnouncementRow))
+)]
+pub async fn admin_create_announcement(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<CreateAnnouncementRequest>,
+) -> ApiResult<(StatusCode, Json<AnnouncementRow>)> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+
+    if req.title.trim().is_empty() || req.content_md.trim().is_empty() {
+        return Err(AppError::validation("公告标题和内容不能为空", None).into());
+    }
+
+    let created = create_announcement(
+        &state.pool,
+        admin.id,
+        req.title.trim(),
+        &req.content_md,
+        req.is_pinned,
+        req.is_visible,
+    )
+    .await?;
+    Ok((StatusCode::CREATED, Json(created)))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/announcements/{id}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Announcement ID")),
+    request_body = UpdateAnnouncementRequest,
+    responses((status = 200, body = AnnouncementRow))
+)]
+pub async fn admin_update_announcement(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(req): Json<UpdateAnnouncementRequest>,
+) -> ApiResult<Json<AnnouncementRow>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, _admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+
+    let updated = update_announcement(
+        &state.pool,
+        id,
+        req.title.as_deref().map(str::trim),
+        req.content_md.as_deref(),
+        req.is_pinned,
+        req.is_visible,
+    )
+    .await?
+    .ok_or_else(|| AppError::not_found("公告不存在"))?;
+    Ok(Json(updated))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/announcements/{id}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Announcement ID")),
+    responses((status = 204))
+)]
+pub async fn admin_delete_announcement(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<StatusCode> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, _admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+
+    let ok = delete_announcement(&state.pool, id).await?;
+    if !ok {
+        return Err(AppError::not_found("公告不存在").into());
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/settings",
+    tag = "Admin",
+    responses((status = 200, body = SiteSettings))
+)]
+pub async fn admin_get_settings(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<SiteSettings>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+    let cfg = get_site_settings(&state.pool).await?;
+    Ok(Json(cfg))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/settings",
+    tag = "Admin",
+    request_body = UpdateSiteSettingsRequest,
+    responses((status = 200, body = SiteSettings))
+)]
+pub async fn admin_update_settings(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<UpdateSiteSettingsRequest>,
+) -> ApiResult<Json<SiteSettings>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, _admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+
+    let updated = update_site_settings(
+        &state.pool,
+        req.name.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+        req.registration_enabled,
+        req.captcha_enabled,
+    )
+    .await?;
+    Ok(Json(updated))
+}

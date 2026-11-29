@@ -1,0 +1,26 @@
+[package]
+name = "hgoj-judge"
+version.workspace = true
+edition.workspace = true
+license = "GPL-2.0-only"
+
+[lib]
+name = "hgoj_judge"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hgoj-judge"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+hex = { workspace = true }
+hgoj-db = { workspace = true }
+hgoj-domain = { workspace = true }
+hgoj-sandbox = { workspace = true }
+libc = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

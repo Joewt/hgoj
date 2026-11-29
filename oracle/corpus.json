@@ -1,0 +1,86 @@
+[
+  {
+    "name": "cpp_ac",
+    "problem": "ab",
+    "language_id": 1,
+    "expected": "accepted",
+    "source": "#include <iostream>\nint main(){ long long a,b; if(std::cin>>a>>b) std::cout<<(a+b)<<\"\\n\"; return 0; }\n"
+  },
+  {
+    "name": "cpp_wa",
+    "problem": "ab",
+    "language_id": 1,
+    "expected": "wrong_answer",
+    "source": "#include <iostream>\nint main(){ long long a,b; std::cin>>a>>b; std::cout<<(a+b+1)<<\"\\n\"; return 0; }\n"
+  },
+  {
+    "name": "cpp_pe",
+    "problem": "pair",
+    "language_id": 1,
+    "expected": "presentation_error",
+    "source": "#include <iostream>\nint main(){ std::cout<<\"1   2\\n\"; return 0; }\n"
+  },
+  {
+    "name": "cpp_ce",
+    "problem": "ab",
+    "language_id": 1,
+    "expected": "compile_error",
+    "source": "int main( { syntax error\n"
+  },
+  {
+    "name": "cpp_tle",
+    "problem": "ab",
+    "language_id": 1,
+    "expected": "time_limit_exceeded",
+    "source": "int main(){ volatile unsigned long long x=0; while(1) x++; }\n"
+  },
+  {
+    "name": "cpp_mle",
+    "problem": "ab_tight_mem",
+    "language_id": 1,
+    "expected": "memory_limit_exceeded",
+    "source": "#include <vector>\n#include <iostream>\nint main(){ std::vector<char> v(80*1024*1024, 1); std::cout<<(int)v[0]<<\"\\n\"; }\n"
+  },
+  {
+    "name": "cpp_ole",
+    "problem": "ab",
+    "language_id": 1,
+    "expected": "output_limit_exceeded",
+    "source": "#include <cstdio>\nint main(){ for(int i=0;i<200000;i++) puts(\"0123456789\"); }\n"
+  },
+  {
+    "name": "cpp_re_segfault",
+    "problem": "ab",
+    "language_id": 1,
+    "expected": "runtime_error",
+    "source": "int main(){ volatile int *p = nullptr; *p = 1; return 0; }\n"
+  },
+  {
+    "name": "spj_ac",
+    "problem": "spj_float",
+    "language_id": 1,
+    "expected": "accepted",
+    "source": "#include <iostream>\nint main(){ std::cout<<\"3.14160\\n\"; }\n"
+  },
+  {
+    "name": "spj_wa",
+    "problem": "spj_float",
+    "language_id": 1,
+    "expected": "wrong_answer",
+    "source": "#include <iostream>\nint main(){ std::cout<<\"3.20000\\n\"; }\n"
+  },
+  {
+    "name": "py_ac",
+    "problem": "ab",
+    "language_id": 6,
+    "expected": "accepted",
+    "source": "a, b = map(int, input().split())\nprint(a + b)\n"
+  },
+  {
+    "name": "py_wa",
+    "problem": "ab",
+    "language_id": 6,
+    "expected": "wrong_answer",
+    "source": "a, b = map(int, input().split())\nprint(a - b)\n"
+  }
+]

@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: hgoj-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hgoj}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hgoj}
+      POSTGRES_DB: ${POSTGRES_DB:-hgoj}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hgoj} -d ${POSTGRES_DB:-hgoj}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    container_name: hgoj-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-hgoj}:${POSTGRES_PASSWORD:-hgoj}@postgres:5432/${POSTGRES_DB:-hgoj}
+      BIND_ADDR: 0.0.0.0:8080
+      PROBLEMS_DATA_DIR: /data/problems
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      RUST_LOG: ${RUST_LOG:-info,hgoj_api=debug}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    volumes:
+      - problem_data:/data/problems
+
+  judge:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.judge
+    container_name: hgoj-judge
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-hgoj}:${POSTGRES_PASSWORD:-hgoj}@postgres:5432/${POSTGRES_DB:-hgoj}
+      PROBLEMS_DATA_DIR: /data/problems
+      JUDGE_WORK_DIR: /data/judge
+      JUDGE_WORKER_ID: judge-1
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+      JUDGE_USE_CHROOT: ${JUDGE_USE_CHROOT:-false}
+      JUDGE_USE_PTRACE: ${JUDGE_USE_PTRACE:-true}
+      JUDGE_USE_SECCOMP: ${JUDGE_USE_SECCOMP:-true}
+      JUDGE_USE_LANDLOCK: ${JUDGE_USE_LANDLOCK:-true}
+      RUST_LOG: ${RUST_LOG:-info,hgoj_judge=debug,hgoj_sandbox=debug}
+    volumes:
+      - problem_data:/data/problems:ro
+      - judge_work:/data/judge
+    pids_limit: 512
+    mem_limit: 2g
+
+  nginx:
+    image: nginx:alpine
+    container_name: hgoj-nginx
+    profiles: ["full"]
+    depends_on:
+      - api
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../frontend/dist:/usr/share/nginx/html:ro
+
+volumes:
+  pgdata:
+  problem_data:
+  judge_work:

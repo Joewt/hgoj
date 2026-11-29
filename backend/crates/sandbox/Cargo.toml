@@ -1,0 +1,13 @@
+[package]
+name = "hgoj-sandbox"
+version.workspace = true
+edition.workspace = true
+license = "GPL-2.0-only"
+
+[dependencies]
+hex = { workspace = true }
+hgoj-domain = { workspace = true }
+libc = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

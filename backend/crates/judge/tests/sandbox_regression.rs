@@ -1,0 +1,385 @@
+//! Linux sandbox & judge core end-to-end regression suite.
+//! Run inside Linux container (e.g. Debian Bookworm with g++, python3, default-jdk-headless, golang-go):
+//!   cargo test -p hgoj-judge --test sandbox_regression -- --nocapture
+
+#[cfg(target_os = "linux")]
+mod linux_tests {
+    use hgoj_db::models::ClaimedJudgeJob;
+    use hgoj_domain::language::{LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON};
+    use hgoj_domain::JudgeResult;
+    use hgoj_judge::runner::{execute_judge_job, JudgeRunnerConfig};
+    use hgoj_sandbox::compile::compile_spj;
+    use hgoj_sandbox::SandboxConfig;
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicI64, Ordering};
+
+    static NEXT_SUB_ID: AtomicI64 = AtomicI64::new(1);
+
+    struct TestEnv {
+        root: PathBuf,
+        problems_dir: PathBuf,
+        work_dir: PathBuf,
+    }
+
+    impl TestEnv {
+        fn new(tag: &str) -> Self {
+            let root = std::env::temp_dir().join(format!(
+                "hgoj_judge_reg_{}_{}",
+                tag,
+                std::process::id()
+            ));
+            let _ = std::fs::remove_dir_all(&root);
+            let problems_dir = root.join("problems");
+            let work_dir = root.join("work");
+            std::fs::create_dir_all(&problems_dir).unwrap();
+            std::fs::create_dir_all(&work_dir).unwrap();
+            Self {
+                root,
+                problems_dir,
+                work_dir,
+            }
+        }
+
+        fn add_problem(&self, pid: i64, cases: &[(&str, &str, &str)]) {
+            let pdir = self.problems_dir.join(pid.to_string());
+            std::fs::create_dir_all(&pdir).unwrap();
+            for (name, input, expected) in cases {
+                std::fs::write(pdir.join(format!("{}.in", name)), input).unwrap();
+                std::fs::write(pdir.join(format!("{}.out", name)), expected).unwrap();
+            }
+        }
+
+        fn add_spj(&self, pid: i64, spj_cc: &str) -> String {
+            let pdir = self.problems_dir.join(pid.to_string());
+            std::fs::create_dir_all(&pdir).unwrap();
+            let src = pdir.join("spj.cc");
+            let bin = pdir.join("spj");
+            std::fs::write(&src, spj_cc).unwrap();
+            let (outcome, sha) = compile_spj(&src, &bin).unwrap();
+            assert!(outcome.success, "SPJ compile failed: {}", outcome.output);
+            sha.expect("spj sha256")
+        }
+
+        fn cfg(&self) -> JudgeRunnerConfig {
+            JudgeRunnerConfig {
+                problems_data_dir: self.problems_dir.clone(),
+                work_root_dir: self.work_dir.clone(),
+                sandbox: SandboxConfig {
+                    judge_uid: 1536,
+                    judge_gid: 1536,
+                    use_chroot: false,
+                    use_ptrace: true,
+                    use_seccomp: true,
+                    use_landlock: true,
+                    cpu_compensation: 1.0,
+                },
+                oi_mode: false,
+                use_max_time: true,
+            }
+        }
+
+        fn run_job(
+            &self,
+            pid: i64,
+            lang: i16,
+            source: &str,
+            time_limit_ms: i32,
+            memory_limit_kb: i32,
+            spj_sha: Option<String>,
+        ) -> hgoj_db::submissions::FinishSubmissionInput {
+            let job = ClaimedJudgeJob {
+                id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
+                user_id: 1,
+                problem_id: pid,
+                contest_id: None,
+                language_id: lang,
+                source: source.to_string(),
+                time_limit_ms,
+                memory_limit_kb,
+                is_special_judge: spj_sha.is_some(),
+                spj_sha256: spj_sha,
+                judge_attempts: 1,
+            };
+            execute_judge_job(&self.cfg(), &job).expect("execute_judge_job failed")
+        }
+    }
+
+    impl Drop for TestEnv {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn cpp_all_verdicts_and_security() {
+        let env = TestEnv::new("cpp");
+        env.add_problem(1001, &[("01", "1 2\n", "3\n"), ("02", "100 250\n", "350\n")]);
+
+        // 1. AC
+        let res = env.run_job(
+            1001,
+            LANG_CPP,
+            r#"#include <iostream>
+int main(){ long long a,b; if(std::cin>>a>>b) std::cout<<(a+b)<<"\n"; return 0; }"#,
+            1000,
+            65536,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::Accepted, "detail={:?} err={:?}", res.judge_detail, res.runtime_output);
+        assert_eq!(res.judge_detail.len(), 2);
+
+        // 2. WA
+        let res = env.run_job(
+            1001,
+            LANG_CPP,
+            r#"#include <iostream>
+int main(){ long long a,b; std::cin>>a>>b; std::cout<<(a+b+1)<<"\n"; }"#,
+            1000,
+            65536,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::WrongAnswer);
+
+        // 3. PE (extra leading newline before token)
+        env.add_problem(1002, &[("01", "1 2\n", "1 2\n")]);
+        let res = env.run_job(
+            1002,
+            LANG_CPP,
+            r#"#include <iostream>
+int main(){ std::cout<<"1   2\n"; }"#,
+            1000,
+            65536,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::PresentationError);
+
+        // 4. CE
+        let res = env.run_job(1001, LANG_CPP, "int main( { bad syntax", 1000, 65536, None);
+        assert_eq!(res.result, JudgeResult::CompileError);
+        assert!(res.compile_output.as_deref().unwrap_or("").len() > 0);
+
+        // 5. TLE (CPU spin)
+        let res = env.run_job(
+            1001,
+            LANG_CPP,
+            r#"int main(){ volatile unsigned long long x = 0; while(1) x++; }"#,
+            500,
+            65536,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::TimeLimitExceeded);
+
+        // 6. MLE (allocate & touch 80MB under 32MB limit)
+        let res = env.run_job(
+            1001,
+            LANG_CPP,
+            r#"#include <vector>
+#include <iostream>
+int main(){ std::vector<char> v(80*1024*1024, 1); std::cout<<(int)v[0]<<"\n"; }"#,
+            2000,
+            32768,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::MemoryLimitExceeded, "got {:?} mem={} note={:?}", res.result, res.memory_kb, res.runtime_output);
+
+        // 7. OLE (print > 200KB when expected out is 2 bytes)
+        let res = env.run_job(
+            1001,
+            LANG_CPP,
+            r#"#include <cstdio>
+int main(){ for(int i=0;i<200000;i++) puts("0123456789"); }"#,
+            2000,
+            65536,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::OutputLimitExceeded);
+
+        // 8. RE (segfault)
+        let res = env.run_job(
+            1001,
+            LANG_CPP,
+            r#"int main(){ int *p = nullptr; *p = 42; return 0; }"#,
+            1000,
+            65536,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::RuntimeError);
+
+        // 9. Malicious: fork() blocked by ptrace syscall whitelist -> RE
+        let res = env.run_job(
+            1001,
+            LANG_CPP,
+            r#"#include <unistd.h>
+int main(){ while(1) fork(); }"#,
+            1000,
+            65536,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::RuntimeError, "fork bomb should be RE: {:?}", res.runtime_output);
+
+        // 10. Malicious: socket() blocked by ptrace syscall whitelist -> RE
+        let res = env.run_job(
+            1001,
+            LANG_CPP,
+            r#"#include <sys/socket.h>
+int main(){ int fd = socket(AF_INET, SOCK_STREAM, 0); return fd < 0 ? 1 : 0; }"#,
+            1000,
+            65536,
+            None,
+        );
+        assert_eq!(res.result, JudgeResult::RuntimeError, "socket should be RE: {:?}", res.runtime_output);
+    }
+
+    #[test]
+    fn special_judge_accepts_and_rejects() {
+        let env = TestEnv::new("spj");
+        env.add_problem(2001, &[("01", "10\n", "3.14159265\n")]);
+        let sha = env.add_spj(
+            2001,
+            r#"#include <cmath>
+#include <fstream>
+int main(int argc, char** argv) {
+    if (argc < 4) return 1;
+    std::ifstream fexp(argv[2]), fusr(argv[3]);
+    double a = 0, b = 0;
+    if (!(fexp >> a) || !(fusr >> b)) return 1;
+    return std::fabs(a - b) <= 1e-4 ? 0 : 1;
+}"#,
+        );
+
+        let ac = env.run_job(
+            2001,
+            LANG_CPP,
+            r#"#include <iostream>
+int main(){ std::cout << "3.14160\n"; }"#,
+            1000,
+            65536,
+            Some(sha.clone()),
+        );
+        assert_eq!(ac.result, JudgeResult::Accepted);
+
+        let wa = env.run_job(
+            2001,
+            LANG_CPP,
+            r#"#include <iostream>
+int main(){ std::cout << "3.15\n"; }"#,
+            1000,
+            65536,
+            Some(sha),
+        );
+        assert_eq!(wa.result, JudgeResult::WrongAnswer);
+    }
+
+    #[test]
+    fn multi_language_python_java_go() {
+        let env = TestEnv::new("multilang");
+        env.add_problem(3001, &[("01", "7 8\n", "15\n")]);
+
+        if Path::new("/usr/bin/python3").exists() {
+            let py_ac = env.run_job(
+                3001,
+                LANG_PYTHON,
+                "a, b = map(int, input().split())\nprint(a + b)\n",
+                2000,
+                131072,
+                None,
+            );
+            assert_eq!(py_ac.result, JudgeResult::Accepted, "py err={:?}", py_ac.runtime_output);
+        }
+
+        if Path::new("/usr/bin/javac").exists() && Path::new("/usr/bin/java").exists() {
+            let java_ac = env.run_job(
+                3001,
+                LANG_JAVA,
+                r#"import java.util.Scanner;
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        System.out.println(sc.nextInt() + sc.nextInt());
+    }
+}"#,
+                3000,
+                262144,
+                None,
+            );
+            assert_eq!(java_ac.result, JudgeResult::Accepted, "java err={:?}", java_ac.runtime_output);
+        }
+
+        if Path::new("/usr/bin/go").exists() {
+            let go_ac = env.run_job(
+                3001,
+                LANG_GO,
+                r#"package main
+import "fmt"
+func main() {
+    var a, b int
+    fmt.Scan(&a, &b)
+    fmt.Println(a + b)
+}"#,
+                3000,
+                262144,
+                None,
+            );
+            assert_eq!(go_ac.result, JudgeResult::Accepted, "go err={:?}", go_ac.runtime_output);
+        }
+    }
+
+    #[test]
+    fn seccomp_blocks_socket_even_without_ptrace_and_landlock_blocks_etc_passwd() {
+        let env = TestEnv::new("hardening");
+        env.add_problem(4001, &[("01", "\n", "BLOCKED\n")]);
+
+        // 1. Verify Landlock blocks reading /etc/passwd when kernel supports Landlock
+        let landlock_res = env.run_job(
+            4001,
+            LANG_CPP,
+            r#"#include <fstream>
+#include <iostream>
+int main() {
+    std::ifstream f("/etc/passwd");
+    if (f.is_open()) { std::cout << "LEAKED\n"; } else { std::cout << "BLOCKED\n"; }
+}"#,
+            1000,
+            65536,
+            None,
+        );
+        // Check whether kernel supports Landlock (ABI >= 1)
+        let abi = unsafe { libc::syscall(444, std::ptr::null::<libc::c_void>(), 0usize, 1u32) };
+        if abi >= 1 {
+            assert_eq!(
+                landlock_res.result,
+                JudgeResult::Accepted,
+                "Landlock ABI {} active, /etc/passwd MUST be blocked! detail={:?}",
+                abi,
+                landlock_res.judge_detail
+            );
+        }
+
+        // 2. Verify seccomp-bpf blocks socket() independently with ptrace DISABLED
+        let mut cfg = env.cfg();
+        cfg.sandbox.use_ptrace = false;
+        cfg.sandbox.use_seccomp = true;
+        let job = ClaimedJudgeJob {
+            id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
+            user_id: 1,
+            problem_id: 4001,
+            contest_id: None,
+            language_id: LANG_CPP,
+            source: r#"#include <sys/socket.h>
+int main(){ int fd = socket(AF_INET, SOCK_STREAM, 0); return fd < 0 ? 1 : 0; }"#
+                .to_string(),
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: false,
+            spj_sha256: None,
+            judge_attempts: 1,
+        };
+        let seccomp_res = execute_judge_job(&cfg, &job).unwrap();
+        assert_eq!(
+            seccomp_res.result,
+            JudgeResult::RuntimeError,
+            "seccomp-bpf must kill socket() with SIGSYS even when ptrace=false: {:?}",
+            seccomp_res.runtime_output
+        );
+    }
+}

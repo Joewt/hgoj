@@ -1,0 +1,61 @@
+name: HGOJ v2 CI
+
+on:
+  push:
+    branches: [main, master, "refactor/**"]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Install judge compilers for Linux sandbox tests
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc g++ python3 default-jdk-headless golang-go
+          sudo useradd -m -u 1536 -s /sbin/nologin judge || true
+      - name: Format check
+        working-directory: backend
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        working-directory: backend
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Unit tests
+        working-directory: backend
+        run: cargo test --workspace --lib
+      - name: Linux sandbox & judge regression tests
+        working-directory: backend
+        run: sudo -E env "PATH=$PATH" cargo test -p hgoj-judge --test sandbox_regression -- --nocapture
+
+  frontend-and-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Verify OpenAPI contract is up-to-date
+        run: |
+          cargo run --manifest-path backend/Cargo.toml -p hgoj-api --bin hgoj-admin -- export-openapi --output /tmp/openapi.json
+          diff -u docs/openapi.json /tmp/openapi.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+      - name: Verify generated TS schema matches OpenAPI
+        working-directory: frontend
+        run: |
+          pnpm run gen:api
+          git diff --exit-code src/api/schema.d.ts
+      - name: Typecheck and build
+        working-directory: frontend
+        run: pnpm run build

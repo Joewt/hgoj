@@ -1,0 +1,27 @@
+FROM rust:1-bookworm AS builder
+WORKDIR /app
+
+COPY backend/Cargo.toml backend/Cargo.lock* ./
+COPY backend/migrations ./migrations
+COPY backend/crates ./crates
+
+RUN cargo build --release -p hgoj-judge --bin hgoj-judge
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    gcc \
+    g++ \
+    python3 \
+    default-jdk-headless \
+    golang-go \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd -m -u 1536 -s /sbin/nologin judge \
+    && mkdir -p /data/problems /data/judge \
+    && chown judge:judge /data/judge
+
+WORKDIR /app
+COPY --from=builder /app/target/release/hgoj-judge /usr/local/bin/hgoj-judge
+
+CMD ["hgoj-judge"]

@@ -1,0 +1,205 @@
+use crate::models::{LanguageRow, SiteSettings};
+use sqlx::PgPool;
+
+pub async fn list_languages(
+    pool: &PgPool,
+    only_enabled: bool,
+) -> Result<Vec<LanguageRow>, sqlx::Error> {
+    sqlx::query_as::<_, LanguageRow>(
+        r#"
+        SELECT id, code, name, extension, enabled, sort_order
+        FROM languages
+        WHERE (NOT $1 OR enabled = true)
+        ORDER BY sort_order ASC, id ASC
+        "#,
+    )
+    .bind(only_enabled)
+    .fetch_all(pool)
+    .await
+}
+
+pub async fn get_language_by_id(
+    pool: &PgPool,
+    id: i16,
+) -> Result<Option<LanguageRow>, sqlx::Error> {
+    sqlx::query_as::<_, LanguageRow>(
+        "SELECT id, code, name, extension, enabled, sort_order FROM languages WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn update_language(
+    pool: &PgPool,
+    id: i16,
+    enabled: Option<bool>,
+    sort_order: Option<i32>,
+) -> Result<Option<LanguageRow>, sqlx::Error> {
+    sqlx::query_as::<_, LanguageRow>(
+        r#"
+        UPDATE languages
+        SET
+            enabled = COALESCE($2, enabled),
+            sort_order = COALESCE($3, sort_order)
+        WHERE id = $1
+        RETURNING id, code, name, extension, enabled, sort_order
+        "#,
+    )
+    .bind(id)
+    .bind(enabled)
+    .bind(sort_order)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Error> {
+    let rows: Vec<(String, serde_json::Value)> =
+        sqlx::query_as("SELECT key, value FROM settings")
+            .fetch_all(pool)
+            .await?;
+
+    let mut cfg = SiteSettings::default();
+    for (k, v) in rows {
+        match k.as_str() {
+            "site.name" => {
+                if let Some(s) = v.as_str() {
+                    cfg.name = s.to_string();
+                }
+            }
+            "site.registration_enabled" => {
+                if let Some(b) = v.as_bool() {
+                    cfg.registration_enabled = b;
+                }
+            }
+            "site.captcha_enabled" => {
+                if let Some(b) = v.as_bool() {
+                    cfg.captcha_enabled = b;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(cfg)
+}
+
+pub async fn update_site_settings(
+    pool: &PgPool,
+    name: Option<&str>,
+    registration_enabled: Option<bool>,
+    captcha_enabled: Option<bool>,
+) -> Result<SiteSettings, sqlx::Error> {
+    if let Some(n) = name {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.name', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(n))
+        .execute(pool)
+        .await?;
+    }
+    if let Some(r) = registration_enabled {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.registration_enabled', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(r))
+        .execute(pool)
+        .await?;
+    }
+    if let Some(c) = captcha_enabled {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.captcha_enabled', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(c))
+        .execute(pool)
+        .await?;
+    }
+    get_site_settings(pool).await
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct StatsOverview {
+    pub today_submissions: i64,
+    pub today_accepted: i64,
+    pub total_problems: i64,
+    pub total_users: i64,
+    pub total_submissions: i64,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::FromRow, utoipa::ToSchema)]
+pub struct DailySubmissionStat {
+    pub date: String,
+    pub total: i64,
+    pub accepted: i64,
+}
+
+pub async fn get_stats_overview(pool: &PgPool) -> Result<StatsOverview, sqlx::Error> {
+    let (today_submissions, today_accepted, total_submissions): (i64, i64, i64) = sqlx::query_as(
+        r#"
+        SELECT
+            COUNT(*) FILTER (WHERE queued_at >= date_trunc('day', now())),
+            COUNT(*) FILTER (WHERE queued_at >= date_trunc('day', now()) AND result = 'accepted'),
+            COUNT(*)
+        FROM submissions
+        "#,
+    )
+    .fetch_one(pool)
+    .await?;
+
+    let (total_problems,): (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM problems WHERE is_visible = true")
+            .fetch_one(pool)
+            .await?;
+
+    let (total_users,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users")
+        .fetch_one(pool)
+        .await?;
+
+    Ok(StatsOverview {
+        today_submissions,
+        today_accepted,
+        total_problems,
+        total_users,
+        total_submissions,
+    })
+}
+
+pub async fn get_submission_trend(
+    pool: &PgPool,
+    days: i32,
+) -> Result<Vec<DailySubmissionStat>, sqlx::Error> {
+    let clamped = days.clamp(1, 90);
+    sqlx::query_as::<_, DailySubmissionStat>(
+        r#"
+        WITH dates AS (
+            SELECT generate_series(
+                current_date - ($1::int - 1),
+                current_date,
+                interval '1 day'
+            )::date AS d
+        )
+        SELECT
+            to_char(dates.d, 'YYYY-MM-DD') AS date,
+            COUNT(s.id) AS total,
+            COUNT(s.id) FILTER (WHERE s.result = 'accepted') AS accepted
+        FROM dates
+        LEFT JOIN submissions s ON s.queued_at::date = dates.d
+        GROUP BY dates.d
+        ORDER BY dates.d ASC
+        "#,
+    )
+    .bind(clamped)
+    .fetch_all(pool)
+    .await
+}

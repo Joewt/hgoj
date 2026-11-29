@@ -1,0 +1,132 @@
+pub mod compile;
+#[cfg(target_os = "linux")]
+pub mod landlock;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+pub mod seccomp;
+#[cfg(target_os = "linux")]
+pub mod syscalls;
+
+use hgoj_domain::MemoryMeasureMode;
+use std::path::PathBuf;
+
+pub const MAX_DIAGNOSTIC_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Clone)]
+pub struct SandboxConfig {
+    pub judge_uid: u32,
+    pub judge_gid: u32,
+    pub use_chroot: bool,
+    pub use_ptrace: bool,
+    pub use_seccomp: bool,
+    pub use_landlock: bool,
+    pub cpu_compensation: f64,
+}
+
+impl Default for SandboxConfig {
+    fn default() -> Self {
+        Self {
+            judge_uid: 1536,
+            judge_gid: 1536,
+            use_chroot: false,
+            use_ptrace: true,
+            use_seccomp: true,
+            use_landlock: true,
+            cpu_compensation: 1.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct CompileOutcome {
+    pub success: bool,
+    pub output: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunStatus {
+    Ok,
+    TimeLimitExceeded,
+    MemoryLimitExceeded,
+    OutputLimitExceeded,
+    RuntimeError,
+}
+
+#[derive(Debug, Clone)]
+pub struct RunRequest {
+    pub work_dir: PathBuf,
+    pub cmd: Vec<String>,
+    pub input_path: PathBuf,
+    pub output_path: PathBuf,
+    pub error_path: PathBuf,
+    pub time_limit_ms: i32,
+    pub memory_limit_kb: i32,
+    pub max_output_bytes: u64,
+    pub memory_mode: MemoryMeasureMode,
+    pub language_id: i16,
+    pub relaxed_as: bool,
+    pub max_procs: u64,
+}
+
+#[derive(Debug, Clone)]
+pub struct RunOutcome {
+    pub status: RunStatus,
+    pub time_ms: i32,
+    pub memory_kb: i32,
+    pub exit_code: Option<i32>,
+    pub signal: Option<i32>,
+    pub denied_syscall: Option<i64>,
+    pub note: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SandboxError {
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("sandbox execution is only supported on Linux (current OS cannot run ptrace/rlimit sandbox)")]
+    UnsupportedPlatform,
+    #[error("sandbox failure: {0}")]
+    Failed(String),
+}
+
+pub fn run_sandboxed(config: &SandboxConfig, req: &RunRequest) -> Result<RunOutcome, SandboxError> {
+    #[cfg(target_os = "linux")]
+    {
+        linux::run_sandboxed(config, req)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (config, req);
+        Err(SandboxError::UnsupportedPlatform)
+    }
+}
+
+pub fn run_spj(
+    config: &SandboxConfig,
+    spj_bin: &std::path::Path,
+    in_file: &std::path::Path,
+    expected_out: &std::path::Path,
+    user_out: &std::path::Path,
+    work_dir: &std::path::Path,
+    timeout_sec: u64,
+) -> Result<bool, SandboxError> {
+    #[cfg(target_os = "linux")]
+    {
+        linux::run_spj(config, spj_bin, in_file, expected_out, user_out, work_dir, timeout_sec)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (config, spj_bin, in_file, expected_out, user_out, work_dir, timeout_sec);
+        Err(SandboxError::UnsupportedPlatform)
+    }
+}
+
+pub fn truncate_utf8(bytes: &[u8], max_bytes: usize) -> String {
+    if bytes.len() <= max_bytes {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    let mut s = String::from_utf8_lossy(&bytes[..max_bytes]).into_owned();
+    s.push_str("\n...[output truncated]");
+    s
+}

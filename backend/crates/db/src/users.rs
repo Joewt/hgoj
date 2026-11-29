@@ -1,0 +1,221 @@
+use crate::models::UserRow;
+use hgoj_domain::UserRole;
+use sqlx::PgPool;
+
+pub struct CreateUserInput<'a> {
+    pub username: &'a str,
+    pub email: &'a str,
+    pub password_hash: &'a str,
+    pub nickname: &'a str,
+    pub school: Option<&'a str>,
+    pub role: UserRole,
+}
+
+pub async fn create_user(pool: &PgPool, input: CreateUserInput<'_>) -> Result<UserRow, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        INSERT INTO users (username, email, password_hash, nickname, school, role)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING
+            id, username::text AS username, email::text AS email, password_hash,
+            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+        "#,
+    )
+    .bind(input.username)
+    .bind(input.email)
+    .bind(input.password_hash)
+    .bind(input.nickname)
+    .bind(input.school)
+    .bind(input.role)
+    .fetch_one(pool)
+    .await
+}
+
+pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<UserRow>, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        SELECT
+            id, username::text AS username, email::text AS email, password_hash,
+            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+        FROM users
+        WHERE id = $1
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn find_by_login(pool: &PgPool, identifier: &str) -> Result<Option<UserRow>, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        SELECT
+            id, username::text AS username, email::text AS email, password_hash,
+            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+        FROM users
+        WHERE username = $1::citext OR email = $1::citext
+        LIMIT 1
+        "#,
+    )
+    .bind(identifier)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn touch_last_login(pool: &PgPool, user_id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE users SET last_login_at = now() WHERE id = $1")
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+pub async fn update_password(
+    pool: &PgPool,
+    user_id: i64,
+    password_hash: &str,
+    must_change_password: bool,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE users SET password_hash = $2, must_change_password = $3 WHERE id = $1",
+    )
+    .bind(user_id)
+    .bind(password_hash)
+    .bind(must_change_password)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn count_admins(pool: &PgPool) -> Result<i64, sqlx::Error> {
+    let (count,): (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users WHERE role = 'admin'")
+        .fetch_one(pool)
+        .await?;
+    Ok(count)
+}
+
+pub async fn list_users(
+    pool: &PgPool,
+    q: Option<&str>,
+    role: Option<UserRole>,
+    page: i64,
+    page_size: i64,
+) -> Result<(Vec<UserRow>, i64), sqlx::Error> {
+    let offset = (page - 1).max(0) * page_size;
+    let pattern = q.map(|s| format!("%{}%", s.trim()));
+
+    let (total,): (i64,) = sqlx::query_as(
+        r#"
+        SELECT COUNT(*)
+        FROM users
+        WHERE ($1::text IS NULL OR username::text ILIKE $1 OR email::text ILIKE $1 OR nickname ILIKE $1)
+          AND ($2::user_role IS NULL OR role = $2)
+        "#,
+    )
+    .bind(pattern.as_deref())
+    .bind(role)
+    .fetch_one(pool)
+    .await?;
+
+    let items = sqlx::query_as::<_, UserRow>(
+        r#"
+        SELECT
+            id, username::text AS username, email::text AS email, password_hash,
+            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+        FROM users
+        WHERE ($1::text IS NULL OR username::text ILIKE $1 OR email::text ILIKE $1 OR nickname ILIKE $1)
+          AND ($2::user_role IS NULL OR role = $2)
+        ORDER BY id DESC
+        LIMIT $3 OFFSET $4
+        "#,
+    )
+    .bind(pattern.as_deref())
+    .bind(role)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(pool)
+    .await?;
+
+    Ok((items, total))
+}
+
+pub async fn update_user_admin(
+    pool: &PgPool,
+    id: i64,
+    role: Option<UserRole>,
+    is_active: Option<bool>,
+) -> Result<Option<UserRow>, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        UPDATE users
+        SET
+            role = COALESCE($2, role),
+            is_active = COALESCE($3, is_active)
+        WHERE id = $1
+        RETURNING
+            id, username::text AS username, email::text AS email, password_hash,
+            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+        "#,
+    )
+    .bind(id)
+    .bind(role)
+    .bind(is_active)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn update_user_profile(
+    pool: &PgPool,
+    id: i64,
+    nickname: &str,
+    school: Option<&str>,
+) -> Result<Option<UserRow>, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        UPDATE users
+        SET nickname = $2, school = $3
+        WHERE id = $1
+        RETURNING
+            id, username::text AS username, email::text AS email, password_hash,
+            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+        "#,
+    )
+    .bind(id)
+    .bind(nickname)
+    .bind(school)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn get_user_submission_stats(
+    pool: &PgPool,
+    user_id: i64,
+) -> Result<(i64, i64, Vec<i64>), sqlx::Error> {
+    let (total, accepted): (i64, i64) = sqlx::query_as(
+        r#"
+        SELECT
+            COUNT(*),
+            COUNT(*) FILTER (WHERE result = 'accepted')
+        FROM submissions
+        WHERE user_id = $1
+        "#,
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+
+    let solved_rows: Vec<(i64,)> = sqlx::query_as(
+        r#"
+        SELECT DISTINCT s.problem_id
+        FROM submissions s
+        JOIN problems p ON p.id = s.problem_id
+        WHERE s.user_id = $1 AND s.result = 'accepted' AND p.is_visible = true
+        ORDER BY s.problem_id ASC
+        "#,
+    )
+    .bind(user_id)
+    .fetch_all(pool)
+    .await?;
+
+    Ok((total, accepted, solved_rows.into_iter().map(|(id,)| id).collect()))
+}

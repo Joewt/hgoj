@@ -1,0 +1,141 @@
+use chrono::{DateTime, Utc};
+use hgoj_domain::{JudgeCaseDetail, JudgeResult, SubmissionStatus, UserRole};
+use serde::{Deserialize, Serialize};
+use sqlx::types::Json;
+use utoipa::ToSchema;
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct UserRow {
+    pub id: i64,
+    pub username: String,
+    pub email: String,
+    pub password_hash: String,
+    pub nickname: String,
+    pub school: Option<String>,
+    pub role: UserRole,
+    pub is_active: bool,
+    pub must_change_password: bool,
+    pub created_at: DateTime<Utc>,
+    pub last_login_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct SessionRow {
+    pub id: String,
+    pub user_id: Option<i64>,
+    pub csrf_token: String,
+    pub data: Json<serde_json::Value>,
+    pub expires_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct LanguageRow {
+    pub id: i16,
+    pub code: String,
+    pub name: String,
+    pub extension: String,
+    pub enabled: bool,
+    pub sort_order: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct ProblemRow {
+    pub id: i64,
+    pub title: String,
+    pub statement_md: String,
+    pub input_md: String,
+    pub output_md: String,
+    pub sample_input: String,
+    pub sample_output: String,
+    pub hint_md: String,
+    pub source: Option<String>,
+    pub time_limit_ms: i32,
+    pub memory_limit_kb: i32,
+    pub is_special_judge: bool,
+    pub spj_sha256: Option<String>,
+    pub is_visible: bool,
+    pub test_case_count: i32,
+    pub data_updated_at: Option<DateTime<Utc>>,
+    pub accepted_count: i32,
+    pub submission_count: i32,
+    pub created_by: Option<i64>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct ProblemSummaryRow {
+    pub id: i64,
+    pub title: String,
+    pub time_limit_ms: i32,
+    pub memory_limit_kb: i32,
+    pub is_special_judge: bool,
+    pub is_visible: bool,
+    pub test_case_count: i32,
+    pub accepted_count: i32,
+    pub submission_count: i32,
+    /// Per-user status when logged in: "solved", "attempted", or "none".
+    pub user_status: String,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct SubmissionDetailRow {
+    pub id: i64,
+    pub user_id: i64,
+    pub username: String,
+    pub nickname: String,
+    pub problem_id: i64,
+    pub problem_title: String,
+    pub problem_is_visible: bool,
+    pub contest_id: Option<i64>,
+    pub contest_created_by: Option<i64>,
+    pub language_id: i16,
+    pub language_code: String,
+    pub language_name: String,
+    pub status: SubmissionStatus,
+    pub result: Option<JudgeResult>,
+    pub time_ms: Option<i32>,
+    pub memory_kb: Option<i32>,
+    pub pass_rate: Option<f64>,
+    pub code_length: i32,
+    pub judge_detail: Json<Vec<JudgeCaseDetail>>,
+    pub compile_output: Option<String>,
+    pub runtime_output: Option<String>,
+    pub error_message: Option<String>,
+    pub queued_at: DateTime<Utc>,
+    pub judge_started_at: Option<DateTime<Utc>>,
+    pub judged_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct ClaimedJudgeJob {
+    pub id: i64,
+    pub user_id: i64,
+    pub problem_id: i64,
+    pub contest_id: Option<i64>,
+    pub language_id: i16,
+    pub source: String,
+    pub time_limit_ms: i32,
+    pub memory_limit_kb: i32,
+    pub is_special_judge: bool,
+    pub spj_sha256: Option<String>,
+    pub judge_attempts: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct SiteSettings {
+    pub name: String,
+    pub registration_enabled: bool,
+    pub captcha_enabled: bool,
+}
+
+impl Default for SiteSettings {
+    fn default() -> Self {
+        Self {
+            name: "HGOJ".to_string(),
+            registration_enabled: true,
+            captcha_enabled: true,
+        }
+    }
+}

@@ -1,18 +1,26 @@
-# Binaries for programs and plugins
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
+# OS & Editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
 
-# Test binary, build with `go test -c`
-*.test
+# Rust
+/backend/target/
+**/target/
+**/*.rs.bk
 
-# Output of the go coverage tool, specifically when used with LiteIDE
-*.out
-hgoj
-data/*
-conf/app.conf
-.idea/*
-logs/*
-judge/*
+# Frontend
+.pnpm-store/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.vite/
+/frontend/playwright-report/
+/frontend/test-results/
+
+# Runtime & local secrets
+.env
+.env.local
+deploy/.env
+data/
+logs/
+*.log

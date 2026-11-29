@@ -1,0 +1,525 @@
+use crate::auth_extract::{client_ip, load_session_context, require_user, verify_csrf};
+use crate::error::ApiResult;
+use crate::state::AppState;
+use axum::extract::{Path, Query, State};
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
+use axum::Json;
+use chrono::{DateTime, Utc};
+use futures_util::stream::{self, Stream};
+use hgoj_db::models::SubmissionDetailRow;
+use hgoj_db::problems::get_problem_by_id;
+use hgoj_db::settings::get_language_by_id;
+use hgoj_db::submissions::{
+    create_submission as db_create_submission, get_submission_detail, get_submission_source,
+    list_submissions as db_list_submissions, CreateSubmissionInput, ListSubmissionsFilter,
+};
+use hgoj_domain::{
+    AppError, JudgeCaseDetail, JudgeResult, PaginatedResponse, SubmissionEvent, SubmissionStatus,
+};
+use serde::{Deserialize, Serialize};
+use std::convert::Infallible;
+use std::time::Duration;
+use utoipa::{IntoParams, ToSchema};
+
+const MAX_SOURCE_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CreateSubmissionRequest {
+    pub problem_id: i64,
+    pub contest_id: Option<i64>,
+    pub language_id: i16,
+    pub source: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CreateSubmissionResponse {
+    pub id: i64,
+    pub status: SubmissionStatus,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SubmissionSummary {
+    pub id: i64,
+    pub user_id: i64,
+    pub username: String,
+    pub nickname: String,
+    pub problem_id: i64,
+    pub problem_title: String,
+    pub contest_id: Option<i64>,
+    pub language_id: i16,
+    pub language_code: String,
+    pub language_name: String,
+    pub status: SubmissionStatus,
+    pub result: Option<JudgeResult>,
+    pub time_ms: Option<i32>,
+    pub memory_kb: Option<i32>,
+    pub pass_rate: Option<f64>,
+    pub code_length: i32,
+    pub queued_at: DateTime<Utc>,
+    pub judged_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SubmissionDetail {
+    pub id: i64,
+    pub user_id: i64,
+    pub username: String,
+    pub nickname: String,
+    pub problem_id: i64,
+    pub problem_title: String,
+    pub contest_id: Option<i64>,
+    pub language_id: i16,
+    pub language_code: String,
+    pub language_name: String,
+    pub status: SubmissionStatus,
+    pub result: Option<JudgeResult>,
+    pub time_ms: Option<i32>,
+    pub memory_kb: Option<i32>,
+    pub pass_rate: Option<f64>,
+    pub code_length: i32,
+    pub can_view_source: bool,
+    pub judge_detail: Vec<JudgeCaseDetail>,
+    pub compile_output: Option<String>,
+    pub runtime_output: Option<String>,
+    pub error_message: Option<String>,
+    pub queued_at: DateTime<Utc>,
+    pub judge_started_at: Option<DateTime<Utc>>,
+    pub judged_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SubmissionSourceResponse {
+    pub submission_id: i64,
+    pub language_id: i16,
+    pub language_code: String,
+    pub source: String,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct ListSubmissionsQuery {
+    pub user_id: Option<i64>,
+    pub username: Option<String>,
+    pub problem_id: Option<i64>,
+    pub contest_id: Option<i64>,
+    pub language_id: Option<i16>,
+    pub status: Option<SubmissionStatus>,
+    pub result: Option<JudgeResult>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+fn can_view_privileged_details(
+    row: &SubmissionDetailRow,
+    viewer: Option<&hgoj_db::models::UserRow>,
+) -> bool {
+    let Some(u) = viewer else {
+        return false;
+    };
+    if u.role.is_admin() || row.user_id == u.id {
+        return true;
+    }
+    if u.role == hgoj_domain::UserRole::Teacher && row.contest_created_by == Some(u.id) {
+        return true;
+    }
+    false
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/submissions",
+    tag = "Submissions",
+    request_body = CreateSubmissionRequest,
+    responses((status = 201, body = CreateSubmissionResponse))
+)]
+pub async fn create_submission(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<CreateSubmissionRequest>,
+) -> ApiResult<Response> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_user(&ctx, false)?;
+    verify_csrf(&headers, session)?;
+
+    state.rate_limiter.check(
+        &format!("submit:{}", user.id),
+        10,
+        Duration::from_secs(60),
+    )?;
+
+    if req.source.trim().is_empty() {
+        return Err(AppError::validation("代码不能为空", None).into());
+    }
+    if req.source.len() > MAX_SOURCE_BYTES {
+        return Err(AppError::validation("代码长度不能超过 64KB", None).into());
+    }
+
+    let problem = if let Some(cid) = req.contest_id {
+        let contest = hgoj_db::contests::get_contest_by_id(
+            &state.pool,
+            cid,
+            user.role.is_admin(),
+            Some(user.id),
+        )
+        .await?
+        .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+
+        let now = Utc::now();
+        let can_bypass_time = hgoj_db::contests::can_manage_contest(&contest, user);
+        if !can_bypass_time {
+            if now < contest.start_at {
+                return Err(AppError::forbidden("contest_not_started", "比赛尚未开始").into());
+            }
+            if now > contest.end_at {
+                return Err(AppError::forbidden("contest_ended", "比赛已结束").into());
+            }
+        }
+        let in_contest =
+            hgoj_db::contests::is_problem_in_contest(&state.pool, cid, req.problem_id).await?;
+        if !in_contest {
+            return Err(AppError::not_found("该题目不属于本场比赛").into());
+        }
+        // Hidden problems are intentionally submittable while inside an active contest
+        get_problem_by_id(&state.pool, req.problem_id, true)
+            .await?
+            .ok_or_else(|| AppError::not_found("题目不存在"))?
+    } else {
+        get_problem_by_id(&state.pool, req.problem_id, user.role.is_admin())
+            .await?
+            .ok_or_else(|| AppError::not_found("题目不存在或未开放"))?
+    };
+
+    let lang = get_language_by_id(&state.pool, req.language_id)
+        .await?
+        .ok_or_else(|| AppError::bad_request("language_disabled", "不支持的编程语言"))?;
+    if !lang.enabled {
+        return Err(AppError::bad_request("language_disabled", "该语言当前未启用").into());
+    }
+
+    let ip = client_ip(&headers);
+    let sub_id = db_create_submission(
+        &state.pool,
+        CreateSubmissionInput {
+            user_id: user.id,
+            problem_id: problem.id,
+            contest_id: req.contest_id,
+            language_id: lang.id,
+            source: &req.source,
+            ip: Some(&ip),
+        },
+    )
+    .await?;
+
+    let mut resp = (
+        StatusCode::CREATED,
+        Json(CreateSubmissionResponse {
+            id: sub_id,
+            status: SubmissionStatus::Queued,
+        }),
+    )
+        .into_response();
+    resp.headers_mut().insert(
+        header::LOCATION,
+        format!("/api/v1/submissions/{}", sub_id).parse().unwrap(),
+    );
+    Ok(resp)
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/submissions",
+    tag = "Submissions",
+    params(ListSubmissionsQuery),
+    responses((status = 200, body = PaginatedResponse<SubmissionSummary>))
+)]
+pub async fn list_submissions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<ListSubmissionsQuery>,
+) -> ApiResult<Json<PaginatedResponse<SubmissionSummary>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+
+    let (rows, total) = db_list_submissions(
+        &state.pool,
+        ListSubmissionsFilter {
+            include_hidden_problems: is_admin,
+            viewer_user_id: ctx.user.as_ref().map(|u| u.id),
+            user_id: query.user_id,
+            username: query.username.as_deref().filter(|s| !s.trim().is_empty()),
+            problem_id: query.problem_id,
+            contest_id: query.contest_id,
+            language_id: query.language_id,
+            status: query.status,
+            result: query.result,
+            page,
+            page_size,
+        },
+    )
+    .await?;
+
+    let items = rows
+        .into_iter()
+        .map(|r| SubmissionSummary {
+            id: r.id,
+            user_id: r.user_id,
+            username: r.username,
+            nickname: r.nickname,
+            problem_id: r.problem_id,
+            problem_title: r.problem_title,
+            contest_id: r.contest_id,
+            language_id: r.language_id,
+            language_code: r.language_code,
+            language_name: r.language_name,
+            status: r.status,
+            result: r.result,
+            time_ms: r.time_ms,
+            memory_kb: r.memory_kb,
+            pass_rate: r.pass_rate,
+            code_length: r.code_length,
+            queued_at: r.queued_at,
+            judged_at: r.judged_at,
+        })
+        .collect();
+
+    Ok(Json(PaginatedResponse {
+        items,
+        total,
+        page,
+        page_size,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/submissions/{id}",
+    tag = "Submissions",
+    params(("id" = i64, Path, description = "Submission ID")),
+    responses((status = 200, body = SubmissionDetail))
+)]
+pub async fn get_submission(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<SubmissionDetail>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let row = get_submission_detail(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("提交记录不存在"))?;
+
+    let privileged = can_view_privileged_details(&row, ctx.user.as_ref());
+    if !row.problem_is_visible && !privileged {
+        return Err(AppError::not_found("提交记录不存在").into());
+    }
+
+    Ok(Json(SubmissionDetail {
+        id: row.id,
+        user_id: row.user_id,
+        username: row.username,
+        nickname: row.nickname,
+        problem_id: row.problem_id,
+        problem_title: row.problem_title,
+        contest_id: row.contest_id,
+        language_id: row.language_id,
+        language_code: row.language_code,
+        language_name: row.language_name,
+        status: row.status,
+        result: row.result,
+        time_ms: row.time_ms,
+        memory_kb: row.memory_kb,
+        pass_rate: row.pass_rate,
+        code_length: row.code_length,
+        can_view_source: privileged,
+        judge_detail: if privileged { row.judge_detail.0 } else { vec![] },
+        compile_output: if privileged { row.compile_output } else { None },
+        runtime_output: if privileged { row.runtime_output } else { None },
+        error_message: if privileged { row.error_message } else { None },
+        queued_at: row.queued_at,
+        judge_started_at: row.judge_started_at,
+        judged_at: row.judged_at,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/submissions/{id}/source",
+    tag = "Submissions",
+    params(("id" = i64, Path, description = "Submission ID")),
+    responses((status = 200, body = SubmissionSourceResponse))
+)]
+pub async fn get_source(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<SubmissionSourceResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_user(&ctx, false)?;
+    let row = get_submission_detail(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("提交记录不存在"))?;
+
+    if !can_view_privileged_details(&row, Some(user)) {
+        return Err(AppError::forbidden("forbidden", "无权查看该提交源码").into());
+    }
+
+    let source = get_submission_source(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("源码不存在"))?;
+
+    Ok(Json(SubmissionSourceResponse {
+        submission_id: row.id,
+        language_id: row.language_id,
+        language_code: row.language_code,
+        source,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/submissions/{id}/events",
+    tag = "Submissions",
+    params(("id" = i64, Path, description = "Submission ID")),
+    responses((status = 200, description = "Server-Sent Events stream of submission judge progress"))
+)]
+pub async fn submission_events(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Sse<impl Stream<Item = Result<Event, Infallible>>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let row = get_submission_detail(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("提交记录不存在"))?;
+
+    let privileged = can_view_privileged_details(&row, ctx.user.as_ref());
+    if !row.problem_is_visible && !privileged {
+        return Err(AppError::not_found("提交记录不存在").into());
+    }
+
+    // Subscribe BEFORE checking current DB state so we never miss an update race.
+    let rx = state.event_tx.subscribe();
+    let pool = state.pool.clone();
+
+    let initial_event = SubmissionEvent {
+        id: row.id,
+        status: row.status,
+        result: row.result,
+        time_ms: row.time_ms,
+        memory_kb: row.memory_kb,
+        pass_rate: row.pass_rate,
+        judge_detail: if privileged { row.judge_detail.0 } else { vec![] },
+        compile_output: if privileged { row.compile_output } else { None },
+        runtime_output: if privileged { row.runtime_output } else { None },
+        error_message: if privileged { row.error_message } else { None },
+    };
+
+    let s = stream::unfold(
+        (rx, Some(initial_event), false),
+        move |(mut rx, pending_initial, done)| {
+            let pool = pool.clone();
+            async move {
+                if done {
+                    return None;
+                }
+                if let Some(ev) = pending_initial {
+                    let is_term = ev.status.is_terminal();
+                    let ev_name = if is_term { "finished" } else { "status" };
+                    let data = serde_json::to_string(&ev).unwrap_or_default();
+                    return Some((
+                        Ok(Event::default().event(ev_name).data(data)),
+                        (rx, None, is_term),
+                    ));
+                }
+
+                loop {
+                    match tokio::time::timeout(Duration::from_secs(15), rx.recv()).await {
+                        Ok(Ok(mut ev)) => {
+                            if ev.id != id {
+                                continue;
+                            }
+                            if !privileged {
+                                ev.judge_detail.clear();
+                                ev.compile_output = None;
+                                ev.runtime_output = None;
+                                ev.error_message = None;
+                            } else if ev.status.is_terminal() && ev.judge_detail.is_empty() {
+                                // Re-fetch full detail from DB if NOTIFY payload was truncated
+                                if let Ok(Some(fresh)) = get_submission_detail(&pool, id).await {
+                                    ev.judge_detail = fresh.judge_detail.0;
+                                    ev.compile_output = fresh.compile_output;
+                                    ev.runtime_output = fresh.runtime_output;
+                                    ev.error_message = fresh.error_message;
+                                }
+                            }
+                            let is_term = ev.status.is_terminal();
+                            let ev_name = if is_term { "finished" } else { "status" };
+                            let data = serde_json::to_string(&ev).unwrap_or_default();
+                            return Some((
+                                Ok(Event::default().event(ev_name).data(data)),
+                                (rx, None, is_term),
+                            ));
+                        }
+                        Ok(Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => {
+                            if let Ok(Some(fresh)) = get_submission_detail(&pool, id).await {
+                                let is_term = fresh.status.is_terminal();
+                                let ev = SubmissionEvent {
+                                    id: fresh.id,
+                                    status: fresh.status,
+                                    result: fresh.result,
+                                    time_ms: fresh.time_ms,
+                                    memory_kb: fresh.memory_kb,
+                                    pass_rate: fresh.pass_rate,
+                                    judge_detail: if privileged { fresh.judge_detail.0 } else { vec![] },
+                                    compile_output: if privileged { fresh.compile_output } else { None },
+                                    runtime_output: if privileged { fresh.runtime_output } else { None },
+                                    error_message: if privileged { fresh.error_message } else { None },
+                                };
+                                let ev_name = if is_term { "finished" } else { "status" };
+                                let data = serde_json::to_string(&ev).unwrap_or_default();
+                                return Some((
+                                    Ok(Event::default().event(ev_name).data(data)),
+                                    (rx, None, is_term),
+                                ));
+                            }
+                        }
+                        Ok(Err(tokio::sync::broadcast::error::RecvError::Closed)) => return None,
+                        Err(_) => {
+                            // Heartbeat + fallback DB poll in case PG NOTIFY was missed
+                            if let Ok(Some(fresh)) = get_submission_detail(&pool, id).await {
+                                if fresh.status.is_terminal() {
+                                    let ev = SubmissionEvent {
+                                        id: fresh.id,
+                                        status: fresh.status,
+                                        result: fresh.result,
+                                        time_ms: fresh.time_ms,
+                                        memory_kb: fresh.memory_kb,
+                                        pass_rate: fresh.pass_rate,
+                                        judge_detail: if privileged { fresh.judge_detail.0 } else { vec![] },
+                                        compile_output: if privileged { fresh.compile_output } else { None },
+                                        runtime_output: if privileged { fresh.runtime_output } else { None },
+                                        error_message: if privileged { fresh.error_message } else { None },
+                                    };
+                                    let data = serde_json::to_string(&ev).unwrap_or_default();
+                                    return Some((
+                                        Ok(Event::default().event("finished").data(data)),
+                                        (rx, None, true),
+                                    ));
+                                }
+                            }
+                            let hb = serde_json::json!({ "ts": Utc::now().to_rfc3339() }).to_string();
+                            return Some((
+                                Ok(Event::default().event("heartbeat").data(hb)),
+                                (rx, None, false),
+                            ));
+                        }
+                    }
+                }
+            }
+        },
+    );
+
+    Ok(Sse::new(s).keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
+}

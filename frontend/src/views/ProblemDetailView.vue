@@ -1,0 +1,666 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { CopyDocument, Promotion, Grid, Tickets, Close } from '@element-plus/icons-vue'
+import { api, extractApiError, type LanguageRow, type ProblemDetail } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
+import { useSubmissionEvents } from '@/composables/useSubmissionEvents'
+import MarkdownView from '@/components/MarkdownView.vue'
+import CodeEditor from '@/components/CodeEditor.vue'
+import ResultBadge from '@/components/ResultBadge.vue'
+import TestcaseGrid from '@/components/TestcaseGrid.vue'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const { event: liveEvent, streaming, subscribe, stop } = useSubmissionEvents()
+
+const contestId = computed(() =>
+  route.params.contestId ? Number(route.params.contestId) : null,
+)
+const contestLabel = computed(() =>
+  typeof route.params.label === 'string' ? route.params.label : null,
+)
+const problemId = computed(() =>
+  problem.value ? problem.value.id : Number(route.params.id || 0),
+)
+const loading = ref(true)
+const submitting = ref(false)
+const problem = ref<ProblemDetail | null>(null)
+const languages = ref<LanguageRow[]>([])
+const selectedLangId = ref<number>(Number(localStorage.getItem('hgoj_last_lang') || 1))
+const sourceCode = ref('')
+const fontSize = ref(14)
+const isSplitLayout = ref(true)
+const leftRatio = ref(48)
+const showDrawer = ref(false)
+
+const templates: Record<string, string> = {
+  cpp: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(nullptr);
+    
+    return 0;
+}
+`,
+  c: `#include <stdio.h>
+
+int main(void) {
+    
+    return 0;
+}
+`,
+  java: `import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        
+    }
+}
+`,
+  python: `import sys
+
+def solve():
+    pass
+
+if __name__ == "__main__":
+    solve()
+`,
+  go: `package main
+
+import "fmt"
+
+func main() {
+\tvar a, b int
+\tfmt.Scan(&a, &b)
+\tfmt.Println(a + b)
+}
+`,
+}
+
+const currentLang = computed(() =>
+  languages.value.find((l) => l.id === selectedLangId.value) ?? languages.value[0],
+)
+
+function draftKey(pid: number, langId: number) {
+  return `hgoj_draft_${pid}_${langId}`
+}
+
+function loadDraftOrTemplate() {
+  const code = currentLang.value?.code ?? 'cpp'
+  const saved = localStorage.getItem(draftKey(problemId.value, selectedLangId.value))
+  sourceCode.value = saved ?? templates[code] ?? ''
+}
+
+function onCodeChange(val: string) {
+  sourceCode.value = val
+  localStorage.setItem(draftKey(problemId.value, selectedLangId.value), val)
+}
+
+function onLangChange(id: number) {
+  selectedLangId.value = id
+  localStorage.setItem('hgoj_last_lang', String(id))
+  loadDraftOrTemplate()
+}
+
+function resetTemplate() {
+  const code = currentLang.value?.code ?? 'cpp'
+  sourceCode.value = templates[code] ?? ''
+  localStorage.removeItem(draftKey(problemId.value, selectedLangId.value))
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success('已复制到剪贴板')
+  } catch {
+    ElMessage.error('复制失败')
+  }
+}
+
+async function handleSubmit() {
+  if (!auth.isLoggedIn) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  if (!sourceCode.value.trim()) {
+    ElMessage.warning('请输入代码后再提交')
+    return
+  }
+  submitting.value = true
+  try {
+    const { data, error } = await api.POST('/api/v1/submissions', {
+      body: {
+        problem_id: problemId.value,
+        contest_id: contestId.value ?? undefined,
+        language_id: selectedLangId.value,
+        source: sourceCode.value,
+      },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, '提交失败'))
+    }
+    showDrawer.value = true
+    subscribe(data.id)
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : '提交失败')
+  } finally {
+    submitting.value = false
+  }
+}
+
+// Resizable split divider
+let dragging = false
+function startDrag() {
+  dragging = true
+  window.addEventListener('mousemove', onDrag)
+  window.addEventListener('mouseup', stopDrag)
+}
+function onDrag(e: MouseEvent) {
+  if (!dragging) return
+  const pct = (e.clientX / window.innerWidth) * 100
+  leftRatio.value = Math.min(70, Math.max(28, pct))
+}
+function stopDrag() {
+  dragging = false
+  window.removeEventListener('mousemove', onDrag)
+  window.removeEventListener('mouseup', stopDrag)
+}
+
+onMounted(async () => {
+  loading.value = true
+  try {
+    const [probData, langRes] = await Promise.all([
+      contestId.value && contestLabel.value
+        ? api
+            .GET('/api/v1/contests/{id}/problems/{label}', {
+              params: { path: { id: contestId.value, label: contestLabel.value } },
+            })
+            .then((r) => r.data?.problem ?? null)
+        : api
+            .GET('/api/v1/problems/{id}', {
+              params: { path: { id: Number(route.params.id) } },
+            })
+            .then((r) => r.data ?? null),
+      api.GET('/api/v1/languages'),
+    ])
+    if (probData) {
+      problem.value = probData
+    }
+    if (langRes.data) {
+      languages.value = langRes.data
+      if (!languages.value.some((l) => l.id === selectedLangId.value) && languages.value.length > 0) {
+        selectedLangId.value = languages.value[0].id
+      }
+    }
+    loadDraftOrTemplate()
+  } finally {
+    loading.value = false
+  }
+})
+
+onBeforeUnmount(() => {
+  stopDrag()
+  stop()
+})
+</script>
+
+<template>
+  <div v-loading="loading" class="problem-workspace" :class="{ stacked: !isSplitLayout }">
+    <template v-if="problem">
+      <!-- Left: Problem Statement -->
+      <section
+        class="pane statement-pane"
+        :style="isSplitLayout ? { width: `${leftRatio}%` } : undefined"
+      >
+        <div class="pane-header">
+          <div class="title-group">
+            <router-link v-if="contestId" :to="`/contests/${contestId}`" class="pid-pill mono" style="text-decoration: none">
+              ← 比赛 #{{ contestId }} / {{ contestLabel }}
+            </router-link>
+            <span v-else class="pid-pill mono">#{{ problem.id }}</span>
+            <h1 class="problem-heading">{{ problem.title }}</h1>
+          </div>
+          <el-button
+            size="small"
+            text
+            @click="isSplitLayout = !isSplitLayout"
+            :title="isSplitLayout ? '切换上下布局' : '切换左右分栏'"
+          >
+            <el-icon><Tickets v-if="isSplitLayout" /><Grid v-else /></el-icon>
+          </el-button>
+        </div>
+
+        <div class="meta-pills tabular-nums">
+          <span class="meta-pill">时间限制：{{ problem.time_limit_ms }} ms</span>
+          <span class="meta-pill">内存限制：{{ Math.round(problem.memory_limit_kb / 1024) }} MB</span>
+          <span class="meta-pill">通过：{{ problem.accepted_count }} / {{ problem.submission_count }}</span>
+          <span v-if="problem.is_special_judge" class="meta-pill spj">Special Judge</span>
+        </div>
+
+        <div class="statement-scroll">
+          <div v-if="problem.statement_md" class="section-block">
+            <h2>题目描述</h2>
+            <MarkdownView :content="problem.statement_md" />
+          </div>
+
+          <div v-if="problem.input_md" class="section-block">
+            <h2>输入格式</h2>
+            <MarkdownView :content="problem.input_md" />
+          </div>
+
+          <div v-if="problem.output_md" class="section-block">
+            <h2>输出格式</h2>
+            <MarkdownView :content="problem.output_md" />
+          </div>
+
+          <div v-if="problem.sample_input || problem.sample_output" class="section-block">
+            <h2>样例</h2>
+            <div class="sample-grid">
+              <div class="sample-box">
+                <div class="sample-head">
+                  <span>输入</span>
+                  <el-button size="small" text @click="copyText(problem.sample_input)">
+                    <el-icon><CopyDocument /></el-icon>
+                  </el-button>
+                </div>
+                <pre class="sample-pre mono">{{ problem.sample_input }}</pre>
+              </div>
+              <div class="sample-box">
+                <div class="sample-head">
+                  <span>输出</span>
+                  <el-button size="small" text @click="copyText(problem.sample_output)">
+                    <el-icon><CopyDocument /></el-icon>
+                  </el-button>
+                </div>
+                <pre class="sample-pre mono">{{ problem.sample_output }}</pre>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="problem.hint_md" class="section-block">
+            <h2>提示</h2>
+            <MarkdownView :content="problem.hint_md" />
+          </div>
+
+          <div v-if="problem.source" class="section-block source-line">
+            来源：{{ problem.source }}
+          </div>
+        </div>
+      </section>
+
+      <!-- Drag Divider -->
+      <div v-if="isSplitLayout" class="split-divider" @mousedown="startDrag" />
+
+      <!-- Right: Code Editor + Live Judge Result Drawer -->
+      <section class="pane editor-pane">
+        <div class="editor-toolbar">
+          <div class="toolbar-left">
+            <el-select
+              :model-value="selectedLangId"
+              size="small"
+              style="width: 140px"
+              @update:model-value="onLangChange"
+            >
+              <el-option
+                v-for="lang in languages"
+                :key="lang.id"
+                :label="lang.name"
+                :value="lang.id"
+              />
+            </el-select>
+            <el-select v-model="fontSize" size="small" style="width: 82px">
+              <el-option :value="13" label="13px" />
+              <el-option :value="14" label="14px" />
+              <el-option :value="16" label="16px" />
+            </el-select>
+            <el-button size="small" text @click="resetTemplate">重置模板</el-button>
+          </div>
+
+          <div class="toolbar-right">
+            <el-button
+              type="primary"
+              size="small"
+              :loading="submitting"
+              @click="handleSubmit"
+            >
+              <el-icon style="margin-right: 4px"><Promotion /></el-icon>
+              {{ auth.isLoggedIn ? '提交代码 (⌘↵)' : '登录后提交' }}
+            </el-button>
+          </div>
+        </div>
+
+        <div class="editor-body">
+          <CodeEditor
+            :model-value="sourceCode"
+            :language-code="currentLang?.code ?? 'cpp'"
+            :font-size="fontSize"
+            @update:model-value="onCodeChange"
+            @submit="handleSubmit"
+          />
+        </div>
+
+        <!-- Collapsible Live SSE Submission Result Drawer -->
+        <div v-if="showDrawer && liveEvent" class="result-drawer">
+          <div class="drawer-head">
+            <div class="drawer-title">
+              <span class="mono" style="font-size: 13px; color: var(--text-secondary)">
+                #{{ liveEvent.id }}
+              </span>
+              <ResultBadge :status="liveEvent.status" :result="liveEvent.result" />
+              <span v-if="liveEvent.time_ms != null" class="drawer-metric tabular-nums">
+                {{ liveEvent.time_ms }} ms · {{ Math.round((liveEvent.memory_kb ?? 0) / 1024) }} MB
+              </span>
+            </div>
+            <div class="drawer-actions">
+              <router-link :to="`/submissions/${liveEvent.id}`" class="detail-link">
+                查看完整详情 →
+              </router-link>
+              <el-button size="small" text circle @click="showDrawer = false">
+                <el-icon><Close /></el-icon>
+              </el-button>
+            </div>
+          </div>
+
+          <div class="drawer-body">
+            <p v-if="streaming" class="judging-hint">正在等待判题节点实时回报...</p>
+            <pre v-if="liveEvent.compile_output" class="diag-pre mono">{{ liveEvent.compile_output }}</pre>
+            <pre v-if="liveEvent.runtime_output" class="diag-pre mono">{{ liveEvent.runtime_output }}</pre>
+            <p v-if="liveEvent.error_message" class="err-line">{{ liveEvent.error_message }}</p>
+            <TestcaseGrid v-if="liveEvent.judge_detail.length" :cases="liveEvent.judge_detail" />
+          </div>
+        </div>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.problem-workspace {
+  display: flex;
+  height: calc(100vh - 56px);
+  overflow: hidden;
+}
+
+.problem-workspace.stacked {
+  display: block;
+  height: auto;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px;
+  overflow: visible;
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  min-width: 0;
+}
+
+.statement-pane {
+  height: 100%;
+  border-right: 1px solid var(--border-default);
+}
+
+.stacked .statement-pane {
+  width: 100% !important;
+  height: auto;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  margin-bottom: 18px;
+}
+
+.pane-header {
+  padding: 16px 20px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pid-pill {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.problem-heading {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta-pills {
+  padding: 0 20px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.meta-pill {
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+
+.meta-pill.spj {
+  color: var(--verdict-tle);
+  background: var(--verdict-tle-bg);
+  font-weight: 600;
+}
+
+.statement-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 22px 32px;
+}
+
+.section-block {
+  margin-bottom: 20px;
+}
+
+.section-block h2 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 8px;
+  color: var(--text-primary);
+}
+
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.sample-box {
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-subtle);
+}
+
+.sample-head {
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.sample-pre {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.source-line {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.split-divider {
+  width: 5px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.15s;
+}
+
+.split-divider:hover {
+  background: var(--brand-primary);
+}
+
+.editor-pane {
+  flex: 1;
+  height: 100%;
+}
+
+.stacked .editor-pane {
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  height: 580px;
+  overflow: hidden;
+}
+
+.editor-toolbar {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.result-drawer {
+  border-top: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  max-height: 45%;
+  display: flex;
+  flex-direction: column;
+}
+
+.drawer-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-default);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.drawer-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.drawer-metric {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.drawer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.detail-link {
+  font-size: 12.5px;
+  color: var(--brand-primary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.drawer-body {
+  padding: 12px 14px;
+  overflow-y: auto;
+}
+
+.judging-hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.diag-pre {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.err-line {
+  color: var(--verdict-wa);
+  font-size: 13px;
+  margin: 0 0 8px;
+}
+
+@media (max-width: 1024px) {
+  .problem-workspace {
+    display: block;
+    height: auto;
+    padding: 14px;
+    overflow: visible;
+  }
+  .statement-pane {
+    width: 100% !important;
+    height: auto;
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    margin-bottom: 16px;
+  }
+  .split-divider {
+    display: none;
+  }
+  .editor-pane {
+    height: 540px;
+    border: 1px solid var(--border-default);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+}
+</style>

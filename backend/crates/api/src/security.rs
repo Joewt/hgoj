@@ -1,0 +1,188 @@
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::{Algorithm, Argon2, Params, Version};
+use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
+use hgoj_domain::AppError;
+use image::{ImageBuffer, Rgb};
+use rand::Rng;
+use std::collections::HashMap;
+use std::io::Cursor;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+use subtle::ConstantTimeEq;
+
+/// OWASP baseline Argon2id parameters: m = 19 MiB (19456 KiB), t = 2, p = 1.
+fn argon2_instance() -> Result<Argon2<'static>, AppError> {
+    let params = Params::new(19_456, 2, 1, None)
+        .map_err(|e| AppError::Internal(format!("argon2 params error: {}", e)))?;
+    Ok(Argon2::new(Algorithm::Argon2id, Version::V0x13, params))
+}
+
+pub fn hash_password(password: &str) -> Result<String, AppError> {
+    let salt = SaltString::generate(&mut rand::rngs::OsRng);
+    let argon2 = argon2_instance()?;
+    argon2
+        .hash_password(password.as_bytes(), &salt)
+        .map(|h| h.to_string())
+        .map_err(|e| AppError::Internal(format!("password hash error: {}", e)))
+}
+
+pub fn verify_password(password: &str, hash: &str) -> bool {
+    let Ok(parsed) = PasswordHash::new(hash) else {
+        return false;
+    };
+    let Ok(argon2) = argon2_instance() else {
+        return false;
+    };
+    argon2.verify_password(password.as_bytes(), &parsed).is_ok()
+}
+
+pub fn validate_password_strength(password: &str) -> Result<(), AppError> {
+    let len = password.chars().count();
+    if !(8..=128).contains(&len) {
+        return Err(AppError::validation(
+            "密码长度必须为 8 到 128 个字符",
+            Some(serde_json::json!({ "password": ["长度必须为 8-128 位"] })),
+        ));
+    }
+    Ok(())
+}
+
+pub fn constant_time_eq(a: &str, b: &str) -> bool {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    if ab.len() != bb.len() {
+        return false;
+    }
+    bool::from(ab.ct_eq(bb))
+}
+
+/// Sliding-window in-memory rate limiter.
+pub struct RateLimiter {
+    buckets: Mutex<HashMap<String, Vec<Instant>>>,
+}
+
+impl RateLimiter {
+    pub fn new() -> Self {
+        Self {
+            buckets: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn check(&self, key: &str, max_requests: usize, window: Duration) -> Result<(), AppError> {
+        let now = Instant::now();
+        let mut map = self.buckets.lock().unwrap();
+        let entry = map.entry(key.to_string()).or_default();
+        entry.retain(|&t| now.duration_since(t) < window);
+        if entry.len() >= max_requests {
+            return Err(AppError::rate_limited("请求过于频繁，请稍后再试"));
+        }
+        entry.push(now);
+        Ok(())
+    }
+}
+
+/// Pure-Rust PNG captcha generator (zero system font dependencies).
+pub fn generate_captcha_png() -> Result<(String, String), AppError> {
+    const ALPHABET: &[u8] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    let mut rng = rand::thread_rng();
+    let code: String = (0..4)
+        .map(|_| ALPHABET[rng.gen_range(0..ALPHABET.len())] as char)
+        .collect();
+
+    let width = 140u32;
+    let height = 44u32;
+    let mut img = ImageBuffer::from_pixel(width, height, Rgb([244u8, 247, 252]));
+
+    // Subtle background noise dots
+    for _ in 0..120 {
+        let x = rng.gen_range(0..width);
+        let y = rng.gen_range(0..height);
+        img.put_pixel(x, y, Rgb([195, 205, 222]));
+    }
+
+    // Draw each character using 5x7 bitmap glyphs scaled 4x4 with slight vertical jitter
+    for (idx, ch) in code.chars().enumerate() {
+        let glyph = bitmap_5x7(ch);
+        let base_x = 16 + (idx as u32) * 29;
+        let base_y = rng.gen_range(5..12);
+        let color = Rgb([
+            rng.gen_range(20..70),
+            rng.gen_range(40..100),
+            rng.gen_range(120..210),
+        ]);
+        for (row_idx, row_bits) in glyph.iter().enumerate() {
+            for col_idx in 0..5 {
+                if (row_bits >> (4 - col_idx)) & 1 == 1 {
+                    for dy in 0..4 {
+                        for dx in 0..4 {
+                            let px = base_x + (col_idx as u32) * 4 + dx;
+                            let py = base_y + (row_idx as u32) * 4 + dy;
+                            if px < width && py < height {
+                                img.put_pixel(px, py, color);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Add 3 subtle interference lines
+    for _ in 0..3 {
+        let y0 = rng.gen_range(4..height - 4) as i32;
+        let y1 = rng.gen_range(4..height - 4) as i32;
+        for x in 6..(width - 6) {
+            let t = (x - 6) as f32 / (width - 12) as f32;
+            let y = (y0 as f32 + (y1 - y0) as f32 * t).round() as u32;
+            if y < height {
+                img.put_pixel(x, y, Rgb([140, 160, 195]));
+            }
+        }
+    }
+
+    let mut png_bytes = Cursor::new(Vec::new());
+    img.write_to(&mut png_bytes, image::ImageFormat::Png)
+        .map_err(|e| AppError::Internal(format!("captcha encode error: {}", e)))?;
+
+    let b64 = STANDARD.encode(png_bytes.into_inner());
+    Ok((code, b64))
+}
+
+fn bitmap_5x7(ch: char) -> [u8; 7] {
+    match ch {
+        '2' => [0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F],
+        '3' => [0x1F, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0E],
+        '4' => [0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02],
+        '5' => [0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E],
+        '6' => [0x06, 0x08, 0x10, 0x1E, 0x11, 0x11, 0x0E],
+        '7' => [0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08],
+        '8' => [0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E],
+        '9' => [0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C],
+        'A' => [0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+        'B' => [0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E],
+        'C' => [0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E],
+        'D' => [0x1C, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1C],
+        'E' => [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F],
+        'F' => [0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10],
+        'G' => [0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F],
+        'H' => [0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11],
+        'J' => [0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0C],
+        'K' => [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
+        'L' => [0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F],
+        'M' => [0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11],
+        'N' => [0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11],
+        'P' => [0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10],
+        'Q' => [0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D],
+        'R' => [0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11],
+        'S' => [0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E],
+        'T' => [0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
+        'U' => [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E],
+        'V' => [0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04],
+        'W' => [0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11],
+        'X' => [0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11],
+        'Y' => [0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04],
+        'Z' => [0x1F, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1F],
+        _ => [0x1F, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1F],
+    }
+}

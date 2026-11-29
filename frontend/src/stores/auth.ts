@@ -1,0 +1,97 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { api, extractApiError, type Schemas, type UserInfo } from '@/api/client'
+
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref<UserInfo | null>(null)
+  const csrfToken = ref<string>('')
+  const site = ref<Schemas['SiteSettings']>({
+    name: 'HGOJ',
+    registration_enabled: true,
+    captcha_enabled: true,
+  })
+  const initialized = ref(false)
+
+  const isLoggedIn = computed(() => user.value !== null)
+  const isAdmin = computed(() => user.value?.role === 'admin')
+  const isTeacherOrAdmin = computed(
+    () => user.value?.role === 'admin' || user.value?.role === 'teacher',
+  )
+
+  async function fetchMe() {
+    const { data, error } = await api.GET('/api/v1/auth/me')
+    if (error || !data) {
+      initialized.value = true
+      return
+    }
+    user.value = data.user ?? null
+    csrfToken.value = data.csrf_token
+    site.value = data.site
+    initialized.value = true
+  }
+
+  async function login(payload: Schemas['LoginRequest']) {
+    if (!csrfToken.value) {
+      await fetchMe()
+    }
+    const { data, error } = await api.POST('/api/v1/auth/login', { body: payload })
+    if (error || !data) {
+      throw new Error(extractApiError(error, '登录失败'))
+    }
+    user.value = data.user ?? null
+    csrfToken.value = data.csrf_token
+    site.value = data.site
+    return data
+  }
+
+  async function register(payload: Schemas['RegisterRequest']) {
+    if (!csrfToken.value) {
+      await fetchMe()
+    }
+    const { data, error } = await api.POST('/api/v1/auth/register', { body: payload })
+    if (error || !data) {
+      throw new Error(extractApiError(error, '注册失败'))
+    }
+    user.value = data.user ?? null
+    csrfToken.value = data.csrf_token
+    site.value = data.site
+    return data
+  }
+
+  async function logout() {
+    await api.POST('/api/v1/auth/logout')
+    user.value = null
+    csrfToken.value = ''
+    await fetchMe()
+  }
+
+  async function changePassword(payload: Schemas['ChangePasswordRequest']) {
+    const { data, error } = await api.PATCH('/api/v1/auth/password', { body: payload })
+    if (error || !data) {
+      throw new Error(extractApiError(error, '修改密码失败'))
+    }
+    user.value = data.user ?? null
+    csrfToken.value = data.csrf_token
+    return data
+  }
+
+  function clearUser() {
+    user.value = null
+  }
+
+  return {
+    user,
+    csrfToken,
+    site,
+    initialized,
+    isLoggedIn,
+    isAdmin,
+    isTeacherOrAdmin,
+    fetchMe,
+    login,
+    register,
+    logout,
+    changePassword,
+    clearUser,
+  }
+})
