@@ -98,7 +98,10 @@ pub fn run_sandboxed(config: &SandboxConfig, req: &RunRequest) -> Result<RunOutc
             libc::setrlimit(libc::RLIMIT_CPU, &rlim_cpu);
 
             // File size limit: slightly above OLE threshold so monitor catches OLE cleanly
-            let fsize_bytes = req.max_output_bytes.saturating_add(64 * 1024).max(1024 * 1024);
+            let fsize_bytes = req
+                .max_output_bytes
+                .saturating_add(64 * 1024)
+                .max(1024 * 1024);
             let rlim_fsize = libc::rlimit {
                 rlim_cur: fsize_bytes,
                 rlim_max: fsize_bytes,
@@ -305,7 +308,8 @@ fn monitor_child(
         if libc::WIFEXITED(status) {
             let exit_code = libc::WEXITSTATUS(status);
             let time_ms = calc_cpu_ms(&rusage, config.cpu_compensation);
-            let final_mem = finalize_memory_kb(req.memory_mode, peak_memory_kb, &rusage, page_size_kb);
+            let final_mem =
+                finalize_memory_kb(req.memory_mode, peak_memory_kb, &rusage, page_size_kb);
             let run_status = if time_ms > req.time_limit_ms {
                 RunStatus::TimeLimitExceeded
             } else if final_mem > req.memory_limit_kb {
@@ -333,7 +337,8 @@ fn monitor_child(
         if libc::WIFSIGNALED(status) {
             let sig = libc::WTERMSIG(status);
             let time_ms = calc_cpu_ms(&rusage, config.cpu_compensation);
-            let final_mem = finalize_memory_kb(req.memory_mode, peak_memory_kb, &rusage, page_size_kb);
+            let final_mem =
+                finalize_memory_kb(req.memory_mode, peak_memory_kb, &rusage, page_size_kb);
             let run_status = if sig == libc::SIGXCPU
                 || sig == libc::SIGALRM
                 || (sig == libc::SIGKILL && time_ms >= req.time_limit_ms)
@@ -406,7 +411,9 @@ fn monitor_child(
                     reap_child(pid, &mut rusage);
                     break RunOutcome {
                         status: RunStatus::TimeLimitExceeded,
-                        time_ms: req.time_limit_ms.max(calc_cpu_ms(&rusage, config.cpu_compensation)),
+                        time_ms: req
+                            .time_limit_ms
+                            .max(calc_cpu_ms(&rusage, config.cpu_compensation)),
                         memory_kb: peak_memory_kb,
                         exit_code: None,
                         signal: Some(sig),
@@ -431,7 +438,12 @@ fn monitor_child(
 
                 // Forward other signals (e.g. SIGSEGV, SIGFPE, SIGCHLD, SIGURG) to the tracee
                 unsafe {
-                    libc::ptrace(libc::PTRACE_SYSCALL, pid, 0, sig as usize as *mut libc::c_void);
+                    libc::ptrace(
+                        libc::PTRACE_SYSCALL,
+                        pid,
+                        0,
+                        sig as usize as *mut libc::c_void,
+                    );
                 }
             }
         }
@@ -579,10 +591,10 @@ fn reap_child(pid: libc::pid_t, rusage: &mut libc::rusage) {
 }
 
 fn calc_cpu_ms(rusage: &libc::rusage, compensation: f64) -> i32 {
-    let user_ms = (rusage.ru_utime.tv_sec as f64) * 1000.0
-        + (rusage.ru_utime.tv_usec as f64) / 1000.0;
-    let sys_ms = (rusage.ru_stime.tv_sec as f64) * 1000.0
-        + (rusage.ru_stime.tv_usec as f64) / 1000.0;
+    let user_ms =
+        (rusage.ru_utime.tv_sec as f64) * 1000.0 + (rusage.ru_utime.tv_usec as f64) / 1000.0;
+    let sys_ms =
+        (rusage.ru_stime.tv_sec as f64) * 1000.0 + (rusage.ru_stime.tv_usec as f64) / 1000.0;
     ((user_ms + sys_ms) * compensation).round().max(0.0) as i32
 }
 

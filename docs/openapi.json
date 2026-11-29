@@ -1,13 +1,13 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "HGOJ v2 API",
-    "description": "HGOJ v2.2 Greenfield REST API (Rust + axum + PostgreSQL)",
+    "title": "HGOJ v3 API",
+    "description": "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)",
     "license": {
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "2.2.0"
+    "version": "3.1.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -333,6 +333,214 @@
         }
       }
     },
+    "/api/v1/admin/judge-tokens": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_judge_tokens",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JudgeTokenRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_create_judge_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateJudgeTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedJudgeTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/judge-tokens/{id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_revoke_judge_token",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Judge Token ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/judges/events": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_judges_events",
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream of live judge cluster status"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/judges/overview": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_judges_overview",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeClusterOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/judges/{node_id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_delete_judge",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "description": "Judge Node ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/judges/{node_id}/disconnect": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_disconnect_judge",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "description": "Judge Node ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisconnectJudgeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/judges/{node_id}/drain": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_drain_judge",
+        "parameters": [
+          {
+            "name": "node_id",
+            "in": "path",
+            "description": "Judge Node ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrainJudgeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeNodeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/languages": {
       "get": {
         "tags": [
@@ -471,6 +679,122 @@
         }
       }
     },
+    "/api/v1/admin/problem-banks": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_problem_banks",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProblemBankRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_create_problem_bank",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProblemBankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBankRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problem-banks/{id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_delete_problem_bank",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem Bank ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_update_problem_bank",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem Bank ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProblemBankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBankRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/problems": {
       "get": {
         "tags": [
@@ -481,6 +805,115 @@
           {
             "name": "q",
             "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "bank",
+            "in": "query",
+            "description": "Problem bank slug (e.g. \"main\", \"intro\", \"contest\").",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "description": "Comma-separated difficulty codes or values (e.g. \"intro,easy\" or \"100,200\").",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "description": "Comma-separated tag slugs (e.g. \"dp,knapsack\").",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "tag_mode",
+            "in": "query",
+            "description": "Multi-tag match mode: \"and\" (default) or \"or\".",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Viewer solve status filter: \"todo\", \"attempted\", or \"solved\".",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "list_id",
+            "in": "query",
+            "description": "Filter problems belonging to a specific problem list ID.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "favorite_only",
+            "in": "query",
+            "description": "When true, only return problems in the viewer's default favorites list.",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Sort column: \"id\" (default), \"difficulty\", \"ac_rate\", \"submissions\", \"accepted\".",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Sort direction: \"asc\" (default) or \"desc\".",
             "required": false,
             "schema": {
               "type": [
@@ -549,6 +982,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/batch": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_batch_update_problems",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchUpdateProblemsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchUpdateProblemsResponse"
                 }
               }
             }
@@ -856,6 +1319,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SiteSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tags": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_tags",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_create_tag",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tags/{id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_delete_tag",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tag ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_update_tag",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tag ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagRow"
                 }
               }
             }
@@ -1605,6 +2184,333 @@
         }
       }
     },
+    "/api/v1/problem-banks": {
+      "get": {
+        "tags": [
+          "Problems"
+        ],
+        "operationId": "list_public_problem_banks",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProblemBankRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/problem-lists": {
+      "get": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "list_problem_lists_route",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/ProblemListKind"
+                }
+              ]
+            }
+          },
+          {
+            "name": "featured",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProblemListSummaryRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "create_problem_list_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProblemListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemListSummaryRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/problem-lists/{id}": {
+      "get": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "get_problem_list_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem List ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemListDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "delete_problem_list_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem List ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "update_problem_list_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem List ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProblemListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemListSummaryRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/problem-lists/{id}/items": {
+      "post": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "add_problem_list_items_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem List ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddProblemListItemsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListItemsUpdatedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/problem-lists/{id}/items/order": {
+      "put": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "reorder_problem_list_items_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem List ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReorderProblemListItemsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemListDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/problem-lists/{id}/items/{problem_id}": {
+      "delete": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "remove_problem_list_item_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem List ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "problem_id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/problems": {
       "get": {
         "tags": [
@@ -1615,6 +2521,115 @@
           {
             "name": "q",
             "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "bank",
+            "in": "query",
+            "description": "Problem bank slug (e.g. \"main\", \"intro\", \"contest\").",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "description": "Comma-separated difficulty codes or values (e.g. \"intro,easy\" or \"100,200\").",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "description": "Comma-separated tag slugs (e.g. \"dp,knapsack\").",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "tag_mode",
+            "in": "query",
+            "description": "Multi-tag match mode: \"and\" (default) or \"or\".",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Viewer solve status filter: \"todo\", \"attempted\", or \"solved\".",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "list_id",
+            "in": "query",
+            "description": "Filter problems belonging to a specific problem list ID.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "favorite_only",
+            "in": "query",
+            "description": "When true, only return problems in the viewer's default favorites list.",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Sort column: \"id\" (default), \"difficulty\", \"ac_rate\", \"submissions\", \"accepted\".",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "description": "Sort direction: \"asc\" (default) or \"desc\".",
             "required": false,
             "schema": {
               "type": [
@@ -1662,6 +2677,162 @@
         }
       }
     },
+    "/api/v1/problems/random": {
+      "get": {
+        "tags": [
+          "Problems"
+        ],
+        "operationId": "pick_random_public_problem",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "bank",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "difficulty",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "tags",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "tag_mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "list_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "favorite_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "exclude_solved",
+            "in": "query",
+            "description": "Exclude problems already solved by the current user (default true).",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RandomProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/problems/stats": {
+      "get": {
+        "tags": [
+          "Problems"
+        ],
+        "operationId": "get_public_problem_stats",
+        "parameters": [
+          {
+            "name": "bank",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/problems/{id}": {
       "get": {
         "tags": [
@@ -1687,6 +2858,100 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/problems/{id}/favorite": {
+      "post": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "favorite_problem_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoriteToggleResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "unfavorite_problem_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FavoriteToggleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/problems/{id}/lists": {
+      "get": {
+        "tags": [
+          "ProblemLists"
+        ],
+        "operationId": "get_my_problem_list_memberships",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemListMembershipResponse"
                 }
               }
             }
@@ -1752,6 +3017,31 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{id}/events": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "operationId": "custom_run_events",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Custom run ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream of custom run progress"
           }
         }
       }
@@ -2085,6 +3375,42 @@
         }
       }
     },
+    "/api/v1/tags": {
+      "get": {
+        "tags": [
+          "Problems"
+        ],
+        "operationId": "list_public_tags",
+        "parameters": [
+          {
+            "name": "bank",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/me": {
       "patch": {
         "tags": [
@@ -2150,6 +3476,20 @@
   },
   "components": {
     "schemas": {
+      "AddProblemListItemsRequest": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemListItemInput"
+            }
+          }
+        }
+      },
       "AdminUpdateUserRequest": {
         "type": "object",
         "properties": {
@@ -2347,6 +3687,84 @@
           }
         }
       },
+      "BatchUpdateProblemsRequest": {
+        "type": "object",
+        "required": [
+          "problem_ids"
+        ],
+        "properties": {
+          "add_tag_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "bank_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "difficulty": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "is_visible": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "problem_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "remove_tag_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "replace_tag_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "BatchUpdateProblemsResponse": {
+        "type": "object",
+        "required": [
+          "updated_count"
+        ],
+        "properties": {
+          "updated_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "CaptchaResponse": {
         "type": "object",
         "required": [
@@ -2374,6 +3792,38 @@
           },
           "old_password": {
             "type": "string"
+          }
+        }
+      },
+      "ClusterRollingMetrics": {
+        "type": "object",
+        "required": [
+          "completed_5m",
+          "failed_5m",
+          "throughput_per_min",
+          "avg_queue_wait_ms",
+          "avg_judge_ms"
+        ],
+        "properties": {
+          "avg_judge_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avg_queue_wait_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completed_5m": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed_5m": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "throughput_per_min": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
@@ -2696,6 +4146,95 @@
           }
         }
       },
+      "CreateJudgeTokenRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateProblemBankRequest": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "is_visible": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CreateProblemListRequest": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "cover_theme": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "is_featured": {
+            "type": "boolean"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemListKind"
+              }
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "visibility": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemListVisibility"
+              }
+            ]
+          }
+        }
+      },
       "CreateProblemRequest": {
         "type": "object",
         "required": [
@@ -2704,6 +4243,17 @@
           "memory_limit_kb"
         ],
         "properties": {
+          "bank_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "difficulty": {
+            "type": "integer",
+            "format": "int32"
+          },
           "hint_md": {
             "type": "string"
           },
@@ -2737,6 +4287,13 @@
           },
           "statement_md": {
             "type": "string"
+          },
+          "tag_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
           },
           "time_limit_ms": {
             "type": "integer",
@@ -2788,6 +4345,111 @@
           },
           "status": {
             "$ref": "#/components/schemas/SubmissionStatus"
+          }
+        }
+      },
+      "CreateTagRequest": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "group_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CreatedJudgeTokenResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "raw_token"
+        ],
+        "properties": {
+          "raw_token": {
+            "type": "string"
+          },
+          "token": {
+            "$ref": "#/components/schemas/JudgeTokenRow"
+          }
+        }
+      },
+      "CustomRunEvent": {
+        "type": "object",
+        "description": "Live custom run event pushed over Redis (`hgoj:run_events`) -> SSE (`/api/v1/runs/{id}/events`).",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "compile_output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "memory_kb": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JudgeResult"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubmissionStatus"
+          },
+          "stderr_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stdout_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -2898,6 +4560,55 @@
           }
         }
       },
+      "DifficultyProgressItem": {
+        "type": "object",
+        "required": [
+          "difficulty",
+          "total",
+          "solved",
+          "attempted"
+        ],
+        "properties": {
+          "attempted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "difficulty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "solved": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DisconnectJudgeRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "DrainJudgeRequest": {
+        "type": "object",
+        "required": [
+          "draining"
+        ],
+        "properties": {
+          "draining": {
+            "type": "boolean"
+          }
+        }
+      },
       "ErrorBody": {
         "type": "object",
         "required": [
@@ -2922,6 +4633,22 @@
         "properties": {
           "error": {
             "$ref": "#/components/schemas/ErrorBody"
+          }
+        }
+      },
+      "FavoriteToggleResponse": {
+        "type": "object",
+        "required": [
+          "is_favorited",
+          "list_id"
+        ],
+        "properties": {
+          "is_favorited": {
+            "type": "boolean"
+          },
+          "list_id": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -3048,6 +4775,236 @@
           }
         }
       },
+      "JudgeClusterOverview": {
+        "type": "object",
+        "required": [
+          "api_replicas_online",
+          "redis_enabled",
+          "nodes_online",
+          "nodes_draining",
+          "nodes_offline",
+          "total_concurrency",
+          "active_slots",
+          "queue",
+          "rolling_5m",
+          "nodes",
+          "generated_at"
+        ],
+        "properties": {
+          "active_slots": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "api_replicas_online": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JudgeNodeView"
+            }
+          },
+          "nodes_draining": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nodes_offline": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "nodes_online": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "queue": {
+            "$ref": "#/components/schemas/QueueDepthStats"
+          },
+          "redis_enabled": {
+            "type": "boolean"
+          },
+          "rolling_5m": {
+            "$ref": "#/components/schemas/ClusterRollingMetrics"
+          },
+          "total_concurrency": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "JudgeJobType": {
+        "type": "string",
+        "enum": [
+          "submission",
+          "custom_run"
+        ]
+      },
+      "JudgeNodeMetrics": {
+        "type": "object",
+        "required": [
+          "cpu_pct",
+          "mem_used_mb",
+          "mem_total_mb",
+          "load_1m",
+          "cache_bytes",
+          "cache_entries",
+          "cache_hits",
+          "cache_misses",
+          "uptime_sec"
+        ],
+        "properties": {
+          "cache_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cache_entries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cache_hits": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cache_misses": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "cpu_pct": {
+            "type": "number",
+            "format": "float"
+          },
+          "load_1m": {
+            "type": "number",
+            "format": "float"
+          },
+          "mem_total_mb": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "mem_used_mb": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "uptime_sec": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "JudgeNodeStatus": {
+        "type": "string",
+        "enum": [
+          "online",
+          "draining",
+          "offline"
+        ]
+      },
+      "JudgeNodeView": {
+        "type": "object",
+        "required": [
+          "node_id",
+          "display_name",
+          "hostname",
+          "version",
+          "status",
+          "admin_draining",
+          "max_concurrency",
+          "active_jobs",
+          "supported_languages",
+          "total_completed",
+          "total_failed",
+          "metrics",
+          "running_jobs"
+        ],
+        "properties": {
+          "active_jobs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "admin_draining": {
+            "type": "boolean"
+          },
+          "api_instance_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connected_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_heartbeat_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "max_concurrency": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/JudgeNodeMetrics"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "running_jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunningJobSnapshot"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/JudgeNodeStatus"
+          },
+          "supported_languages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "total_completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_failed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
       "JudgeResult": {
         "type": "string",
         "enum": [
@@ -3061,6 +5018,57 @@
           "compile_error",
           "internal_error"
         ]
+      },
+      "JudgeStage": {
+        "type": "string",
+        "enum": [
+          "fetching_data",
+          "compiling",
+          "running_case"
+        ]
+      },
+      "JudgeTokenRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "token_prefix",
+          "is_active",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "token_prefix": {
+            "type": "string"
+          }
+        }
       },
       "LanguageRow": {
         "type": "object",
@@ -3092,6 +5100,19 @@
           "sort_order": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ListItemsUpdatedResponse": {
+        "type": "object",
+        "required": [
+          "affected"
+        ],
+        "properties": {
+          "affected": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -3405,6 +5426,8 @@
               "required": [
                 "id",
                 "title",
+                "difficulty",
+                "tags",
                 "time_limit_ms",
                 "memory_limit_kb",
                 "is_special_judge",
@@ -3412,16 +5435,41 @@
                 "test_case_count",
                 "accepted_count",
                 "submission_count",
-                "user_status"
+                "user_status",
+                "is_favorited"
               ],
               "properties": {
                 "accepted_count": {
                   "type": "integer",
                   "format": "int32"
                 },
+                "bank": {
+                  "oneOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ProblemBankBrief"
+                    }
+                  ]
+                },
+                "bank_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "difficulty": {
+                  "type": "integer",
+                  "format": "int32"
+                },
                 "id": {
                   "type": "integer",
                   "format": "int64"
+                },
+                "is_favorited": {
+                  "type": "boolean"
                 },
                 "is_special_judge": {
                   "type": "boolean"
@@ -3433,9 +5481,21 @@
                   "type": "integer",
                   "format": "int32"
                 },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "submission_count": {
                   "type": "integer",
                   "format": "int32"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TagBrief"
+                  }
                 },
                 "test_case_count": {
                   "type": "integer",
@@ -3666,6 +5726,332 @@
           }
         }
       },
+      "ProblemBankBrief": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "ProblemBankRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "description",
+          "sort_order",
+          "is_visible",
+          "problem_count",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_visible": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ProblemListDetail": {
+        "type": "object",
+        "required": [
+          "list",
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemListItemRow"
+            }
+          },
+          "list": {
+            "$ref": "#/components/schemas/ProblemListSummaryRow"
+          }
+        }
+      },
+      "ProblemListItemInput": {
+        "type": "object",
+        "required": [
+          "problem_id"
+        ],
+        "properties": {
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ordinal": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "section_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ProblemListItemRow": {
+        "type": "object",
+        "required": [
+          "problem_id",
+          "ordinal",
+          "added_at",
+          "title",
+          "difficulty",
+          "tags",
+          "is_special_judge",
+          "is_visible",
+          "accepted_count",
+          "submission_count",
+          "user_status",
+          "is_favorited"
+        ],
+        "properties": {
+          "accepted_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "added_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bank": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemBankBrief"
+              }
+            ]
+          },
+          "bank_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "difficulty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "is_favorited": {
+            "type": "boolean"
+          },
+          "is_special_judge": {
+            "type": "boolean"
+          },
+          "is_visible": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ordinal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "section_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "submission_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagBrief"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "user_status": {
+            "type": "string"
+          }
+        }
+      },
+      "ProblemListKind": {
+        "type": "string",
+        "enum": [
+          "official",
+          "course",
+          "personal"
+        ]
+      },
+      "ProblemListMembershipResponse": {
+        "type": "object",
+        "required": [
+          "list_ids"
+        ],
+        "properties": {
+          "list_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
+      "ProblemListSummaryRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "kind",
+          "visibility",
+          "is_default_favorite",
+          "is_featured",
+          "cover_theme",
+          "sort_order",
+          "problem_count",
+          "solved_count",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "cover_theme": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_default_favorite": {
+            "type": "boolean"
+          },
+          "is_featured": {
+            "type": "boolean"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProblemListKind"
+          },
+          "owner_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "owner_nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "visibility": {
+            "$ref": "#/components/schemas/ProblemListVisibility"
+          }
+        }
+      },
+      "ProblemListVisibility": {
+        "type": "string",
+        "enum": [
+          "public",
+          "unlisted",
+          "private"
+        ]
+      },
       "ProblemRow": {
         "type": "object",
         "required": [
@@ -3677,6 +6063,9 @@
           "sample_input",
           "sample_output",
           "hint_md",
+          "difficulty",
+          "tags",
+          "is_favorited",
           "time_limit_ms",
           "memory_limit_kb",
           "is_special_judge",
@@ -3692,6 +6081,23 @@
           "accepted_count": {
             "type": "integer",
             "format": "int32"
+          },
+          "bank": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemBankBrief"
+              }
+            ]
+          },
+          "bank_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           },
           "created_at": {
             "type": "string",
@@ -3711,6 +6117,10 @@
             ],
             "format": "date-time"
           },
+          "difficulty": {
+            "type": "integer",
+            "format": "int32"
+          },
           "hint_md": {
             "type": "string"
           },
@@ -3720,6 +6130,9 @@
           },
           "input_md": {
             "type": "string"
+          },
+          "is_favorited": {
+            "type": "boolean"
           },
           "is_special_judge": {
             "type": "boolean"
@@ -3762,9 +6175,21 @@
             "type": "integer",
             "format": "int32"
           },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagBrief"
+            }
+          },
           "test_case_count": {
             "type": "integer",
             "format": "int32"
+          },
+          "testdata_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "time_limit_ms": {
             "type": "integer",
@@ -3779,11 +6204,42 @@
           }
         }
       },
+      "ProblemStatsResponse": {
+        "type": "object",
+        "required": [
+          "total_problems",
+          "solved_total",
+          "attempted_total",
+          "by_difficulty"
+        ],
+        "properties": {
+          "attempted_total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "by_difficulty": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DifficultyProgressItem"
+            }
+          },
+          "solved_total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_problems": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ProblemSummaryRow": {
         "type": "object",
         "required": [
           "id",
           "title",
+          "difficulty",
+          "tags",
           "time_limit_ms",
           "memory_limit_kb",
           "is_special_judge",
@@ -3791,16 +6247,41 @@
           "test_case_count",
           "accepted_count",
           "submission_count",
-          "user_status"
+          "user_status",
+          "is_favorited"
         ],
         "properties": {
           "accepted_count": {
             "type": "integer",
             "format": "int32"
           },
+          "bank": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemBankBrief"
+              }
+            ]
+          },
+          "bank_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "difficulty": {
+            "type": "integer",
+            "format": "int32"
+          },
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "is_favorited": {
+            "type": "boolean"
           },
           "is_special_judge": {
             "type": "boolean"
@@ -3812,9 +6293,21 @@
             "type": "integer",
             "format": "int32"
           },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "submission_count": {
             "type": "integer",
             "format": "int32"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TagBrief"
+            }
           },
           "test_case_count": {
             "type": "integer",
@@ -3883,6 +6376,45 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "QueueDepthStats": {
+        "type": "object",
+        "required": [
+          "queued_submissions",
+          "judging_submissions",
+          "queued_custom_runs",
+          "judging_custom_runs"
+        ],
+        "properties": {
+          "judging_custom_runs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "judging_submissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "queued_custom_runs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "queued_submissions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RandomProblemResponse": {
+        "type": "object",
+        "required": [
+          "problem_id"
+        ],
+        "properties": {
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -3957,6 +6489,20 @@
           }
         }
       },
+      "ReorderProblemListItemsRequest": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemListItemInput"
+            }
+          }
+        }
+      },
       "ResetPasswordResponse": {
         "type": "object",
         "required": [
@@ -3974,6 +6520,55 @@
           "user_id": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "RunningJobSnapshot": {
+        "type": "object",
+        "required": [
+          "job_type",
+          "job_id",
+          "language_id",
+          "started_at",
+          "stage",
+          "completed_cases",
+          "total_cases"
+        ],
+        "properties": {
+          "completed_cases": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "job_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "job_type": {
+            "$ref": "#/components/schemas/JudgeJobType"
+          },
+          "language_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/JudgeStage"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "total_cases": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -4361,6 +6956,14 @@
               "null"
             ]
           },
+          "completed_cases": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
           "error_message": {
             "type": [
               "string",
@@ -4407,6 +7010,16 @@
               "null"
             ]
           },
+          "stage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JudgeStage"
+              }
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/SubmissionStatus"
           },
@@ -4416,6 +7029,14 @@
               "null"
             ],
             "format": "int32"
+          },
+          "total_cases": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -4556,6 +7177,77 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "TagBrief": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "group_name",
+          "color"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "group_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
+      "TagRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "group_name",
+          "color",
+          "sort_order",
+          "problem_count",
+          "created_at"
+        ],
+        "properties": {
+          "color": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "group_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "problem_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -4747,9 +7439,111 @@
           }
         }
       },
+      "UpdateProblemBankRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_visible": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "UpdateProblemListRequest": {
+        "type": "object",
+        "properties": {
+          "cover_theme": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_featured": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "visibility": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProblemListVisibility"
+              }
+            ]
+          }
+        }
+      },
       "UpdateProblemRequest": {
         "type": "object",
         "properties": {
+          "bank_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "difficulty": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "hint_md": {
             "type": [
               "string",
@@ -4811,6 +7605,16 @@
               "null"
             ]
           },
+          "tag_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
           "time_limit_ms": {
             "type": [
               "integer",
@@ -4863,6 +7667,42 @@
               "boolean",
               "null"
             ]
+          }
+        }
+      },
+      "UpdateTagRequest": {
+        "type": "object",
+        "properties": {
+          "color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "group_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },

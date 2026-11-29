@@ -1,5 +1,5 @@
 import { onBeforeUnmount, ref } from 'vue'
-import { api, type SubmissionEvent } from '@/api/client'
+import { api, type JudgeCaseDetail, type SubmissionEvent } from '@/api/client'
 
 export function useSubmissionEvents() {
   const event = ref<SubmissionEvent | null>(null)
@@ -17,6 +17,14 @@ export function useSubmissionEvents() {
       pollTimer = null
     }
     streaming.value = false
+  }
+
+  function mergeCaseDetails(existing: JudgeCaseDetail[], incoming: JudgeCaseDetail[]): JudgeCaseDetail[] {
+    if (!incoming.length) return existing
+    const map = new Map<string, JudgeCaseDetail>()
+    for (const c of existing) map.set(c.case, c)
+    for (const c of incoming) map.set(c.case, c)
+    return Array.from(map.values())
   }
 
   function startPolling(submissionId: number, onFinished?: (ev: SubmissionEvent) => void) {
@@ -73,7 +81,25 @@ export function useSubmissionEvents() {
 
     es.addEventListener('status', (e: MessageEvent) => {
       try {
-        event.value = JSON.parse(e.data) as SubmissionEvent
+        const parsed = JSON.parse(e.data) as SubmissionEvent
+        const prevDetails = event.value?.judge_detail ?? []
+        event.value = {
+          ...parsed,
+          judge_detail: parsed.judge_detail.length ? parsed.judge_detail : prevDetails,
+        }
+      } catch {
+        // ignore malformed chunk
+      }
+    })
+
+    es.addEventListener('progress', (e: MessageEvent) => {
+      try {
+        const parsed = JSON.parse(e.data) as SubmissionEvent
+        const prevDetails = event.value?.judge_detail ?? []
+        event.value = {
+          ...parsed,
+          judge_detail: mergeCaseDetails(prevDetails, parsed.judge_detail),
+        }
       } catch {
         // ignore malformed chunk
       }

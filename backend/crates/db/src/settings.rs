@@ -54,10 +54,9 @@ pub async fn update_language(
 }
 
 pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Error> {
-    let rows: Vec<(String, serde_json::Value)> =
-        sqlx::query_as("SELECT key, value FROM settings")
-            .fetch_all(pool)
-            .await?;
+    let rows: Vec<(String, serde_json::Value)> = sqlx::query_as("SELECT key, value FROM settings")
+        .fetch_all(pool)
+        .await?;
 
     let mut cfg = SiteSettings::default();
     for (k, v) in rows {

@@ -1,6 +1,6 @@
-# HGOJ v2 设计规范：API 契约、权限细节与 UI 风格
+# HGOJ v3 设计规范：API 契约、权限细节与 UI 风格
 
-> 状态：待确认（确认后立即新建重构分支并进入代码实施）  
+> 版本说明：由于早期 Go 实现已有 **v1**（`v1.0`/`v1.1`）与 **v2**（`v2.0.0`），本 Rust + PostgreSQL + Vue 3 重构版本正式命名为 **HGOJ v3**（早期重构开发分支曾使用过 `refactor/v2-rust-vue`）。  
 > 基线参考：[`greenfield-rust-postgres-vue-plan.md`](file:///Volumes/dev/work/hgoj/docs/greenfield-rust-postgres-vue-plan.md)、[`postgres-schema.sql`](file:///Volumes/dev/work/hgoj/docs/postgres-schema.sql)
 
 ---

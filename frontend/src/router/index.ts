@@ -26,6 +26,16 @@ const router = createRouter({
           component: () => import('@/views/ProblemDetailView.vue'),
         },
         {
+          path: 'lists',
+          name: 'problem-lists',
+          component: () => import('@/views/ProblemListsView.vue'),
+        },
+        {
+          path: 'lists/:id',
+          name: 'problem-list-detail',
+          component: () => import('@/views/ProblemListDetailView.vue'),
+        },
+        {
           path: 'contests',
           name: 'contests',
           component: () => import('@/views/ContestsView.vue'),
@@ -98,6 +108,17 @@ const router = createRouter({
           component: () => import('@/views/admin/AdminProblemDataView.vue'),
         },
         {
+          path: 'taxonomy',
+          name: 'admin-taxonomy',
+          meta: { requiresAdmin: true },
+          component: () => import('@/views/admin/AdminTaxonomyView.vue'),
+        },
+        {
+          path: 'problem-lists',
+          name: 'admin-problem-lists',
+          component: () => import('@/views/admin/AdminProblemListsView.vue'),
+        },
+        {
           path: 'contests',
           name: 'admin-contests',
           component: () => import('@/views/admin/AdminContestsView.vue'),
@@ -124,6 +145,12 @@ const router = createRouter({
           name: 'admin-rejudge',
           meta: { requiresAdmin: true },
           component: () => import('@/views/admin/AdminRejudgeView.vue'),
+        },
+        {
+          path: 'judges',
+          name: 'admin-judges',
+          meta: { requiresAdmin: true },
+          component: () => import('@/views/admin/AdminJudgesView.vue'),
         },
         {
           path: 'languages',

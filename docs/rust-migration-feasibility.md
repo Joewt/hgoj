@@ -1,6 +1,6 @@
 # HGOJ 迁移 Rust 可行性研究报告
 
-> **2026-11-29 方案更新**：若采用“不保留旧数据 + PostgreSQL + Vue 前后端分离”的新前提，请以 [HGOJ Greenfield 方案 v2](greenfield-rust-postgres-vue-plan.md) 为准。本报告的现状盘点（第 2 节）与判题沙箱分析（第 4 节）仍然适用；旧数据/MySQL/服务端模板相关章节仅作历史参考。
+> **2026-11-29 方案更新**：若采用“不保留旧数据 + PostgreSQL + Vue 前后端分离”的新前提，请以 [HGOJ v3 Greenfield 方案](greenfield-rust-postgres-vue-plan.md) 为准（历史 Go 版本已有 v1/v2，Rust 重构版对应产品版本为 HGOJ v3）。本报告的现状盘点（第 2 节）与判题沙箱分析（第 4 节）仍然适用；旧数据/MySQL/服务端模板相关章节仅作历史参考。
 
 > 研究对象：`/Volumes/dev/work/hgoj`（Go Web + C 判题核心）及其部署仓库 `HGOJ-Deploy`（Docker Compose）。
 > 结论基于 2026-11-29 的代码、配置、一次 Linux 容器内的最小 POC，以及 crates.io 当前版本快照。

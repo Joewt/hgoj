@@ -18,7 +18,9 @@ use hgoj_db::sessions::{
     save_captcha, StoredCaptcha,
 };
 use hgoj_db::settings::{get_site_settings, list_languages};
-use hgoj_db::users::{create_user, find_by_login, touch_last_login, update_password, CreateUserInput};
+use hgoj_db::users::{
+    create_user, find_by_login, touch_last_login, update_password, CreateUserInput,
+};
 use hgoj_domain::{AppError, UserRole};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -170,7 +172,8 @@ pub async fn create_captcha(
     let ip = client_ip(&headers);
     state
         .rate_limiter
-        .check(&format!("captcha:{}", ip), 20, Duration::from_secs(60))?;
+        .check(&format!("captcha:{}", ip), 20, Duration::from_secs(60))
+        .await?;
 
     let (session, _user, created) = ensure_session(&state, &headers).await?;
     let (answer, png_base64) = generate_captcha_png()?;
@@ -215,7 +218,8 @@ pub async fn register(
     let ip = client_ip(&headers);
     state
         .rate_limiter
-        .check(&format!("register:{}", ip), 5, Duration::from_secs(60))?;
+        .check(&format!("register:{}", ip), 5, Duration::from_secs(60))
+        .await?;
 
     let ctx = load_session_context(&state, &headers).await?;
     let session = ctx
@@ -248,11 +252,9 @@ pub async fn register(
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     {
-        return Err(AppError::validation(
-            "用户名需为 3-32 位字母、数字、下划线或连字符",
-            None,
-        )
-        .into());
+        return Err(
+            AppError::validation("用户名需为 3-32 位字母、数字、下划线或连字符", None).into(),
+        );
     }
     if !email.contains('@') || email.len() > 128 {
         return Err(AppError::validation("邮箱格式不正确", None).into());
@@ -270,7 +272,11 @@ pub async fn register(
             email,
             password_hash: &password_hash,
             nickname,
-            school: req.school.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+            school: req
+                .school
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty()),
             role: UserRole::User,
         },
     )
@@ -305,11 +311,14 @@ pub async fn login(
 ) -> ApiResult<Response> {
     let ip = client_ip(&headers);
     let identifier = req.identifier.trim();
-    state.rate_limiter.check(
-        &format!("login:{}:{}", ip, identifier.to_lowercase()),
-        5,
-        Duration::from_secs(60),
-    )?;
+    state
+        .rate_limiter
+        .check(
+            &format!("login:{}:{}", ip, identifier.to_lowercase()),
+            5,
+            Duration::from_secs(60),
+        )
+        .await?;
 
     let ctx = load_session_context(&state, &headers).await?;
     let session = ctx
@@ -378,10 +387,8 @@ pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiRes
     delete_session(&state.pool, &session.id).await?;
 
     let mut resp = StatusCode::NO_CONTENT.into_response();
-    resp.headers_mut().insert(
-        header::SET_COOKIE,
-        build_clear_cookie(state.cookie_secure),
-    );
+    resp.headers_mut()
+        .insert(header::SET_COOKIE, build_clear_cookie(state.cookie_secure));
     Ok(resp)
 }
 
@@ -438,10 +445,16 @@ async fn verify_captcha(
 ) -> Result<(), AppError> {
     let stored = consume_captcha(&state.pool, session_id).await?;
     let Some(stored) = stored else {
-        return Err(AppError::bad_request("captcha_invalid", "验证码已失效，请重新获取"));
+        return Err(AppError::bad_request(
+            "captcha_invalid",
+            "验证码已失效，请重新获取",
+        ));
     };
     if stored.expires_at <= Utc::now() {
-        return Err(AppError::bad_request("captcha_invalid", "验证码已过期，请重新获取"));
+        return Err(AppError::bad_request(
+            "captcha_invalid",
+            "验证码已过期，请重新获取",
+        ));
     }
     let id_ok = captcha_id == Some(stored.captcha_id.as_str());
     let code_ok = captcha_code

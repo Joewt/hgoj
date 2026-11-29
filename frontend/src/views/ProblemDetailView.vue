@@ -2,13 +2,25 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { CopyDocument, Promotion, Grid, Tickets, Close, VideoPlay } from '@element-plus/icons-vue'
+import {
+  CopyDocument,
+  Promotion,
+  Grid,
+  Tickets,
+  Close,
+  VideoPlay,
+  Star,
+  StarFilled,
+  Collection,
+  View,
+} from '@element-plus/icons-vue'
 import {
   api,
   extractApiError,
   type CustomRunRow,
   type LanguageRow,
   type ProblemDetail,
+  type ProblemListSummary,
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useSubmissionEvents } from '@/composables/useSubmissionEvents'
@@ -16,6 +28,8 @@ import MarkdownView from '@/components/MarkdownView.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
 import ResultBadge from '@/components/ResultBadge.vue'
 import TestcaseGrid from '@/components/TestcaseGrid.vue'
+import DifficultyBadge from '@/components/DifficultyBadge.vue'
+import { loadHideTagsPref } from '@/utils/difficulty'
 
 const route = useRoute()
 const router = useRouter()
@@ -45,7 +59,99 @@ const drawerTab = ref<'run' | 'submit'>('submit')
 const customInput = ref('')
 const runningCustom = ref(false)
 const customRun = ref<CustomRunRow | null>(null)
+const tagsRevealed = ref(!loadHideTagsPref())
+const listDialogVisible = ref(false)
+const loadingMyLists = ref(false)
+const myEditableLists = ref<ProblemListSummary[]>([])
+const memberListIds = ref<number[]>([])
 let customPollTimer: number | null = null
+let customEventSource: EventSource | null = null
+
+async function toggleFavorite() {
+  if (!problem.value) return
+  if (!auth.isLoggedIn) {
+    ElMessage.info('请先登录后收藏题目')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  const target = !problem.value.is_favorited
+  const { data, error } = target
+    ? await api.POST('/api/v1/problems/{id}/favorite', {
+        params: { path: { id: problem.value.id } },
+      })
+    : await api.DELETE('/api/v1/problems/{id}/favorite', {
+        params: { path: { id: problem.value.id } },
+      })
+  if (error || !data) {
+    ElMessage.error(extractApiError(error, '操作失败'))
+    return
+  }
+  problem.value.is_favorited = data.is_favorited
+  ElMessage.success(data.is_favorited ? '已加入我的收藏' : '已取消收藏')
+}
+
+async function openAddToListDialog() {
+  if (!problem.value) return
+  if (!auth.isLoggedIn) {
+    ElMessage.info('请先登录后管理题单')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  listDialogVisible.value = true
+  loadingMyLists.value = true
+  try {
+    const [listsRes, memRes] = await Promise.all([
+      api.GET('/api/v1/problem-lists', { params: { query: { mine: true } } }),
+      api.GET('/api/v1/problems/{id}/lists', {
+        params: { path: { id: problem.value.id } },
+      }),
+    ])
+    if (listsRes.data) myEditableLists.value = listsRes.data
+    if (memRes.data) memberListIds.value = memRes.data.list_ids
+  } finally {
+    loadingMyLists.value = false
+  }
+}
+
+async function toggleListMembership(list: ProblemListSummary) {
+  if (!problem.value) return
+  const exists = memberListIds.value.includes(list.id)
+  if (exists) {
+    const { error } = await api.DELETE('/api/v1/problem-lists/{id}/items/{problem_id}', {
+      params: { path: { id: list.id, problem_id: problem.value.id } },
+    })
+    if (error) {
+      ElMessage.error(extractApiError(error, '移出失败'))
+      return
+    }
+    memberListIds.value = memberListIds.value.filter((x) => x !== list.id)
+    if (list.is_default_favorite) problem.value.is_favorited = false
+  } else {
+    const { error } = await api.POST('/api/v1/problem-lists/{id}/items', {
+      params: { path: { id: list.id } },
+      body: { items: [{ problem_id: problem.value.id }] },
+    })
+    if (error) {
+      ElMessage.error(extractApiError(error, '加入失败'))
+      return
+    }
+    memberListIds.value = [...memberListIds.value, list.id]
+    if (list.is_default_favorite) problem.value.is_favorited = true
+  }
+}
+
+const liveStageHint = computed(() => {
+  const ev = liveEvent.value
+  if (!ev) return ''
+  if (ev.stage === 'fetching_data') return '正在同步测试数据...'
+  if (ev.stage === 'compiling') return '正在编译代码...'
+  if (ev.stage === 'running_case') {
+    const done = ev.completed_cases ?? ev.judge_detail.length
+    const total = ev.total_cases ?? 0
+    return total > 0 ? `正在评测测试点 (${done} / ${total})...` : `已完成 ${done} 个测试点...`
+  }
+  return ev.status === 'judging' ? '正在判题中...' : '正在等待判题节点实时回报...'
+})
 
 const templates: Record<string, string> = {
   cpp: `#include <bits/stdc++.h>
@@ -135,6 +241,10 @@ async function copyText(text: string) {
 }
 
 function stopCustomPoll() {
+  if (customEventSource) {
+    customEventSource.close()
+    customEventSource = null
+  }
   if (customPollTimer !== null) {
     window.clearInterval(customPollTimer)
     customPollTimer = null
@@ -187,22 +297,74 @@ async function handleCustomRun() {
       created_at: new Date().toISOString(),
       finished_at: null,
     }
-    let polls = 0
-    customPollTimer = window.setInterval(async () => {
-      polls += 1
-      const res = await api.GET('/api/v1/runs/{id}', { params: { path: { id: runId } } })
-      if (res.data) {
-        customRun.value = res.data
-        if (res.data.status === 'finished' || res.data.status === 'failed') {
+    const startCustomFallbackPoll = () => {
+      if (customPollTimer !== null) return
+      let polls = 0
+      customPollTimer = window.setInterval(async () => {
+        polls += 1
+        const res = await api.GET('/api/v1/runs/{id}', { params: { path: { id: runId } } })
+        if (res.data) {
+          customRun.value = res.data
+          if (res.data.status === 'finished' || res.data.status === 'failed') {
+            stopCustomPoll()
+            runningCustom.value = false
+          }
+        }
+        if (polls >= 60) {
           stopCustomPoll()
           runningCustom.value = false
         }
+      }, 500)
+    }
+
+    if (typeof EventSource !== 'undefined') {
+      const es = new EventSource(`/api/v1/runs/${runId}/events`, { withCredentials: true })
+      customEventSource = es
+      const applyRunEvent = (raw: string, terminal: boolean) => {
+        try {
+          const ev = JSON.parse(raw) as {
+            status: CustomRunRow['status']
+            result?: CustomRunRow['result']
+            time_ms?: number | null
+            memory_kb?: number | null
+            stdout_text?: string | null
+            stderr_text?: string | null
+            compile_output?: string | null
+            error_message?: string | null
+          }
+          if (customRun.value) {
+            customRun.value = {
+              ...customRun.value,
+              status: ev.status,
+              result: ev.result ?? customRun.value.result,
+              time_ms: ev.time_ms ?? customRun.value.time_ms,
+              memory_kb: ev.memory_kb ?? customRun.value.memory_kb,
+              stdout_text: ev.stdout_text ?? customRun.value.stdout_text,
+              stderr_text: ev.stderr_text ?? customRun.value.stderr_text,
+              compile_output: ev.compile_output ?? customRun.value.compile_output,
+              error_message: ev.error_message ?? customRun.value.error_message,
+            }
+          }
+          if (terminal || ev.status === 'finished' || ev.status === 'failed') {
+            stopCustomPoll()
+            runningCustom.value = false
+          }
+        } catch {
+          // ignore
+        }
       }
-      if (polls >= 60) {
-        stopCustomPoll()
-        runningCustom.value = false
+      es.addEventListener('status', (e: MessageEvent) => applyRunEvent(e.data, false))
+      es.addEventListener('finished', (e: MessageEvent) => applyRunEvent(e.data, true))
+      es.onerror = () => {
+        es.close()
+        customEventSource = null
+        if (runningCustom.value) {
+          startCustomFallbackPoll()
+        }
       }
-    }, 500)
+    } else {
+      startCustomFallbackPoll()
+    }
   } catch (e: unknown) {
     runningCustom.value = false
     ElMessage.error(e instanceof Error ? e.message : '自测运行失败')
@@ -315,17 +477,43 @@ onBeforeUnmount(() => {
             <span v-else class="pid-pill mono">#{{ problem.id }}</span>
             <h1 class="problem-heading">{{ problem.title }}</h1>
           </div>
-          <el-button
-            size="small"
-            text
-            @click="isSplitLayout = !isSplitLayout"
-            :title="isSplitLayout ? '切换上下布局' : '切换左右分栏'"
-          >
-            <el-icon><Tickets v-if="isSplitLayout" /><Grid v-else /></el-icon>
-          </el-button>
+          <div class="header-actions">
+            <template v-if="!contestId">
+              <el-button
+                size="small"
+                text
+                :title="problem.is_favorited ? '取消收藏' : '加入收藏'"
+                @click="toggleFavorite"
+              >
+                <el-icon :color="problem.is_favorited ? '#f59e0b' : undefined">
+                  <StarFilled v-if="problem.is_favorited" />
+                  <Star v-else />
+                </el-icon>
+              </el-button>
+              <el-button size="small" text title="加入题单" @click="openAddToListDialog">
+                <el-icon><Collection /></el-icon>
+              </el-button>
+            </template>
+            <el-button
+              size="small"
+              text
+              @click="isSplitLayout = !isSplitLayout"
+              :title="isSplitLayout ? '切换上下布局' : '切换左右分栏'"
+            >
+              <el-icon><Tickets v-if="isSplitLayout" /><Grid v-else /></el-icon>
+            </el-button>
+          </div>
         </div>
 
         <div class="meta-pills tabular-nums">
+          <DifficultyBadge v-if="!contestId" :difficulty="problem.difficulty" compact />
+          <router-link
+            v-if="!contestId && problem.bank"
+            :to="{ path: '/problems', query: { bank: problem.bank.slug } }"
+            class="meta-pill bank-link"
+          >
+            {{ problem.bank.name }}
+          </router-link>
           <span class="meta-pill">时间限制：{{ problem.time_limit_ms }} ms</span>
           <span class="meta-pill">内存限制：{{ Math.round(problem.memory_limit_kb / 1024) }} MB</span>
           <span class="meta-pill">通过：{{ problem.accepted_count }} / {{ problem.submission_count }}</span>
@@ -375,6 +563,27 @@ onBeforeUnmount(() => {
           <div v-if="problem.hint_md" class="section-block">
             <h2>提示</h2>
             <MarkdownView :content="problem.hint_md" />
+          </div>
+
+          <div v-if="!contestId && problem.tags && problem.tags.length > 0" class="section-block tags-block">
+            <div v-if="!tagsRevealed" class="tags-spoiler-row">
+              <el-button size="small" plain @click="tagsRevealed = true">
+                <el-icon style="margin-right: 4px"><View /></el-icon>
+                点击查看算法标签 ({{ problem.tags.length }})
+              </el-button>
+            </div>
+            <div v-else class="detail-tags-row">
+              <span class="detail-tags-label">算法标签：</span>
+              <router-link
+                v-for="tag in problem.tags"
+                :key="tag.id"
+                :to="{ path: '/problems', query: { tags: tag.slug } }"
+                class="detail-tag-chip"
+              >
+                <span class="detail-tag-dot" :style="{ backgroundColor: tag.color }" />
+                <span>{{ tag.name }}</span>
+              </router-link>
+            </div>
           </div>
 
           <div v-if="problem.source" class="section-block source-line">
@@ -532,7 +741,7 @@ onBeforeUnmount(() => {
             <template v-else>
               <div v-if="!liveEvent" class="judging-hint">尚未提交代码，请点击右上角「提交代码」。</div>
               <template v-else>
-                <p v-if="streaming" class="judging-hint">正在等待判题节点实时回报...</p>
+                <p v-if="streaming" class="judging-hint">{{ liveStageHint }}</p>
                 <pre v-if="liveEvent.compile_output" class="diag-pre mono">{{ liveEvent.compile_output }}</pre>
                 <pre v-if="liveEvent.runtime_output" class="diag-pre mono">{{ liveEvent.runtime_output }}</pre>
                 <p v-if="liveEvent.error_message" class="err-line">{{ liveEvent.error_message }}</p>
@@ -543,6 +752,33 @@ onBeforeUnmount(() => {
         </div>
       </section>
     </template>
+
+    <el-dialog v-model="listDialogVisible" title="加入我的题单" width="420px">
+      <div v-loading="loadingMyLists" class="list-picker-body">
+        <div v-if="myEditableLists.length === 0 && !loadingMyLists" class="empty-picker">
+          暂无个人题单，请先点击星标收藏或前往题单广场新建。
+        </div>
+        <div
+          v-for="lst in myEditableLists"
+          :key="lst.id"
+          class="picker-row"
+          @click="toggleListMembership(lst)"
+        >
+          <el-checkbox
+            :model-value="memberListIds.includes(lst.id)"
+            @click.stop
+            @change="toggleListMembership(lst)"
+          >
+            {{ lst.title }}
+          </el-checkbox>
+          <span class="picker-count tabular-nums">{{ lst.problem_count }} 题</span>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="router.push('/lists')">管理全部题单</el-button>
+        <el-button type="primary" @click="listDialogVisible = false">完成</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -635,6 +871,88 @@ onBeforeUnmount(() => {
   color: var(--verdict-tle);
   background: var(--verdict-tle-bg);
   font-weight: 600;
+}
+
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.bank-link {
+  text-decoration: none;
+  color: var(--brand-primary);
+  font-weight: 500;
+}
+
+.bank-link:hover {
+  text-decoration: underline;
+}
+
+.detail-tags-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.detail-tags-label {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.detail-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  color: var(--text-primary);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.detail-tag-chip:hover {
+  border-color: var(--brand-primary);
+  color: var(--brand-primary);
+}
+
+.detail-tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.list-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 80px;
+}
+
+.picker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  cursor: pointer;
+}
+
+.picker-count {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.empty-picker {
+  color: var(--text-secondary);
+  font-size: 13px;
+  padding: 16px 0;
+  text-align: center;
 }
 
 .statement-scroll {

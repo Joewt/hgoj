@@ -14,7 +14,7 @@ COMPOSE_FILES=(
   -f "$ROOT_DIR/deploy/docker-compose.demo.yml"
 )
 
-echo "==> Building and starting HGOJ v2 Docker Compose demo stack (port $HGOJ_PORT)..."
+echo "==> Building and starting HGOJ v3 Docker Compose demo stack (port $HGOJ_PORT)..."
 docker compose "${COMPOSE_FILES[@]}" up -d --build
 
 BASE_URL="http://127.0.0.1:${HGOJ_PORT}"
@@ -132,7 +132,7 @@ PY
       -H "Content-Type: application/json" \
       -H "X-CSRF-Token: $CSRF" \
       -H "Origin: $BASE_URL" \
-      -d '{"title":"欢迎体验 HGOJ v2 (Rust + PostgreSQL 18 + Vue 3)","content_md":"本实例由 Docker Compose 一键拉起，内置：\n- 原生 Linux 沙箱判题引擎（ptrace + seccomp-bpf + 编译/运行双阶段 Landlock）\n- 支持 C / C++ / Java / Python / Go、Subtask 捆绑计分与 testlib.h\n- 在线自测、FPS XML 导入导出、考试模式与 SIM 代码查重","is_pinned":true}' \
+      -d '{"title":"欢迎体验 HGOJ v3 (Rust + PostgreSQL 18 + Vue 3)","content_md":"本实例由 Docker Compose 一键拉起，内置：\n- 原生 Linux 沙箱判题引擎（ptrace + seccomp-bpf + 编译/运行双阶段 Landlock）\n- 支持 C / C++ / Java / Python / Go、Subtask 捆绑计分与 testlib.h\n- 在线自测、FPS XML 导入导出、考试模式与 SIM 代码查重","is_pinned":true}' \
       "$BASE_URL/api/v1/admin/announcements" >/dev/null
 
     # Demo Active Contest
@@ -142,7 +142,7 @@ PY
       -H "Content-Type: application/json" \
       -H "X-CSRF-Token: $CSRF" \
       -H "Origin: $BASE_URL" \
-      -d "{\"title\":\"HGOJ v2 新生热身演示赛\",\"description_md\":\"本场演示赛长期开放，欢迎体验实时 ACM 榜单、榜单 CSV 导出与赛内查重。\",\"start_at\":\"$START_ISO\",\"end_at\":\"$END_ISO\",\"scoring_rule\":\"acm\"}" \
+      -d "{\"title\":\"HGOJ v3 新生热身演示赛\",\"description_md\":\"本场演示赛长期开放，欢迎体验实时 ACM 榜单、榜单 CSV 导出与赛内查重。\",\"start_at\":\"$START_ISO\",\"end_at\":\"$END_ISO\",\"scoring_rule\":\"acm\"}" \
       "$BASE_URL/api/v1/admin/contests" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
     curl -sf -b "$COOKIE_JAR" -X PUT \
       -H "Content-Type: application/json" \
@@ -162,7 +162,7 @@ fi
 
 echo ""
 echo "=================================================================="
-echo "  HGOJ v2 Demo Stack is UP!"
+echo "  HGOJ v3 Demo Stack is UP!"
 echo "  Web UI:       http://localhost:${HGOJ_PORT}"
 echo "  OpenAPI Docs: http://localhost:${HGOJ_PORT}/api/docs"
 echo "  Admin Login:  ${INIT_ADMIN_USERNAME} / ${INIT_ADMIN_PASSWORD}"

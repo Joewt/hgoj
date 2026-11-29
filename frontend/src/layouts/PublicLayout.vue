@@ -37,6 +37,9 @@ async function handleCommand(cmd: string) {
             <router-link to="/problems" :class="{ active: route.path.startsWith('/problems') }">
               题库
             </router-link>
+            <router-link to="/lists" :class="{ active: route.path.startsWith('/lists') }">
+              题单
+            </router-link>
             <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
               比赛
             </router-link>

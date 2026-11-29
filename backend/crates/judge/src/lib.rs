@@ -1,4 +1,5 @@
+pub mod cache;
 pub mod compare;
 pub mod runner;
-pub mod sim;
+pub mod telemetry;
 pub mod testdata;

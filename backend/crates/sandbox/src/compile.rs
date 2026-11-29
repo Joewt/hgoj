@@ -24,7 +24,10 @@ pub fn compile_command(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .env("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+        .env(
+            "PATH",
+            "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        )
         .env("HOME", work_dir)
         .env("GOCACHE", work_dir.join(".gocache"))
         .env("GOPATH", work_dir.join(".gopath"))

@@ -7,14 +7,87 @@ use std::collections::HashSet;
 const SHINGLE_SIZE: usize = 5;
 
 const KEYWORDS: &[&str] = &[
-    "if", "else", "for", "while", "do", "switch", "case", "default", "break", "continue",
-    "return", "struct", "class", "enum", "union", "typedef", "using", "namespace", "template",
-    "typename", "public", "private", "protected", "static", "const", "constexpr", "void", "bool",
-    "char", "short", "int", "long", "float", "double", "unsigned", "signed", "auto", "new",
-    "delete", "try", "catch", "throw", "true", "false", "nullptr", "null", "None", "True",
-    "False", "def", "lambda", "import", "from", "as", "pass", "yield", "with", "in", "is", "not",
-    "and", "or", "elif", "func", "package", "var", "range", "chan", "go", "defer", "select",
-    "interface", "map", "vector", "string", "include", "define", "cin", "cout", "printf", "scanf",
+    "if",
+    "else",
+    "for",
+    "while",
+    "do",
+    "switch",
+    "case",
+    "default",
+    "break",
+    "continue",
+    "return",
+    "struct",
+    "class",
+    "enum",
+    "union",
+    "typedef",
+    "using",
+    "namespace",
+    "template",
+    "typename",
+    "public",
+    "private",
+    "protected",
+    "static",
+    "const",
+    "constexpr",
+    "void",
+    "bool",
+    "char",
+    "short",
+    "int",
+    "long",
+    "float",
+    "double",
+    "unsigned",
+    "signed",
+    "auto",
+    "new",
+    "delete",
+    "try",
+    "catch",
+    "throw",
+    "true",
+    "false",
+    "nullptr",
+    "null",
+    "None",
+    "True",
+    "False",
+    "def",
+    "lambda",
+    "import",
+    "from",
+    "as",
+    "pass",
+    "yield",
+    "with",
+    "in",
+    "is",
+    "not",
+    "and",
+    "or",
+    "elif",
+    "func",
+    "package",
+    "var",
+    "range",
+    "chan",
+    "go",
+    "defer",
+    "select",
+    "interface",
+    "map",
+    "vector",
+    "string",
+    "include",
+    "define",
+    "cin",
+    "cout",
+    "printf",
+    "scanf",
 ];
 
 fn is_keyword(ident: &str) -> bool {
@@ -30,12 +103,10 @@ pub fn tokenize_normalized(source: &str) -> Vec<String> {
 
     while i < n {
         let b = bytes[i];
-        // Skip whitespace
         if b.is_ascii_whitespace() {
             i += 1;
             continue;
         }
-        // Skip C/C++/Java/Go single-line comment `//`
         if b == b'/' && i + 1 < n && bytes[i + 1] == b'/' {
             i += 2;
             while i < n && bytes[i] != b'\n' {
@@ -43,7 +114,6 @@ pub fn tokenize_normalized(source: &str) -> Vec<String> {
             }
             continue;
         }
-        // Skip C/C++/Java/Go multi-line comment `/* ... */`
         if b == b'/' && i + 1 < n && bytes[i + 1] == b'*' {
             i += 2;
             while i + 1 < n && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
@@ -52,7 +122,6 @@ pub fn tokenize_normalized(source: &str) -> Vec<String> {
             i = (i + 2).min(n);
             continue;
         }
-        // Skip Python `#` comments (note: keep `#include` in C/C++ by checking next word)
         if b == b'#' {
             let start = i + 1;
             let mut j = start;
@@ -60,7 +129,10 @@ pub fn tokenize_normalized(source: &str) -> Vec<String> {
                 j += 1;
             }
             let directive = &source[start..j];
-            if matches!(directive, "include" | "define" | "ifdef" | "ifndef" | "endif" | "pragma") {
+            if matches!(
+                directive,
+                "include" | "define" | "ifdef" | "ifndef" | "endif" | "pragma"
+            ) {
                 tokens.push(format!("#{}", directive));
                 i = j;
             } else {
@@ -70,7 +142,6 @@ pub fn tokenize_normalized(source: &str) -> Vec<String> {
             }
             continue;
         }
-        // String / char literals -> STR
         if b == b'"' || b == b'\'' {
             let quote = b;
             i += 1;
@@ -88,15 +159,15 @@ pub fn tokenize_normalized(source: &str) -> Vec<String> {
             tokens.push("STR".to_string());
             continue;
         }
-        // Numbers -> NUM
         if b.is_ascii_digit() {
-            while i < n && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'.' || bytes[i] == b'_') {
+            while i < n
+                && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'.' || bytes[i] == b'_')
+            {
                 i += 1;
             }
             tokens.push("NUM".to_string());
             continue;
         }
-        // Identifiers / keywords
         if b.is_ascii_alphabetic() || b == b'_' {
             let start = i;
             while i < n && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
@@ -110,13 +181,26 @@ pub fn tokenize_normalized(source: &str) -> Vec<String> {
             }
             continue;
         }
-        // Multi-char operators
         if i + 1 < n {
             let two = &source[i..i + 2];
             if matches!(
                 two,
-                "==" | "!=" | "<=" | ">=" | "&&" | "||" | "++" | "--" | "<<" | ">>" | "+=" | "-="
-                    | "*=" | "/=" | "->" | "::" | ":="
+                "==" | "!="
+                    | "<="
+                    | ">="
+                    | "&&"
+                    | "||"
+                    | "++"
+                    | "--"
+                    | "<<"
+                    | ">>"
+                    | "+="
+                    | "-="
+                    | "*="
+                    | "/="
+                    | "->"
+                    | "::"
+                    | ":="
             ) {
                 tokens.push(two.to_string());
                 i += 2;
@@ -158,7 +242,6 @@ fn shingle_set(tokens: &[String]) -> HashSet<u64> {
 pub fn compute_similarity_pct(src_a: &str, src_b: &str) -> i16 {
     let tok_a = tokenize_normalized(src_a);
     let tok_b = tokenize_normalized(src_b);
-    // Ignore trivially tiny programs (< 12 tokens) to avoid false positives on "a + b"
     if tok_a.len() < 12 || tok_b.len() < 12 {
         return 0;
     }
@@ -208,7 +291,7 @@ mod tests {
         }
         "#;
         let sim = compute_similarity_pct(a, b);
-        assert!(sim >= 95, "expected >=95% similarity after variable renaming, got {}%", sim);
+        assert!(sim >= 95, "expected >=95%, got {}%", sim);
     }
 
     #[test]
@@ -235,6 +318,6 @@ mod tests {
         }
         "#;
         let sim = compute_similarity_pct(a, b);
-        assert!(sim < 50, "expected <50% for different logic, got {}%", sim);
+        assert!(sim < 50, "expected <50%, got {}%", sim);
     }
 }

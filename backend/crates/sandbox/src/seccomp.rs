@@ -140,7 +140,12 @@ impl SeccompProgram {
 
         // 1. Validate architecture to prevent compat syscall number spoofing
         insns.push(bpf_stmt(BPF_LD | BPF_W | BPF_ABS, OFFSET_ARCH));
-        insns.push(bpf_jump(BPF_JMP | BPF_JEQ | BPF_K, EXPECTED_AUDIT_ARCH, 1, 0));
+        insns.push(bpf_jump(
+            BPF_JMP | BPF_JEQ | BPF_K,
+            EXPECTED_AUDIT_ARCH,
+            1,
+            0,
+        ));
         insns.push(bpf_stmt(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS));
 
         // 2. Load syscall number

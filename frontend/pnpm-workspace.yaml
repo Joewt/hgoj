@@ -1,3 +1,8 @@
+allowBuilds:
+  esbuild: true
+  vue-demi: true
+  workerd: true
 onlyBuiltDependencies:
   - esbuild
   - vue-demi
+  - workerd

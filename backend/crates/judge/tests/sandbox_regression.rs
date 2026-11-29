@@ -4,15 +4,15 @@
 
 #[cfg(target_os = "linux")]
 mod linux_tests {
-    use hgoj_db::custom_runs::ClaimedCustomRun;
-    use hgoj_db::models::ClaimedJudgeJob;
     use hgoj_domain::language::{LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON};
-    use hgoj_domain::JudgeResult;
+    use hgoj_domain::{
+        CustomRunDispatchPayload, JudgeResult, SubmissionDispatchPayload, SubmissionJudgeOutcome,
+    };
     use hgoj_judge::runner::{execute_custom_run, execute_judge_job, JudgeRunnerConfig};
     use hgoj_sandbox::compile::compile_spj;
     use hgoj_sandbox::SandboxConfig;
     use std::path::{Path, PathBuf};
-    use std::sync::atomic::{AtomicI64, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
     static NEXT_SUB_ID: AtomicI64 = AtomicI64::new(1);
 
@@ -24,11 +24,8 @@ mod linux_tests {
 
     impl TestEnv {
         fn new(tag: &str) -> Self {
-            let root = std::env::temp_dir().join(format!(
-                "hgoj_judge_reg_{}_{}",
-                tag,
-                std::process::id()
-            ));
+            let root =
+                std::env::temp_dir().join(format!("hgoj_judge_reg_{}_{}", tag, std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             let problems_dir = root.join("problems");
             let work_dir = root.join("work");
@@ -74,7 +71,6 @@ mod linux_tests {
 
         fn cfg(&self) -> JudgeRunnerConfig {
             JudgeRunnerConfig {
-                problems_data_dir: self.problems_dir.clone(),
                 work_root_dir: self.work_dir.clone(),
                 sandbox: SandboxConfig {
                     judge_uid: 1536,
@@ -99,8 +95,8 @@ mod linux_tests {
             time_limit_ms: i32,
             memory_limit_kb: i32,
             spj_sha: Option<String>,
-        ) -> hgoj_db::submissions::FinishSubmissionInput {
-            let job = ClaimedJudgeJob {
+        ) -> SubmissionJudgeOutcome {
+            let job = SubmissionDispatchPayload {
                 id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
                 user_id: 1,
                 problem_id: pid,
@@ -116,9 +112,13 @@ mod linux_tests {
                     "none".to_string()
                 },
                 spj_sha256: spj_sha,
+                testdata_sha256: None,
                 judge_attempts: 1,
             };
-            execute_judge_job(&self.cfg(), &job).expect("execute_judge_job failed")
+            let pdir = self.problems_dir.join(pid.to_string());
+            let cancel = AtomicBool::new(false);
+            execute_judge_job(&self.cfg(), &pdir, &job, &cancel, |_, _, _, _| {})
+                .expect("execute_judge_job failed")
         }
     }
 
@@ -131,7 +131,10 @@ mod linux_tests {
     #[test]
     fn cpp_all_verdicts_and_security() {
         let env = TestEnv::new("cpp");
-        env.add_problem(1001, &[("01", "1 2\n", "3\n"), ("02", "100 250\n", "350\n")]);
+        env.add_problem(
+            1001,
+            &[("01", "1 2\n", "3\n"), ("02", "100 250\n", "350\n")],
+        );
 
         // 1. AC
         let res = env.run_job(
@@ -143,7 +146,13 @@ int main(){ long long a,b; if(std::cin>>a>>b) std::cout<<(a+b)<<"\n"; return 0; 
             65536,
             None,
         );
-        assert_eq!(res.result, JudgeResult::Accepted, "detail={:?} err={:?}", res.judge_detail, res.runtime_output);
+        assert_eq!(
+            res.result,
+            JudgeResult::Accepted,
+            "detail={:?} err={:?}",
+            res.judge_detail,
+            res.runtime_output
+        );
         assert_eq!(res.judge_detail.len(), 2);
 
         // 2. WA
@@ -198,7 +207,14 @@ int main(){ std::vector<char> v(80*1024*1024, 1); std::cout<<(int)v[0]<<"\n"; }"
             32768,
             None,
         );
-        assert_eq!(res.result, JudgeResult::MemoryLimitExceeded, "got {:?} mem={} note={:?}", res.result, res.memory_kb, res.runtime_output);
+        assert_eq!(
+            res.result,
+            JudgeResult::MemoryLimitExceeded,
+            "got {:?} mem={} note={:?}",
+            res.result,
+            res.memory_kb,
+            res.runtime_output
+        );
 
         // 7. OLE (print > 200KB when expected out is 2 bytes)
         let res = env.run_job(
@@ -233,7 +249,12 @@ int main(){ while(1) fork(); }"#,
             65536,
             None,
         );
-        assert_eq!(res.result, JudgeResult::RuntimeError, "fork bomb should be RE: {:?}", res.runtime_output);
+        assert_eq!(
+            res.result,
+            JudgeResult::RuntimeError,
+            "fork bomb should be RE: {:?}",
+            res.runtime_output
+        );
 
         // 10. Malicious: socket() blocked by ptrace syscall whitelist -> RE
         let res = env.run_job(
@@ -245,7 +266,12 @@ int main(){ int fd = socket(AF_INET, SOCK_STREAM, 0); return fd < 0 ? 1 : 0; }"#
             65536,
             None,
         );
-        assert_eq!(res.result, JudgeResult::RuntimeError, "socket should be RE: {:?}", res.runtime_output);
+        assert_eq!(
+            res.result,
+            JudgeResult::RuntimeError,
+            "socket should be RE: {:?}",
+            res.runtime_output
+        );
     }
 
     #[test]
@@ -302,7 +328,12 @@ int main(){ std::cout << "3.15\n"; }"#,
                 131072,
                 None,
             );
-            assert_eq!(py_ac.result, JudgeResult::Accepted, "py err={:?}", py_ac.runtime_output);
+            assert_eq!(
+                py_ac.result,
+                JudgeResult::Accepted,
+                "py err={:?}",
+                py_ac.runtime_output
+            );
         }
 
         if Path::new("/usr/bin/javac").exists() && Path::new("/usr/bin/java").exists() {
@@ -320,7 +351,12 @@ public class Main {
                 262144,
                 None,
             );
-            assert_eq!(java_ac.result, JudgeResult::Accepted, "java err={:?}", java_ac.runtime_output);
+            assert_eq!(
+                java_ac.result,
+                JudgeResult::Accepted,
+                "java err={:?}",
+                java_ac.runtime_output
+            );
         }
 
         if Path::new("/usr/bin/go").exists() {
@@ -338,7 +374,12 @@ func main() {
                 262144,
                 None,
             );
-            assert_eq!(go_ac.result, JudgeResult::Accepted, "go err={:?}", go_ac.runtime_output);
+            assert_eq!(
+                go_ac.result,
+                JudgeResult::Accepted,
+                "go err={:?}",
+                go_ac.runtime_output
+            );
         }
     }
 
@@ -377,7 +418,7 @@ int main() {
         let mut cfg = env.cfg();
         cfg.sandbox.use_ptrace = false;
         cfg.sandbox.use_seccomp = true;
-        let job = ClaimedJudgeJob {
+        let job = SubmissionDispatchPayload {
             id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
             user_id: 1,
             problem_id: 4001,
@@ -391,9 +432,18 @@ int main(){ int fd = socket(AF_INET, SOCK_STREAM, 0); return fd < 0 ? 1 : 0; }"#
             is_special_judge: false,
             spj_type: "none".to_string(),
             spj_sha256: None,
+            testdata_sha256: None,
             judge_attempts: 1,
         };
-        let seccomp_res = execute_judge_job(&cfg, &job).unwrap();
+        let cancel = AtomicBool::new(false);
+        let seccomp_res = execute_judge_job(
+            &cfg,
+            &env.problems_dir.join("4001"),
+            &job,
+            &cancel,
+            |_, _, _, _| {},
+        )
+        .unwrap();
         assert_eq!(
             seccomp_res.result,
             JudgeResult::RuntimeError,
@@ -454,7 +504,7 @@ int main(int argc, char** argv) {
         );
         let mut oi_cfg = env.cfg();
         oi_cfg.oi_mode = true;
-        let tpj_job = ClaimedJudgeJob {
+        let tpj_job = SubmissionDispatchPayload {
             id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
             user_id: 1,
             problem_id: 5002,
@@ -466,9 +516,18 @@ int main(int argc, char** argv) {
             is_special_judge: true,
             spj_type: "testlib".to_string(),
             spj_sha256: Some(tpj_sha),
+            testdata_sha256: None,
             judge_attempts: 1,
         };
-        let tpj_res = execute_judge_job(&oi_cfg, &tpj_job).unwrap();
+        let cancel = AtomicBool::new(false);
+        let tpj_res = execute_judge_job(
+            &oi_cfg,
+            &env.problems_dir.join("5002"),
+            &tpj_job,
+            &cancel,
+            |_, _, _, _| {},
+        )
+        .unwrap();
         assert_eq!(tpj_res.result, JudgeResult::WrongAnswer);
         let rate = tpj_res.pass_rate.expect("pass_rate in OI mode");
         assert!(
@@ -487,7 +546,7 @@ int main(int argc, char** argv) {
                 ("sub2.01", "3\n", "3\n"),
             ],
         );
-        let sub_job = ClaimedJudgeJob {
+        let sub_job = SubmissionDispatchPayload {
             id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
             user_id: 1,
             problem_id: 5003,
@@ -500,9 +559,17 @@ int main(int argc, char** argv) {
             is_special_judge: false,
             spj_type: "none".to_string(),
             spj_sha256: None,
+            testdata_sha256: None,
             judge_attempts: 1,
         };
-        let sub_res = execute_judge_job(&oi_cfg, &sub_job).unwrap();
+        let sub_res = execute_judge_job(
+            &oi_cfg,
+            &env.problems_dir.join("5003"),
+            &sub_job,
+            &cancel,
+            |_, _, _, _| {},
+        )
+        .unwrap();
         assert_eq!(sub_res.result, JudgeResult::WrongAnswer);
         let sub_rate = sub_res.pass_rate.expect("subtask pass_rate");
         assert!(
@@ -512,7 +579,7 @@ int main(int argc, char** argv) {
         );
 
         // 4. Online custom run returns stdout & timing
-        let run = ClaimedCustomRun {
+        let run = CustomRunDispatchPayload {
             id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
             user_id: 1,
             language_id: LANG_CPP,

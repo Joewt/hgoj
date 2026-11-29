@@ -57,19 +57,38 @@ pub fn constant_time_eq(a: &str, b: &str) -> bool {
     bool::from(ab.ct_eq(bb))
 }
 
-/// Sliding-window in-memory rate limiter.
+/// Distributed Redis-backed rate limiter with automatic in-memory fallback.
 pub struct RateLimiter {
     buckets: Mutex<HashMap<String, Vec<Instant>>>,
+    redis: Option<crate::redis_bus::RedisBus>,
 }
 
 impl RateLimiter {
-    pub fn new() -> Self {
+    pub fn new(redis: Option<crate::redis_bus::RedisBus>) -> Self {
         Self {
             buckets: Mutex::new(HashMap::new()),
+            redis,
         }
     }
 
-    pub fn check(&self, key: &str, max_requests: usize, window: Duration) -> Result<(), AppError> {
+    pub async fn check(
+        &self,
+        key: &str,
+        max_requests: usize,
+        window: Duration,
+    ) -> Result<(), AppError> {
+        if let Some(ref bus) = self.redis {
+            if let Some(allowed) = bus
+                .check_rate_limit(key, max_requests, window.as_secs().max(1))
+                .await
+            {
+                if !allowed {
+                    return Err(AppError::rate_limited("请求过于频繁，请稍后再试"));
+                }
+                return Ok(());
+            }
+        }
+
         let now = Instant::now();
         let mut map = self.buckets.lock().unwrap();
         let entry = map.entry(key.to_string()).or_default();

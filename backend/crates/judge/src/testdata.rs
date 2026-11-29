@@ -19,31 +19,24 @@ pub struct ProblemTestData {
 }
 
 /// Extract subtask prefix before the first `.` (mirrors upstream HUSTOJ `same_subtask`).
-/// Returns `None` if testcase name does not use subtask dot notation (e.g., "01").
 pub fn subtask_prefix(case_name: &str) -> Option<&str> {
     case_name.split_once('.').map(|(prefix, _)| prefix)
 }
 
-/// Discover paired `.in` and `.out` files under `{data_dir}/{problem_id}` safely (no symlinks).
-pub fn load_problem_testdata(
-    problems_data_dir: &Path,
+/// Discover paired `.in` and `.out` files inside a cached problem testdata directory safely (no symlinks).
+pub fn load_problem_dir_testdata(
+    problem_dir: &Path,
     problem_id: i64,
     is_special_judge: bool,
     spj_type: &str,
     expected_spj_sha256: Option<&str>,
 ) -> Result<ProblemTestData> {
-    let dir = problems_data_dir.join(problem_id.to_string());
-    if !dir.exists() {
+    if !problem_dir.exists() {
         bail!("题目 {} 缺少测试数据目录", problem_id);
     }
 
-    let canon_root = std::fs::canonicalize(problems_data_dir)
-        .with_context(|| format!("failed to canonicalize data root {:?}", problems_data_dir))?;
-    let canon_dir = std::fs::canonicalize(&dir)
-        .with_context(|| format!("failed to canonicalize problem dir {:?}", dir))?;
-    if !canon_dir.starts_with(&canon_root) {
-        bail!("非法测试数据路径");
-    }
+    let canon_dir = std::fs::canonicalize(problem_dir)
+        .with_context(|| format!("failed to canonicalize problem dir {:?}", problem_dir))?;
 
     let mut cases = Vec::new();
     for entry in std::fs::read_dir(&canon_dir)? {

@@ -1,16 +1,28 @@
-# HGOJ v2 (Rust + PostgreSQL 18 + Vue 3)
+# HGOJ v3 (Rust + PostgreSQL 18 + Vue 3)
 
-湖南工学院在线判题系统（HGOJ）绿色重建版本。
+湖南工学院在线判题系统（HGOJ）第三代版本，基于 Rust + PostgreSQL 18 + Vue 3 全面绿色重构。
+
+## 版本说明与版本管理
+
+- **v1（`v1.0` / `v1.1`）**：早期基于 Go（Beego）+ MySQL + C 判题核心（HUSTOJ）的版本。
+- **v2（`v2` / `v2.0.0`）**：Go 版本架构升级与功能迭代（保留于历史 `v2` 分支与标签）。
+- **v3.0.0**：全面采用 Rust + PostgreSQL 18 + Redis + Vue 3 重构的新一代版本，内置原生 Linux 沙箱判题引擎、WebSocket 判题控制面与后台集群监控。
+- **v3.1.0（当前版本）**：题库分类体系（分区 / 4 级难度 / 两层算法标签）、统一题单与个人收藏夹、LeetCode 风格题库与后台批量打标。
+
+> 完整变更日志见 [CHANGELOG.md](CHANGELOG.md)，各版本需求文档（PRD）、技术设计与发布说明见 [版本管理目录（docs/releases/）](docs/releases/README.md)。
 
 ## 架构概览
 
-- **后端 API & 判题核心** (`backend/`): Rust Workspace (`axum` + `sqlx` + `utoipa` + 原生 Linux 沙箱判题引擎 `hgoj-judge`)
-- **前端** (`frontend/`): Vue 3 + Vite + TypeScript + Element Plus + CodeMirror 6 + OpenAPI 类型生成
-- **数据库**: PostgreSQL 18（业务表 + `FOR UPDATE SKIP LOCKED` 判题队列 + Session）
-- **部署与一键演示** (`deploy/`, `scripts/`): Docker Compose（`postgres` + `api` + `judge` + `web` Nginx 同源反代）
+- **后端 API & 判题控制面** (`backend/`): Rust Workspace (`axum` + `sqlx` + `redis` + `utoipa` + WebSocket 判题调度控制面 `JudgeHub` + 原生 Linux 沙箱判题引擎 `hgoj-judge`)
+- **前端** (`frontend/`): Vue 3 + Vite + TypeScript + Element Plus + CodeMirror 6 + OpenAPI 类型生成 + 后台判题集群实时监控面板
+- **数据库与协调总线**: PostgreSQL 18（持久化事实源）+ Redis 7（多副本 API 协调 Pub/Sub、节点高频遥测与全局分布式限流）
+- **部署与一键演示** (`deploy/`, `scripts/`): Docker Compose（`postgres` + `redis` + `api × K` + `judge × M` + `web` Nginx 同源反代；判题机零 DB/Redis 凭证、纯 HTTP 缓存同步测试数据）
 - **参考与一致性对比** (`oracle/`): 旧版 HUSTOJ C 判题核心，仅用于测试环境差分验证
-- **设计文档** (`docs/`):
-  - [v2 设计规范（API / RBAC / UI）](docs/v2-spec-api-rbac-ui.md)
+- **设计文档与版本档案** (`docs/`):
+  - [AI 协作开发指南（AGENTS.md）](AGENTS.md)
+  - [版本管理规范与发布索引](docs/releases/README.md)（含 [v3.0.0](docs/releases/v3.0.0/PRD.md) 与 [v3.1.0](docs/releases/v3.1.0/PRD.md)）
+  - [变更日志 (CHANGELOG)](CHANGELOG.md)
+  - [v3 设计规范（API / RBAC / UI）](docs/v3-spec-api-rbac-ui.md)
   - [Greenfield 架构方案](docs/greenfield-rust-postgres-vue-plan.md)
   - [PostgreSQL Schema](docs/postgres-schema.sql)
 

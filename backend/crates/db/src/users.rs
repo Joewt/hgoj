@@ -11,7 +11,10 @@ pub struct CreateUserInput<'a> {
     pub role: UserRole,
 }
 
-pub async fn create_user(pool: &PgPool, input: CreateUserInput<'_>) -> Result<UserRow, sqlx::Error> {
+pub async fn create_user(
+    pool: &PgPool,
+    input: CreateUserInput<'_>,
+) -> Result<UserRow, sqlx::Error> {
     sqlx::query_as::<_, UserRow>(
         r#"
         INSERT INTO users (username, email, password_hash, nickname, school, role)
@@ -46,7 +49,10 @@ pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<UserRow>, sqlx:
     .await
 }
 
-pub async fn find_by_login(pool: &PgPool, identifier: &str) -> Result<Option<UserRow>, sqlx::Error> {
+pub async fn find_by_login(
+    pool: &PgPool,
+    identifier: &str,
+) -> Result<Option<UserRow>, sqlx::Error> {
     sqlx::query_as::<_, UserRow>(
         r#"
         SELECT
@@ -76,14 +82,12 @@ pub async fn update_password(
     password_hash: &str,
     must_change_password: bool,
 ) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "UPDATE users SET password_hash = $2, must_change_password = $3 WHERE id = $1",
-    )
-    .bind(user_id)
-    .bind(password_hash)
-    .bind(must_change_password)
-    .execute(pool)
-    .await?;
+    sqlx::query("UPDATE users SET password_hash = $2, must_change_password = $3 WHERE id = $1")
+        .bind(user_id)
+        .bind(password_hash)
+        .bind(must_change_password)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 
@@ -217,5 +221,9 @@ pub async fn get_user_submission_stats(
     .fetch_all(pool)
     .await?;
 
-    Ok((total, accepted, solved_rows.into_iter().map(|(id,)| id).collect()))
+    Ok((
+        total,
+        accepted,
+        solved_rows.into_iter().map(|(id,)| id).collect(),
+    ))
 }

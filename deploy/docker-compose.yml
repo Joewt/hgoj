@@ -14,6 +14,16 @@ services:
       timeout: 5s
       retries: 12
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   api:
     build:
       context: ..
@@ -22,11 +32,17 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-hgoj}:${POSTGRES_PASSWORD:-hgoj}@postgres:5432/${POSTGRES_DB:-hgoj}
+      REDIS_URL: redis://redis:6379
       BIND_ADDR: 0.0.0.0:8080
       PROBLEMS_DATA_DIR: /data/problems
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      JUDGE_BOOTSTRAP_TOKEN: ${JUDGE_BOOTSTRAP_TOKEN:-hgoj-dev-judge-token}
+      JUDGE_SIM_ENABLE: ${JUDGE_SIM_ENABLE:-true}
+      JUDGE_SIM_THRESHOLD: ${JUDGE_SIM_THRESHOLD:-75}
       INIT_ADMIN_USERNAME: ${INIT_ADMIN_USERNAME:-}
       INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:-}
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:-}
@@ -39,39 +55,6 @@ services:
       timeout: 3s
       start_period: 10s
       retries: 12
-
-  judge:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile.judge
-    restart: unless-stopped
-    init: true
-    depends_on:
-      api:
-        condition: service_healthy
-    cap_add:
-      - SYS_PTRACE
-    security_opt:
-      - seccomp:unconfined
-    environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-hgoj}:${POSTGRES_PASSWORD:-hgoj}@postgres:5432/${POSTGRES_DB:-hgoj}
-      PROBLEMS_DATA_DIR: /data/problems
-      JUDGE_WORK_DIR: /data/judge
-      JUDGE_WORKER_ID: ${JUDGE_WORKER_ID:-judge-1}
-      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
-      JUDGE_USE_CHROOT: ${JUDGE_USE_CHROOT:-false}
-      JUDGE_USE_PTRACE: ${JUDGE_USE_PTRACE:-true}
-      JUDGE_USE_SECCOMP: ${JUDGE_USE_SECCOMP:-true}
-      JUDGE_USE_LANDLOCK: ${JUDGE_USE_LANDLOCK:-true}
-      JUDGE_SIM_ENABLE: ${JUDGE_SIM_ENABLE:-true}
-      JUDGE_SIM_THRESHOLD: ${JUDGE_SIM_THRESHOLD:-75}
-      JUDGE_MAX_TOTAL_TIME_MS: ${JUDGE_MAX_TOTAL_TIME_MS:-15000}
-      RUST_LOG: ${RUST_LOG:-info,hgoj_judge=info,hgoj_sandbox=info}
-    volumes:
-      - problem_data:/data/problems:ro
-      - judge_work:/data/judge
-    pids_limit: 512
-    mem_limit: 2g
 
   web:
     build:
@@ -90,7 +73,36 @@ services:
       start_period: 5s
       retries: 12
 
+  judge:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.judge
+    restart: unless-stopped
+    init: true
+    depends_on:
+      web:
+        condition: service_healthy
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      JUDGE_HUB_URL: ${JUDGE_HUB_URL:-ws://web/api/v1/internal/judge/ws}
+      JUDGE_TOKEN: ${JUDGE_TOKEN:-${JUDGE_BOOTSTRAP_TOKEN:-hgoj-dev-judge-token}}
+      JUDGE_WORKER_ID: ${JUDGE_WORKER_ID:-}
+      JUDGE_WORK_DIR: /data/judge
+      JUDGE_CACHE_DIR: /data/judge-cache
+      JUDGE_CACHE_MAX_BYTES: ${JUDGE_CACHE_MAX_BYTES:-2147483648}
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+      JUDGE_USE_CHROOT: ${JUDGE_USE_CHROOT:-false}
+      JUDGE_USE_PTRACE: ${JUDGE_USE_PTRACE:-true}
+      JUDGE_USE_SECCOMP: ${JUDGE_USE_SECCOMP:-true}
+      JUDGE_USE_LANDLOCK: ${JUDGE_USE_LANDLOCK:-true}
+      JUDGE_MAX_TOTAL_TIME_MS: ${JUDGE_MAX_TOTAL_TIME_MS:-15000}
+      RUST_LOG: ${RUST_LOG:-info,hgoj_judge=info,hgoj_sandbox=info}
+    pids_limit: 512
+    mem_limit: 2g
+
 volumes:
   pgdata:
   problem_data:
-  judge_work:

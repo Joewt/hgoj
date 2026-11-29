@@ -1,0 +1,133 @@
+# AGENTS.md — HGOJ v3 AI 协作开发指南
+
+本文件是 **HGOJ v3（湖南工学院在线判题系统）** 面向 AI 编程助手的统一上下文与工程规范（Single Source of Truth）。任何新会话在修改代码、设计新需求或接手未完成迭代前，请先快速阅读本文档。
+
+---
+
+## 1. 项目概览与当前版本状态
+
+- **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
+- **版本基线**：
+  - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
+  - **当前代码基线**：`v3.1.0`（已发布：题库分类体系、统一题单与收藏夹、LeetCode 风格题库、批量打标与 `user_problem_status` 状态聚合）。
+  - **下一迭代**：待在 `docs/releases/v3.2.0/` 规划。
+
+---
+
+## 2. 文档阅读地图（改代码前按需加载）
+
+> 采用渐进式阅读，先查索引，再只读与当前任务相关的版本文档，避免浪费上下文。
+
+1. **版本总览与发版流程**：[`docs/releases/README.md`](docs/releases/README.md)
+2. **变更历史**：[`CHANGELOG.md`](CHANGELOG.md)
+3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
+4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
+5. **当前迭代需求、技术设计与任务进度**：
+   - 需求文档：[`docs/releases/v3.1.0/PRD.md`](docs/releases/v3.1.0/PRD.md)
+   - 技术设计：[`docs/releases/v3.1.0/DESIGN.md`](docs/releases/v3.1.0/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.1.0/TASKS.md`](docs/releases/v3.1.0/TASKS.md)
+
+---
+
+## 3. 代码库关键路径地图
+
+```text
+backend/
+├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0005 起递增）
+│   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
+│   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
+│   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
+│   └── 0004_problem_taxonomy.sql         # problem_banks、tags、problem_tags、problem_lists、user_problem_status
+└── crates/
+    ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
+    ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）
+    ├── sandbox/src/                      # Linux 沙箱（rlimit/seccomp/landlock/compile）
+    ├── judge/src/                        # 判题守护进程（纯 WS/HTTP 与 API 通信，禁止直连 DB/Redis）
+    └── api/src/
+        ├── routes/mod.rs                 # 全部 HTTP 路由总入口
+        ├── routes/{problems,submissions,contests,admin,auth,extras,fps,judges,runs}.rs
+        ├── auth_extract.rs               # Session 加载、CSRF 校验、require_user/teacher/admin
+        ├── openapi.rs                    # utoipa OpenAPI 注册中心（含 API 版本号）
+        ├── judge_hub.rs                  # WebSocket 判题调度控制面
+        └── redis_bus.rs                  # Redis Pub/Sub、跨副本 SSE 扇出、遥测与限流
+
+frontend/
+├── package.json                          # 前端版本号与脚本
+└── src/
+    ├── api/client.ts                     # openapi-fetch 封装、CSRF 头自动注入、常用类型别名
+    ├── api/schema.d.ts                   # ⚠️ 自动生成，禁止手动编辑！运行 scripts/export-openapi.sh 更新
+    ├── router/index.ts                   # 公开与 /admin 路由及角色守卫
+    ├── stores/{auth,theme}.ts            # Pinia 登录态与亮暗主题
+    ├── styles/theme.css                  # CSS 变量（亮/暗双主题、verdict 配色、surface-card）
+    ├── components/                       # MarkdownView、CodeEditor、ResultBadge、TestcaseGrid 等
+    └── views/                            # 公开页（ProblemListView、ProblemDetailView...）与 views/admin/
+
+scripts/
+├── export-openapi.sh                     # 导出 docs/openapi.json 并自动生成 frontend/src/api/schema.d.ts
+├── seed-problem-bank.py                  # 33 道经典算法题幂等种子导入脚本
+├── demo-up.sh / demo-down.sh             # 一键 Docker Compose 演示环境启停
+└── full-compose-test.sh                  # 基于 Compose 的全量 E2E 自动化验收
+```
+
+---
+
+## 4. 不可破坏的架构与安全红线（Guardrails）
+
+1. **防隐藏题泄题红线**：
+   - 所有公开读接口（题库列表、分区/标签计数、题单、统计、随机抽题、提交列表）面对非 `Admin` 用户时，**必须强制过滤 `problems.is_visible = true`**。
+   - 唯一例外：正在进行中的比赛通过 `/api/v1/contests/{cid}/problems/{label}` 访问挂载的隐藏赛题。
+2. **RBAC 与 CSRF 红线**：
+   - 所有状态变更接口（`POST / PUT / PATCH / DELETE`）必须按 `auth_extract.rs` 规范校验 `verify_csrf(&ctx, &headers)`，并严格校验角色（`Teacher` 仅可操作 `created_by / owner_id == me` 的比赛与课程资源，不可越权管理全站题目/用户/设置）。
+   - 源码与 CE/RE 详情访问严格保持本人 / 自建赛 Teacher / Admin 权限隔离。
+3. **OpenAPI 契约单一事实源**：
+   - 任何新增或修改的 HTTP 接口、查询参数或响应结构，必须同步补充 `#[utoipa::path]` / `#[derive(ToSchema)]` 并在 `backend/crates/api/src/openapi.rs` 注册。
+   - 变更后运行 `./scripts/export-openapi.sh` 刷新 `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`，**严禁手改 `schema.d.ts`**。
+4. **判题控制面解耦红线**：
+   - `hgoj-judge` 严禁引入 PostgreSQL 或 Redis 依赖与凭证；所有数据拉取、任务派发与结果回报均通过 `hgoj-api` 内部协议完成。
+5. **数据库迁移红线**：
+   - **禁止修改**已提交生效的历史迁移文件（`0001`–`0003`）；所有 Schema 变更必须通过递增编号的新迁移文件实现，且尽可能保持幂等（`IF NOT EXISTS` / `ON CONFLICT DO NOTHING`）。
+   - 未来可能插档或扩展的有序分级字段（如题目难度）优先使用稀疏整数（`smallint`）而非写死的 PostgreSQL `ENUM`。
+6. **聚合状态强一致红线**：
+   - 修改提交创建（`create_submission`）、判题完成（`finish_submission`）或管理员重判（`rejudge_by_scope`）逻辑时，必须确保 `problems.submission_count / accepted_count` 与 `user_problem_status`（v3.1.0+）在事务内同步一致，特别注意重判导致 AC 降级为 WA 时的重算。
+7. **亮/暗双主题与样式一致性**：
+   - 前端新增页面与组件必须复用 `frontend/src/styles/theme.css` 中的 CSS 变量（`--bg-surface`、`--border-default`、`--text-primary`、`--text-secondary` 等），禁止写死纯白/纯黑背景导致暗黑模式破损。
+
+---
+
+## 5. AI 开发与版本管理工作流
+
+### 5.1 接手已有规划版本（如 `v3.1.0`）
+1. 阅读目标版本的 `docs/releases/vX.Y.Z/PRD.md`、`DESIGN.md` 与 `TASKS.md`。
+2. 按 `TASKS.md` 中的阶段顺序推进；每完成一个阶段并验证通过后，立即在 `TASKS.md` 中勾选 `[x]` 并记录必要备注（便于跨会话断点续作）。
+3. 全部阶段完成后，按 [`docs/releases/README.md`](docs/releases/README.md) 第 4 节检查清单同步版本号、更新 `CHANGELOG.md`、编写 `RELEASE_NOTES.md` 并更新版本总览表。
+
+### 5.2 开启新需求 / 新版本（如未来 `v3.2.0`）
+1. 先在 `docs/releases/vX.Y.Z/` 创建 `PRD.md`（需求与验收标准）、`DESIGN.md`（Schema/API/UI 设计）与 `TASKS.md`（可执行分步清单）。
+2. 在 `CHANGELOG.md` 的 `[Unreleased]` 与 `docs/releases/README.md` 版本总览表中登记规划条目，经确认后再进入编码。
+
+---
+
+## 6. 常用开发与验收命令
+
+```bash
+# 后端编译与单元测试
+cd backend && cargo check --workspace
+cd backend && cargo test --workspace
+
+# 导出 OpenAPI 并自动同步生成前端 TypeScript 类型
+./scripts/export-openapi.sh
+
+# 前端类型检查与生产构建
+cd frontend && pnpm typecheck
+cd frontend && pnpm build
+
+# 一键启动 Docker Compose 演示环境（含 PG18 + Redis + API + Judge + Web）
+./scripts/demo-up.sh
+
+# 导入/幂等回填 33 道经典种子题库
+API_URL=http://127.0.0.1:8080 python3 scripts/seed-problem-bank.py
+
+# 全量自动化端到端验收（需 Compose 运行中）
+bash scripts/full-compose-test.sh
+```

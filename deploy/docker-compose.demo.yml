@@ -1,6 +1,8 @@
 # Demo override: zero-config admin bootstrap & convenient local ports
 # Usage:
 #   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d --build
+# Multi-replica example:
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d --build --scale api=2 --scale judge=2
 services:
   api:
     environment:
@@ -8,9 +10,9 @@ services:
       INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:-admin@hgoj.local}
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:-AdminPassword123}
       COOKIE_SECURE: "false"
+      JUDGE_SIM_ENABLE: "true"
+      JUDGE_SIM_THRESHOLD: "75"
 
   judge:
     environment:
       JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
-      JUDGE_SIM_ENABLE: "true"
-      JUDGE_SIM_THRESHOLD: "75"

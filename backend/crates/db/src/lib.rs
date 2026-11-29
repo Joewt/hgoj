@@ -1,12 +1,15 @@
 pub mod announcements;
 pub mod contests;
 pub mod custom_runs;
+pub mod judges;
 pub mod models;
 pub mod plagiarism;
+pub mod problem_lists;
 pub mod problems;
 pub mod sessions;
 pub mod settings;
 pub mod submissions;
+pub mod taxonomy;
 pub mod users;
 
 use sqlx::postgres::PgPoolOptions;

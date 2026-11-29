@@ -129,7 +129,10 @@ pub fn verify_csrf(headers: &HeaderMap, session: &SessionRow) -> Result<(), AppE
         .unwrap_or("");
 
     if provided.is_empty() || !constant_time_eq(provided, &session.csrf_token) {
-        return Err(AppError::forbidden("csrf_invalid", "CSRF 校验失败，请刷新页面后重试"));
+        return Err(AppError::forbidden(
+            "csrf_invalid",
+            "CSRF 校验失败，请刷新页面后重试",
+        ));
     }
 
     Ok(())
@@ -161,7 +164,9 @@ pub fn require_user<'a>(
     Ok((session, user))
 }
 
-pub fn require_admin<'a>(ctx: &'a SessionContext) -> Result<(&'a SessionRow, &'a UserRow), AppError> {
+pub fn require_admin<'a>(
+    ctx: &'a SessionContext,
+) -> Result<(&'a SessionRow, &'a UserRow), AppError> {
     let (session, user) = require_user(ctx, false)?;
     if !user.role.is_admin() {
         return Err(AppError::forbidden("forbidden", "仅管理员可执行此操作"));
@@ -174,7 +179,10 @@ pub fn require_teacher_or_admin<'a>(
 ) -> Result<(&'a SessionRow, &'a UserRow), AppError> {
     let (session, user) = require_user(ctx, false)?;
     if !user.role.is_teacher_or_admin() {
-        return Err(AppError::forbidden("forbidden", "仅教师或管理员可执行此操作"));
+        return Err(AppError::forbidden(
+            "forbidden",
+            "仅教师或管理员可执行此操作",
+        ));
     }
     Ok((session, user))
 }

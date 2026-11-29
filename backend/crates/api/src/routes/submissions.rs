@@ -142,11 +142,10 @@ pub async fn create_submission(
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
 
-    state.rate_limiter.check(
-        &format!("submit:{}", user.id),
-        10,
-        Duration::from_secs(60),
-    )?;
+    state
+        .rate_limiter
+        .check(&format!("submit:{}", user.id), 10, Duration::from_secs(60))
+        .await?;
 
     if req.source.trim().is_empty() {
         return Err(AppError::validation("代码不能为空", None).into());
@@ -165,11 +164,7 @@ pub async fn create_submission(
         .await?
         .ok_or_else(|| AppError::not_found("比赛不存在"))?;
 
-        if !crate::routes::contests::user_has_contest_access(
-            &contest,
-            Some(user),
-            Some(session),
-        ) {
+        if !crate::routes::contests::user_has_contest_access(&contest, Some(user), Some(session)) {
             return Err(
                 AppError::forbidden("contest_password_required", "该比赛需要密码验证").into(),
             );
@@ -177,10 +172,11 @@ pub async fn create_submission(
 
         if let Some(ref allowed) = contest.allowed_language_ids {
             if !allowed.is_empty() && !allowed.contains(&req.language_id) {
-                return Err(
-                    AppError::bad_request("language_disabled", "本场比赛不允许使用该编程语言")
-                        .into(),
-                );
+                return Err(AppError::bad_request(
+                    "language_disabled",
+                    "本场比赛不允许使用该编程语言",
+                )
+                .into());
             }
         }
 
@@ -217,6 +213,7 @@ pub async fn create_submission(
     }
 
     let ip = client_ip(&headers);
+    let priority: i16 = if req.contest_id.is_some() { 30 } else { 20 };
     let sub_id = db_create_submission(
         &state.pool,
         CreateSubmissionInput {
@@ -226,9 +223,21 @@ pub async fn create_submission(
             language_id: lang.id,
             source: &req.source,
             ip: Some(&ip),
+            priority,
         },
     )
     .await?;
+
+    state
+        .redis
+        .publish_dispatch(hgoj_domain::DispatchHint {
+            job_type: hgoj_domain::JudgeJobType::Submission,
+            problem_id: Some(problem.id),
+            testdata_sha256: problem.testdata_sha256.clone(),
+            language_id: Some(lang.id),
+            priority,
+        })
+        .await;
 
     let mut resp = (
         StatusCode::CREATED,
@@ -260,7 +269,11 @@ pub async fn list_submissions(
     let ctx = load_session_context(&state, &headers).await?;
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
-    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
 
     let (rows, total) = db_list_submissions(
         &state.pool,
@@ -352,7 +365,11 @@ pub async fn get_submission(
         pass_rate: row.pass_rate,
         code_length: row.code_length,
         can_view_source: privileged,
-        judge_detail: if privileged { row.judge_detail.0 } else { vec![] },
+        judge_detail: if privileged {
+            row.judge_detail.0
+        } else {
+            vec![]
+        },
         compile_output: if privileged { row.compile_output } else { None },
         runtime_output: if privileged { row.runtime_output } else { None },
         error_message: if privileged { row.error_message } else { None },
@@ -419,7 +436,7 @@ pub async fn submission_events(
     }
 
     // Subscribe BEFORE checking current DB state so we never miss an update race.
-    let rx = state.event_tx.subscribe();
+    let rx = state.redis.submission_tx.subscribe();
     let pool = state.pool.clone();
 
     let initial_event = SubmissionEvent {
@@ -429,10 +446,17 @@ pub async fn submission_events(
         time_ms: row.time_ms,
         memory_kb: row.memory_kb,
         pass_rate: row.pass_rate,
-        judge_detail: if privileged { row.judge_detail.0 } else { vec![] },
+        judge_detail: if privileged {
+            row.judge_detail.0
+        } else {
+            vec![]
+        },
         compile_output: if privileged { row.compile_output } else { None },
         runtime_output: if privileged { row.runtime_output } else { None },
         error_message: if privileged { row.error_message } else { None },
+        stage: None,
+        completed_cases: None,
+        total_cases: None,
     };
 
     let s = stream::unfold(
@@ -464,17 +488,15 @@ pub async fn submission_events(
                                 ev.compile_output = None;
                                 ev.runtime_output = None;
                                 ev.error_message = None;
-                            } else if ev.status.is_terminal() && ev.judge_detail.is_empty() {
-                                // Re-fetch full detail from DB if NOTIFY payload was truncated
-                                if let Ok(Some(fresh)) = get_submission_detail(&pool, id).await {
-                                    ev.judge_detail = fresh.judge_detail.0;
-                                    ev.compile_output = fresh.compile_output;
-                                    ev.runtime_output = fresh.runtime_output;
-                                    ev.error_message = fresh.error_message;
-                                }
                             }
                             let is_term = ev.status.is_terminal();
-                            let ev_name = if is_term { "finished" } else { "status" };
+                            let ev_name = if is_term {
+                                "finished"
+                            } else if ev.stage.is_some() {
+                                "progress"
+                            } else {
+                                "status"
+                            };
                             let data = serde_json::to_string(&ev).unwrap_or_default();
                             return Some((
                                 Ok(Event::default().event(ev_name).data(data)),
@@ -491,10 +513,29 @@ pub async fn submission_events(
                                     time_ms: fresh.time_ms,
                                     memory_kb: fresh.memory_kb,
                                     pass_rate: fresh.pass_rate,
-                                    judge_detail: if privileged { fresh.judge_detail.0 } else { vec![] },
-                                    compile_output: if privileged { fresh.compile_output } else { None },
-                                    runtime_output: if privileged { fresh.runtime_output } else { None },
-                                    error_message: if privileged { fresh.error_message } else { None },
+                                    judge_detail: if privileged {
+                                        fresh.judge_detail.0
+                                    } else {
+                                        vec![]
+                                    },
+                                    compile_output: if privileged {
+                                        fresh.compile_output
+                                    } else {
+                                        None
+                                    },
+                                    runtime_output: if privileged {
+                                        fresh.runtime_output
+                                    } else {
+                                        None
+                                    },
+                                    error_message: if privileged {
+                                        fresh.error_message
+                                    } else {
+                                        None
+                                    },
+                                    stage: None,
+                                    completed_cases: None,
+                                    total_cases: None,
                                 };
                                 let ev_name = if is_term { "finished" } else { "status" };
                                 let data = serde_json::to_string(&ev).unwrap_or_default();
@@ -506,7 +547,7 @@ pub async fn submission_events(
                         }
                         Ok(Err(tokio::sync::broadcast::error::RecvError::Closed)) => return None,
                         Err(_) => {
-                            // Heartbeat + fallback DB poll in case PG NOTIFY was missed
+                            // Heartbeat + fallback DB check
                             if let Ok(Some(fresh)) = get_submission_detail(&pool, id).await {
                                 if fresh.status.is_terminal() {
                                     let ev = SubmissionEvent {
@@ -516,10 +557,29 @@ pub async fn submission_events(
                                         time_ms: fresh.time_ms,
                                         memory_kb: fresh.memory_kb,
                                         pass_rate: fresh.pass_rate,
-                                        judge_detail: if privileged { fresh.judge_detail.0 } else { vec![] },
-                                        compile_output: if privileged { fresh.compile_output } else { None },
-                                        runtime_output: if privileged { fresh.runtime_output } else { None },
-                                        error_message: if privileged { fresh.error_message } else { None },
+                                        judge_detail: if privileged {
+                                            fresh.judge_detail.0
+                                        } else {
+                                            vec![]
+                                        },
+                                        compile_output: if privileged {
+                                            fresh.compile_output
+                                        } else {
+                                            None
+                                        },
+                                        runtime_output: if privileged {
+                                            fresh.runtime_output
+                                        } else {
+                                            None
+                                        },
+                                        error_message: if privileged {
+                                            fresh.error_message
+                                        } else {
+                                            None
+                                        },
+                                        stage: None,
+                                        completed_cases: None,
+                                        total_cases: None,
                                     };
                                     let data = serde_json::to_string(&ev).unwrap_or_default();
                                     return Some((
@@ -528,7 +588,8 @@ pub async fn submission_events(
                                     ));
                                 }
                             }
-                            let hb = serde_json::json!({ "ts": Utc::now().to_rfc3339() }).to_string();
+                            let hb =
+                                serde_json::json!({ "ts": Utc::now().to_rfc3339() }).to_string();
                             return Some((
                                 Ok(Event::default().event("heartbeat").data(hb)),
                                 (rx, None, false),

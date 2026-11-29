@@ -1,0 +1,60 @@
+# HGOJ 版本管理规范与发布索引
+
+本文档定义 **HGOJ v3+** 的版本规划、文档沉淀标准与发布核对流程，确保每个迭代版本都有可追溯的需求文档（PRD）、技术设计文档（DESIGN）、变更记录（CHANGELOG）与升级说明。
+
+---
+
+## 1. 版本总览
+
+| 版本 | 状态 | 发布日期 | 核心主题 | 数据库迁移 | 版本文档 |
+| :---: | :---: | :---: | --- | --- | --- |
+| **v3.0.0** | 已发布 | 2026-11-29 | Rust + PostgreSQL 18 + Vue 3 绿色重构、原生沙箱与分布式判题控制面、竞赛/自测/查重/FPS 完整闭环 | `0001` – `0003` | [PRD](v3.0.0/PRD.md) · [发布说明](v3.0.0/RELEASE_NOTES.md) |
+| **v3.1.0** | 已发布 | 2026-11-29 | 题库分类体系（分区 / 4 级难度 / 两层标签）、统一题单与收藏夹、LeetCode 风格题库与后台批量打标 | `0004` | [PRD](v3.1.0/PRD.md) · [技术设计](v3.1.0/DESIGN.md) · [实施清单](v3.1.0/TASKS.md) · [发布说明](v3.1.0/RELEASE_NOTES.md) |
+
+> 历史版本 `v1.0`、`v1.1`、`v2.0.0` 为早期 Go + MySQL + C 判题核心实现，保留于对应 Git Tag；自 **v3.0.0** 起采用本规范统一管理。
+
+---
+
+## 2. 版本号与分支约定
+
+1. **语义化版本（SemVer 2.0.0）**：`MAJOR.MINOR.PATCH`
+   - `MAJOR`：不兼容的架构或协议级重构（如 `v3.0.0`）。
+   - `MINOR`：向下兼容的新特性迭代与 Schema 增量迁移（如 `v3.1.0` 题库分类升级）。
+   - `PATCH`：向下兼容的 Bug 修复、安全加固与性能优化（如 `v3.1.1`）。
+2. **Git Tag 与分支**：
+   - 正式发布均打带注释标签：`v<MAJOR>.<MINOR>.<PATCH>`（例如 `v3.0.0`、`v3.1.0`）。
+   - 每个 `MINOR` 版本建议在特性分支开发（如 `feat/v3.1.0-problem-taxonomy`），验收通过后合并回 `master` 并打 Tag。
+
+---
+
+## 3. 单版本文档目录标准
+
+每个 `MAJOR` / `MINOR` 版本在 `docs/releases/vX.Y.Z/` 下维护独立目录：
+
+```text
+docs/releases/vX.Y.Z/
+├── PRD.md            # 必填：需求文档（背景、用户场景、功能清单 FR、非功能需求 NFR、权限与验收标准）
+├── DESIGN.md         # 推荐：技术设计文档（Schema/Migration、API 契约、前端交互、存量迁移与演进路线）
+├── TASKS.md          # 推荐（AI 协作核心）：分阶段实施清单、目标文件路径、验证命令与实时进度勾选
+└── RELEASE_NOTES.md  # 发布时必填：发布说明（核心亮点、升级/迁移步骤、Breaking Changes、验收记录）
+```
+
+> **AI 协作提示**：项目根目录维护了面向各类 AI 编程助手的统一上下文与架构红线 [`AGENTS.md`](../../AGENTS.md)（以及兼容引用 [`CLAUDE.md`](../../CLAUDE.md)）。每个新版本在开写代码前先落盘 `PRD.md`、`DESIGN.md` 与 `TASKS.md`，并在每完成一个阶段后及时勾选 `TASKS.md`，即可保证跨会话或切换 AI 工具时无缝接力。
+
+> 说明：`PATCH` 版本（如 `v3.1.1`）若仅含缺陷修复，可直接在根目录 [`CHANGELOG.md`](../../CHANGELOG.md) 中记录，无需单独建子目录；若涉及重要安全修复或数据迁移，再补充独立说明。
+
+---
+
+## 4. 版本号同步清单与发布检查项
+
+当一个版本开发完成准备正式发布（例如 `v3.1.0` 合入前）时，必须同步检查并更新以下文件：
+
+- [ ] `backend/Cargo.toml`：`[workspace.package].version`
+- [ ] `frontend/package.json`：`"version"`
+- [ ] `backend/crates/api/src/openapi.rs`：`#[openapi(info(version = "..."))]`
+- [ ] `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`（通过 `scripts/export-openapi.sh` 与 `pnpm gen:api` 重新生成）
+- [ ] 根目录 [`CHANGELOG.md`](../../CHANGELOG.md)：将 `[Unreleased]` 下已实现条目归档到对应 `[X.Y.Z] - YYYY-MM-DD` 标题下
+- [ ] `docs/releases/vX.Y.Z/TASKS.md`：全部阶段已勾选完成
+- [ ] `docs/releases/vX.Y.Z/RELEASE_NOTES.md`：补全发布说明与数据库迁移升级指引
+- [ ] `docs/releases/README.md` 与 [`AGENTS.md`](../../AGENTS.md)：更新版本总览表状态、当前基线版本与下一迭代入口
+- [ ] 自动化验证通过：`cargo test`、`pnpm build`、`bash scripts/full-compose-test.sh`

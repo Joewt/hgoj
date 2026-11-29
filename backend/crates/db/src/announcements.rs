@@ -22,12 +22,11 @@ pub async fn list_announcements(
     page_size: i64,
 ) -> Result<(Vec<AnnouncementRow>, i64), sqlx::Error> {
     let offset = (page - 1).max(0) * page_size;
-    let (total,): (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM announcements WHERE ($1 OR is_visible = true)",
-    )
-    .bind(include_hidden)
-    .fetch_one(pool)
-    .await?;
+    let (total,): (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM announcements WHERE ($1 OR is_visible = true)")
+            .bind(include_hidden)
+            .fetch_one(pool)
+            .await?;
 
     let items = sqlx::query_as::<_, AnnouncementRow>(
         r#"

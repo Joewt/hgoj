@@ -84,6 +84,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/judge-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_judge_tokens"];
+        put?: never;
+        post: operations["admin_create_judge_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/judge-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_revoke_judge_token"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/judges/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_judges_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/judges/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_judges_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/judges/{node_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_delete_judge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/judges/{node_id}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_disconnect_judge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/judges/{node_id}/drain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_drain_judge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/languages": {
         parameters: {
             query?: never;
@@ -132,6 +244,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/problem-banks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_problem_banks"];
+        put?: never;
+        post: operations["admin_create_problem_bank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problem-banks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_delete_problem_bank"];
+        options?: never;
+        head?: never;
+        patch: operations["admin_update_problem_bank"];
+        trace?: never;
+    };
     "/api/v1/admin/problems": {
         parameters: {
             query?: never;
@@ -142,6 +286,22 @@ export interface paths {
         get: operations["admin_list_problems"];
         put?: never;
         post: operations["admin_create_problem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_batch_update_problems"];
         delete?: never;
         options?: never;
         head?: never;
@@ -274,6 +434,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["admin_update_settings"];
+        trace?: never;
+    };
+    "/api/v1/admin/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_tags"];
+        put?: never;
+        post: operations["admin_create_tag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tags/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_delete_tag"];
+        options?: never;
+        head?: never;
+        patch: operations["admin_update_tag"];
         trace?: never;
     };
     "/api/v1/admin/users": {
@@ -628,6 +820,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problem-banks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_public_problem_banks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problem-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_problem_lists_route"];
+        put?: never;
+        post: operations["create_problem_list_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problem-lists/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_problem_list_route"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_problem_list_route"];
+        options?: never;
+        head?: never;
+        patch: operations["update_problem_list_route"];
+        trace?: never;
+    };
+    "/api/v1/problem-lists/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["add_problem_list_items_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problem-lists/{id}/items/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["reorder_problem_list_items_route"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problem-lists/{id}/items/{problem_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_problem_list_item_route"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/problems": {
         parameters: {
             query?: never;
@@ -644,6 +932,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problems/random": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pick_random_public_problem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problems/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_public_problem_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/problems/{id}": {
         parameters: {
             query?: never;
@@ -652,6 +972,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_public_problem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problems/{id}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["favorite_problem_route"];
+        delete: operations["unfavorite_problem_route"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problems/{id}/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_my_problem_list_memberships"];
         put?: never;
         post?: never;
         delete?: never;
@@ -684,6 +1036,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_run"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["custom_run_events"];
         put?: never;
         post?: never;
         delete?: never;
@@ -804,6 +1172,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_public_tags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -840,6 +1224,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddProblemListItemsRequest: {
+            items: components["schemas"]["ProblemListItemInput"][];
+        };
         AdminUpdateUserRequest: {
             is_active?: boolean | null;
             role?: null | components["schemas"]["UserRole"];
@@ -890,6 +1277,21 @@ export interface components {
             created_count: number;
             users: components["schemas"]["GeneratedUserCredential"][];
         };
+        BatchUpdateProblemsRequest: {
+            add_tag_ids?: number[] | null;
+            /** Format: int64 */
+            bank_id?: number | null;
+            /** Format: int32 */
+            difficulty?: number | null;
+            is_visible?: boolean | null;
+            problem_ids: number[];
+            remove_tag_ids?: number[] | null;
+            replace_tag_ids?: number[] | null;
+        };
+        BatchUpdateProblemsResponse: {
+            /** Format: int64 */
+            updated_count: number;
+        };
         CaptchaResponse: {
             captcha_id: string;
             png_base64: string;
@@ -897,6 +1299,18 @@ export interface components {
         ChangePasswordRequest: {
             new_password: string;
             old_password: string;
+        };
+        ClusterRollingMetrics: {
+            /** Format: int64 */
+            avg_judge_ms: number;
+            /** Format: int64 */
+            avg_queue_wait_ms: number;
+            /** Format: int64 */
+            completed_5m: number;
+            /** Format: int64 */
+            failed_5m: number;
+            /** Format: double */
+            throughput_per_min: number;
         };
         ContestDetailResponse: {
             can_manage: boolean;
@@ -995,7 +1409,33 @@ export interface components {
             id: number;
             status: components["schemas"]["SubmissionStatus"];
         };
+        CreateJudgeTokenRequest: {
+            name: string;
+        };
+        CreateProblemBankRequest: {
+            description?: string;
+            is_visible?: boolean;
+            name: string;
+            slug: string;
+            /** Format: int32 */
+            sort_order?: number;
+        };
+        CreateProblemListRequest: {
+            cover_theme?: string | null;
+            description?: string;
+            is_featured?: boolean;
+            kind?: null | components["schemas"]["ProblemListKind"];
+            slug?: string | null;
+            /** Format: int32 */
+            sort_order?: number;
+            title: string;
+            visibility?: null | components["schemas"]["ProblemListVisibility"];
+        };
         CreateProblemRequest: {
+            /** Format: int64 */
+            bank_id?: number | null;
+            /** Format: int32 */
+            difficulty?: number;
             hint_md?: string;
             input_md?: string;
             is_special_judge?: boolean;
@@ -1007,6 +1447,7 @@ export interface components {
             sample_output?: string;
             source?: string | null;
             statement_md?: string;
+            tag_ids?: number[];
             /** Format: int32 */
             time_limit_ms: number;
             title: string;
@@ -1024,6 +1465,33 @@ export interface components {
             /** Format: int64 */
             id: number;
             status: components["schemas"]["SubmissionStatus"];
+        };
+        CreateTagRequest: {
+            color?: string;
+            group_name?: string;
+            name: string;
+            slug: string;
+            /** Format: int32 */
+            sort_order?: number;
+        };
+        CreatedJudgeTokenResponse: {
+            raw_token: string;
+            token: components["schemas"]["JudgeTokenRow"];
+        };
+        /** @description Live custom run event pushed over Redis (`hgoj:run_events`) -> SSE (`/api/v1/runs/{id}/events`). */
+        CustomRunEvent: {
+            compile_output?: string | null;
+            error_message?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            memory_kb?: number | null;
+            result?: null | components["schemas"]["JudgeResult"];
+            status: components["schemas"]["SubmissionStatus"];
+            stderr_text?: string | null;
+            stdout_text?: string | null;
+            /** Format: int32 */
+            time_ms?: number | null;
         };
         CustomRunRow: {
             compile_output?: string | null;
@@ -1054,6 +1522,22 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        DifficultyProgressItem: {
+            /** Format: int64 */
+            attempted: number;
+            /** Format: int32 */
+            difficulty: number;
+            /** Format: int64 */
+            solved: number;
+            /** Format: int64 */
+            total: number;
+        };
+        DisconnectJudgeRequest: {
+            reason?: string | null;
+        };
+        DrainJudgeRequest: {
+            draining: boolean;
+        };
         ErrorBody: {
             code: string;
             details?: unknown;
@@ -1061,6 +1545,11 @@ export interface components {
         };
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
+        };
+        FavoriteToggleResponse: {
+            is_favorited: boolean;
+            /** Format: int64 */
+            list_id: number;
         };
         FpsImportResponse: {
             imported_count: number;
@@ -1097,8 +1586,87 @@ export interface components {
             /** Format: int32 */
             time_ms: number;
         };
+        JudgeClusterOverview: {
+            /** Format: int32 */
+            active_slots: number;
+            api_replicas_online: number;
+            /** Format: date-time */
+            generated_at: string;
+            nodes: components["schemas"]["JudgeNodeView"][];
+            nodes_draining: number;
+            nodes_offline: number;
+            nodes_online: number;
+            queue: components["schemas"]["QueueDepthStats"];
+            redis_enabled: boolean;
+            rolling_5m: components["schemas"]["ClusterRollingMetrics"];
+            /** Format: int32 */
+            total_concurrency: number;
+        };
+        /** @enum {string} */
+        JudgeJobType: "submission" | "custom_run";
+        JudgeNodeMetrics: {
+            /** Format: int64 */
+            cache_bytes: number;
+            cache_entries: number;
+            /** Format: int64 */
+            cache_hits: number;
+            /** Format: int64 */
+            cache_misses: number;
+            /** Format: float */
+            cpu_pct: number;
+            /** Format: float */
+            load_1m: number;
+            /** Format: int64 */
+            mem_total_mb: number;
+            /** Format: int64 */
+            mem_used_mb: number;
+            /** Format: int64 */
+            uptime_sec: number;
+        };
+        /** @enum {string} */
+        JudgeNodeStatus: "online" | "draining" | "offline";
+        JudgeNodeView: {
+            /** Format: int32 */
+            active_jobs: number;
+            admin_draining: boolean;
+            api_instance_id?: string | null;
+            /** Format: date-time */
+            connected_at?: string | null;
+            display_name: string;
+            hostname: string;
+            ip?: string | null;
+            /** Format: date-time */
+            last_heartbeat_at?: string | null;
+            /** Format: int32 */
+            max_concurrency: number;
+            metrics: components["schemas"]["JudgeNodeMetrics"];
+            node_id: string;
+            running_jobs: components["schemas"]["RunningJobSnapshot"][];
+            status: components["schemas"]["JudgeNodeStatus"];
+            supported_languages: number[];
+            /** Format: int64 */
+            total_completed: number;
+            /** Format: int64 */
+            total_failed: number;
+            version: string;
+        };
         /** @enum {string} */
         JudgeResult: "accepted" | "presentation_error" | "wrong_answer" | "time_limit_exceeded" | "memory_limit_exceeded" | "output_limit_exceeded" | "runtime_error" | "compile_error" | "internal_error";
+        /** @enum {string} */
+        JudgeStage: "fetching_data" | "compiling" | "running_case";
+        JudgeTokenRow: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            created_by?: number | null;
+            /** Format: int64 */
+            id: number;
+            is_active: boolean;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            name: string;
+            token_prefix: string;
+        };
         LanguageRow: {
             code: string;
             enabled: boolean;
@@ -1108,6 +1676,10 @@ export interface components {
             name: string;
             /** Format: int32 */
             sort_order: number;
+        };
+        ListItemsUpdatedResponse: {
+            /** Format: int64 */
+            affected: number;
         };
         LoginRequest: {
             captcha_code?: string | null;
@@ -1197,14 +1769,22 @@ export interface components {
             items: {
                 /** Format: int32 */
                 accepted_count: number;
+                bank?: null | components["schemas"]["ProblemBankBrief"];
+                /** Format: int64 */
+                bank_id?: number | null;
+                /** Format: int32 */
+                difficulty: number;
                 /** Format: int64 */
                 id: number;
+                is_favorited: boolean;
                 is_special_judge: boolean;
                 is_visible: boolean;
                 /** Format: int32 */
                 memory_limit_kb: number;
+                source?: string | null;
                 /** Format: int32 */
                 submission_count: number;
+                tags: components["schemas"]["TagBrief"][];
                 /** Format: int32 */
                 test_case_count: number;
                 /** Format: int32 */
@@ -1281,19 +1861,115 @@ export interface components {
             user_id: number;
             username: string;
         };
+        ProblemBankBrief: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            slug: string;
+        };
+        ProblemBankRow: {
+            /** Format: date-time */
+            created_at: string;
+            description: string;
+            /** Format: int64 */
+            id: number;
+            is_visible: boolean;
+            name: string;
+            /** Format: int64 */
+            problem_count: number;
+            slug: string;
+            /** Format: int32 */
+            sort_order: number;
+        };
+        ProblemListDetail: {
+            items: components["schemas"]["ProblemListItemRow"][];
+            list: components["schemas"]["ProblemListSummaryRow"];
+        };
+        ProblemListItemInput: {
+            note?: string | null;
+            /** Format: int32 */
+            ordinal?: number | null;
+            /** Format: int64 */
+            problem_id: number;
+            section_title?: string | null;
+        };
+        ProblemListItemRow: {
+            /** Format: int32 */
+            accepted_count: number;
+            /** Format: date-time */
+            added_at: string;
+            bank?: null | components["schemas"]["ProblemBankBrief"];
+            /** Format: int64 */
+            bank_id?: number | null;
+            /** Format: int32 */
+            difficulty: number;
+            is_favorited: boolean;
+            is_special_judge: boolean;
+            is_visible: boolean;
+            note?: string | null;
+            /** Format: int32 */
+            ordinal: number;
+            /** Format: int64 */
+            problem_id: number;
+            section_title?: string | null;
+            /** Format: int32 */
+            submission_count: number;
+            tags: components["schemas"]["TagBrief"][];
+            title: string;
+            user_status: string;
+        };
+        /** @enum {string} */
+        ProblemListKind: "official" | "course" | "personal";
+        ProblemListMembershipResponse: {
+            list_ids: number[];
+        };
+        ProblemListSummaryRow: {
+            cover_theme: string;
+            /** Format: date-time */
+            created_at: string;
+            description: string;
+            /** Format: int64 */
+            id: number;
+            is_default_favorite: boolean;
+            is_featured: boolean;
+            kind: components["schemas"]["ProblemListKind"];
+            /** Format: int64 */
+            owner_id?: number | null;
+            owner_nickname?: string | null;
+            owner_username?: string | null;
+            /** Format: int64 */
+            problem_count: number;
+            slug?: string | null;
+            /** Format: int64 */
+            solved_count: number;
+            /** Format: int32 */
+            sort_order: number;
+            title: string;
+            /** Format: date-time */
+            updated_at: string;
+            visibility: components["schemas"]["ProblemListVisibility"];
+        };
+        /** @enum {string} */
+        ProblemListVisibility: "public" | "unlisted" | "private";
         ProblemRow: {
             /** Format: int32 */
             accepted_count: number;
+            bank?: null | components["schemas"]["ProblemBankBrief"];
+            /** Format: int64 */
+            bank_id?: number | null;
             /** Format: date-time */
             created_at: string;
             /** Format: int64 */
             created_by?: number | null;
             /** Format: date-time */
             data_updated_at?: string | null;
+            /** Format: int32 */
+            difficulty: number;
             hint_md: string;
             /** Format: int64 */
             id: number;
             input_md: string;
+            is_favorited: boolean;
             is_special_judge: boolean;
             is_visible: boolean;
             /** Format: int32 */
@@ -1307,25 +1983,44 @@ export interface components {
             statement_md: string;
             /** Format: int32 */
             submission_count: number;
+            tags: components["schemas"]["TagBrief"][];
             /** Format: int32 */
             test_case_count: number;
+            testdata_sha256?: string | null;
             /** Format: int32 */
             time_limit_ms: number;
             title: string;
             /** Format: date-time */
             updated_at: string;
         };
+        ProblemStatsResponse: {
+            /** Format: int64 */
+            attempted_total: number;
+            by_difficulty: components["schemas"]["DifficultyProgressItem"][];
+            /** Format: int64 */
+            solved_total: number;
+            /** Format: int64 */
+            total_problems: number;
+        };
         ProblemSummaryRow: {
             /** Format: int32 */
             accepted_count: number;
+            bank?: null | components["schemas"]["ProblemBankBrief"];
+            /** Format: int64 */
+            bank_id?: number | null;
+            /** Format: int32 */
+            difficulty: number;
             /** Format: int64 */
             id: number;
+            is_favorited: boolean;
             is_special_judge: boolean;
             is_visible: boolean;
             /** Format: int32 */
             memory_limit_kb: number;
+            source?: string | null;
             /** Format: int32 */
             submission_count: number;
+            tags: components["schemas"]["TagBrief"][];
             /** Format: int32 */
             test_case_count: number;
             /** Format: int32 */
@@ -1349,6 +2044,20 @@ export interface components {
             total_submissions: number;
             username: string;
         };
+        QueueDepthStats: {
+            /** Format: int64 */
+            judging_custom_runs: number;
+            /** Format: int64 */
+            judging_submissions: number;
+            /** Format: int64 */
+            queued_custom_runs: number;
+            /** Format: int64 */
+            queued_submissions: number;
+        };
+        RandomProblemResponse: {
+            /** Format: int64 */
+            problem_id: number;
+        };
         RegisterRequest: {
             captcha_code?: string | null;
             captcha_id?: string | null;
@@ -1368,11 +2077,30 @@ export interface components {
             /** Format: int64 */
             requeued_count: number;
         };
+        ReorderProblemListItemsRequest: {
+            items: components["schemas"]["ProblemListItemInput"][];
+        };
         ResetPasswordResponse: {
             must_change_password: boolean;
             temporary_password: string;
             /** Format: int64 */
             user_id: number;
+        };
+        RunningJobSnapshot: {
+            /** Format: int32 */
+            completed_cases: number;
+            /** Format: int64 */
+            job_id: number;
+            job_type: components["schemas"]["JudgeJobType"];
+            /** Format: int32 */
+            language_id: number;
+            /** Format: int64 */
+            problem_id?: number | null;
+            stage: components["schemas"]["JudgeStage"];
+            /** Format: date-time */
+            started_at: string;
+            /** Format: int32 */
+            total_cases: number;
         };
         ScoreboardProblemCell: {
             /** Format: int64 */
@@ -1480,6 +2208,8 @@ export interface components {
         };
         SubmissionEvent: {
             compile_output?: string | null;
+            /** Format: int32 */
+            completed_cases?: number | null;
             error_message?: string | null;
             /** Format: int64 */
             id: number;
@@ -1490,9 +2220,12 @@ export interface components {
             pass_rate?: number | null;
             result?: null | components["schemas"]["JudgeResult"];
             runtime_output?: string | null;
+            stage?: null | components["schemas"]["JudgeStage"];
             status: components["schemas"]["SubmissionStatus"];
             /** Format: int32 */
             time_ms?: number | null;
+            /** Format: int32 */
+            total_cases?: number | null;
         };
         SubmissionSourceResponse: {
             language_code: string;
@@ -1534,6 +2267,28 @@ export interface components {
             /** Format: int64 */
             user_id: number;
             username: string;
+        };
+        TagBrief: {
+            color: string;
+            group_name: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            slug: string;
+        };
+        TagRow: {
+            color: string;
+            /** Format: date-time */
+            created_at: string;
+            group_name: string;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: int64 */
+            problem_count: number;
+            slug: string;
+            /** Format: int32 */
+            sort_order: number;
         };
         TestDataFileItem: {
             name: string;
@@ -1578,7 +2333,29 @@ export interface components {
             /** Format: int32 */
             sort_order?: number | null;
         };
+        UpdateProblemBankRequest: {
+            description?: string | null;
+            is_visible?: boolean | null;
+            name?: string | null;
+            slug?: string | null;
+            /** Format: int32 */
+            sort_order?: number | null;
+        };
+        UpdateProblemListRequest: {
+            cover_theme?: string | null;
+            description?: string | null;
+            is_featured?: boolean | null;
+            slug?: string | null;
+            /** Format: int32 */
+            sort_order?: number | null;
+            title?: string | null;
+            visibility?: null | components["schemas"]["ProblemListVisibility"];
+        };
         UpdateProblemRequest: {
+            /** Format: int64 */
+            bank_id?: number | null;
+            /** Format: int32 */
+            difficulty?: number | null;
             hint_md?: string | null;
             input_md?: string | null;
             is_special_judge?: boolean | null;
@@ -1590,6 +2367,7 @@ export interface components {
             sample_output?: string | null;
             source?: string | null;
             statement_md?: string | null;
+            tag_ids?: number[] | null;
             /** Format: int32 */
             time_limit_ms?: number | null;
             title?: string | null;
@@ -1602,6 +2380,14 @@ export interface components {
             captcha_enabled?: boolean | null;
             name?: string | null;
             registration_enabled?: boolean | null;
+        };
+        UpdateTagRequest: {
+            color?: string | null;
+            group_name?: string | null;
+            name?: string | null;
+            slug?: string | null;
+            /** Format: int32 */
+            sort_order?: number | null;
         };
         UserInfo: {
             email: string;
@@ -1832,6 +2618,175 @@ export interface operations {
             };
         };
     };
+    admin_list_judge_tokens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeTokenRow"][];
+                };
+            };
+        };
+    };
+    admin_create_judge_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateJudgeTokenRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedJudgeTokenResponse"];
+                };
+            };
+        };
+    };
+    admin_revoke_judge_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Judge Token ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_judges_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Sent Events stream of live judge cluster status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_judges_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeClusterOverview"];
+                };
+            };
+        };
+    };
+    admin_delete_judge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Judge Node ID */
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_disconnect_judge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Judge Node ID */
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisconnectJudgeRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_drain_judge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Judge Node ID */
+                node_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrainJudgeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeNodeView"];
+                };
+            };
+        };
+    };
     admin_list_languages: {
         parameters: {
             query?: never;
@@ -1901,10 +2856,116 @@ export interface operations {
             };
         };
     };
+    admin_list_problem_banks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBankRow"][];
+                };
+            };
+        };
+    };
+    admin_create_problem_bank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProblemBankRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBankRow"];
+                };
+            };
+        };
+    };
+    admin_delete_problem_bank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem Bank ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_update_problem_bank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem Bank ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProblemBankRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBankRow"];
+                };
+            };
+        };
+    };
     admin_list_problems: {
         parameters: {
             query?: {
                 q?: string | null;
+                /** @description Problem bank slug (e.g. "main", "intro", "contest"). */
+                bank?: string | null;
+                /** @description Comma-separated difficulty codes or values (e.g. "intro,easy" or "100,200"). */
+                difficulty?: string | null;
+                /** @description Comma-separated tag slugs (e.g. "dp,knapsack"). */
+                tags?: string | null;
+                /** @description Multi-tag match mode: "and" (default) or "or". */
+                tag_mode?: string | null;
+                /** @description Viewer solve status filter: "todo", "attempted", or "solved". */
+                status?: string | null;
+                /** @description Filter problems belonging to a specific problem list ID. */
+                list_id?: number | null;
+                /** @description When true, only return problems in the viewer's default favorites list. */
+                favorite_only?: boolean | null;
+                /** @description Sort column: "id" (default), "difficulty", "ac_rate", "submissions", "accepted". */
+                sort?: string | null;
+                /** @description Sort direction: "asc" (default) or "desc". */
+                order?: string | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -1943,6 +3004,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemRow"];
+                };
+            };
+        };
+    };
+    admin_batch_update_problems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchUpdateProblemsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchUpdateProblemsResponse"];
                 };
             };
         };
@@ -2181,6 +3265,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+        };
+    };
+    admin_list_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagRow"][];
+                };
+            };
+        };
+    };
+    admin_create_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTagRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagRow"];
+                };
+            };
+        };
+    };
+    admin_delete_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tag ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_update_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Tag ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTagRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagRow"];
                 };
             };
         };
@@ -2668,10 +3840,235 @@ export interface operations {
             };
         };
     };
+    list_public_problem_banks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBankRow"][];
+                };
+            };
+        };
+    };
+    list_problem_lists_route: {
+        parameters: {
+            query?: {
+                kind?: null | components["schemas"]["ProblemListKind"];
+                featured?: boolean | null;
+                mine?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemListSummaryRow"][];
+                };
+            };
+        };
+    };
+    create_problem_list_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProblemListRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemListSummaryRow"];
+                };
+            };
+        };
+    };
+    get_problem_list_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem List ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemListDetail"];
+                };
+            };
+        };
+    };
+    delete_problem_list_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem List ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_problem_list_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem List ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProblemListRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemListSummaryRow"];
+                };
+            };
+        };
+    };
+    add_problem_list_items_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem List ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddProblemListItemsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListItemsUpdatedResponse"];
+                };
+            };
+        };
+    };
+    reorder_problem_list_items_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem List ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderProblemListItemsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemListDetail"];
+                };
+            };
+        };
+    };
+    remove_problem_list_item_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem List ID */
+                id: number;
+                /** @description Problem ID */
+                problem_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_public_problems: {
         parameters: {
             query?: {
                 q?: string | null;
+                /** @description Problem bank slug (e.g. "main", "intro", "contest"). */
+                bank?: string | null;
+                /** @description Comma-separated difficulty codes or values (e.g. "intro,easy" or "100,200"). */
+                difficulty?: string | null;
+                /** @description Comma-separated tag slugs (e.g. "dp,knapsack"). */
+                tags?: string | null;
+                /** @description Multi-tag match mode: "and" (default) or "or". */
+                tag_mode?: string | null;
+                /** @description Viewer solve status filter: "todo", "attempted", or "solved". */
+                status?: string | null;
+                /** @description Filter problems belonging to a specific problem list ID. */
+                list_id?: number | null;
+                /** @description When true, only return problems in the viewer's default favorites list. */
+                favorite_only?: boolean | null;
+                /** @description Sort column: "id" (default), "difficulty", "ac_rate", "submissions", "accepted". */
+                sort?: string | null;
+                /** @description Sort direction: "asc" (default) or "desc". */
+                order?: string | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -2687,6 +4084,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponse_ProblemSummaryRow"];
+                };
+            };
+        };
+    };
+    pick_random_public_problem: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                bank?: string | null;
+                difficulty?: string | null;
+                tags?: string | null;
+                tag_mode?: string | null;
+                status?: string | null;
+                list_id?: number | null;
+                favorite_only?: boolean | null;
+                /** @description Exclude problems already solved by the current user (default true). */
+                exclude_solved?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RandomProblemResponse"];
+                };
+            };
+        };
+    };
+    get_public_problem_stats: {
+        parameters: {
+            query?: {
+                bank?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemStatsResponse"];
                 };
             };
         };
@@ -2709,6 +4157,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemRow"];
+                };
+            };
+        };
+    };
+    favorite_problem_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoriteToggleResponse"];
+                };
+            };
+        };
+    };
+    unfavorite_problem_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FavoriteToggleResponse"];
+                };
+            };
+        };
+    };
+    get_my_problem_list_memberships: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemListMembershipResponse"];
                 };
             };
         };
@@ -2755,6 +4269,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CustomRunRow"];
                 };
+            };
+        };
+    };
+    custom_run_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Custom run ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Sent Events stream of custom run progress */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2930,6 +4465,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubmissionSourceResponse"];
+                };
+            };
+        };
+    };
+    list_public_tags: {
+        parameters: {
+            query?: {
+                bank?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagRow"][];
                 };
             };
         };

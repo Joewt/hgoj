@@ -1,5 +1,6 @@
 use crate::models::{ClaimedJudgeJob, SubmissionDetailRow};
-use hgoj_domain::{JudgeCaseDetail, JudgeResult, SubmissionEvent, SubmissionStatus};
+use chrono::{DateTime, Utc};
+use hgoj_domain::{JudgeCaseDetail, JudgeResult, SubmissionStatus};
 use sqlx::types::Json;
 use sqlx::PgPool;
 
@@ -10,6 +11,7 @@ pub struct CreateSubmissionInput<'a> {
     pub language_id: i16,
     pub source: &'a str,
     pub ip: Option<&'a str>,
+    pub priority: i16,
 }
 
 pub struct ListSubmissionsFilter<'a> {
@@ -39,6 +41,15 @@ pub struct FinishSubmissionInput {
     pub error_message: Option<String>,
 }
 
+#[derive(Debug, Clone)]
+pub struct FinishedSubmissionMeta {
+    pub user_id: i64,
+    pub problem_id: i64,
+    pub contest_id: Option<i64>,
+    pub queued_at: DateTime<Utc>,
+    pub judge_started_at: Option<DateTime<Utc>>,
+}
+
 pub async fn create_submission(
     pool: &PgPool,
     input: CreateSubmissionInput<'_>,
@@ -49,9 +60,9 @@ pub async fn create_submission(
     let (id,): (i64,) = sqlx::query_as(
         r#"
         INSERT INTO submissions (
-            user_id, problem_id, contest_id, language_id, status, code_length, ip
+            user_id, problem_id, contest_id, language_id, status, code_length, ip, priority
         )
-        VALUES ($1, $2, $3, $4, 'queued', $5, $6::inet)
+        VALUES ($1, $2, $3, $4, 'queued', $5, $6::inet, $7)
         RETURNING id
         "#,
     )
@@ -61,6 +72,7 @@ pub async fn create_submission(
     .bind(input.language_id)
     .bind(code_length)
     .bind(input.ip)
+    .bind(input.priority)
     .fetch_one(&mut *tx)
     .await?;
 
@@ -75,29 +87,48 @@ pub async fn create_submission(
         .execute(&mut *tx)
         .await?;
 
-    sqlx::query("SELECT pg_notify('new_submission', $1)")
-        .bind(id.to_string())
-        .execute(&mut *tx)
-        .await?;
+    sqlx::query(
+        r#"
+        INSERT INTO user_problem_status (user_id, problem_id, status, attempt_count, last_submitted_at)
+        VALUES ($1, $2, 'attempted', 1, now())
+        ON CONFLICT (user_id, problem_id) DO UPDATE
+        SET
+            attempt_count = user_problem_status.attempt_count + 1,
+            last_submitted_at = now()
+        "#,
+    )
+    .bind(input.user_id)
+    .bind(input.problem_id)
+    .execute(&mut *tx)
+    .await?;
 
     tx.commit().await?;
     Ok(id)
 }
 
-/// Atomically claim the next queued submission using PostgreSQL FOR UPDATE SKIP LOCKED.
+/// Atomically claim the next queued submission using PostgreSQL FOR UPDATE SKIP LOCKED,
+/// preferring problems already cached on the target judge node.
 pub async fn claim_next_submission(
     pool: &PgPool,
     worker_id: &str,
+    api_instance_id: &str,
+    dispatch_token: &str,
+    supported_languages: &[i16],
+    preferred_problem_ids: &[i64],
 ) -> Result<Option<ClaimedJudgeJob>, sqlx::Error> {
     let mut tx = pool.begin().await?;
 
-    let claimed: Option<(i64, i64, i64, Option<i64>, i16, i32)> = sqlx::query_as(
+    let claimed: Option<(i64, i64, i64, Option<i64>, i16, i32, DateTime<Utc>)> = sqlx::query_as(
         r#"
         WITH next AS (
             SELECT id
             FROM submissions
             WHERE status = 'queued'
-            ORDER BY priority DESC, id ASC
+              AND ($4::smallint[] = '{}' OR language_id = ANY($4))
+            ORDER BY
+                priority DESC,
+                CASE WHEN problem_id = ANY($5) THEN 0 ELSE 1 END ASC,
+                id ASC
             FOR UPDATE SKIP LOCKED
             LIMIT 1
         )
@@ -106,17 +137,25 @@ pub async fn claim_next_submission(
             status = 'judging',
             judge_started_at = now(),
             judge_worker = $1,
+            api_instance_id = $2,
+            dispatch_token = $3,
             judge_attempts = judge_attempts + 1
         FROM next
         WHERE s.id = next.id
-        RETURNING s.id, s.user_id, s.problem_id, s.contest_id, s.language_id, s.judge_attempts
+        RETURNING s.id, s.user_id, s.problem_id, s.contest_id, s.language_id, s.judge_attempts, s.queued_at
         "#,
     )
     .bind(worker_id)
+    .bind(api_instance_id)
+    .bind(dispatch_token)
+    .bind(supported_languages)
+    .bind(preferred_problem_ids)
     .fetch_optional(&mut *tx)
     .await?;
 
-    let Some((id, user_id, problem_id, contest_id, language_id, judge_attempts)) = claimed else {
+    let Some((id, user_id, problem_id, contest_id, language_id, judge_attempts, queued_at)) =
+        claimed
+    else {
         tx.commit().await?;
         return Ok(None);
     };
@@ -127,37 +166,19 @@ pub async fn claim_next_submission(
             .fetch_one(&mut *tx)
             .await?;
 
-    let (time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256): (
+    let (time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256, testdata_sha256): (
         i32,
         i32,
         bool,
         String,
         Option<String>,
+        Option<String>,
     ) = sqlx::query_as(
-        "SELECT time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256 FROM problems WHERE id = $1",
+        "SELECT time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256, testdata_sha256 FROM problems WHERE id = $1",
     )
     .bind(problem_id)
     .fetch_one(&mut *tx)
     .await?;
-
-    let event = SubmissionEvent {
-        id,
-        status: SubmissionStatus::Judging,
-        result: None,
-        time_ms: None,
-        memory_kb: None,
-        pass_rate: None,
-        judge_detail: vec![],
-        compile_output: None,
-        runtime_output: None,
-        error_message: None,
-    };
-    if let Ok(payload) = serde_json::to_string(&event) {
-        let _ = sqlx::query("SELECT pg_notify('submission_events', $1)")
-            .bind(payload)
-            .execute(&mut *tx)
-            .await;
-    }
 
     tx.commit().await?;
 
@@ -173,26 +194,65 @@ pub async fn claim_next_submission(
         is_special_judge,
         spj_type,
         spj_sha256,
+        testdata_sha256,
         judge_attempts,
+        dispatch_token: dispatch_token.to_string(),
+        queued_at,
     }))
 }
 
-/// Reclaim stale judging jobs whose worker crashed or timed out.
-pub async fn reclaim_stale_submissions(
+/// Immediately requeue a claimed submission if WS dispatch failed or node rejected it.
+pub async fn requeue_submission_by_token(
     pool: &PgPool,
-    lease_minutes: i32,
+    submission_id: i64,
+    dispatch_token: &str,
+) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query(
+        r#"
+        UPDATE submissions
+        SET
+            status = 'queued',
+            judge_worker = NULL,
+            api_instance_id = NULL,
+            dispatch_token = NULL,
+            judge_started_at = NULL,
+            judge_attempts = GREATEST(judge_attempts - 1, 0)
+        WHERE id = $1
+          AND status = 'judging'
+          AND dispatch_token = $2
+        "#,
+    )
+    .bind(submission_id)
+    .bind(dispatch_token)
+    .execute(pool)
+    .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+/// Reclaim in-flight submissions belonging to a specific disconnected judge node.
+pub async fn reclaim_submissions_for_node(
+    pool: &PgPool,
+    worker_id: &str,
+    api_instance_id: &str,
     max_attempts: i32,
 ) -> Result<(u64, u64), sqlx::Error> {
     let requeued = sqlx::query(
         r#"
         UPDATE submissions
-        SET status = 'queued', judge_worker = NULL, judge_started_at = NULL
+        SET
+            status = 'queued',
+            judge_worker = NULL,
+            api_instance_id = NULL,
+            dispatch_token = NULL,
+            judge_started_at = NULL
         WHERE status = 'judging'
-          AND judge_started_at < now() - make_interval(mins => $1)
-          AND judge_attempts < $2
+          AND judge_worker = $1
+          AND api_instance_id = $2
+          AND judge_attempts < $3
         "#,
     )
-    .bind(lease_minutes)
+    .bind(worker_id)
+    .bind(api_instance_id)
     .bind(max_attempts)
     .execute(pool)
     .await?
@@ -204,14 +264,17 @@ pub async fn reclaim_stale_submissions(
         SET
             status = 'failed',
             result = 'internal_error',
-            error_message = '判题节点超时且达到最大重试次数',
+            error_message = '判题节点断开连接且达到最大重试次数',
+            dispatch_token = NULL,
             judged_at = now()
         WHERE status = 'judging'
-          AND judge_started_at < now() - make_interval(mins => $1)
-          AND judge_attempts >= $2
+          AND judge_worker = $1
+          AND api_instance_id = $2
+          AND judge_attempts >= $3
         "#,
     )
-    .bind(lease_minutes)
+    .bind(worker_id)
+    .bind(api_instance_id)
     .bind(max_attempts)
     .execute(pool)
     .await?
@@ -220,142 +283,195 @@ pub async fn reclaim_stale_submissions(
     Ok((requeued, failed))
 }
 
-/// Persist final judge results, keep problem counters consistent, and notify SSE subscribers.
-pub async fn finish_submission(
+/// Reclaim orphaned judging submissions whose owning API replica or judge node died, or exceeded lease timeout.
+pub async fn reclaim_orphaned_submissions(
     pool: &PgPool,
-    input: FinishSubmissionInput,
-) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-
-    sqlx::query(
+    alive_api_instances: &[String],
+    alive_nodes: &[String],
+    lease_seconds: i32,
+    max_attempts: i32,
+) -> Result<(u64, u64), sqlx::Error> {
+    let requeued = sqlx::query(
         r#"
         UPDATE submissions
         SET
-            status = 'finished',
-            result = $2,
-            time_ms = $3,
-            memory_kb = $4,
-            pass_rate = $5::numeric(5,4),
-            judge_detail = $6,
-            compile_output = $7,
-            runtime_output = $8,
-            error_message = $9,
-            judged_at = now()
-        WHERE id = $1
+            status = 'queued',
+            judge_worker = NULL,
+            api_instance_id = NULL,
+            dispatch_token = NULL,
+            judge_started_at = NULL
+        WHERE status = 'judging'
+          AND judge_attempts < $4
+          AND (
+              judge_started_at < now() - make_interval(secs => $3)
+              OR (api_instance_id IS NOT NULL AND NOT (api_instance_id = ANY($1)) AND judge_started_at < now() - interval '15 seconds')
+              OR (judge_worker IS NOT NULL AND NOT (judge_worker = ANY($2)) AND judge_started_at < now() - interval '25 seconds')
+          )
         "#,
     )
-    .bind(input.submission_id)
-    .bind(input.result)
-    .bind(input.time_ms)
-    .bind(input.memory_kb)
-    .bind(input.pass_rate)
-    .bind(Json(&input.judge_detail))
-    .bind(input.compile_output.as_deref())
-    .bind(input.runtime_output.as_deref())
-    .bind(input.error_message.as_deref())
-    .execute(&mut *tx)
-    .await?;
+    .bind(alive_api_instances)
+    .bind(alive_nodes)
+    .bind(lease_seconds)
+    .bind(max_attempts)
+    .execute(pool)
+    .await?
+    .rows_affected();
 
-    // Recompute accepted_count accurately for this problem (handles rejudge cleanly too).
-    sqlx::query(
+    let failed = sqlx::query(
         r#"
-        UPDATE problems p
+        UPDATE submissions
         SET
-            submission_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id),
-            accepted_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id AND s.result = 'accepted')
-        WHERE p.id = $1
+            status = 'failed',
+            result = 'internal_error',
+            error_message = '判题节点超时或离线且达到最大重试次数',
+            dispatch_token = NULL,
+            judged_at = now()
+        WHERE status = 'judging'
+          AND judge_attempts >= $4
+          AND (
+              judge_started_at < now() - make_interval(secs => $3)
+              OR (api_instance_id IS NOT NULL AND NOT (api_instance_id = ANY($1)) AND judge_started_at < now() - interval '15 seconds')
+              OR (judge_worker IS NOT NULL AND NOT (judge_worker = ANY($2)) AND judge_started_at < now() - interval '25 seconds')
+          )
         "#,
     )
-    .bind(input.problem_id)
-    .execute(&mut *tx)
-    .await?;
+    .bind(alive_api_instances)
+    .bind(alive_nodes)
+    .bind(lease_seconds)
+    .bind(max_attempts)
+    .execute(pool)
+    .await?
+    .rows_affected();
 
-    let event = SubmissionEvent {
-        id: input.submission_id,
-        status: SubmissionStatus::Finished,
-        result: Some(input.result),
-        time_ms: Some(input.time_ms),
-        memory_kb: Some(input.memory_kb),
-        pass_rate: input.pass_rate,
-        judge_detail: input.judge_detail,
-        compile_output: input.compile_output,
-        runtime_output: input.runtime_output,
-        error_message: input.error_message,
+    Ok((requeued, failed))
+}
+
+pub async fn has_queued_submissions(pool: &PgPool) -> Result<bool, sqlx::Error> {
+    let (exists,): (bool,) =
+        sqlx::query_as("SELECT EXISTS (SELECT 1 FROM submissions WHERE status = 'queued')")
+            .fetch_one(pool)
+            .await?;
+    Ok(exists)
+}
+
+/// Persist final judge results with Fencing Token idempotency & lock-free incremental counter update.
+/// Returns `Ok(None)` if the dispatch_token is stale (already reassigned or finished).
+pub async fn finish_submission(
+    pool: &PgPool,
+    input: FinishSubmissionInput,
+    dispatch_token: &str,
+) -> Result<Option<FinishedSubmissionMeta>, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+
+    let updated: Option<(i64, i64, Option<i64>, DateTime<Utc>, Option<DateTime<Utc>>)> =
+        sqlx::query_as(
+            r#"
+            UPDATE submissions
+            SET
+                status = 'finished',
+                result = $2,
+                time_ms = $3,
+                memory_kb = $4,
+                pass_rate = $5::numeric(5,4),
+                judge_detail = $6,
+                compile_output = $7,
+                runtime_output = $8,
+                error_message = $9,
+                dispatch_token = NULL,
+                judged_at = now()
+            WHERE id = $1
+              AND status = 'judging'
+              AND dispatch_token = $10
+            RETURNING user_id, problem_id, contest_id, queued_at, judge_started_at
+            "#,
+        )
+        .bind(input.submission_id)
+        .bind(input.result)
+        .bind(input.time_ms)
+        .bind(input.memory_kb)
+        .bind(input.pass_rate)
+        .bind(Json(&input.judge_detail))
+        .bind(input.compile_output.as_deref())
+        .bind(input.runtime_output.as_deref())
+        .bind(input.error_message.as_deref())
+        .bind(dispatch_token)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+    let Some((user_id, problem_id, contest_id, queued_at, judge_started_at)) = updated else {
+        tx.commit().await?;
+        return Ok(None);
     };
 
-    // PostgreSQL NOTIFY payload limit is 8000 bytes; send compact event if detail is large.
-    let payload = match serde_json::to_string(&event) {
-        Ok(s) if s.len() <= 7500 => s,
-        _ => serde_json::to_string(&SubmissionEvent {
-            id: event.id,
-            status: event.status,
-            result: event.result,
-            time_ms: event.time_ms,
-            memory_kb: event.memory_kb,
-            pass_rate: event.pass_rate,
-            judge_detail: vec![],
-            compile_output: None,
-            runtime_output: None,
-            error_message: event.error_message,
-        })
-        .unwrap_or_default(),
-    };
-
-    if !payload.is_empty() {
-        let _ = sqlx::query("SELECT pg_notify('submission_events', $1)")
-            .bind(payload)
+    if input.result == JudgeResult::Accepted {
+        sqlx::query("UPDATE problems SET accepted_count = accepted_count + 1 WHERE id = $1")
+            .bind(problem_id)
             .execute(&mut *tx)
-            .await;
+            .await?;
+
+        sqlx::query(
+            r#"
+            INSERT INTO user_problem_status (user_id, problem_id, status, attempt_count, first_ac_at, last_submitted_at)
+            VALUES ($1, $2, 'solved', 1, now(), now())
+            ON CONFLICT (user_id, problem_id) DO UPDATE
+            SET
+                status = 'solved',
+                first_ac_at = COALESCE(user_problem_status.first_ac_at, now())
+            "#,
+        )
+        .bind(user_id)
+        .bind(problem_id)
+        .execute(&mut *tx)
+        .await?;
+    } else {
+        sqlx::query(
+            r#"
+            INSERT INTO user_problem_status (user_id, problem_id, status, attempt_count, last_submitted_at)
+            VALUES ($1, $2, 'attempted', 1, now())
+            ON CONFLICT (user_id, problem_id) DO NOTHING
+            "#,
+        )
+        .bind(user_id)
+        .bind(problem_id)
+        .execute(&mut *tx)
+        .await?;
     }
 
     tx.commit().await?;
-    Ok(())
+    Ok(Some(FinishedSubmissionMeta {
+        user_id,
+        problem_id,
+        contest_id,
+        queued_at,
+        judge_started_at,
+    }))
 }
 
 pub async fn fail_submission(
     pool: &PgPool,
     submission_id: i64,
+    dispatch_token: Option<&str>,
     error_message: &str,
-) -> Result<(), sqlx::Error> {
-    let mut tx = pool.begin().await?;
-    sqlx::query(
+) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query(
         r#"
         UPDATE submissions
         SET
             status = 'failed',
             result = 'internal_error',
             error_message = $2,
+            dispatch_token = NULL,
             judged_at = now()
         WHERE id = $1
+          AND ($3::text IS NULL OR (status = 'judging' AND dispatch_token = $3))
         "#,
     )
     .bind(submission_id)
     .bind(error_message)
-    .execute(&mut *tx)
+    .bind(dispatch_token)
+    .execute(pool)
     .await?;
-
-    let event = SubmissionEvent {
-        id: submission_id,
-        status: SubmissionStatus::Failed,
-        result: Some(JudgeResult::InternalError),
-        time_ms: None,
-        memory_kb: None,
-        pass_rate: None,
-        judge_detail: vec![],
-        compile_output: None,
-        runtime_output: None,
-        error_message: Some(error_message.to_string()),
-    };
-    if let Ok(payload) = serde_json::to_string(&event) {
-        if payload.len() <= 7500 {
-            let _ = sqlx::query("SELECT pg_notify('submission_events', $1)")
-                .bind(payload)
-                .execute(&mut *tx)
-                .await;
-        }
-    }
-    tx.commit().await?;
-    Ok(())
+    Ok(res.rows_affected() > 0)
 }
 
 pub async fn get_submission_detail(
@@ -517,56 +633,115 @@ pub async fn rejudge_by_scope(
     target_id: i64,
 ) -> Result<u64, sqlx::Error> {
     let mut tx = pool.begin().await?;
-    let rows = match scope {
-        "submission" => sqlx::query(
-            r#"
+    let affected: Vec<(i64, i64)> = match scope {
+        "submission" => {
+            sqlx::query_as(
+                r#"
             UPDATE submissions
             SET status = 'queued', result = NULL, time_ms = NULL, memory_kb = NULL,
                 pass_rate = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
                 runtime_output = NULL, error_message = NULL, judge_worker = NULL,
-                judge_started_at = NULL, judged_at = NULL
+                api_instance_id = NULL, dispatch_token = NULL,
+                judge_started_at = NULL, judged_at = NULL, priority = 10, judge_attempts = 0
             WHERE id = $1
+            RETURNING user_id, problem_id
             "#,
-        )
-        .bind(target_id)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected(),
-        "problem" => sqlx::query(
-            r#"
+            )
+            .bind(target_id)
+            .fetch_all(&mut *tx)
+            .await?
+        }
+        "problem" => {
+            sqlx::query_as(
+                r#"
             UPDATE submissions
             SET status = 'queued', result = NULL, time_ms = NULL, memory_kb = NULL,
                 pass_rate = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
                 runtime_output = NULL, error_message = NULL, judge_worker = NULL,
-                judge_started_at = NULL, judged_at = NULL
+                api_instance_id = NULL, dispatch_token = NULL,
+                judge_started_at = NULL, judged_at = NULL, priority = 0, judge_attempts = 0
             WHERE problem_id = $1
+            RETURNING user_id, problem_id
             "#,
-        )
-        .bind(target_id)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected(),
-        "contest" => sqlx::query(
-            r#"
+            )
+            .bind(target_id)
+            .fetch_all(&mut *tx)
+            .await?
+        }
+        "contest" => {
+            sqlx::query_as(
+                r#"
             UPDATE submissions
             SET status = 'queued', result = NULL, time_ms = NULL, memory_kb = NULL,
                 pass_rate = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
                 runtime_output = NULL, error_message = NULL, judge_worker = NULL,
-                judge_started_at = NULL, judged_at = NULL
+                api_instance_id = NULL, dispatch_token = NULL,
+                judge_started_at = NULL, judged_at = NULL, priority = 0, judge_attempts = 0
             WHERE contest_id = $1
+            RETURNING user_id, problem_id
             "#,
-        )
-        .bind(target_id)
-        .execute(&mut *tx)
-        .await?
-        .rows_affected(),
-        _ => 0,
+            )
+            .bind(target_id)
+            .fetch_all(&mut *tx)
+            .await?
+        }
+        _ => Vec::new(),
     };
 
+    let rows = affected.len() as u64;
     if rows > 0 {
-        let _ = sqlx::query("SELECT pg_notify('new_submission', 'rejudge')")
-            .execute(&mut *tx)
-            .await;
+        let mut unique_pids: Vec<i64> = affected.iter().map(|(_, p)| *p).collect();
+        unique_pids.sort_unstable();
+        unique_pids.dedup();
+        sqlx::query(
+            r#"
+            UPDATE problems p
+            SET
+                submission_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id),
+                accepted_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id AND s.result = 'accepted')
+            WHERE p.id = ANY($1)
+            "#,
+        )
+        .bind(&unique_pids)
+        .execute(&mut *tx)
+        .await?;
+
+        let mut unique_pairs: Vec<(i64, i64)> = affected;
+        unique_pairs.sort_unstable();
+        unique_pairs.dedup();
+        let pair_users: Vec<i64> = unique_pairs.iter().map(|(u, _)| *u).collect();
+        let pair_problems: Vec<i64> = unique_pairs.iter().map(|(_, p)| *p).collect();
+
+        // Recalculate user_problem_status for all affected (user_id, problem_id) pairs so
+        // rejudging an AC submission downgrades status to 'attempted' unless another AC remains.
+        sqlx::query(
+            r#"
+            INSERT INTO user_problem_status (user_id, problem_id, status, attempt_count, first_ac_at, last_submitted_at)
+            SELECT
+                s.user_id,
+                s.problem_id,
+                CASE WHEN bool_or(s.result = 'accepted') THEN 'solved'::user_problem_solve_status
+                     ELSE 'attempted'::user_problem_solve_status
+                END AS status,
+                COUNT(*)::int AS attempt_count,
+                MIN(COALESCE(s.judged_at, s.queued_at)) FILTER (WHERE s.result = 'accepted') AS first_ac_at,
+                MAX(s.queued_at) AS last_submitted_at
+            FROM submissions s
+            JOIN unnest($1::bigint[], $2::bigint[]) AS pairs(u_id, p_id)
+              ON s.user_id = pairs.u_id AND s.problem_id = pairs.p_id
+            GROUP BY s.user_id, s.problem_id
+            ON CONFLICT (user_id, problem_id) DO UPDATE
+            SET
+                status = EXCLUDED.status,
+                attempt_count = EXCLUDED.attempt_count,
+                first_ac_at = EXCLUDED.first_ac_at,
+                last_submitted_at = EXCLUDED.last_submitted_at
+            "#,
+        )
+        .bind(&pair_users)
+        .bind(&pair_problems)
+        .execute(&mut *tx)
+        .await?;
     }
 
     tx.commit().await?;

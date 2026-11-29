@@ -3,7 +3,6 @@ FROM rust:1-slim AS builder
 WORKDIR /app
 
 COPY backend/Cargo.toml backend/Cargo.lock ./
-COPY backend/migrations ./migrations
 COPY backend/crates ./crates
 
 RUN --mount=type=cache,id=hgoj-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
@@ -22,8 +21,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1536 -s /sbin/nologin judge \
-    && mkdir -p /data/problems /data/judge \
-    && chown judge:judge /data/judge
+    && mkdir -p /data/judge /data/judge-cache \
+    && chown judge:judge /data/judge \
+    && chmod 755 /data/judge-cache
 
 WORKDIR /app
 COPY --from=builder /usr/local/bin/hgoj-judge /usr/local/bin/hgoj-judge

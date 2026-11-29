@@ -1,6 +1,8 @@
 use crate::auth_extract::{load_session_context, require_admin, verify_csrf};
 use crate::error::ApiResult;
-use crate::routes::problems::ListProblemsQuery;
+use crate::routes::problems::{
+    normalize_sort, normalize_status_filter, parse_difficulties, parse_slug_list, ListProblemsQuery,
+};
 use crate::state::AppState;
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -10,10 +12,11 @@ use hgoj_db::models::{LanguageRow, ProblemRow, ProblemSummaryRow};
 use hgoj_db::problems::{
     count_problem_submissions, create_problem, delete_problem, get_problem_by_id, list_problems,
     update_problem, update_spj_metadata, update_testdata_metadata, CreateProblemInput,
-    UpdateProblemInput,
+    ProblemListFilter, UpdateProblemInput,
 };
 use hgoj_db::settings::{list_languages, update_language};
 use hgoj_db::submissions::rejudge_by_scope;
+use hgoj_db::taxonomy::bank_exists;
 use hgoj_domain::{AppError, PaginatedResponse};
 use hgoj_sandbox::compile::compile_spj;
 use serde::{Deserialize, Serialize};
@@ -44,6 +47,11 @@ pub struct CreateProblemRequest {
     #[serde(default)]
     pub hint_md: String,
     pub source: Option<String>,
+    #[serde(default)]
+    pub difficulty: i16,
+    pub bank_id: Option<i64>,
+    #[serde(default)]
+    pub tag_ids: Vec<i64>,
     pub time_limit_ms: i32,
     pub memory_limit_kb: i32,
     #[serde(default)]
@@ -66,6 +74,9 @@ pub struct UpdateProblemRequest {
     pub sample_output: Option<String>,
     pub hint_md: Option<String>,
     pub source: Option<Option<String>>,
+    pub difficulty: Option<i16>,
+    pub bank_id: Option<Option<i64>>,
+    pub tag_ids: Option<Vec<i64>>,
     pub time_limit_ms: Option<i32>,
     pub memory_limit_kb: Option<i32>,
     pub is_special_judge: Option<bool>,
@@ -130,15 +141,36 @@ pub async fn admin_list_problems(
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
 
-    let (items, total) = list_problems(
-        &state.pool,
-        true,
-        query.q.as_deref().filter(|s| !s.trim().is_empty()),
-        Some(user.id),
+    let filter = ProblemListFilter {
+        include_hidden: true,
+        query: query.q.as_deref().filter(|s| !s.trim().is_empty()),
+        bank_slug: query
+            .bank
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty()),
+        difficulties: parse_difficulties(query.difficulty.as_deref()),
+        tag_slugs: parse_slug_list(query.tags.as_deref()),
+        tag_mode_or: query
+            .tag_mode
+            .as_deref()
+            .map(|m| m.eq_ignore_ascii_case("or"))
+            .unwrap_or(false),
+        status: normalize_status_filter(query.status.as_deref()),
+        list_id: query.list_id,
+        favorite_only: query.favorite_only.unwrap_or(false),
+        sort: normalize_sort(query.sort.as_deref()),
+        order_desc: query
+            .order
+            .as_deref()
+            .map(|o| o.eq_ignore_ascii_case("desc"))
+            .unwrap_or(false),
+        viewer_user_id: Some(user.id),
         page,
         page_size,
-    )
-    .await?;
+    };
+
+    let (items, total) = list_problems(&state.pool, &filter).await?;
 
     Ok(Json(PaginatedResponse {
         items,
@@ -165,6 +197,14 @@ pub async fn admin_create_problem(
     verify_csrf(&headers, session)?;
 
     validate_problem_limits(&req.title, req.time_limit_ms, req.memory_limit_kb)?;
+    if !(0..=1000).contains(&req.difficulty) {
+        return Err(AppError::validation("难度值须在 0 到 1000 之间", None).into());
+    }
+    if let Some(bid) = req.bank_id {
+        if !bank_exists(&state.pool, bid).await? {
+            return Err(AppError::not_found("指定的题库分区不存在").into());
+        }
+    }
 
     let problem = create_problem(
         &state.pool,
@@ -177,6 +217,9 @@ pub async fn admin_create_problem(
             sample_output: &req.sample_output,
             hint_md: &req.hint_md,
             source: req.source.as_deref(),
+            difficulty: req.difficulty,
+            bank_id: req.bank_id,
+            tag_ids: &req.tag_ids,
             time_limit_ms: req.time_limit_ms,
             memory_limit_kb: req.memory_limit_kb,
             is_special_judge: req.is_special_judge,
@@ -227,6 +270,16 @@ pub async fn admin_update_problem(
             return Err(AppError::validation("内存限制须在 1024KB - 1048576KB 之间", None).into());
         }
     }
+    if let Some(d) = req.difficulty {
+        if !(0..=1000).contains(&d) {
+            return Err(AppError::validation("难度值须在 0 到 1000 之间", None).into());
+        }
+    }
+    if let Some(Some(bid)) = req.bank_id {
+        if !bank_exists(&state.pool, bid).await? {
+            return Err(AppError::not_found("指定的题库分区不存在").into());
+        }
+    }
 
     let source_ref = req.source.as_ref().map(|opt| opt.as_deref());
     let updated = update_problem(
@@ -241,6 +294,9 @@ pub async fn admin_update_problem(
             sample_output: req.sample_output.as_deref(),
             hint_md: req.hint_md.as_deref(),
             source: source_ref,
+            difficulty: req.difficulty,
+            bank_id: req.bank_id,
+            tag_ids: req.tag_ids.as_deref(),
             time_limit_ms: req.time_limit_ms,
             memory_limit_kb: req.memory_limit_kb,
             is_special_judge: req.is_special_judge,
@@ -358,8 +414,12 @@ pub async fn admin_upload_testdata(
         }
     }
 
-    let bytes = zip_bytes
-        .ok_or_else(|| AppError::bad_request("invalid_testdata_archive", "请上传 .zip 文件（字段名 file）"))?;
+    let bytes = zip_bytes.ok_or_else(|| {
+        AppError::bad_request(
+            "invalid_testdata_archive",
+            "请上传 .zip 文件（字段名 file）",
+        )
+    })?;
 
     let data_root = state.problems_data_dir.clone();
     std::fs::create_dir_all(&data_root).map_err(|e| AppError::Internal(e.to_string()))?;
@@ -371,134 +431,152 @@ pub async fn admin_upload_testdata(
         chrono::Utc::now().timestamp_millis()
     ));
 
-    let extract_res = tokio::task::spawn_blocking(move || -> Result<(Vec<TestDataFileItem>, Vec<String>, bool), AppError> {
-        let mut archive = ZipArchive::new(Cursor::new(bytes))
-            .map_err(|e| AppError::bad_request("invalid_testdata_archive", format!("无效的 ZIP 文件: {}", e)))?;
-
-        if archive.len() > MAX_ZIP_ENTRIES {
-            return Err(AppError::bad_request(
-                "invalid_testdata_archive",
-                format!("ZIP 条目数不能超过 {}", MAX_ZIP_ENTRIES),
-            ));
-        }
-
-        std::fs::create_dir_all(&staging_dir).map_err(|e| AppError::Internal(e.to_string()))?;
-
-        let mut total_unpacked: u64 = 0;
-        for i in 0..archive.len() {
-            let file = archive.by_index(i).map_err(|e| {
-                let _ = std::fs::remove_dir_all(&staging_dir);
-                AppError::bad_request("invalid_testdata_archive", e.to_string())
+    let extract_res = tokio::task::spawn_blocking(
+        move || -> Result<(Vec<TestDataFileItem>, Vec<String>, bool), AppError> {
+            let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|e| {
+                AppError::bad_request(
+                    "invalid_testdata_archive",
+                    format!("无效的 ZIP 文件: {}", e),
+                )
             })?;
 
-            // Reject symlinks (Unix mode 0o120000)
-            if let Some(mode) = file.unix_mode() {
-                if (mode & 0o170000) == 0o120000 {
+            if archive.len() > MAX_ZIP_ENTRIES {
+                return Err(AppError::bad_request(
+                    "invalid_testdata_archive",
+                    format!("ZIP 条目数不能超过 {}", MAX_ZIP_ENTRIES),
+                ));
+            }
+
+            std::fs::create_dir_all(&staging_dir).map_err(|e| AppError::Internal(e.to_string()))?;
+
+            let mut total_unpacked: u64 = 0;
+            for i in 0..archive.len() {
+                let file = archive.by_index(i).map_err(|e| {
+                    let _ = std::fs::remove_dir_all(&staging_dir);
+                    AppError::bad_request("invalid_testdata_archive", e.to_string())
+                })?;
+
+                // Reject symlinks (Unix mode 0o120000)
+                if let Some(mode) = file.unix_mode() {
+                    if (mode & 0o170000) == 0o120000 {
+                        let _ = std::fs::remove_dir_all(&staging_dir);
+                        return Err(AppError::bad_request(
+                            "invalid_testdata_archive",
+                            "禁止压缩包内包含符号链接",
+                        ));
+                    }
+                }
+
+                if file.is_dir() {
+                    continue;
+                }
+
+                let Some(enclosed) = file.enclosed_name().map(|p| p.to_path_buf()) else {
                     let _ = std::fs::remove_dir_all(&staging_dir);
                     return Err(AppError::bad_request(
                         "invalid_testdata_archive",
-                        "禁止压缩包内包含符号链接",
+                        "检测到非法路径穿越条目",
+                    ));
+                };
+
+                // Flatten single top-level directory if present, taking basename for .in/.out
+                let Some(file_name) = enclosed.file_name().and_then(|n| n.to_str()) else {
+                    continue;
+                };
+                if file_name.starts_with('.') || enclosed.to_string_lossy().contains("__MACOSX") {
+                    continue;
+                }
+
+                let ext = PathBuf::from(file_name)
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                if !matches!(ext.as_str(), "in" | "out") {
+                    continue;
+                }
+
+                let out_path = staging_dir.join(file_name);
+                let mut out_file = std::fs::File::create(&out_path)
+                    .map_err(|e| AppError::Internal(e.to_string()))?;
+
+                let mut limited = file.take(MAX_SINGLE_FILE_BYTES + 1);
+                let copied = std::io::copy(&mut limited, &mut out_file)
+                    .map_err(|e| AppError::Internal(e.to_string()))?;
+                if copied > MAX_SINGLE_FILE_BYTES {
+                    let _ = std::fs::remove_dir_all(&staging_dir);
+                    return Err(AppError::bad_request(
+                        "invalid_testdata_archive",
+                        "单个测试数据文件超过 32MB 上限",
+                    ));
+                }
+                total_unpacked = total_unpacked.saturating_add(copied);
+                if total_unpacked > MAX_TOTAL_UNPACKED_BYTES {
+                    let _ = std::fs::remove_dir_all(&staging_dir);
+                    return Err(AppError::bad_request(
+                        "invalid_testdata_archive",
+                        "解压后总大小超过 256MB 上限",
                     ));
                 }
             }
 
-            if file.is_dir() {
-                continue;
-            }
-
-            let Some(enclosed) = file.enclosed_name().map(|p| p.to_path_buf()) else {
+            let (_, paired_cases, _) = inspect_problem_dir(&staging_dir);
+            if paired_cases.is_empty() {
                 let _ = std::fs::remove_dir_all(&staging_dir);
                 return Err(AppError::bad_request(
                     "invalid_testdata_archive",
-                    "检测到非法路径穿越条目",
-                ));
-            };
-
-            // Flatten single top-level directory if present, taking basename for .in/.out
-            let Some(file_name) = enclosed.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            if file_name.starts_with('.') || enclosed.to_string_lossy().contains("__MACOSX") {
-                continue;
-            }
-
-            let ext = PathBuf::from(file_name)
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_lowercase();
-            if !matches!(ext.as_str(), "in" | "out") {
-                continue;
-            }
-
-            let out_path = staging_dir.join(file_name);
-            let mut out_file = std::fs::File::create(&out_path)
-                .map_err(|e| AppError::Internal(e.to_string()))?;
-
-            let mut limited = file.take(MAX_SINGLE_FILE_BYTES + 1);
-            let copied = std::io::copy(&mut limited, &mut out_file)
-                .map_err(|e| AppError::Internal(e.to_string()))?;
-            if copied > MAX_SINGLE_FILE_BYTES {
-                let _ = std::fs::remove_dir_all(&staging_dir);
-                return Err(AppError::bad_request(
-                    "invalid_testdata_archive",
-                    "单个测试数据文件超过 32MB 上限",
+                    "压缩包内未找到成对的 .in 和 .out 测试文件",
                 ));
             }
-            total_unpacked = total_unpacked.saturating_add(copied);
-            if total_unpacked > MAX_TOTAL_UNPACKED_BYTES {
-                let _ = std::fs::remove_dir_all(&staging_dir);
-                return Err(AppError::bad_request(
-                    "invalid_testdata_archive",
-                    "解压后总大小超过 256MB 上限",
-                ));
-            }
-        }
 
-        let (_, paired_cases, _) = inspect_problem_dir(&staging_dir);
-        if paired_cases.is_empty() {
-            let _ = std::fs::remove_dir_all(&staging_dir);
-            return Err(AppError::bad_request(
-                "invalid_testdata_archive",
-                "压缩包内未找到成对的 .in 和 .out 测试文件",
+            // Preserve existing compiled SPJ binary & source if present
+            for spj_name in ["spj", "spj.c", "spj.cc", "spj.cpp"] {
+                let old_spj = target_dir.join(spj_name);
+                if old_spj.is_file() {
+                    let _ = std::fs::copy(&old_spj, staging_dir.join(spj_name));
+                }
+            }
+
+            // Atomic swap: move old dir aside, rename staging into place, remove old backup
+            let backup_dir = data_root.join(format!(
+                ".backup_{}_{}",
+                id,
+                chrono::Utc::now().timestamp_millis()
             ));
-        }
-
-        // Preserve existing compiled SPJ binary & source if present
-        for spj_name in ["spj", "spj.c", "spj.cc", "spj.cpp"] {
-            let old_spj = target_dir.join(spj_name);
-            if old_spj.is_file() {
-                let _ = std::fs::copy(&old_spj, staging_dir.join(spj_name));
+            if target_dir.exists() {
+                std::fs::rename(&target_dir, &backup_dir)
+                    .map_err(|e| AppError::Internal(format!("backup rename failed: {}", e)))?;
             }
-        }
-
-        // Atomic swap: move old dir aside, rename staging into place, remove old backup
-        let backup_dir = data_root.join(format!(
-            ".backup_{}_{}",
-            id,
-            chrono::Utc::now().timestamp_millis()
-        ));
-        if target_dir.exists() {
-            std::fs::rename(&target_dir, &backup_dir)
-                .map_err(|e| AppError::Internal(format!("backup rename failed: {}", e)))?;
-        }
-        if let Err(e) = std::fs::rename(&staging_dir, &target_dir) {
+            if let Err(e) = std::fs::rename(&staging_dir, &target_dir) {
+                if backup_dir.exists() {
+                    let _ = std::fs::rename(&backup_dir, &target_dir);
+                }
+                return Err(AppError::Internal(format!("staging swap failed: {}", e)));
+            }
             if backup_dir.exists() {
-                let _ = std::fs::rename(&backup_dir, &target_dir);
+                let _ = std::fs::remove_dir_all(&backup_dir);
             }
-            return Err(AppError::Internal(format!("staging swap failed: {}", e)));
-        }
-        if backup_dir.exists() {
-            let _ = std::fs::remove_dir_all(&backup_dir);
-        }
 
-        Ok(inspect_problem_dir(&target_dir))
-    })
+            Ok(inspect_problem_dir(&target_dir))
+        },
+    )
     .await
     .map_err(|e| AppError::Internal(e.to_string()))??;
 
     let (files, paired_cases, has_spj) = extract_res;
-    update_testdata_metadata(&state.pool, id, paired_cases.len() as i32).await?;
+    let target_dir_hash = state.problems_data_dir.join(id.to_string());
+    let dir_sha = tokio::task::spawn_blocking(move || {
+        crate::testdata_bundle::compute_problem_dir_sha256(&target_dir_hash)
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
+    update_testdata_metadata(
+        &state.pool,
+        id,
+        paired_cases.len() as i32,
+        dir_sha.as_deref(),
+    )
+    .await?;
 
     Ok(Json(TestDataInfoResponse {
         problem_id: id,
@@ -541,28 +619,30 @@ pub async fn admin_download_testdata(
 
         for entry in std::fs::read_dir(&dir).map_err(|e| AppError::Internal(e.to_string()))? {
             let entry = entry.map_err(|e| AppError::Internal(e.to_string()))?;
-            let ft = entry.file_type().map_err(|e| AppError::Internal(e.to_string()))?;
+            let ft = entry
+                .file_type()
+                .map_err(|e| AppError::Internal(e.to_string()))?;
             if ft.is_symlink() || !ft.is_file() {
                 continue;
             }
             let name = entry.file_name().to_string_lossy().to_string();
-            let bytes = std::fs::read(entry.path()).map_err(|e| AppError::Internal(e.to_string()))?;
+            let bytes =
+                std::fs::read(entry.path()).map_err(|e| AppError::Internal(e.to_string()))?;
             zip.start_file(name, opts)
                 .map_err(|e| AppError::Internal(e.to_string()))?;
             zip.write_all(&bytes)
                 .map_err(|e| AppError::Internal(e.to_string()))?;
         }
-        zip.finish().map_err(|e| AppError::Internal(e.to_string()))?;
+        zip.finish()
+            .map_err(|e| AppError::Internal(e.to_string()))?;
         Ok(buf.into_inner())
     })
     .await
     .map_err(|e| AppError::Internal(e.to_string()))??;
 
     let mut resp = (StatusCode::OK, zip_bytes).into_response();
-    resp.headers_mut().insert(
-        header::CONTENT_TYPE,
-        "application/zip".parse().unwrap(),
-    );
+    resp.headers_mut()
+        .insert(header::CONTENT_TYPE, "application/zip".parse().unwrap());
     resp.headers_mut().insert(
         header::CONTENT_DISPOSITION,
         format!("attachment; filename=\"problem_{}_testdata.zip\"", id)
@@ -611,7 +691,8 @@ pub async fn admin_upload_spj(
         break;
     }
 
-    let bytes = file_bytes.ok_or_else(|| AppError::validation("请上传 spj.c 或 spj.cc 源码", None))?;
+    let bytes =
+        file_bytes.ok_or_else(|| AppError::validation("请上传 spj.c 或 spj.cc 源码", None))?;
     let ext = PathBuf::from(&file_name)
         .extension()
         .and_then(|e| e.to_str())
@@ -625,7 +706,11 @@ pub async fn admin_upload_spj(
     let spj_type = if is_testlib { "testlib" } else { "hustoj" };
     let dir = state.problems_data_dir.join(id.to_string());
     std::fs::create_dir_all(&dir).map_err(|e| AppError::Internal(e.to_string()))?;
-    let src_path = dir.join(format!("{}.{}", if is_testlib { "tpj" } else { "spj" }, ext));
+    let src_path = dir.join(format!(
+        "{}.{}",
+        if is_testlib { "tpj" } else { "spj" },
+        ext
+    ));
     let bin_path = dir.join(if is_testlib { "tpj" } else { "spj" });
     std::fs::write(&src_path, &bytes).map_err(|e| AppError::Internal(e.to_string()))?;
 
@@ -636,7 +721,13 @@ pub async fn admin_upload_spj(
 
     if outcome.success {
         if let Some(ref hash) = sha256 {
-            update_spj_metadata(&state.pool, id, spj_type, hash).await?;
+            let dir_hash = state.problems_data_dir.join(id.to_string());
+            let td_sha = tokio::task::spawn_blocking(move || {
+                crate::testdata_bundle::compute_problem_dir_sha256(&dir_hash)
+            })
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))??;
+            update_spj_metadata(&state.pool, id, spj_type, hash, td_sha.as_deref()).await?;
         }
     }
 
@@ -670,6 +761,18 @@ pub async fn admin_rejudge(
     }
 
     let count = rejudge_by_scope(&state.pool, &req.scope, req.id).await?;
+    if count > 0 {
+        state
+            .redis
+            .publish_dispatch(hgoj_domain::DispatchHint {
+                job_type: hgoj_domain::JudgeJobType::Submission,
+                problem_id: (req.scope == "problem").then_some(req.id),
+                testdata_sha256: None,
+                language_id: None,
+                priority: if req.scope == "submission" { 10 } else { 0 },
+            })
+            .await;
+    }
     Ok(Json(RejudgeResponse {
         requeued_count: count,
     }))

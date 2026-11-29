@@ -22,25 +22,13 @@ pub enum AppError {
         details: Option<serde_json::Value>,
     },
     #[error("{message}")]
-    Unauthorized {
-        code: &'static str,
-        message: String,
-    },
+    Unauthorized { code: &'static str, message: String },
     #[error("{message}")]
-    Forbidden {
-        code: &'static str,
-        message: String,
-    },
+    Forbidden { code: &'static str, message: String },
     #[error("{message}")]
-    NotFound {
-        code: &'static str,
-        message: String,
-    },
+    NotFound { code: &'static str, message: String },
     #[error("{message}")]
-    Conflict {
-        code: &'static str,
-        message: String,
-    },
+    Conflict { code: &'static str, message: String },
     #[error("{message}")]
     UnprocessableEntity {
         code: &'static str,
@@ -48,10 +36,7 @@ pub enum AppError {
         details: Option<serde_json::Value>,
     },
     #[error("{message}")]
-    TooManyRequests {
-        code: &'static str,
-        message: String,
-    },
+    TooManyRequests { code: &'static str, message: String },
     #[error("internal error: {0}")]
     Internal(String),
 }

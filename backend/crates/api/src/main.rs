@@ -1,4 +1,5 @@
 use anyhow::Result;
+use hgoj_api::redis_bus::RedisBus;
 use hgoj_api::routes::build_router;
 use hgoj_api::state::AppState;
 use std::path::PathBuf;
@@ -22,9 +23,17 @@ async fn main() -> Result<()> {
         .init();
 
     let database_url = env_or("DATABASE_URL", "postgres://hgoj:hgoj@127.0.0.1:5432/hgoj");
+    let redis_url = std::env::var("REDIS_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
     let bind_addr = env_or("BIND_ADDR", "0.0.0.0:8080");
     let problems_data_dir = PathBuf::from(env_or("PROBLEMS_DATA_DIR", "/data/problems"));
     let cookie_secure = env_bool("COOKIE_SECURE", false);
+    let bootstrap_judge_token = std::env::var("JUDGE_BOOTSTRAP_TOKEN")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+    let sim_enabled = env_bool("JUDGE_SIM_ENABLE", true);
+    let sim_threshold: i16 = env_or("JUDGE_SIM_THRESHOLD", "75").parse().unwrap_or(75);
 
     std::fs::create_dir_all(&problems_data_dir)?;
 
@@ -59,8 +68,17 @@ async fn main() -> Result<()> {
         }
     }
 
-    let state = AppState::new(pool.clone(), problems_data_dir, cookie_secure);
-    state.spawn_event_listener();
+    let redis = RedisBus::connect(redis_url).await;
+    let state = AppState::new(
+        pool.clone(),
+        problems_data_dir,
+        cookie_secure,
+        redis,
+        bootstrap_judge_token,
+        sim_enabled,
+        sim_threshold,
+    );
+    state.spawn_background_services();
 
     // Periodic expired session cleanup
     {
@@ -76,14 +94,20 @@ async fn main() -> Result<()> {
         });
     }
 
+    let shutdown_hub = state.judge_hub.clone();
     let app = build_router(state);
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
-    info!(addr = %bind_addr, "hgoj-api listening (OpenAPI docs at /api/docs)");
+    info!(
+        addr = %bind_addr,
+        api_instance = %shutdown_hub.api_instance_id(),
+        "hgoj-api listening (OpenAPI docs at /api/docs)"
+    );
 
     axum::serve(listener, app)
-        .with_graceful_shutdown(async {
+        .with_graceful_shutdown(async move {
             let _ = tokio::signal::ctrl_c().await;
             info!("Shutdown signal received, stopping hgoj-api");
+            shutdown_hub.shutdown().await;
         })
         .await?;
 

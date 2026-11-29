@@ -1,11 +1,11 @@
 use crate::compare::compare_files;
-use crate::testdata::{load_problem_testdata, subtask_prefix};
-use anyhow::{Context, Result};
-use hgoj_db::custom_runs::{ClaimedCustomRun, FinishCustomRunInput};
-use hgoj_db::models::ClaimedJudgeJob;
-use hgoj_db::submissions::FinishSubmissionInput;
+use crate::testdata::{load_problem_dir_testdata, subtask_prefix};
+use anyhow::{bail, Context, Result};
 use hgoj_domain::language::{LANG_JAVA, LANG_PYTHON};
-use hgoj_domain::{JudgeCaseDetail, JudgeResult, LanguageSpec};
+use hgoj_domain::{
+    CustomRunDispatchPayload, CustomRunOutcome, JudgeCaseDetail, JudgeResult, JudgeStage,
+    LanguageSpec, SubmissionDispatchPayload, SubmissionJudgeOutcome,
+};
 use hgoj_sandbox::compile::compile_command;
 use hgoj_sandbox::{
     run_sandboxed, run_spj, truncate_utf8, RunRequest, RunStatus, SandboxConfig,
@@ -13,11 +13,11 @@ use hgoj_sandbox::{
 };
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tracing::{info, warn};
 
 #[derive(Debug, Clone)]
 pub struct JudgeRunnerConfig {
-    pub problems_data_dir: PathBuf,
     pub work_root_dir: PathBuf,
     pub sandbox: SandboxConfig,
     pub oi_mode: bool,
@@ -26,10 +26,16 @@ pub struct JudgeRunnerConfig {
     pub max_total_time_ms: i32,
 }
 
-pub fn execute_judge_job(
+pub fn execute_judge_job<F>(
     cfg: &JudgeRunnerConfig,
-    job: &ClaimedJudgeJob,
-) -> Result<FinishSubmissionInput> {
+    problem_data_dir: &Path,
+    job: &SubmissionDispatchPayload,
+    cancel: &AtomicBool,
+    mut on_progress: F,
+) -> Result<SubmissionJudgeOutcome>
+where
+    F: FnMut(JudgeStage, u32, u32, Option<JudgeCaseDetail>),
+{
     let Some(lang) = LanguageSpec::by_id(job.language_id) else {
         return Ok(internal_err(
             job,
@@ -55,12 +61,17 @@ pub fn execute_judge_job(
     let source_path = run_dir.join(lang.source_file);
     std::fs::write(&source_path, job.source.as_bytes())?;
 
+    if cancel.load(Ordering::Relaxed) {
+        bail!("job cancelled");
+    }
+
     // 2. Compile (protected by compile-time Landlock & rlimits)
     if let Some(compile_cmd) = lang.compile_cmd {
+        on_progress(JudgeStage::Compiling, 0, 0, None);
         let outcome = compile_command(&run_dir, compile_cmd, lang.compile_time_limit_sec)?;
         if !outcome.success {
             info!(submission_id = job.id, lang = lang.code, "Compile Error");
-            return Ok(FinishSubmissionInput {
+            return Ok(SubmissionJudgeOutcome {
                 submission_id: job.id,
                 problem_id: job.problem_id,
                 result: JudgeResult::CompileError,
@@ -75,9 +86,13 @@ pub fn execute_judge_job(
         }
     }
 
-    // 3. Load test data
-    let testdata = match load_problem_testdata(
-        &cfg.problems_data_dir,
+    if cancel.load(Ordering::Relaxed) {
+        bail!("job cancelled");
+    }
+
+    // 3. Load test data from cached problem directory
+    let testdata = match load_problem_dir_testdata(
+        problem_data_dir,
         job.problem_id,
         job.is_special_judge,
         &job.spj_type,
@@ -97,14 +112,17 @@ pub fn execute_judge_job(
         ));
     }
 
+    let total_cases = testdata.cases.len() as u32;
     let effective_time_limit_ms = job.time_limit_ms.saturating_add(lang.time_bonus_ms);
     let effective_memory_limit_kb = job.memory_limit_kb.saturating_add(lang.memory_bonus_kb);
     let total_time_budget_ms = cfg
         .max_total_time_ms
         .max(effective_time_limit_ms.saturating_mul(5));
 
-    // Check whether this problem uses Subtask dot prefixes (e.g. "sub1.01", "sub2.01")
-    let has_subtasks = testdata.cases.iter().any(|c| subtask_prefix(&c.name).is_some());
+    let has_subtasks = testdata
+        .cases
+        .iter()
+        .any(|c| subtask_prefix(&c.name).is_some());
     let mut failed_subtasks: HashSet<String> = HashSet::new();
     let mut case_scores: Vec<(String, f64)> = Vec::with_capacity(testdata.cases.len());
 
@@ -115,8 +133,11 @@ pub fn execute_judge_job(
     let mut max_memory_kb: i32 = 0;
     let mut runtime_output: Option<String> = None;
 
-    for tc in &testdata.cases {
-        // Skip remaining cases in an already-failed subtask (bundled subtask scoring)
+    for (idx, tc) in testdata.cases.iter().enumerate() {
+        if cancel.load(Ordering::Relaxed) {
+            bail!("job cancelled");
+        }
+
         if has_subtasks {
             if let Some(sub) = subtask_prefix(&tc.name) {
                 if failed_subtasks.contains(sub) {
@@ -126,7 +147,6 @@ pub fn execute_judge_job(
             }
         }
 
-        // Circuit breaker: stop running remaining cases if cumulative time exceeded budget after a TLE
         if cumulative_time_ms >= total_time_budget_ms
             && final_result == JudgeResult::TimeLimitExceeded
         {
@@ -258,12 +278,19 @@ pub fn execute_judge_job(
             final_result = case_result;
         }
 
-        details.push(JudgeCaseDetail {
+        let detail = JudgeCaseDetail {
             case: tc.name.clone(),
             result: case_result,
             time_ms: run_out.time_ms,
             memory_kb: run_out.memory_kb,
-        });
+        };
+        details.push(detail.clone());
+        on_progress(
+            JudgeStage::RunningCase,
+            (idx + 1) as u32,
+            total_cases,
+            Some(detail),
+        );
 
         if !cfg.oi_mode && case_result != JudgeResult::Accepted {
             break;
@@ -287,7 +314,7 @@ pub fn execute_judge_job(
         "Finished judging submission"
     );
 
-    Ok(FinishSubmissionInput {
+    Ok(SubmissionJudgeOutcome {
         submission_id: job.id,
         problem_id: job.problem_id,
         result: final_result,
@@ -304,10 +331,10 @@ pub fn execute_judge_job(
 /// Execute an online Custom Input self-test inside the hardened sandbox.
 pub fn execute_custom_run(
     cfg: &JudgeRunnerConfig,
-    run: &ClaimedCustomRun,
-) -> Result<FinishCustomRunInput> {
+    run: &CustomRunDispatchPayload,
+) -> Result<CustomRunOutcome> {
     let Some(lang) = LanguageSpec::by_id(run.language_id) else {
-        return Ok(FinishCustomRunInput {
+        return Ok(CustomRunOutcome {
             id: run.id,
             result: JudgeResult::InternalError,
             time_ms: 0,
@@ -334,7 +361,7 @@ pub fn execute_custom_run(
     if let Some(compile_cmd) = lang.compile_cmd {
         let outcome = compile_command(&run_dir, compile_cmd, lang.compile_time_limit_sec)?;
         if !outcome.success {
-            return Ok(FinishCustomRunInput {
+            return Ok(CustomRunOutcome {
                 id: run.id,
                 result: JudgeResult::CompileError,
                 time_ms: 0,
@@ -379,7 +406,7 @@ pub fn execute_custom_run(
         RunStatus::RuntimeError => JudgeResult::RuntimeError,
     };
 
-    Ok(FinishCustomRunInput {
+    Ok(CustomRunOutcome {
         id: run.id,
         result,
         time_ms: run_out.time_ms,
@@ -395,10 +422,6 @@ pub fn execute_custom_run(
     })
 }
 
-/// Compute OI pass_rate:
-/// - Without subtasks: average across all cases.
-/// - With subtasks (`sub1.01`, `sub1.02`, `sub2.01`): each subtask's score is the minimum
-///   score among its cases (bundled all-or-nothing / min partial), averaged across subtasks.
 pub fn aggregate_pass_rate(case_scores: &[(String, f64)], has_subtasks: bool) -> f64 {
     if case_scores.is_empty() {
         return 0.0;
@@ -427,8 +450,8 @@ pub fn aggregate_pass_rate(case_scores: &[(String, f64)], has_subtasks: bool) ->
     (sum / (groups.len() as f64)).clamp(0.0, 1.0)
 }
 
-fn internal_err(job: &ClaimedJudgeJob, message: String) -> FinishSubmissionInput {
-    FinishSubmissionInput {
+fn internal_err(job: &SubmissionDispatchPayload, message: String) -> SubmissionJudgeOutcome {
+    SubmissionJudgeOutcome {
         submission_id: job.id,
         problem_id: job.problem_id,
         result: JudgeResult::InternalError,
@@ -474,9 +497,9 @@ mod tests {
     fn subtask_bundled_scoring_penalizes_partial_group_failure() {
         let scores = vec![
             ("sub1.01".to_string(), 1.0),
-            ("sub1.02".to_string(), 0.0), // sub1 fails -> 0.0
+            ("sub1.02".to_string(), 0.0),
             ("sub2.01".to_string(), 1.0),
-            ("sub2.02".to_string(), 1.0), // sub2 passes -> 1.0
+            ("sub2.02".to_string(), 1.0),
         ];
         let rate = aggregate_pass_rate(&scores, true);
         assert!((rate - 0.5).abs() < 1e-6, "expected 0.5, got {}", rate);

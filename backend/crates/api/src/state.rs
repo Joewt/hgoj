@@ -1,65 +1,51 @@
+use crate::judge_hub::JudgeHub;
+use crate::redis_bus::RedisBus;
 use crate::security::RateLimiter;
-use hgoj_domain::SubmissionEvent;
-use sqlx::postgres::PgListener;
 use sqlx::PgPool;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
-use tokio::sync::broadcast;
-use tracing::{debug, warn};
 
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
     pub problems_data_dir: PathBuf,
     pub cookie_secure: bool,
-    pub event_tx: broadcast::Sender<SubmissionEvent>,
+    pub redis: RedisBus,
+    pub judge_hub: JudgeHub,
     pub rate_limiter: Arc<RateLimiter>,
 }
 
 impl AppState {
-    pub fn new(pool: PgPool, problems_data_dir: PathBuf, cookie_secure: bool) -> Self {
-        let (event_tx, _) = broadcast::channel(512);
+    pub fn new(
+        pool: PgPool,
+        problems_data_dir: PathBuf,
+        cookie_secure: bool,
+        redis: RedisBus,
+        bootstrap_judge_token: Option<String>,
+        sim_enabled: bool,
+        sim_threshold: i16,
+    ) -> Self {
+        let rate_limiter = Arc::new(RateLimiter::new(Some(redis.clone())));
+        let judge_hub = JudgeHub::new(
+            pool.clone(),
+            redis.clone(),
+            bootstrap_judge_token,
+            sim_enabled,
+            sim_threshold,
+        );
         Self {
             pool,
             problems_data_dir,
             cookie_secure,
-            event_tx,
-            rate_limiter: Arc::new(RateLimiter::new()),
+            redis,
+            judge_hub,
+            rate_limiter,
         }
     }
 
-    /// Spawn background PostgreSQL LISTEN task to fan out judge updates to SSE subscribers.
-    pub fn spawn_event_listener(&self) {
-        let pool = self.pool.clone();
-        let tx = self.event_tx.clone();
-        tokio::spawn(async move {
-            loop {
-                match PgListener::connect_with(&pool).await {
-                    Ok(mut listener) => {
-                        if let Err(e) = listener.listen("submission_events").await {
-                            warn!(error = %e, "Failed to LISTEN submission_events");
-                            tokio::time::sleep(Duration::from_secs(2)).await;
-                            continue;
-                        }
-                        while let Ok(notification) = listener.recv().await {
-                            match serde_json::from_str::<SubmissionEvent>(notification.payload()) {
-                                Ok(ev) => {
-                                    debug!(submission_id = ev.id, status = ?ev.status, "Broadcasting submission event");
-                                    let _ = tx.send(ev);
-                                }
-                                Err(e) => {
-                                    warn!(error = %e, "Invalid submission_events JSON payload");
-                                }
-                            }
-                        }
-                    }
-                    Err(e) => {
-                        warn!(error = %e, "PgListener for submission_events failed, retrying");
-                        tokio::time::sleep(Duration::from_secs(2)).await;
-                    }
-                }
-            }
-        });
+    /// Spawn background Redis subscriber and JudgeHub coordination tasks.
+    pub fn spawn_background_services(&self) {
+        self.redis.spawn_subscriber();
+        self.judge_hub.spawn_background_tasks();
     }
 }

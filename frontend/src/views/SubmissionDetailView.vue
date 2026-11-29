@@ -12,13 +12,38 @@ import CodeEditor from '@/components/CodeEditor.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
-const { subscribe } = useSubmissionEvents()
+const { event: liveEvent, streaming, subscribe } = useSubmissionEvents()
 
 const subId = computed(() => Number(route.params.id))
 const loading = ref(true)
 const detail = ref<SubmissionDetail | null>(null)
 const source = ref<string | null>(null)
 const rejudging = ref(false)
+
+const displayedStatus = computed(() => liveEvent.value?.status ?? detail.value?.status ?? 'queued')
+const displayedCases = computed(() => {
+  if (streaming.value && liveEvent.value?.judge_detail.length) {
+    return liveEvent.value.judge_detail
+  }
+  return detail.value?.judge_detail ?? []
+})
+const liveProgressText = computed(() => {
+  const ev = liveEvent.value
+  if (!streaming.value || !ev) return ''
+  if (ev.stage === 'fetching_data') return '正在同步测试数据...'
+  if (ev.stage === 'compiling') return '正在编译代码...'
+  if (ev.stage === 'running_case') {
+    const done = ev.completed_cases ?? ev.judge_detail.length
+    const total = ev.total_cases ?? 0
+    return total > 0 ? `正在评测测试点 (${done} / ${total})` : `已完成 ${done} 个测试点`
+  }
+  return ev.status === 'judging' ? '正在评测中...' : '排队等待判题节点...'
+})
+const liveProgressPct = computed(() => {
+  const ev = liveEvent.value
+  if (!ev || !ev.total_cases || ev.total_cases <= 0) return 0
+  return Math.min(100, Math.round(((ev.completed_cases ?? 0) / ev.total_cases) * 100))
+})
 
 async function loadAll() {
   loading.value = true
@@ -81,7 +106,7 @@ onMounted(loadAll)
         <div class="summary-top">
           <div class="summary-left">
             <span class="mono sub-id">#{{ detail.id }}</span>
-            <ResultBadge :status="detail.status" :result="detail.result" />
+            <ResultBadge :status="displayedStatus" :result="detail.result" />
             <router-link :to="`/problems/${detail.problem_id}`" class="prob-link">
               #{{ detail.problem_id }} {{ detail.problem_title }}
             </router-link>
@@ -134,9 +159,22 @@ onMounted(loadAll)
         <p v-if="detail.error_message" class="err-text">{{ detail.error_message }}</p>
       </div>
 
-      <div v-if="detail.judge_detail.length" class="surface-card panel">
-        <h3>测试点明细 ({{ detail.judge_detail.length }})</h3>
-        <TestcaseGrid :cases="detail.judge_detail" />
+      <div v-if="streaming && liveProgressText" class="surface-card panel">
+        <div class="panel-head">
+          <h3>实时判题进度</h3>
+          <span style="font-size: 13px; color: var(--text-secondary)">{{ liveProgressText }}</span>
+        </div>
+        <el-progress
+          :percentage="liveProgressPct || 15"
+          :indeterminate="liveProgressPct === 0"
+          :stroke-width="8"
+          :show-text="liveProgressPct > 0"
+        />
+      </div>
+
+      <div v-if="displayedCases.length" class="surface-card panel">
+        <h3>测试点明细 ({{ displayedCases.length }})</h3>
+        <TestcaseGrid :cases="displayedCases" />
       </div>
 
       <div v-if="source !== null" class="surface-card panel">

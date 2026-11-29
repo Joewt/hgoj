@@ -1,0 +1,478 @@
+use chrono::{Duration as ChronoDuration, Utc};
+use futures_util::StreamExt;
+use hgoj_domain::{
+    CustomRunEvent, DispatchHint, JudgeControlCommand, JudgeNodeRuntime, SubmissionEvent,
+};
+use redis::aio::ConnectionManager;
+use redis::AsyncCommands;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::time::Duration;
+use tokio::sync::broadcast;
+use tracing::{debug, info, warn};
+use utoipa::ToSchema;
+
+pub const CH_DISPATCH: &str = "hgoj:dispatch";
+pub const CH_SUBMISSION_EVENTS: &str = "hgoj:submission_events";
+pub const CH_RUN_EVENTS: &str = "hgoj:run_events";
+pub const CH_JUDGE_CONTROL: &str = "hgoj:judge_control";
+pub const CH_JUDGE_EVENTS: &str = "hgoj:judge_events";
+
+const KEY_API_ALIVE_PREFIX: &str = "hgoj:api:alive:";
+const KEY_API_ALIVE_INDEX: &str = "hgoj:api:alive_index";
+const KEY_NODE_RT_PREFIX: &str = "hgoj:node:rt:";
+const KEY_NODE_RT_INDEX: &str = "hgoj:node:rt_index";
+const KEY_METRICS_PREFIX: &str = "hgoj:metrics:min:";
+const KEY_REAPER_LOCK: &str = "hgoj:reaper:lock";
+const KEY_RATELIMIT_PREFIX: &str = "hgoj:ratelimit:";
+
+const RATE_LIMIT_LUA: &str = r#"
+local current = redis.call('INCR', KEYS[1])
+if current == 1 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+return current
+"#;
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+pub struct ClusterRollingMetrics {
+    pub completed_5m: i64,
+    pub failed_5m: i64,
+    pub throughput_per_min: f64,
+    pub avg_queue_wait_ms: i64,
+    pub avg_judge_ms: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ApiInstanceHeartbeat {
+    pub instance_id: String,
+    pub hostname: String,
+    pub connected_nodes: usize,
+    pub updated_at: chrono::DateTime<Utc>,
+}
+
+#[derive(Clone)]
+pub struct RedisBus {
+    conn: Option<ConnectionManager>,
+    redis_url: Option<String>,
+    pub dispatch_tx: broadcast::Sender<DispatchHint>,
+    pub submission_tx: broadcast::Sender<SubmissionEvent>,
+    pub run_tx: broadcast::Sender<CustomRunEvent>,
+    pub control_tx: broadcast::Sender<JudgeControlCommand>,
+    pub judge_event_tx: broadcast::Sender<String>,
+}
+
+impl RedisBus {
+    pub async fn connect(redis_url: Option<String>) -> Self {
+        let (dispatch_tx, _) = broadcast::channel(1024);
+        let (submission_tx, _) = broadcast::channel(1024);
+        let (run_tx, _) = broadcast::channel(512);
+        let (control_tx, _) = broadcast::channel(256);
+        let (judge_event_tx, _) = broadcast::channel(512);
+
+        let cleaned_url = redis_url
+            .map(|u| u.trim().to_string())
+            .filter(|u| !u.is_empty());
+
+        let conn = if let Some(ref url) = cleaned_url {
+            match redis::Client::open(url.as_str()) {
+                Ok(client) => match ConnectionManager::new(client).await {
+                    Ok(mgr) => {
+                        info!("Connected to Redis multi-replica coordination bus");
+                        Some(mgr)
+                    }
+                    Err(e) => {
+                        warn!(error = %e, "Failed to connect Redis ConnectionManager, falling back to local broadcast");
+                        None
+                    }
+                },
+                Err(e) => {
+                    warn!(error = %e, "Invalid REDIS_URL, falling back to local broadcast");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
+        Self {
+            conn,
+            redis_url: cleaned_url,
+            dispatch_tx,
+            submission_tx,
+            run_tx,
+            control_tx,
+            judge_event_tx,
+        }
+    }
+
+    pub fn is_redis_enabled(&self) -> bool {
+        self.conn.is_some()
+    }
+
+    /// Spawn background Redis Pub/Sub subscriber that fans out messages into local broadcast channels.
+    pub fn spawn_subscriber(&self) {
+        let Some(url) = self.redis_url.clone() else {
+            return;
+        };
+        let dispatch_tx = self.dispatch_tx.clone();
+        let submission_tx = self.submission_tx.clone();
+        let run_tx = self.run_tx.clone();
+        let control_tx = self.control_tx.clone();
+        let judge_event_tx = self.judge_event_tx.clone();
+
+        tokio::spawn(async move {
+            loop {
+                let client = match redis::Client::open(url.as_str()) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        warn!(error = %e, "Redis pubsub client open failed");
+                        tokio::time::sleep(Duration::from_secs(3)).await;
+                        continue;
+                    }
+                };
+
+                let mut pubsub = match client.get_async_pubsub().await {
+                    Ok(ps) => ps,
+                    Err(e) => {
+                        warn!(error = %e, "Redis pubsub connect failed, retrying");
+                        tokio::time::sleep(Duration::from_secs(2)).await;
+                        continue;
+                    }
+                };
+
+                if let Err(e) = pubsub
+                    .subscribe(&[
+                        CH_DISPATCH,
+                        CH_SUBMISSION_EVENTS,
+                        CH_RUN_EVENTS,
+                        CH_JUDGE_CONTROL,
+                        CH_JUDGE_EVENTS,
+                    ])
+                    .await
+                {
+                    warn!(error = %e, "Redis pubsub subscribe failed, retrying");
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    continue;
+                }
+
+                info!("Redis Pub/Sub subscriber listening on HGOJ coordination channels");
+                let mut stream = pubsub.on_message();
+                while let Some(msg) = stream.next().await {
+                    let channel = msg.get_channel_name();
+                    let Ok(payload) = msg.get_payload::<String>() else {
+                        continue;
+                    };
+                    match channel {
+                        CH_DISPATCH => {
+                            if let Ok(hint) = serde_json::from_str::<DispatchHint>(&payload) {
+                                let _ = dispatch_tx.send(hint);
+                            }
+                        }
+                        CH_SUBMISSION_EVENTS => {
+                            if let Ok(ev) = serde_json::from_str::<SubmissionEvent>(&payload) {
+                                debug!(submission_id = ev.id, status = ?ev.status, "Fanning out submission event");
+                                let _ = submission_tx.send(ev);
+                            }
+                        }
+                        CH_RUN_EVENTS => {
+                            if let Ok(ev) = serde_json::from_str::<CustomRunEvent>(&payload) {
+                                let _ = run_tx.send(ev);
+                            }
+                        }
+                        CH_JUDGE_CONTROL => {
+                            if let Ok(cmd) = serde_json::from_str::<JudgeControlCommand>(&payload) {
+                                let _ = control_tx.send(cmd);
+                            }
+                        }
+                        CH_JUDGE_EVENTS => {
+                            let _ = judge_event_tx.send(payload);
+                        }
+                        _ => {}
+                    }
+                }
+                warn!("Redis Pub/Sub stream disconnected, reconnecting");
+                tokio::time::sleep(Duration::from_secs(1)).await;
+            }
+        });
+    }
+
+    pub async fn publish_dispatch(&self, hint: DispatchHint) {
+        if let Some(mut conn) = self.conn.clone() {
+            if let Ok(payload) = serde_json::to_string(&hint) {
+                let res: Result<(), _> = conn.publish(CH_DISPATCH, payload).await;
+                if res.is_ok() {
+                    return;
+                }
+            }
+        }
+        let _ = self.dispatch_tx.send(hint);
+    }
+
+    pub async fn publish_submission_event(&self, ev: SubmissionEvent) {
+        if let Some(mut conn) = self.conn.clone() {
+            if let Ok(payload) = serde_json::to_string(&ev) {
+                let res: Result<(), _> = conn.publish(CH_SUBMISSION_EVENTS, payload).await;
+                if res.is_ok() {
+                    return;
+                }
+            }
+        }
+        let _ = self.submission_tx.send(ev);
+    }
+
+    pub async fn publish_custom_run_event(&self, ev: CustomRunEvent) {
+        if let Some(mut conn) = self.conn.clone() {
+            if let Ok(payload) = serde_json::to_string(&ev) {
+                let res: Result<(), _> = conn.publish(CH_RUN_EVENTS, payload).await;
+                if res.is_ok() {
+                    return;
+                }
+            }
+        }
+        let _ = self.run_tx.send(ev);
+    }
+
+    pub async fn publish_judge_control(&self, cmd: JudgeControlCommand) {
+        if let Some(mut conn) = self.conn.clone() {
+            if let Ok(payload) = serde_json::to_string(&cmd) {
+                let res: Result<(), _> = conn.publish(CH_JUDGE_CONTROL, payload).await;
+                if res.is_ok() {
+                    return;
+                }
+            }
+        }
+        let _ = self.control_tx.send(cmd);
+    }
+
+    pub async fn publish_judge_event(&self, payload: String) {
+        if let Some(mut conn) = self.conn.clone() {
+            let res: Result<(), _> = conn.publish(CH_JUDGE_EVENTS, &payload).await;
+            if res.is_ok() {
+                return;
+            }
+        }
+        let _ = self.judge_event_tx.send(payload);
+    }
+
+    pub async fn heartbeat_api_instance(
+        &self,
+        instance_id: &str,
+        hostname: &str,
+        connected_nodes: usize,
+    ) {
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let key = format!("{}{}", KEY_API_ALIVE_PREFIX, instance_id);
+        let hb = ApiInstanceHeartbeat {
+            instance_id: instance_id.to_string(),
+            hostname: hostname.to_string(),
+            connected_nodes,
+            updated_at: Utc::now(),
+        };
+        if let Ok(json) = serde_json::to_string(&hb) {
+            let _: Result<(), _> = conn.set_ex(&key, json, 20).await;
+            let _: Result<(), _> = conn.sadd(KEY_API_ALIVE_INDEX, instance_id).await;
+        }
+    }
+
+    pub async fn remove_api_instance(&self, instance_id: &str) {
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let key = format!("{}{}", KEY_API_ALIVE_PREFIX, instance_id);
+        let _: Result<(), _> = conn.del(&key).await;
+        let _: Result<(), _> = conn.srem(KEY_API_ALIVE_INDEX, instance_id).await;
+    }
+
+    pub async fn list_alive_api_instances(&self, local_instance_id: &str) -> Vec<String> {
+        let Some(mut conn) = self.conn.clone() else {
+            return vec![local_instance_id.to_string()];
+        };
+        let members: Vec<String> = match conn.smembers(KEY_API_ALIVE_INDEX).await {
+            Ok(m) => m,
+            Err(_) => return vec![local_instance_id.to_string()],
+        };
+        if members.is_empty() {
+            return vec![local_instance_id.to_string()];
+        }
+        let keys: Vec<String> = members
+            .iter()
+            .map(|id| format!("{}{}", KEY_API_ALIVE_PREFIX, id))
+            .collect();
+        let vals: Vec<Option<String>> = match conn.mget(&keys).await {
+            Ok(v) => v,
+            Err(_) => return vec![local_instance_id.to_string()],
+        };
+
+        let mut alive = Vec::new();
+        let mut stale = Vec::new();
+        for (id, val) in members.into_iter().zip(vals.into_iter()) {
+            if val.is_some() {
+                alive.push(id);
+            } else {
+                stale.push(id);
+            }
+        }
+        if !stale.is_empty() {
+            let _: Result<(), _> = conn.srem(KEY_API_ALIVE_INDEX, stale).await;
+        }
+        if !alive.iter().any(|x| x == local_instance_id) {
+            alive.push(local_instance_id.to_string());
+        }
+        alive
+    }
+
+    pub async fn set_node_runtime(&self, rt: &JudgeNodeRuntime) {
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let key = format!("{}{}", KEY_NODE_RT_PREFIX, rt.node_id);
+        if let Ok(json) = serde_json::to_string(rt) {
+            let _: Result<(), _> = conn.set_ex(&key, json, 25).await;
+            let _: Result<(), _> = conn.sadd(KEY_NODE_RT_INDEX, &rt.node_id).await;
+        }
+    }
+
+    pub async fn remove_node_runtime(&self, node_id: &str) {
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let key = format!("{}{}", KEY_NODE_RT_PREFIX, node_id);
+        let _: Result<(), _> = conn.del(&key).await;
+        let _: Result<(), _> = conn.srem(KEY_NODE_RT_INDEX, node_id).await;
+    }
+
+    pub async fn list_node_runtimes(&self) -> HashMap<String, JudgeNodeRuntime> {
+        let Some(mut conn) = self.conn.clone() else {
+            return HashMap::new();
+        };
+        let members: Vec<String> = match conn.smembers(KEY_NODE_RT_INDEX).await {
+            Ok(m) => m,
+            Err(_) => return HashMap::new(),
+        };
+        if members.is_empty() {
+            return HashMap::new();
+        }
+        let keys: Vec<String> = members
+            .iter()
+            .map(|id| format!("{}{}", KEY_NODE_RT_PREFIX, id))
+            .collect();
+        let vals: Vec<Option<String>> = match conn.mget(&keys).await {
+            Ok(v) => v,
+            Err(_) => return HashMap::new(),
+        };
+
+        let mut map = HashMap::new();
+        let mut stale = Vec::new();
+        for (id, val) in members.into_iter().zip(vals.into_iter()) {
+            match val.and_then(|s| serde_json::from_str::<JudgeNodeRuntime>(&s).ok()) {
+                Some(rt) => {
+                    map.insert(id, rt);
+                }
+                None => stale.push(id),
+            }
+        }
+        if !stale.is_empty() {
+            let _: Result<(), _> = conn.srem(KEY_NODE_RT_INDEX, stale).await;
+        }
+        map
+    }
+
+    pub async fn record_job_metrics(&self, failed: bool, queue_wait_ms: i64, judge_ms: i64) {
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let bucket = Utc::now().format("%Y%m%d%H%M").to_string();
+        let key = format!("{}{}", KEY_METRICS_PREFIX, bucket);
+        let mut pipe = redis::pipe();
+        if failed {
+            pipe.hincr(&key, "failed", 1i64);
+        } else {
+            pipe.hincr(&key, "completed", 1i64);
+        }
+        pipe.hincr(&key, "queue_wait_ms_sum", queue_wait_ms.max(0));
+        pipe.hincr(&key, "judge_ms_sum", judge_ms.max(0));
+        pipe.expire(&key, 600);
+        let _: Result<(), _> = pipe.query_async(&mut conn).await;
+    }
+
+    pub async fn get_rolling_5m_metrics(&self) -> ClusterRollingMetrics {
+        let Some(mut conn) = self.conn.clone() else {
+            return ClusterRollingMetrics::default();
+        };
+        let now = Utc::now();
+        let mut pipe = redis::pipe();
+        for offset in 0..5 {
+            let ts = now - ChronoDuration::minutes(offset);
+            let key = format!("{}{}", KEY_METRICS_PREFIX, ts.format("%Y%m%d%H%M"));
+            pipe.hgetall(key);
+        }
+        let buckets: Vec<HashMap<String, i64>> = match pipe.query_async(&mut conn).await {
+            Ok(b) => b,
+            Err(_) => return ClusterRollingMetrics::default(),
+        };
+
+        let mut completed = 0i64;
+        let mut failed = 0i64;
+        let mut wait_sum = 0i64;
+        let mut judge_sum = 0i64;
+        for b in buckets {
+            completed += b.get("completed").copied().unwrap_or(0);
+            failed += b.get("failed").copied().unwrap_or(0);
+            wait_sum += b.get("queue_wait_ms_sum").copied().unwrap_or(0);
+            judge_sum += b.get("judge_ms_sum").copied().unwrap_or(0);
+        }
+        let total = completed + failed;
+        let avg_wait = if total > 0 { wait_sum / total } else { 0 };
+        let avg_judge = if total > 0 { judge_sum / total } else { 0 };
+        let throughput = (total as f64) / 5.0;
+
+        ClusterRollingMetrics {
+            completed_5m: completed,
+            failed_5m: failed,
+            throughput_per_min: (throughput * 10.0).round() / 10.0,
+            avg_queue_wait_ms: avg_wait,
+            avg_judge_ms: avg_judge,
+        }
+    }
+
+    pub async fn try_acquire_reaper_lock(&self, instance_id: &str, ttl_secs: u64) -> bool {
+        let Some(mut conn) = self.conn.clone() else {
+            return true;
+        };
+        let res: Result<Option<String>, _> = redis::cmd("SET")
+            .arg(KEY_REAPER_LOCK)
+            .arg(instance_id)
+            .arg("NX")
+            .arg("EX")
+            .arg(ttl_secs)
+            .query_async(&mut conn)
+            .await;
+        matches!(res, Ok(Some(_)))
+    }
+
+    pub async fn check_rate_limit(
+        &self,
+        key: &str,
+        max_requests: usize,
+        window_secs: u64,
+    ) -> Option<bool> {
+        let mut conn = self.conn.clone()?;
+        let full_key = format!("{}{}", KEY_RATELIMIT_PREFIX, key);
+        let script = redis::Script::new(RATE_LIMIT_LUA);
+        let res: Result<i64, _> = script
+            .key(full_key)
+            .arg(window_secs.max(1))
+            .invoke_async(&mut conn)
+            .await;
+        match res {
+            Ok(count) => Some((count as usize) <= max_requests),
+            Err(e) => {
+                warn!(error = %e, "Redis rate limit check failed, falling back to local memory");
+                None
+            }
+        }
+    }
+}

@@ -120,7 +120,9 @@ fn parse_fps_xml(xml: &str) -> Vec<FpsItem> {
 
         let time_limit_ms = extract_tag_first(&body, "time_limit")
             .map(|(a, v)| {
-                let unit = parse_attr(&a, "unit").unwrap_or_else(|| "s".into()).to_lowercase();
+                let unit = parse_attr(&a, "unit")
+                    .unwrap_or_else(|| "s".into())
+                    .to_lowercase();
                 let num: f64 = v.trim().parse().unwrap_or(1.0);
                 let ms = if unit == "ms" { num } else { num * 1000.0 };
                 (ms.round() as i32).clamp(100, 300_000)
@@ -129,7 +131,9 @@ fn parse_fps_xml(xml: &str) -> Vec<FpsItem> {
 
         let memory_limit_kb = extract_tag_first(&body, "memory_limit")
             .map(|(a, v)| {
-                let unit = parse_attr(&a, "unit").unwrap_or_else(|| "mb".into()).to_lowercase();
+                let unit = parse_attr(&a, "unit")
+                    .unwrap_or_else(|| "mb".into())
+                    .to_lowercase();
                 let num: f64 = v.trim().parse().unwrap_or(128.0);
                 let kb = if unit == "kb" { num } else { num * 1024.0 };
                 (kb.round() as i32).clamp(1024, 1_048_576)
@@ -138,9 +142,10 @@ fn parse_fps_xml(xml: &str) -> Vec<FpsItem> {
 
         let spj = extract_tag_first(&body, "spj");
         let (spj_lang, spj_code) = match spj {
-            Some((a, code)) if !code.trim().is_empty() => {
-                (Some(parse_attr(&a, "language").unwrap_or_else(|| "C++".into())), Some(code))
-            }
+            Some((a, code)) if !code.trim().is_empty() => (
+                Some(parse_attr(&a, "language").unwrap_or_else(|| "C++".into())),
+                Some(code),
+            ),
             _ => (None, None),
         };
 
@@ -148,15 +153,35 @@ fn parse_fps_xml(xml: &str) -> Vec<FpsItem> {
             title,
             time_limit_ms,
             memory_limit_kb,
-            description: extract_tag_first(&body, "description").map(|(_, v)| v).unwrap_or_default(),
-            input: extract_tag_first(&body, "input").map(|(_, v)| v).unwrap_or_default(),
-            output: extract_tag_first(&body, "output").map(|(_, v)| v).unwrap_or_default(),
-            sample_input: extract_tag_first(&body, "sample_input").map(|(_, v)| v).unwrap_or_default(),
-            sample_output: extract_tag_first(&body, "sample_output").map(|(_, v)| v).unwrap_or_default(),
-            hint: extract_tag_first(&body, "hint").map(|(_, v)| v).unwrap_or_default(),
-            source: extract_tag_first(&body, "source").map(|(_, v)| v).unwrap_or_default(),
-            test_inputs: extract_tag_all(&body, "test_input").into_iter().map(|(_, v)| v).collect(),
-            test_outputs: extract_tag_all(&body, "test_output").into_iter().map(|(_, v)| v).collect(),
+            description: extract_tag_first(&body, "description")
+                .map(|(_, v)| v)
+                .unwrap_or_default(),
+            input: extract_tag_first(&body, "input")
+                .map(|(_, v)| v)
+                .unwrap_or_default(),
+            output: extract_tag_first(&body, "output")
+                .map(|(_, v)| v)
+                .unwrap_or_default(),
+            sample_input: extract_tag_first(&body, "sample_input")
+                .map(|(_, v)| v)
+                .unwrap_or_default(),
+            sample_output: extract_tag_first(&body, "sample_output")
+                .map(|(_, v)| v)
+                .unwrap_or_default(),
+            hint: extract_tag_first(&body, "hint")
+                .map(|(_, v)| v)
+                .unwrap_or_default(),
+            source: extract_tag_first(&body, "source")
+                .map(|(_, v)| v)
+                .unwrap_or_default(),
+            test_inputs: extract_tag_all(&body, "test_input")
+                .into_iter()
+                .map(|(_, v)| v)
+                .collect(),
+            test_outputs: extract_tag_all(&body, "test_output")
+                .into_iter()
+                .map(|(_, v)| v)
+                .collect(),
             spj_lang,
             spj_code,
         });
@@ -220,6 +245,9 @@ pub async fn admin_import_fps(
                 sample_output: &item.sample_output,
                 hint_md: &item.hint,
                 source: (!item.source.trim().is_empty()).then_some(item.source.trim()),
+                difficulty: 0,
+                bank_id: None,
+                tag_ids: &[],
                 time_limit_ms: item.time_limit_ms,
                 memory_limit_kb: item.memory_limit_kb,
                 is_special_judge: has_spj,
@@ -235,13 +263,31 @@ pub async fn admin_import_fps(
         let pair_count = item.test_inputs.len().min(item.test_outputs.len());
         for i in 0..pair_count {
             let idx = format!("{:02}", i + 1);
-            std::fs::write(dir.join(format!("{}.in", idx)), item.test_inputs[i].as_bytes())
-                .map_err(|e| AppError::Internal(e.to_string()))?;
-            std::fs::write(dir.join(format!("{}.out", idx)), item.test_outputs[i].as_bytes())
-                .map_err(|e| AppError::Internal(e.to_string()))?;
+            std::fs::write(
+                dir.join(format!("{}.in", idx)),
+                item.test_inputs[i].as_bytes(),
+            )
+            .map_err(|e| AppError::Internal(e.to_string()))?;
+            std::fs::write(
+                dir.join(format!("{}.out", idx)),
+                item.test_outputs[i].as_bytes(),
+            )
+            .map_err(|e| AppError::Internal(e.to_string()))?;
         }
         if pair_count > 0 {
-            update_testdata_metadata(&state.pool, problem.id, pair_count as i32).await?;
+            let dir_hash = dir.clone();
+            let td_sha = tokio::task::spawn_blocking(move || {
+                crate::testdata_bundle::compute_problem_dir_sha256(&dir_hash)
+            })
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))??;
+            update_testdata_metadata(
+                &state.pool,
+                problem.id,
+                pair_count as i32,
+                td_sha.as_deref(),
+            )
+            .await?;
         }
 
         let mut spj_compiled = false;
@@ -259,7 +305,16 @@ pub async fn admin_import_fps(
                 tokio::task::spawn_blocking(move || compile_spj(&src_path, &bin_path)).await
             {
                 if out.success {
-                    update_spj_metadata(&state.pool, problem.id, "hustoj", &sha).await?;
+                    let dir_hash = dir.clone();
+                    let td_sha = tokio::task::spawn_blocking(move || {
+                        crate::testdata_bundle::compute_problem_dir_sha256(&dir_hash)
+                    })
+                    .await
+                    .ok()
+                    .and_then(|r| r.ok())
+                    .flatten();
+                    update_spj_metadata(&state.pool, problem.id, "hustoj", &sha, td_sha.as_deref())
+                        .await?;
                     spj_compiled = true;
                 }
             }
@@ -302,9 +357,12 @@ pub async fn admin_export_fps(
     let mut xml = String::new();
     xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     xml.push_str("<fps version=\"1.2\" url=\"https://github.com/zhblue/freeproblemset/\">\n");
-    xml.push_str("  <generator name=\"HGOJ v2\" url=\"https://github.com/yinrenxin/hgoj\"/>\n");
+    xml.push_str("  <generator name=\"HGOJ v3\" url=\"https://github.com/yinrenxin/hgoj\"/>\n");
     xml.push_str("  <item>\n");
-    xml.push_str(&format!("    <title>{}</title>\n", wrap_cdata(&problem.title)));
+    xml.push_str(&format!(
+        "    <title>{}</title>\n",
+        wrap_cdata(&problem.title)
+    ));
     xml.push_str(&format!(
         "    <time_limit unit=\"ms\">{}</time_limit>\n",
         problem.time_limit_ms
@@ -317,8 +375,14 @@ pub async fn admin_export_fps(
         "    <description>{}</description>\n",
         wrap_cdata(&problem.statement_md)
     ));
-    xml.push_str(&format!("    <input>{}</input>\n", wrap_cdata(&problem.input_md)));
-    xml.push_str(&format!("    <output>{}</output>\n", wrap_cdata(&problem.output_md)));
+    xml.push_str(&format!(
+        "    <input>{}</input>\n",
+        wrap_cdata(&problem.input_md)
+    ));
+    xml.push_str(&format!(
+        "    <output>{}</output>\n",
+        wrap_cdata(&problem.output_md)
+    ));
     xml.push_str(&format!(
         "    <sample_input>{}</sample_input>\n",
         wrap_cdata(&problem.sample_input)
@@ -342,10 +406,18 @@ pub async fn admin_export_fps(
             }
         }
         for stem in ins.intersection(&outs) {
-            let in_txt = std::fs::read_to_string(dir.join(format!("{}.in", stem))).unwrap_or_default();
-            let out_txt = std::fs::read_to_string(dir.join(format!("{}.out", stem))).unwrap_or_default();
-            xml.push_str(&format!("    <test_input>{}</test_input>\n", wrap_cdata(&in_txt)));
-            xml.push_str(&format!("    <test_output>{}</test_output>\n", wrap_cdata(&out_txt)));
+            let in_txt =
+                std::fs::read_to_string(dir.join(format!("{}.in", stem))).unwrap_or_default();
+            let out_txt =
+                std::fs::read_to_string(dir.join(format!("{}.out", stem))).unwrap_or_default();
+            xml.push_str(&format!(
+                "    <test_input>{}</test_input>\n",
+                wrap_cdata(&in_txt)
+            ));
+            xml.push_str(&format!(
+                "    <test_output>{}</test_output>\n",
+                wrap_cdata(&out_txt)
+            ));
         }
 
         for (fname, lang) in [("spj.cc", "C++"), ("spj.cpp", "C++"), ("spj.c", "C")] {
@@ -363,7 +435,10 @@ pub async fn admin_export_fps(
         }
     }
 
-    xml.push_str(&format!("    <hint>{}</hint>\n", wrap_cdata(&problem.hint_md)));
+    xml.push_str(&format!(
+        "    <hint>{}</hint>\n",
+        wrap_cdata(&problem.hint_md)
+    ));
     xml.push_str(&format!(
         "    <source>{}</source>\n",
         wrap_cdata(problem.source.as_deref().unwrap_or(""))

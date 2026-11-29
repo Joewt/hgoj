@@ -1,5 +1,6 @@
-# HGOJ Greenfield 方案 v2：Rust + PostgreSQL + Vue
+# HGOJ v3 Greenfield 方案（方案迭代 v2）：Rust + PostgreSQL + Vue
 
+> 版本说明：由于早期 Go 实现已发布 **HGOJ v1**（`v1.0`/`v1.1`）与 **HGOJ v2**（`v2.0.0`），本 Rust 重构版对应产品版本号为 **HGOJ v3**。文中“v1 → v2”指代的是迁移可行性方案的第一版（原地迁移）与第二版（Greenfield 重建）之间的方案演进。
 > 前提变更（2026-11-29）：**不保留旧数据**、**MySQL 改为 PostgreSQL**、**Web 前后端分离**、后端 **Rust + axum**、前端 **Vue 3**。
 > 本文替代 v1 报告中“保留旧数据 / MySQL / 服务端模板”的部分；v1 的现状盘点与判题沙箱细节仍可参考。
 > 配套产物：[`docs/postgres-schema.sql`](postgres-schema.sql)（已在 PostgreSQL 18 容器中执行通过）、[`docs/rust-migration-feasibility.md`](rust-migration-feasibility.md)（现状与沙箱分析）。

@@ -30,7 +30,10 @@ pub fn compare_bytes(expected: &[u8], user: &[u8]) -> JudgeResult {
 
     // Pass 2: compare non-whitespace bytes concatenated (ZOJ/HUSTOJ PE semantics:
     // if all non-whitespace tokens/characters match after stripping whitespace, it's PE, else WA).
-    let exp_tokens = expected.iter().copied().filter(|b| !b.is_ascii_whitespace());
+    let exp_tokens = expected
+        .iter()
+        .copied()
+        .filter(|b| !b.is_ascii_whitespace());
     let usr_tokens = user.iter().copied().filter(|b| !b.is_ascii_whitespace());
 
     if exp_tokens.eq(usr_tokens) {
@@ -68,7 +71,10 @@ mod tests {
 
     #[test]
     fn exact_match_is_ac() {
-        assert_eq!(compare_bytes(b"1 2 3\n4 5\n", b"1 2 3\n4 5\n"), JudgeResult::Accepted);
+        assert_eq!(
+            compare_bytes(b"1 2 3\n4 5\n", b"1 2 3\n4 5\n"),
+            JudgeResult::Accepted
+        );
     }
 
     #[test]
@@ -99,7 +105,10 @@ mod tests {
     #[test]
     fn different_values_are_wa() {
         assert_eq!(compare_bytes(b"42\n", b"43\n"), JudgeResult::WrongAnswer);
-        assert_eq!(compare_bytes(b"1 2\n", b"1 2 3\n"), JudgeResult::WrongAnswer);
+        assert_eq!(
+            compare_bytes(b"1 2\n", b"1 2 3\n"),
+            JudgeResult::WrongAnswer
+        );
         assert_eq!(compare_bytes(b"42\n", b""), JudgeResult::WrongAnswer);
     }
 

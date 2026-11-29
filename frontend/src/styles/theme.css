@@ -29,6 +29,17 @@
   --verdict-ole-bg: rgba(234, 88, 12, 0.12);
   --verdict-pending: #475569;
   --verdict-pending-bg: rgba(71, 85, 105, 0.12);
+
+  --diff-unrated: #64748b;
+  --diff-unrated-bg: rgba(100, 116, 139, 0.12);
+  --diff-intro: #0284c7;
+  --diff-intro-bg: rgba(2, 132, 199, 0.12);
+  --diff-easy: #16a34a;
+  --diff-easy-bg: rgba(22, 163, 74, 0.12);
+  --diff-medium: #d97706;
+  --diff-medium-bg: rgba(217, 119, 6, 0.12);
+  --diff-hard: #dc2626;
+  --diff-hard-bg: rgba(220, 38, 38, 0.12);
 }
 
 html.dark {
@@ -60,6 +71,17 @@ html.dark {
   --verdict-ole-bg: rgba(251, 146, 60, 0.15);
   --verdict-pending: #94a3b8;
   --verdict-pending-bg: rgba(148, 163, 184, 0.15);
+
+  --diff-unrated: #94a3b8;
+  --diff-unrated-bg: rgba(148, 163, 184, 0.16);
+  --diff-intro: #38bdf8;
+  --diff-intro-bg: rgba(56, 189, 248, 0.16);
+  --diff-easy: #4ade80;
+  --diff-easy-bg: rgba(74, 222, 128, 0.16);
+  --diff-medium: #fbbf24;
+  --diff-medium-bg: rgba(251, 191, 36, 0.16);
+  --diff-hard: #f87171;
+  --diff-hard-bg: rgba(248, 113, 113, 0.16);
 }
 
 *,

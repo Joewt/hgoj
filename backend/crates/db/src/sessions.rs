@@ -21,7 +21,10 @@ fn random_token_32() -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-pub async fn create_session(pool: &PgPool, user_id: Option<i64>) -> Result<SessionRow, sqlx::Error> {
+pub async fn create_session(
+    pool: &PgPool,
+    user_id: Option<i64>,
+) -> Result<SessionRow, sqlx::Error> {
     let id = random_token_32();
     let csrf_token = random_token_32();
     let expires_at = Utc::now() + Duration::days(SESSION_TTL_DAYS);

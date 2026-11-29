@@ -155,7 +155,11 @@ pub async fn get_public_contest(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<ContestDetailResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
     let viewer_id = ctx.user.as_ref().map(|u| u.id);
 
     let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
@@ -227,7 +231,11 @@ pub async fn get_contest_problems(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<Vec<ContestProblemRow>>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
     let viewer_id = ctx.user.as_ref().map(|u| u.id);
 
     let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
@@ -244,7 +252,9 @@ pub async fn get_contest_problems(
         .map(|u| can_manage_contest(&contest, u))
         .unwrap_or(false);
     if !can_manage && Utc::now() < contest.start_at {
-        return Err(AppError::forbidden("contest_not_started", "比赛尚未开始，暂不可查看题目").into());
+        return Err(
+            AppError::forbidden("contest_not_started", "比赛尚未开始，暂不可查看题目").into(),
+        );
     }
 
     let list = list_contest_problems(&state.pool, id).await?;
@@ -267,7 +277,11 @@ pub async fn get_contest_problem_detail(
     Path((id, label)): Path<(i64, String)>,
 ) -> ApiResult<Json<ContestProblemDetailResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
     let viewer_id = ctx.user.as_ref().map(|u| u.id);
 
     let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
@@ -284,7 +298,9 @@ pub async fn get_contest_problem_detail(
         .map(|u| can_manage_contest(&contest, u))
         .unwrap_or(false);
     if !can_manage && Utc::now() < contest.start_at {
-        return Err(AppError::forbidden("contest_not_started", "比赛尚未开始，暂不可查看题目").into());
+        return Err(
+            AppError::forbidden("contest_not_started", "比赛尚未开始，暂不可查看题目").into(),
+        );
     }
 
     let (cp, problem) = get_contest_problem_by_label(&state.pool, id, &label)
@@ -311,7 +327,11 @@ pub async fn get_contest_scoreboard(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<ScoreboardResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
     let viewer_id = ctx.user.as_ref().map(|u| u.id);
 
     let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
@@ -344,7 +364,11 @@ pub async fn export_contest_scoreboard_csv(
     Path(id): Path<i64>,
 ) -> ApiResult<Response> {
     let ctx = load_session_context(&state, &headers).await?;
-    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
     let viewer_id = ctx.user.as_ref().map(|u| u.id);
 
     let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
@@ -395,7 +419,11 @@ pub async fn export_contest_scoreboard_csv(
             let val = if board.scoring_rule == ScoringRule::Acm {
                 if cell.solved {
                     if cell.wrong_attempts > 0 {
-                        format!("+{} ({}m)", cell.wrong_attempts, cell.ac_time_min.unwrap_or(0))
+                        format!(
+                            "+{} ({}m)",
+                            cell.wrong_attempts,
+                            cell.ac_time_min.unwrap_or(0)
+                        )
                     } else {
                         format!("+ ({}m)", cell.ac_time_min.unwrap_or(0))
                     }
@@ -451,7 +479,11 @@ pub async fn get_contest_submissions(
     Query(query): Query<PageQuery>,
 ) -> ApiResult<Json<PaginatedResponse<SubmissionSummary>>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
     let viewer_id = ctx.user.as_ref().map(|u| u.id);
 
     let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
@@ -600,7 +632,11 @@ pub async fn admin_create_contest(
         Some(p) if !p.is_empty() => Some(hash_password(p)?),
         _ => None,
     };
-    let is_public = if pwd_hash.is_some() { false } else { req.is_public };
+    let is_public = if pwd_hash.is_some() {
+        false
+    } else {
+        req.is_public
+    };
     let allowed = req
         .allowed_language_ids
         .as_ref()
@@ -754,7 +790,9 @@ pub async fn admin_set_contest_problems(
     for p in &req.problems {
         let lbl = p.label.trim();
         if lbl.is_empty() || lbl.len() > 3 {
-            return Err(AppError::validation("赛题编号长度须为 1-3 个字符（如 A, B, C）", None).into());
+            return Err(
+                AppError::validation("赛题编号长度须为 1-3 个字符（如 A, B, C）", None).into(),
+            );
         }
     }
 

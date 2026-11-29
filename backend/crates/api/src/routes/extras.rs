@@ -286,7 +286,11 @@ pub async fn get_public_announcement(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<AnnouncementRow>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
     let item = get_announcement_by_id(&state.pool, id, is_admin)
         .await?
         .ok_or_else(|| AppError::not_found("公告不存在"))?;
@@ -584,7 +588,9 @@ pub async fn admin_batch_generate_users(
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     {
-        return Err(AppError::validation("账号前缀须为 1-20 位字母/数字/下划线/连字符", None).into());
+        return Err(
+            AppError::validation("账号前缀须为 1-20 位字母/数字/下划线/连字符", None).into(),
+        );
     }
     if !(1..=200).contains(&req.count) {
         return Err(AppError::validation("单次批量生成数量须在 1 到 200 之间", None).into());

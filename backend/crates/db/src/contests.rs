@@ -459,8 +459,10 @@ pub async fn compute_scoreboard(
 
     let now = Utc::now();
     let freeze_at = contest.end_at - Duration::minutes(contest.freeze_minutes as i64);
-    let is_frozen =
-        !viewer_is_manager && contest.freeze_minutes > 0 && now >= freeze_at && now <= contest.end_at;
+    let is_frozen = !viewer_is_manager
+        && contest.freeze_minutes > 0
+        && now >= freeze_at
+        && now <= contest.end_at;
     let cutoff_time = if is_frozen { freeze_at } else { contest.end_at };
 
     let subs = sqlx::query_as::<_, ContestSubAggRow>(

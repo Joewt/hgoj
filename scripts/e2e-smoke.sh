@@ -209,9 +209,9 @@ echo "$BOARD_JSON" | grep -q '"first_blood":true'
 curl -sf -b "$COOKIE_JAR" -X POST \
   -H "Content-Type: application/json" \
   -H "X-CSRF-Token: $CSRF" \
-  -d '{"title":"Welcome to HGOJ v2","content_md":"Rust judge is live!","is_pinned":true}' \
+  -d '{"title":"Welcome to HGOJ v3","content_md":"Rust judge is live!","is_pinned":true}' \
   "$API_URL/api/v1/admin/announcements" >/dev/null
-curl -sf "$API_URL/api/v1/announcements" | grep -q "Welcome to HGOJ v2"
+curl -sf "$API_URL/api/v1/announcements" | grep -q "Welcome to HGOJ v3"
 curl -sf "$API_URL/api/v1/stats/overview" | grep -q '"today_accepted":'
 curl -sf "$API_URL/api/v1/stats/submissions?days=7" | grep -q '"accepted":'
 

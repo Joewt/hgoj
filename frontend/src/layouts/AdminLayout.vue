@@ -4,6 +4,7 @@ import {
   Document,
   Refresh,
   Cpu,
+  Monitor,
   Back,
   Moon,
   Sunny,
@@ -12,6 +13,8 @@ import {
   Bell,
   Setting,
   WarnTriangleFilled,
+  PriceTag,
+  Collection,
 } from '@element-plus/icons-vue'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
@@ -35,6 +38,14 @@ const auth = useAuthStore()
           <el-icon><Document /></el-icon>
           <span>题目与数据</span>
         </router-link>
+        <router-link v-if="auth.isAdmin" to="/admin/taxonomy" :class="{ active: route.path.startsWith('/admin/taxonomy') }">
+          <el-icon><PriceTag /></el-icon>
+          <span>分类与标签</span>
+        </router-link>
+        <router-link to="/admin/problem-lists" :class="{ active: route.path.startsWith('/admin/problem-lists') }">
+          <el-icon><Collection /></el-icon>
+          <span>专题与题单</span>
+        </router-link>
         <router-link to="/admin/contests" :class="{ active: route.path.startsWith('/admin/contests') }">
           <el-icon><Trophy /></el-icon>
           <span>比赛管理</span>
@@ -54,6 +65,10 @@ const auth = useAuthStore()
         <router-link v-if="auth.isAdmin" to="/admin/rejudge" :class="{ active: route.path.startsWith('/admin/rejudge') }">
           <el-icon><Refresh /></el-icon>
           <span>批量重判</span>
+        </router-link>
+        <router-link v-if="auth.isAdmin" to="/admin/judges" :class="{ active: route.path.startsWith('/admin/judges') }">
+          <el-icon><Monitor /></el-icon>
+          <span>判题集群</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/languages" :class="{ active: route.path.startsWith('/admin/languages') }">
           <el-icon><Cpu /></el-icon>

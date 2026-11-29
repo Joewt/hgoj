@@ -91,6 +91,98 @@ pub enum ScoringRule {
     Oi,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
+#[sqlx(type_name = "judge_node_status", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum JudgeNodeStatus {
+    Online,
+    Draining,
+    Offline,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
+#[sqlx(type_name = "problem_list_kind", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum ProblemListKind {
+    Official,
+    Course,
+    Personal,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
+#[sqlx(type_name = "problem_list_visibility", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum ProblemListVisibility {
+    Public,
+    Unlisted,
+    Private,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
+#[sqlx(type_name = "user_problem_solve_status", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum UserProblemSolveStatus {
+    Attempted,
+    Solved,
+}
+
+/// Standard sparse difficulty levels: 0=unrated, 100=intro, 200=easy, 300=medium, 400=hard.
+pub const DIFFICULTY_UNRATED: i16 = 0;
+pub const DIFFICULTY_INTRO: i16 = 100;
+pub const DIFFICULTY_EASY: i16 = 200;
+pub const DIFFICULTY_MEDIUM: i16 = 300;
+pub const DIFFICULTY_HARD: i16 = 400;
+
+/// Parse a difficulty token from query string (supports both semantic code and numeric value).
+pub fn parse_difficulty_token(raw: &str) -> Option<i16> {
+    let trimmed = raw.trim().to_ascii_lowercase();
+    if trimmed.is_empty() {
+        return None;
+    }
+    match trimmed.as_str() {
+        "unrated" => Some(DIFFICULTY_UNRATED),
+        "intro" => Some(DIFFICULTY_INTRO),
+        "easy" => Some(DIFFICULTY_EASY),
+        "medium" => Some(DIFFICULTY_MEDIUM),
+        "hard" => Some(DIFFICULTY_HARD),
+        _ => trimmed
+            .parse::<i16>()
+            .ok()
+            .filter(|v| (0..=1000).contains(v)),
+    }
+}
+
+pub fn difficulty_code(value: i16) -> &'static str {
+    match value {
+        0 => "unrated",
+        1..=149 => "intro",
+        150..=249 => "easy",
+        250..=349 => "medium",
+        _ => "hard",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn difficulty_token_parsing_and_codes() {
+        assert_eq!(parse_difficulty_token("intro"), Some(100));
+        assert_eq!(parse_difficulty_token("EASY"), Some(200));
+        assert_eq!(parse_difficulty_token("300"), Some(300));
+        assert_eq!(parse_difficulty_token("hard"), Some(400));
+        assert_eq!(parse_difficulty_token("unrated"), Some(0));
+        assert_eq!(parse_difficulty_token("1001"), None);
+        assert_eq!(parse_difficulty_token("invalid"), None);
+        assert_eq!(difficulty_code(0), "unrated");
+        assert_eq!(difficulty_code(100), "intro");
+        assert_eq!(difficulty_code(200), "easy");
+        assert_eq!(difficulty_code(300), "medium");
+        assert_eq!(difficulty_code(400), "hard");
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct JudgeCaseDetail {
     pub case: String,
@@ -111,6 +203,12 @@ pub struct SubmissionEvent {
     pub compile_output: Option<String>,
     pub runtime_output: Option<String>,
     pub error_message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stage: Option<crate::judge_protocol::JudgeStage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_cases: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_cases: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

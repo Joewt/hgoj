@@ -3,15 +3,18 @@ pub mod auth;
 pub mod contests;
 pub mod extras;
 pub mod fps;
+pub mod judges;
+pub mod problem_lists;
 pub mod problems;
 pub mod runs;
 pub mod submissions;
+pub mod taxonomy_admin;
 
 use crate::openapi::ApiDoc;
 use crate::state::AppState;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{header, HeaderValue};
-use axum::routing::{get, patch, post, put};
+use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use tower_http::set_header::SetResponseHeaderLayer;
 use tower_http::trace::TraceLayer;
@@ -27,8 +30,14 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/admin/problems/{id}/testdata",
             get(admin::admin_get_testdata).post(admin::admin_upload_testdata),
         )
-        .route("/api/v1/admin/problems/{id}/spj", post(admin::admin_upload_spj))
-        .route("/api/v1/admin/problems/import/fps", post(fps::admin_import_fps))
+        .route(
+            "/api/v1/admin/problems/{id}/spj",
+            post(admin::admin_upload_spj),
+        )
+        .route(
+            "/api/v1/admin/problems/import/fps",
+            post(fps::admin_import_fps),
+        )
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES));
 
     let api_routes = Router::new()
@@ -48,17 +57,72 @@ pub fn build_router(state: AppState) -> Router {
         // Users & Announcements
         .route("/api/v1/users/me", patch(extras::update_my_profile))
         .route("/api/v1/users/{id}", get(extras::get_public_user))
-        .route("/api/v1/announcements", get(extras::list_public_announcements))
+        .route(
+            "/api/v1/announcements",
+            get(extras::list_public_announcements),
+        )
         .route(
             "/api/v1/announcements/{id}",
             get(extras::get_public_announcement),
         )
-        // Problems
+        // Problems, Taxonomy & Problem Lists
         .route("/api/v1/problems", get(problems::list_public_problems))
+        .route(
+            "/api/v1/problems/random",
+            get(problems::pick_random_public_problem),
+        )
+        .route(
+            "/api/v1/problems/stats",
+            get(problems::get_public_problem_stats),
+        )
         .route("/api/v1/problems/{id}", get(problems::get_public_problem))
+        .route(
+            "/api/v1/problems/{id}/favorite",
+            post(problem_lists::favorite_problem_route)
+                .delete(problem_lists::unfavorite_problem_route),
+        )
+        .route(
+            "/api/v1/problems/{id}/lists",
+            get(problem_lists::get_my_problem_list_memberships),
+        )
+        .route(
+            "/api/v1/problem-banks",
+            get(problems::list_public_problem_banks),
+        )
+        .route("/api/v1/tags", get(problems::list_public_tags))
+        .route(
+            "/api/v1/problem-lists",
+            get(problem_lists::list_problem_lists_route)
+                .post(problem_lists::create_problem_list_route),
+        )
+        .route(
+            "/api/v1/problem-lists/{id}",
+            get(problem_lists::get_problem_list_route)
+                .patch(problem_lists::update_problem_list_route)
+                .delete(problem_lists::delete_problem_list_route),
+        )
+        .route(
+            "/api/v1/problem-lists/{id}/items",
+            post(problem_lists::add_problem_list_items_route),
+        )
+        .route(
+            "/api/v1/problem-lists/{id}/items/order",
+            put(problem_lists::reorder_problem_list_items_route),
+        )
+        .route(
+            "/api/v1/problem-lists/{id}/items/{problem_id}",
+            delete(problem_lists::remove_problem_list_item_route),
+        )
         // Custom Input Self-Test Runs
         .route("/api/v1/runs", post(runs::create_run))
         .route("/api/v1/runs/{id}", get(runs::get_run))
+        .route("/api/v1/runs/{id}/events", get(runs::custom_run_events))
+        // Internal Judge Control Plane (Bearer token auth)
+        .route("/api/v1/internal/judge/ws", get(judges::judge_ws))
+        .route(
+            "/api/v1/internal/problems/{id}/testdata",
+            get(judges::internal_download_testdata),
+        )
         // Contests
         .route("/api/v1/contests", get(contests::list_public_contests))
         .route("/api/v1/contests/{id}", get(contests::get_public_contest))
@@ -106,8 +170,30 @@ pub fn build_router(state: AppState) -> Router {
             get(admin::admin_list_problems).post(admin::admin_create_problem),
         )
         .route(
+            "/api/v1/admin/problems/batch",
+            post(taxonomy_admin::admin_batch_update_problems),
+        )
+        .route(
             "/api/v1/admin/problems/{id}",
             patch(admin::admin_update_problem).delete(admin::admin_delete_problem),
+        )
+        .route(
+            "/api/v1/admin/problem-banks",
+            get(taxonomy_admin::admin_list_problem_banks)
+                .post(taxonomy_admin::admin_create_problem_bank),
+        )
+        .route(
+            "/api/v1/admin/problem-banks/{id}",
+            patch(taxonomy_admin::admin_update_problem_bank)
+                .delete(taxonomy_admin::admin_delete_problem_bank),
+        )
+        .route(
+            "/api/v1/admin/tags",
+            get(taxonomy_admin::admin_list_tags).post(taxonomy_admin::admin_create_tag),
+        )
+        .route(
+            "/api/v1/admin/tags/{id}",
+            patch(taxonomy_admin::admin_update_tag).delete(taxonomy_admin::admin_delete_tag),
         )
         .route(
             "/api/v1/admin/problems/{id}/testdata/download",
@@ -119,6 +205,34 @@ pub fn build_router(state: AppState) -> Router {
         )
         .route("/api/v1/admin/rejudge", post(admin::admin_rejudge))
         .route("/api/v1/admin/plagiarism", get(runs::admin_list_plagiarism))
+        .route(
+            "/api/v1/admin/judges/overview",
+            get(judges::admin_judges_overview),
+        )
+        .route(
+            "/api/v1/admin/judges/events",
+            get(judges::admin_judges_events),
+        )
+        .route(
+            "/api/v1/admin/judges/{node_id}/drain",
+            post(judges::admin_drain_judge),
+        )
+        .route(
+            "/api/v1/admin/judges/{node_id}/disconnect",
+            post(judges::admin_disconnect_judge),
+        )
+        .route(
+            "/api/v1/admin/judges/{node_id}",
+            delete(judges::admin_delete_judge),
+        )
+        .route(
+            "/api/v1/admin/judge-tokens",
+            get(judges::admin_list_judge_tokens).post(judges::admin_create_judge_token),
+        )
+        .route(
+            "/api/v1/admin/judge-tokens/{id}",
+            delete(judges::admin_revoke_judge_token),
+        )
         .route("/api/v1/admin/languages", get(admin::admin_list_languages))
         .route(
             "/api/v1/admin/languages/{id}",

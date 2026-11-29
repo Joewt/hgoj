@@ -40,6 +40,62 @@ pub struct LanguageRow {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct ProblemBankBrief {
+    pub id: i64,
+    pub slug: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct ProblemBankRow {
+    pub id: i64,
+    pub slug: String,
+    pub name: String,
+    pub description: String,
+    pub sort_order: i32,
+    pub is_visible: bool,
+    pub problem_count: i64,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct TagBrief {
+    pub id: i64,
+    pub slug: String,
+    pub name: String,
+    pub group_name: String,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct TagRow {
+    pub id: i64,
+    pub slug: String,
+    pub name: String,
+    pub group_name: String,
+    pub color: String,
+    pub sort_order: i32,
+    pub problem_count: i64,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct DifficultyProgressItem {
+    pub difficulty: i16,
+    pub total: i64,
+    pub solved: i64,
+    pub attempted: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ProblemStatsResponse {
+    pub total_problems: i64,
+    pub solved_total: i64,
+    pub attempted_total: i64,
+    pub by_difficulty: Vec<DifficultyProgressItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct ProblemRow {
     pub id: i64,
     pub title: String,
@@ -50,11 +106,20 @@ pub struct ProblemRow {
     pub sample_output: String,
     pub hint_md: String,
     pub source: Option<String>,
+    pub difficulty: i16,
+    pub bank_id: Option<i64>,
+    #[sqlx(skip)]
+    pub bank: Option<ProblemBankBrief>,
+    #[sqlx(skip)]
+    pub tags: Vec<TagBrief>,
+    #[sqlx(skip)]
+    pub is_favorited: bool,
     pub time_limit_ms: i32,
     pub memory_limit_kb: i32,
     pub is_special_judge: bool,
     pub spj_type: String,
     pub spj_sha256: Option<String>,
+    pub testdata_sha256: Option<String>,
     pub is_visible: bool,
     pub test_case_count: i32,
     pub data_updated_at: Option<DateTime<Utc>>,
@@ -69,6 +134,13 @@ pub struct ProblemRow {
 pub struct ProblemSummaryRow {
     pub id: i64,
     pub title: String,
+    pub difficulty: i16,
+    pub bank_id: Option<i64>,
+    #[sqlx(skip)]
+    pub bank: Option<ProblemBankBrief>,
+    #[sqlx(skip)]
+    pub tags: Vec<TagBrief>,
+    pub source: Option<String>,
     pub time_limit_ms: i32,
     pub memory_limit_kb: i32,
     pub is_special_judge: bool,
@@ -78,6 +150,7 @@ pub struct ProblemSummaryRow {
     pub submission_count: i32,
     /// Per-user status when logged in: "solved", "attempted", or "none".
     pub user_status: String,
+    pub is_favorited: bool,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -122,7 +195,10 @@ pub struct ClaimedJudgeJob {
     pub is_special_judge: bool,
     pub spj_type: String,
     pub spj_sha256: Option<String>,
+    pub testdata_sha256: Option<String>,
     pub judge_attempts: i32,
+    pub dispatch_token: String,
+    pub queued_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]

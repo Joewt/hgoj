@@ -1,0 +1,70 @@
+# Changelog
+
+本项目自 **HGOJ v3** 起遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，并采用 [语义化版本（SemVer 2.0.0）](https://semver.org/lang/zh-CN/) 管理版本演进。
+
+> **历史版本说明**：早期 Go（Beego）+ MySQL + C 判题核心实现（`v1.0`、`v1.1`、`v2.0.0`）保留在对应历史 Git Tag 与 `v2` 分支中，本变更日志自全面重构的 **v3.0.0** 起正式记录。  
+> 各版本完整需求文档（PRD）、技术设计文档与发布说明见 [`docs/releases/`](docs/releases/README.md)。
+
+---
+
+## [Unreleased]
+
+---
+
+## [3.1.0] - 2026-11-29
+
+> 需求文档：[`docs/releases/v3.1.0/PRD.md`](docs/releases/v3.1.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.1.0/DESIGN.md`](docs/releases/v3.1.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.1.0/RELEASE_NOTES.md`](docs/releases/v3.1.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移 (`0004_problem_taxonomy.sql`)**：
+  - 新增题库分区（`problem_banks`，预置 `main` 主题库、`intro` 入门与课程、`contest` 竞赛真题）、两层扁平算法标签（`tags` / `problem_tags`，预置 7 大类 38 个标准标签）以及 `pg_trgm` 标题/来源模糊搜索索引。
+  - 为 `problems` 新增 4 级稀疏整数难度（`0` 未评定 / `100` 入门 / `200` 简单 / `300` 中等 / `400` 困难）与 `bank_id` 外键，自动将存量题归入默认分区。
+  - 新增统一题单模型（`problem_lists` / `problem_list_items`），统一承载官方精选专题（`official`）、课程题单（`course`）与个人收藏夹/自定义题单（`personal`）。
+  - 新增用户做题状态聚合表（`user_problem_status`）并从历史 `submissions` 自动回填，在提交创建、判题完成与管理员重判全链路事务内保持强一致。
+- **后端 REST API & OpenAPI (`v3.1.0`)**：
+  - 升级 `GET /api/v1/problems` 支持分区、多选难度、多标签（AND/OR）、做题状态、题单、仅看收藏、关键词（题号/标题/来源）与多维排序。
+  - 新增 `GET /api/v1/problems/random`、`GET /api/v1/problems/stats`、`GET /api/v1/problem-banks`、`GET /api/v1/tags`。
+  - 新增统一题单 CRUD、题单条目增删与排序、快捷星标收藏（`POST/DELETE /api/v1/problems/{id}/favorite`）与题目所属题单查询（`GET /api/v1/problems/{id}/lists`）。
+  - 新增管理端分区/标签 CRUD 与批量分类打标接口（`POST /api/v1/admin/problems/batch`，单次最多 200 题）。
+- **前端刷题体验与后台管理**：
+  - 对标 LeetCode 重构题库首页（`ProblemListView.vue`）：分区 Tabs、精选专题卡片、可折叠分组标签云、多维筛选与排序、URL Query 双向同步、随机一题、防剧透「隐藏标签」开关、收藏星标、右侧个人刷题进度仪表盘与我的题单侧栏。
+  - 新增题单广场（`/lists`）与题单详情页（`/lists/:id`，支持章节分组与题序编排），增强题目详情页（难度徽章、分区胶囊、一键收藏、加入题单弹窗与防剧透算法标签）。
+  - 升级管理端题目页（多维筛选、分类编辑与多选批量打标），新增分类与标签管理（`/admin/taxonomy`）与专题/课程题单管理（`/admin/problem-lists`）。
+- **种子题库升级**：更新 `scripts/seed-problem-bank.py`，支持幂等回填 33 道经典题的分区、4 级难度与算法标签，并初始化 4 套官方精选专题题单。
+
+---
+
+## [3.0.0] - 2026-11-29
+
+> 需求文档：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md) ｜ 发布说明：[`docs/releases/v3.0.0/RELEASE_NOTES.md`](docs/releases/v3.0.0/RELEASE_NOTES.md) ｜ 架构与规范：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
+
+HGOJ 第三代绿色重构里程碑版本，全面迁移至 **Rust (`axum` + `sqlx`) + PostgreSQL 18 + Redis 7 + Vue 3 + TypeScript** 技术栈，彻底移除旧版 Go Web、MySQL 与历史安全债务，并引入原生 Linux 沙箱判题与分布式判题控制面。
+
+### Added
+
+#### 架构与核心业务
+- **后端 API 服务（`hgoj-api`）**：基于 `axum 0.8` + `sqlx 0.8` + `utoipa` 实现完整 `/api/v1` REST API、自动生成 OpenAPI 文档（Scalar 交互式文档 `/api/docs`）与前端 TypeScript 契约类型。
+- **安全认证与 RBAC**：HttpOnly Cookie Session、常数时间 CSRF 校验与同源 Origin 校验、Argon2id 密码哈希、图形验证码、强制改密流程，以及 `Guest / User / Teacher / Admin` 四级权限控制。
+- **核心 OJ 闭环**：公开题库浏览与分栏刷题页（CodeMirror 6 + KaTeX Markdown）、多语言代码提交、SSE 实时判题进度与逐测试点结果推送、提交记录与个人主页、系统公告与全站提交趋势统计。
+
+#### 判题引擎、沙箱与集群控制面
+- **原生 Linux 沙箱（`hgoj-sandbox`）**：结合 `rlimit`、`seccomp`、`Landlock`、进程隔离与独立编译环境，支持 **C / C++ / Java / Python / Go** 5 种主流语言真机编译与判题，完整覆盖 AC/PE/WA/TLE/MLE/OLE/RE/CE/IE 全部裁决。
+- **Special Judge 支持**：支持上传并沙箱编译 HUSTOJ 规范与 Testlib 规范 SPJ 程序，支持 Subtask 分组评测与 OI 部分分（`pass_rate`）。
+- **解耦 WebSocket 判题控制面（`JudgeHub` + `hgoj-judge`）**：判题节点零数据库/Redis 凭证，通过动态 Bearer Token 接入 WebSocket 调度，采用测试数据 SHA256 校验的纯 HTTP 本地缓存同步与缓存亲和调度，并配备租约回收与多 API 副本 Redis Pub/Sub 协调。
+- **后台判题集群监控面板**：实时展示在线节点状态、负载遥测、运行中任务与队列深度，支持节点 Drain（排空）、断开连接及访问令牌动态签发与吊销。
+
+#### 教学、竞赛与题库运维
+- **竞赛与考试模式**：支持公开赛/私有密码赛、ACM 罚时与 OI 部分分榜单、封榜（`freeze_minutes`）、隐藏他人提交（`hide_other_submissions`）、限定允许语言与 CSV 成绩导出，支持 Teacher 独立管理自建比赛。
+- **在线自定义输入自测（Custom Runs）**：支持选手在题目页使用自定义样例在线试运行并实时查看标准输出、标准错误与编译信息。
+- **SIM 代码查重（Plagiarism）**：自动对 AC 提交进行相似度检测，支持管理员与比赛教师按题目/比赛检索高相似度记录。
+- **FPS 1.1 / 1.2 导入导出**：支持 Free Problem Set XML 批量导入题目、测试数据与 SPJ，以及单题导出。
+- **批量运维工具**：支持管理员批量生成学生账号、按范围重判（单题/单提交/比赛）、测试数据 Zip Slip 安全校验上传与下载、站点设置与语言开关管理。
+- **一键演示栈与经典种子题库**：提供 Docker Compose 一键演示脚本（`scripts/demo-up.sh`）、全量 E2E 自动化验收脚本（`scripts/full-compose-test.sh`）以及含 33 道经典算法题的种子脚本（`scripts/seed-problem-bank.py`）。
+
+### Changed
+- **数据库全面迁移至 PostgreSQL 18**：通过 `sqlx` 正式迁移（`0001_init.sql`、`0002_v12_features.sql`、`0003_judge_control_plane.sql`）管理 Schema，使用 `FOR UPDATE SKIP LOCKED` 实现可靠判题任务队列。
+- **前端全面重构为 Vue 3 SPA**：采用 Vue 3 + Vite + Element Plus + Pinia，支持亮色/暗色主题切换与响应式布局。
+
+### Breaking Changes
+- **不兼容 v1 / v2 旧库与旧账号**：v3 采用全新 PostgreSQL Schema 与 Argon2id 密码体系，不支持从旧版 MySQL/MD5 原地直接升级，需全新部署或通过 FPS XML 迁移题目数据。
+- **判题核心替换**：原 HUSTOJ C 版判题核心仅保留于 `oracle/` 目录用于测试环境差分一致性验证，不再参与生产构建与运行。

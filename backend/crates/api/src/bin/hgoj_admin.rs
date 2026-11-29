@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use utoipa::OpenApi;
 
 #[derive(Parser)]
-#[command(name = "hgoj-admin", about = "HGOJ v2 administration CLI")]
+#[command(name = "hgoj-admin", about = "HGOJ v3 administration CLI")]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
