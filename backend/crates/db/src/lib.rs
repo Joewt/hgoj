@@ -1,6 +1,8 @@
 pub mod announcements;
 pub mod contests;
+pub mod custom_runs;
 pub mod models;
+pub mod plagiarism;
 pub mod problems;
 pub mod sessions;
 pub mod settings;

@@ -22,6 +22,11 @@ export type AdminUserItem = Schemas['AdminUserItem']
 export type StatsOverview = Schemas['StatsOverview']
 export type DailySubmissionStat = Schemas['DailySubmissionStat']
 export type PublicUserProfile = Schemas['PublicUserProfile']
+export type CustomRunRow = Schemas['CustomRunRow']
+export type PlagiarismMatchRow = Schemas['PlagiarismMatchRow']
+export type FpsImportResponse = Schemas['FpsImportResponse']
+export type BatchGenerateUsersResponse = Schemas['BatchGenerateUsersResponse']
+export type GeneratedUserCredential = Schemas['GeneratedUserCredential']
 
 let csrfTokenGetter: () => string = () => ''
 let onUnauthorizedHandler: () => void = () => {}

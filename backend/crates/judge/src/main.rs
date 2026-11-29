@@ -1,6 +1,12 @@
 use anyhow::Result;
-use hgoj_db::submissions::{claim_next_submission, fail_submission, finish_submission, reclaim_stale_submissions};
-use hgoj_judge::runner::{execute_judge_job, JudgeRunnerConfig};
+use hgoj_db::custom_runs::{claim_next_custom_run, fail_custom_run, finish_custom_run};
+use hgoj_db::plagiarism::{fetch_candidate_ac_sources, upsert_similarity_match};
+use hgoj_db::submissions::{
+    claim_next_submission, fail_submission, finish_submission, reclaim_stale_submissions,
+};
+use hgoj_domain::JudgeResult;
+use hgoj_judge::runner::{execute_custom_run, execute_judge_job, JudgeRunnerConfig};
+use hgoj_judge::sim::compute_similarity_pct;
 use hgoj_sandbox::SandboxConfig;
 use sqlx::postgres::PgListener;
 use std::path::{Path, PathBuf};
@@ -41,6 +47,8 @@ async fn main() -> Result<()> {
     let concurrency: usize = env_or("JUDGE_CONCURRENCY", "2").parse().unwrap_or(2).max(1);
     let problems_data_dir = PathBuf::from(env_or("PROBLEMS_DATA_DIR", "/data/problems"));
     let work_root_dir = PathBuf::from(env_or("JUDGE_WORK_DIR", "/data/judge"));
+    let sim_enabled = env_bool("JUDGE_SIM_ENABLE", true);
+    let sim_threshold: i16 = env_or("JUDGE_SIM_THRESHOLD", "75").parse().unwrap_or(75);
 
     std::fs::create_dir_all(&work_root_dir)?;
     cleanup_stale_workdirs(&work_root_dir);
@@ -59,13 +67,15 @@ async fn main() -> Result<()> {
         },
         oi_mode: env_bool("JUDGE_OI_MODE", false),
         use_max_time: env_bool("JUDGE_USE_MAX_TIME", true),
+        max_total_time_ms: env_or("JUDGE_MAX_TOTAL_TIME_MS", "15000")
+            .parse()
+            .unwrap_or(15000),
     });
 
     info!(
         worker_id = %worker_id,
         concurrency = concurrency,
-        use_ptrace = runner_cfg.sandbox.use_ptrace,
-        use_chroot = runner_cfg.sandbox.use_chroot,
+        sim_enabled = sim_enabled,
         "Starting hgoj-judge daemon"
     );
 
@@ -74,7 +84,7 @@ async fn main() -> Result<()> {
 
     let wakeup = Arc::new(Notify::new());
 
-    // PostgreSQL LISTEN for low-latency job wakeup
+    // PostgreSQL LISTEN for low-latency job wakeup (both submissions & custom runs)
     {
         let pool_listen = pool.clone();
         let wakeup_listen = wakeup.clone();
@@ -134,6 +144,8 @@ async fn main() -> Result<()> {
             }
             permit = sem.clone().acquire_owned() => {
                 let permit = permit?;
+
+                // Priority 1: Formal submissions
                 match claim_next_submission(&pool, &worker_id).await {
                     Ok(Some(job)) => {
                         let pool_job = pool.clone();
@@ -141,11 +153,28 @@ async fn main() -> Result<()> {
                         tokio::spawn(async move {
                             let _permit = permit;
                             let sub_id = job.id;
+                            let user_id = job.user_id;
+                            let problem_id = job.problem_id;
+                            let contest_id = job.contest_id;
+                            let source_for_sim = job.source.clone();
+
                             let res = tokio::task::spawn_blocking(move || execute_judge_job(&cfg_job, &job)).await;
                             match res {
                                 Ok(Ok(finish_input)) => {
+                                    let is_ac = finish_input.result == JudgeResult::Accepted;
                                     if let Err(e) = finish_submission(&pool_job, finish_input).await {
                                         error!(submission_id = sub_id, error = %e, "Failed to persist judge result");
+                                    } else if is_ac && sim_enabled {
+                                        run_plagiarism_check(
+                                            &pool_job,
+                                            sub_id,
+                                            user_id,
+                                            problem_id,
+                                            contest_id,
+                                            &source_for_sim,
+                                            sim_threshold,
+                                        )
+                                        .await;
                                     }
                                 }
                                 Ok(Err(e)) => {
@@ -158,6 +187,41 @@ async fn main() -> Result<()> {
                                 }
                             }
                         });
+                        continue;
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        drop(permit);
+                        error!(error = %e, "Failed to poll submission queue");
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                        continue;
+                    }
+                }
+
+                // Priority 2: Online Custom Input Runs
+                match claim_next_custom_run(&pool, &worker_id).await {
+                    Ok(Some(run)) => {
+                        let pool_run = pool.clone();
+                        let cfg_run = runner_cfg.clone();
+                        tokio::spawn(async move {
+                            let _permit = permit;
+                            let run_id = run.id;
+                            let res = tokio::task::spawn_blocking(move || execute_custom_run(&cfg_run, &run)).await;
+                            match res {
+                                Ok(Ok(finished)) => {
+                                    if let Err(e) = finish_custom_run(&pool_run, finished).await {
+                                        error!(run_id, error = %e, "Failed to persist custom run");
+                                    }
+                                }
+                                Ok(Err(e)) => {
+                                    let _ = fail_custom_run(&pool_run, run_id, &e.to_string()).await;
+                                }
+                                Err(_) => {
+                                    let _ = fail_custom_run(&pool_run, run_id, "自测进程异常中止").await;
+                                }
+                            }
+                        });
+                        continue;
                     }
                     Ok(None) => {
                         drop(permit);
@@ -172,7 +236,7 @@ async fn main() -> Result<()> {
                     }
                     Err(e) => {
                         drop(permit);
-                        error!(error = %e, "Failed to poll submission queue");
+                        error!(error = %e, "Failed to poll custom_runs queue");
                         tokio::time::sleep(Duration::from_secs(1)).await;
                     }
                 }
@@ -181,4 +245,50 @@ async fn main() -> Result<()> {
     }
 
     Ok(())
+}
+
+async fn run_plagiarism_check(
+    pool: &sqlx::PgPool,
+    submission_id: i64,
+    user_id: i64,
+    problem_id: i64,
+    contest_id: Option<i64>,
+    source: &str,
+    threshold: i16,
+) {
+    let candidates = match fetch_candidate_ac_sources(
+        pool,
+        submission_id,
+        user_id,
+        problem_id,
+        contest_id,
+        200,
+    )
+    .await
+    {
+        Ok(c) => c,
+        Err(e) => {
+            warn!(submission_id, error = %e, "SIM candidate query failed");
+            return;
+        }
+    };
+
+    let mut best: Option<(i64, i16)> = None;
+    for cand in candidates {
+        let pct = compute_similarity_pct(source, &cand.source);
+        if pct >= threshold && best.map(|(_, b)| pct > b).unwrap_or(true) {
+            best = Some((cand.submission_id, pct));
+        }
+    }
+
+    if let Some((matched_id, pct)) = best {
+        info!(
+            submission_id,
+            matched_submission_id = matched_id,
+            similarity_pct = pct,
+            "Plagiarism match recorded"
+        );
+        let _ = upsert_similarity_match(pool, submission_id, matched_id, problem_id, contest_id, pct)
+            .await;
+    }
 }

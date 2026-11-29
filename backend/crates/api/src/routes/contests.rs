@@ -1,8 +1,9 @@
 use crate::auth_extract::{
-    load_session_context, require_teacher_or_admin, verify_csrf,
+    ensure_session, load_session_context, require_teacher_or_admin, verify_csrf,
 };
 use crate::error::ApiResult;
 use crate::routes::submissions::SubmissionSummary;
+use crate::security::{hash_password, verify_password};
 use crate::state::AppState;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -11,11 +12,12 @@ use axum::Json;
 use chrono::{DateTime, Utc};
 use hgoj_db::contests::{
     can_manage_contest, compute_scoreboard, create_contest, delete_contest, get_contest_by_id,
-    get_contest_problem_by_label, list_contest_problems, list_contests, replace_contest_problems,
-    update_contest, ContestProblemAssignment, ContestProblemRow, ContestRow, CreateContestInput,
-    ScoreboardResponse, UpdateContestInput,
+    get_contest_password_hash, get_contest_problem_by_label, list_contest_problems, list_contests,
+    replace_contest_problems, update_contest, ContestProblemAssignment, ContestProblemRow,
+    ContestRow, CreateContestInput, ScoreboardResponse, UpdateContestInput,
 };
-use hgoj_db::models::ProblemRow;
+use hgoj_db::models::{ProblemRow, SessionRow, UserRow};
+use hgoj_db::sessions::{grant_contest_access, session_has_contest_access};
 use hgoj_db::submissions::{list_submissions, ListSubmissionsFilter};
 use hgoj_domain::{AppError, PaginatedResponse, ScoringRule};
 use serde::{Deserialize, Serialize};
@@ -32,6 +34,7 @@ pub struct ContestDetailResponse {
     pub contest: ContestRow,
     pub server_time: DateTime<Utc>,
     pub can_manage: bool,
+    pub has_access: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -39,6 +42,11 @@ pub struct ContestProblemDetailResponse {
     pub contest_id: i64,
     pub label: String,
     pub problem: ProblemRow,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct JoinContestRequest {
+    pub password: String,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -52,6 +60,12 @@ pub struct CreateContestRequest {
     pub scoring_rule: ScoringRule,
     #[serde(default = "default_true")]
     pub is_public: bool,
+    pub password: Option<String>,
+    #[serde(default)]
+    pub freeze_minutes: i32,
+    #[serde(default)]
+    pub hide_other_submissions: bool,
+    pub allowed_language_ids: Option<Vec<i16>>,
     #[serde(default = "default_true")]
     pub is_visible: bool,
 }
@@ -72,12 +86,38 @@ pub struct UpdateContestRequest {
     pub end_at: Option<DateTime<Utc>>,
     pub scoring_rule: Option<ScoringRule>,
     pub is_public: Option<bool>,
+    /// Provide non-empty string to set/change password, empty string "" to clear password
+    pub password: Option<String>,
+    pub freeze_minutes: Option<i32>,
+    pub hide_other_submissions: Option<bool>,
+    pub allowed_language_ids: Option<Option<Vec<i16>>>,
     pub is_visible: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct SetContestProblemsRequest {
     pub problems: Vec<ContestProblemAssignment>,
+}
+
+pub fn user_has_contest_access(
+    contest: &ContestRow,
+    user: Option<&UserRow>,
+    session: Option<&SessionRow>,
+) -> bool {
+    if contest.is_public && !contest.has_password {
+        return true;
+    }
+    if let Some(u) = user {
+        if can_manage_contest(contest, u) {
+            return true;
+        }
+    }
+    if let Some(s) = session {
+        if session_has_contest_access(s, contest.id) {
+            return true;
+        }
+    }
+    false
 }
 
 #[utoipa::path(
@@ -126,12 +166,52 @@ pub async fn get_public_contest(
         .as_ref()
         .map(|u| can_manage_contest(&contest, u))
         .unwrap_or(false);
+    let has_access = user_has_contest_access(&contest, ctx.user.as_ref(), ctx.session.as_ref());
 
     Ok(Json(ContestDetailResponse {
         contest,
         server_time: Utc::now(),
         can_manage,
+        has_access,
     }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/contests/{id}/join",
+    tag = "Contests",
+    params(("id" = i64, Path, description = "Contest ID")),
+    request_body = JoinContestRequest,
+    responses((status = 204))
+)]
+pub async fn join_private_contest(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(req): Json<JoinContestRequest>,
+) -> ApiResult<StatusCode> {
+    let (session, user, _) = ensure_session(&state, &headers).await?;
+    verify_csrf(&headers, &session)?;
+
+    let is_admin = user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let contest = get_contest_by_id(&state.pool, id, is_admin, user.as_ref().map(|u| u.id))
+        .await?
+        .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+
+    if !contest.has_password {
+        grant_contest_access(&state.pool, &session.id, id).await?;
+        return Ok(StatusCode::NO_CONTENT);
+    }
+
+    let hash = get_contest_password_hash(&state.pool, id)
+        .await?
+        .unwrap_or_default();
+    if !verify_password(req.password.trim(), &hash) {
+        return Err(AppError::forbidden("forbidden", "比赛密码错误").into());
+    }
+
+    grant_contest_access(&state.pool, &session.id, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[utoipa::path(
@@ -153,6 +233,10 @@ pub async fn get_contest_problems(
     let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
         .await?
         .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+
+    if !user_has_contest_access(&contest, ctx.user.as_ref(), ctx.session.as_ref()) {
+        return Err(AppError::forbidden("contest_password_required", "该比赛需要密码验证").into());
+    }
 
     let can_manage = ctx
         .user
@@ -189,6 +273,10 @@ pub async fn get_contest_problem_detail(
     let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
         .await?
         .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+
+    if !user_has_contest_access(&contest, ctx.user.as_ref(), ctx.session.as_ref()) {
+        return Err(AppError::forbidden("contest_password_required", "该比赛需要密码验证").into());
+    }
 
     let can_manage = ctx
         .user
@@ -230,8 +318,120 @@ pub async fn get_contest_scoreboard(
         .await?
         .ok_or_else(|| AppError::not_found("比赛不存在"))?;
 
-    let board = compute_scoreboard(&state.pool, &contest).await?;
+    if !user_has_contest_access(&contest, ctx.user.as_ref(), ctx.session.as_ref()) {
+        return Err(AppError::forbidden("contest_password_required", "该比赛需要密码验证").into());
+    }
+
+    let can_manage = ctx
+        .user
+        .as_ref()
+        .map(|u| can_manage_contest(&contest, u))
+        .unwrap_or(false);
+    let board = compute_scoreboard(&state.pool, &contest, can_manage).await?;
     Ok(Json(board))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/contests/{id}/scoreboard/export",
+    tag = "Contests",
+    params(("id" = i64, Path, description = "Contest ID")),
+    responses((status = 200, description = "UTF-8 BOM CSV export of contest scoreboard"))
+)]
+pub async fn export_contest_scoreboard_csv(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Response> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
+    let viewer_id = ctx.user.as_ref().map(|u| u.id);
+
+    let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
+        .await?
+        .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+
+    if !user_has_contest_access(&contest, ctx.user.as_ref(), ctx.session.as_ref()) {
+        return Err(AppError::forbidden("contest_password_required", "该比赛需要密码验证").into());
+    }
+
+    let can_manage = ctx
+        .user
+        .as_ref()
+        .map(|u| can_manage_contest(&contest, u))
+        .unwrap_or(false);
+    let board = compute_scoreboard(&state.pool, &contest, can_manage).await?;
+
+    // UTF-8 BOM for seamless Microsoft Excel compatibility
+    let mut csv = String::from("\u{FEFF}");
+    let metric_header = if board.scoring_rule == ScoringRule::Acm {
+        "Solved,Penalty(min)"
+    } else {
+        "Solved,TotalScore"
+    };
+    csv.push_str(&format!("Rank,Username,Nickname,School,{}", metric_header));
+    for p in &board.problems {
+        csv.push(',');
+        csv.push_str(&p.label);
+    }
+    csv.push('\n');
+
+    for row in &board.rows {
+        let metric = if board.scoring_rule == ScoringRule::Acm {
+            format!("{},{}", row.solved_count, row.penalty_min)
+        } else {
+            format!("{},{:.1}", row.solved_count, row.total_score)
+        };
+        csv.push_str(&format!(
+            "{},{},{},{},{}",
+            row.rank,
+            csv_escape(&row.username),
+            csv_escape(&row.nickname),
+            csv_escape(row.school.as_deref().unwrap_or("")),
+            metric
+        ));
+        for cell in &row.problems {
+            csv.push(',');
+            let val = if board.scoring_rule == ScoringRule::Acm {
+                if cell.solved {
+                    if cell.wrong_attempts > 0 {
+                        format!("+{} ({}m)", cell.wrong_attempts, cell.ac_time_min.unwrap_or(0))
+                    } else {
+                        format!("+ ({}m)", cell.ac_time_min.unwrap_or(0))
+                    }
+                } else if cell.wrong_attempts > 0 {
+                    format!("-{}", cell.wrong_attempts)
+                } else {
+                    String::new()
+                }
+            } else {
+                cell.score.map(|s| format!("{:.1}", s)).unwrap_or_default()
+            };
+            csv.push_str(&csv_escape(&val));
+        }
+        csv.push('\n');
+    }
+
+    let mut resp = (StatusCode::OK, csv).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        "text/csv; charset=utf-8".parse().unwrap(),
+    );
+    resp.headers_mut().insert(
+        header::CONTENT_DISPOSITION,
+        format!("attachment; filename=\"contest_{}_scoreboard.csv\"", id)
+            .parse()
+            .unwrap(),
+    );
+    Ok(resp)
+}
+
+fn csv_escape(s: &str) -> String {
+    if s.contains(',') || s.contains('"') || s.contains('\n') {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_string()
+    }
 }
 
 #[utoipa::path(
@@ -254,20 +454,46 @@ pub async fn get_contest_submissions(
     let is_admin = ctx.user.as_ref().map(|u| u.role.is_admin()).unwrap_or(false);
     let viewer_id = ctx.user.as_ref().map(|u| u.id);
 
-    let _contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
+    let contest = get_contest_by_id(&state.pool, id, is_admin, viewer_id)
         .await?
         .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+
+    if !user_has_contest_access(&contest, ctx.user.as_ref(), ctx.session.as_ref()) {
+        return Err(AppError::forbidden("contest_password_required", "该比赛需要密码验证").into());
+    }
+
+    let can_manage = ctx
+        .user
+        .as_ref()
+        .map(|u| can_manage_contest(&contest, u))
+        .unwrap_or(false);
+
+    // Exam mode: hide other contestants' submissions unless viewer is admin/contest creator
+    let user_filter = if contest.hide_other_submissions && !can_manage {
+        match viewer_id {
+            Some(uid) => Some(uid),
+            None => {
+                return Ok(Json(PaginatedResponse {
+                    items: vec![],
+                    total: 0,
+                    page: 1,
+                    page_size: 20,
+                }));
+            }
+        }
+    } else {
+        None
+    };
 
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
 
-    // Contest submissions are always shown inside the contest even if the underlying problem is hidden
     let (rows, total) = list_submissions(
         &state.pool,
         ListSubmissionsFilter {
             include_hidden_problems: true,
             viewer_user_id: viewer_id,
-            user_id: None,
+            user_id: user_filter,
             username: None,
             problem_id: None,
             contest_id: Some(id),
@@ -329,7 +555,6 @@ pub async fn admin_list_contests(
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
 
-    // Teacher sees ONLY contests they created; Admin sees all contests
     let owner_filter = if user.role.is_admin() {
         None
     } else {
@@ -367,6 +592,20 @@ pub async fn admin_create_contest(
     if req.end_at <= req.start_at {
         return Err(AppError::validation("结束时间必须晚于开始时间", None).into());
     }
+    if req.freeze_minutes < 0 {
+        return Err(AppError::validation("封榜分钟数不能为负", None).into());
+    }
+
+    let pwd_hash = match req.password.as_deref().map(str::trim) {
+        Some(p) if !p.is_empty() => Some(hash_password(p)?),
+        _ => None,
+    };
+    let is_public = if pwd_hash.is_some() { false } else { req.is_public };
+    let allowed = req
+        .allowed_language_ids
+        .as_ref()
+        .filter(|v| !v.is_empty())
+        .map(|v| v.as_slice());
 
     let contest = create_contest(
         &state.pool,
@@ -376,7 +615,11 @@ pub async fn admin_create_contest(
             start_at: req.start_at,
             end_at: req.end_at,
             scoring_rule: req.scoring_rule,
-            is_public: req.is_public,
+            is_public,
+            password_hash: pwd_hash.as_deref(),
+            freeze_minutes: req.freeze_minutes,
+            hide_other_submissions: req.hide_other_submissions,
+            allowed_language_ids: allowed,
             is_visible: req.is_visible,
             created_by: user.id,
         },
@@ -422,6 +665,17 @@ pub async fn admin_update_contest(
         return Err(AppError::validation("结束时间必须晚于开始时间", None).into());
     }
 
+    let pwd_update = match req.password.as_deref().map(str::trim) {
+        None => None,
+        Some("") => Some(None),
+        Some(p) => Some(Some(hash_password(p)?)),
+    };
+    let pwd_ref = pwd_update.as_ref().map(|opt| opt.as_deref());
+    let langs_ref = req
+        .allowed_language_ids
+        .as_ref()
+        .map(|opt| opt.as_deref().filter(|s| !s.is_empty()));
+
     let updated = update_contest(
         &state.pool,
         id,
@@ -432,6 +686,10 @@ pub async fn admin_update_contest(
             end_at: req.end_at,
             scoring_rule: req.scoring_rule,
             is_public: req.is_public,
+            password_hash: pwd_ref,
+            freeze_minutes: req.freeze_minutes,
+            hide_other_submissions: req.hide_other_submissions,
+            allowed_language_ids: langs_ref,
             is_visible: req.is_visible,
         },
     )

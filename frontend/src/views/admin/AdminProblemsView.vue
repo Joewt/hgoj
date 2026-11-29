@@ -2,8 +2,14 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, FolderOpened, Edit, Delete } from '@element-plus/icons-vue'
-import { api, extractApiError, type ProblemSummary } from '@/api/client'
+import { Plus, FolderOpened, Edit, Delete, Upload, Download } from '@element-plus/icons-vue'
+import {
+  api,
+  extractApiError,
+  uploadMultipart,
+  type FpsImportResponse,
+  type ProblemSummary,
+} from '@/api/client'
 
 const router = useRouter()
 const loading = ref(false)
@@ -16,6 +22,8 @@ const q = ref('')
 const dialogVisible = ref(false)
 const editingId = ref<number | null>(null)
 const saving = ref(false)
+const importingFps = ref(false)
+const fpsInputRef = ref<HTMLInputElement | null>(null)
 const form = reactive({
   title: '',
   time_limit_ms: 1000,
@@ -141,6 +149,31 @@ async function handleDelete(row: ProblemSummary) {
   }
 }
 
+async function onFpsSelected(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  importingFps.value = true
+  try {
+    const res = await uploadMultipart<FpsImportResponse>(
+      '/api/v1/admin/problems/import/fps',
+      file,
+      'file',
+    )
+    ElMessage.success(`成功导入 ${res.imported_count} 道 FPS 题目`)
+    await fetchList()
+  } catch (err: unknown) {
+    ElMessage.error(err instanceof Error ? err.message : 'FPS 导入失败')
+  } finally {
+    importingFps.value = false
+    input.value = ''
+  }
+}
+
+function exportFps(id: number) {
+  window.open(`/api/v1/admin/problems/${id}/export/fps`, '_blank')
+}
+
 watch(page, fetchList)
 onMounted(fetchList)
 </script>
@@ -150,7 +183,7 @@ onMounted(fetchList)
     <div class="top-bar">
       <div>
         <h1 class="title">题目管理</h1>
-        <p class="sub">管理题面、时空限制、测试数据与 SPJ</p>
+        <p class="sub">管理题面、时空限制、测试数据、SPJ 及 FPS 题库导入导出</p>
       </div>
       <div class="actions">
         <el-input
@@ -160,6 +193,17 @@ onMounted(fetchList)
           style="width: 220px"
           @keyup.enter="page = 1; fetchList()"
         />
+        <input
+          ref="fpsInputRef"
+          type="file"
+          accept=".xml"
+          hidden
+          :disabled="importingFps"
+          @change="onFpsSelected"
+        />
+        <el-button :icon="Upload" :loading="importingFps" @click="fpsInputRef?.click()">
+          导入 FPS XML
+        </el-button>
         <el-button type="primary" :icon="Plus" @click="openCreate">新建题目</el-button>
       </div>
     </div>
@@ -186,11 +230,12 @@ onMounted(fetchList)
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="240" align="right">
+        <el-table-column label="操作" width="320" align="right">
           <template #default="{ row }">
             <el-button size="small" :icon="FolderOpened" @click="router.push(`/admin/problems/${row.id}/data`)">
               数据
             </el-button>
+            <el-button size="small" :icon="Download" @click="exportFps(row.id)">FPS</el-button>
             <el-button size="small" :icon="Edit" @click="openEdit(row.id)">编辑</el-button>
             <el-button size="small" type="danger" plain :icon="Delete" @click="handleDelete(row)" />
           </template>

@@ -132,6 +132,35 @@ pub struct UpdateSiteSettingsRequest {
     pub captcha_enabled: Option<bool>,
 }
 
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct BatchGenerateUsersRequest {
+    pub prefix: String,
+    #[serde(default = "default_one")]
+    pub start: i32,
+    pub count: i32,
+    pub school: Option<String>,
+    pub email_domain: Option<String>,
+}
+
+fn default_one() -> i32 {
+    1
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct GeneratedUserCredential {
+    pub id: i64,
+    pub username: String,
+    pub email: String,
+    pub nickname: String,
+    pub password: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct BatchGenerateUsersResponse {
+    pub created_count: usize,
+    pub users: Vec<GeneratedUserCredential>,
+}
+
 #[utoipa::path(
     get,
     path = "/api/v1/stats/overview",
@@ -530,4 +559,91 @@ pub async fn admin_update_settings(
     )
     .await?;
     Ok(Json(updated))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/users/batch-generate",
+    tag = "Admin",
+    request_body = BatchGenerateUsersRequest,
+    responses((status = 201, body = BatchGenerateUsersResponse))
+)]
+pub async fn admin_batch_generate_users(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<BatchGenerateUsersRequest>,
+) -> ApiResult<(StatusCode, Json<BatchGenerateUsersResponse>)> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, _admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+
+    let prefix = req.prefix.trim();
+    if prefix.is_empty()
+        || prefix.len() > 20
+        || !prefix
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    {
+        return Err(AppError::validation("账号前缀须为 1-20 位字母/数字/下划线/连字符", None).into());
+    }
+    if !(1..=200).contains(&req.count) {
+        return Err(AppError::validation("单次批量生成数量须在 1 到 200 之间", None).into());
+    }
+    let domain = req
+        .email_domain
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("contest.hgoj.local");
+    let school = req
+        .school
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    const CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut created = Vec::with_capacity(req.count as usize);
+
+    for offset in 0..req.count {
+        let num = req.start + offset;
+        let username = format!("{}_{:03}", prefix, num);
+        let email = format!("{}@{}", username, domain);
+        let nickname = username.clone();
+        let plain_pwd: String = {
+            let mut rng = rand::thread_rng();
+            (0..10)
+                .map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char)
+                .collect()
+        };
+        let hash = hash_password(&plain_pwd)?;
+        let user = hgoj_db::users::create_user(
+            &state.pool,
+            hgoj_db::users::CreateUserInput {
+                username: &username,
+                email: &email,
+                password_hash: &hash,
+                nickname: &nickname,
+                school,
+                role: UserRole::User,
+            },
+        )
+        .await?;
+
+        // Mark generated accounts as must_change_password = false for exam convenience
+        created.push(GeneratedUserCredential {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            nickname: user.nickname,
+            password: plain_pwd,
+        });
+    }
+
+    Ok((
+        StatusCode::CREATED,
+        Json(BatchGenerateUsersResponse {
+            created_count: created.len(),
+            users: created,
+        }),
+    ))
 }

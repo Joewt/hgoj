@@ -154,3 +154,39 @@ pub async fn purge_expired_sessions(pool: &PgPool) -> Result<u64, sqlx::Error> {
         .await?;
     Ok(res.rows_affected())
 }
+
+pub async fn grant_contest_access(
+    pool: &PgPool,
+    session_id: &str,
+    contest_id: i64,
+) -> Result<(), sqlx::Error> {
+    let key = contest_id.to_string();
+    let patch = serde_json::json!({ "joined_contests": { key: true } });
+    sqlx::query(
+        r#"
+        UPDATE sessions
+        SET data = jsonb_set(
+            COALESCE(data, '{}'::jsonb),
+            '{joined_contests}',
+            COALESCE(data->'joined_contests', '{}'::jsonb) || ($2::jsonb -> 'joined_contests'),
+            true
+        )
+        WHERE id = $1
+        "#,
+    )
+    .bind(session_id)
+    .bind(patch)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub fn session_has_contest_access(session: &SessionRow, contest_id: i64) -> bool {
+    session
+        .data
+        .0
+        .get("joined_contests")
+        .and_then(|v| v.get(&contest_id.to_string()))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}

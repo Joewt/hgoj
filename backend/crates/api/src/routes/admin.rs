@@ -621,10 +621,12 @@ pub async fn admin_upload_spj(
         return Err(AppError::validation("SPJ 源码仅支持 .c / .cc / .cpp 文件", None).into());
     }
 
+    let is_testlib = file_name.to_lowercase().starts_with("tpj");
+    let spj_type = if is_testlib { "testlib" } else { "hustoj" };
     let dir = state.problems_data_dir.join(id.to_string());
     std::fs::create_dir_all(&dir).map_err(|e| AppError::Internal(e.to_string()))?;
-    let src_path = dir.join(format!("spj.{}", ext));
-    let bin_path = dir.join("spj");
+    let src_path = dir.join(format!("{}.{}", if is_testlib { "tpj" } else { "spj" }, ext));
+    let bin_path = dir.join(if is_testlib { "tpj" } else { "spj" });
     std::fs::write(&src_path, &bytes).map_err(|e| AppError::Internal(e.to_string()))?;
 
     let (outcome, sha256) = tokio::task::spawn_blocking(move || compile_spj(&src_path, &bin_path))
@@ -634,7 +636,7 @@ pub async fn admin_upload_spj(
 
     if outcome.success {
         if let Some(ref hash) = sha256 {
-            update_spj_metadata(&state.pool, id, hash).await?;
+            update_spj_metadata(&state.pool, id, spj_type, hash).await?;
         }
     }
 
@@ -751,7 +753,7 @@ fn inspect_problem_dir(dir: &std::path::Path) -> (Vec<TestDataFileItem>, Vec<Str
             }
             let name = entry.file_name().to_string_lossy().to_string();
             let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-            if name == "spj" {
+            if name == "spj" || name == "tpj" {
                 has_spj = true;
             }
             if let Some(stem) = name.strip_suffix(".in") {

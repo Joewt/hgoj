@@ -165,6 +165,25 @@ pub async fn create_submission(
         .await?
         .ok_or_else(|| AppError::not_found("比赛不存在"))?;
 
+        if !crate::routes::contests::user_has_contest_access(
+            &contest,
+            Some(user),
+            Some(session),
+        ) {
+            return Err(
+                AppError::forbidden("contest_password_required", "该比赛需要密码验证").into(),
+            );
+        }
+
+        if let Some(ref allowed) = contest.allowed_language_ids {
+            if !allowed.is_empty() && !allowed.contains(&req.language_id) {
+                return Err(
+                    AppError::bad_request("language_disabled", "本场比赛不允许使用该编程语言")
+                        .into(),
+                );
+            }
+        }
+
         let now = Utc::now();
         let can_bypass_time = hgoj_db::contests::can_manage_contest(&contest, user);
         if !can_bypass_time {

@@ -116,6 +116,22 @@ export interface paths {
         patch: operations["admin_update_language"];
         trace?: never;
     };
+    "/api/v1/admin/plagiarism": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_plagiarism"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/problems": {
         parameters: {
             query?: never;
@@ -126,6 +142,22 @@ export interface paths {
         get: operations["admin_list_problems"];
         put?: never;
         post: operations["admin_create_problem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/import/fps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_import_fps"];
         delete?: never;
         options?: never;
         head?: never;
@@ -146,6 +178,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["admin_update_problem"];
+        trace?: never;
+    };
+    "/api/v1/admin/problems/{id}/export/fps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_export_fps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/problems/{id}/spj": {
@@ -238,6 +286,22 @@ export interface paths {
         get: operations["admin_list_users"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/batch-generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_batch_generate_users"];
         delete?: never;
         options?: never;
         head?: never;
@@ -436,6 +500,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contests/{id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["join_private_contest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contests/{id}/problems": {
         parameters: {
             query?: never;
@@ -476,6 +556,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_contest_scoreboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contests/{id}/scoreboard/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_contest_scoreboard_csv"];
         put?: never;
         post?: never;
         delete?: never;
@@ -556,6 +652,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_public_problem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_run"];
         put?: never;
         post?: never;
         delete?: never;
@@ -749,6 +877,19 @@ export interface components {
             site: components["schemas"]["SiteSettings"];
             user?: null | components["schemas"]["UserInfo"];
         };
+        BatchGenerateUsersRequest: {
+            /** Format: int32 */
+            count: number;
+            email_domain?: string | null;
+            prefix: string;
+            school?: string | null;
+            /** Format: int32 */
+            start?: number;
+        };
+        BatchGenerateUsersResponse: {
+            created_count: number;
+            users: components["schemas"]["GeneratedUserCredential"][];
+        };
         CaptchaResponse: {
             captcha_id: string;
             png_base64: string;
@@ -760,6 +901,7 @@ export interface components {
         ContestDetailResponse: {
             can_manage: boolean;
             contest: components["schemas"]["ContestRow"];
+            has_access: boolean;
             /** Format: date-time */
             server_time: string;
         };
@@ -796,6 +938,7 @@ export interface components {
             title: string;
         };
         ContestRow: {
+            allowed_language_ids?: number[] | null;
             /** Format: date-time */
             created_at: string;
             /** Format: int64 */
@@ -804,6 +947,10 @@ export interface components {
             description_md: string;
             /** Format: date-time */
             end_at: string;
+            /** Format: int32 */
+            freeze_minutes: number;
+            has_password: boolean;
+            hide_other_submissions: boolean;
             /** Format: int64 */
             id: number;
             is_public: boolean;
@@ -822,15 +969,31 @@ export interface components {
             title: string;
         };
         CreateContestRequest: {
+            allowed_language_ids?: number[] | null;
             description_md?: string;
             /** Format: date-time */
             end_at: string;
+            /** Format: int32 */
+            freeze_minutes?: number;
+            hide_other_submissions?: boolean;
             is_public?: boolean;
             is_visible?: boolean;
+            password?: string | null;
             scoring_rule?: components["schemas"]["ScoringRule"];
             /** Format: date-time */
             start_at: string;
             title: string;
+        };
+        CreateCustomRunRequest: {
+            input_text?: string;
+            /** Format: int32 */
+            language_id: number;
+            source: string;
+        };
+        CreateCustomRunResponse: {
+            /** Format: int64 */
+            id: number;
+            status: components["schemas"]["SubmissionStatus"];
         };
         CreateProblemRequest: {
             hint_md?: string;
@@ -862,6 +1025,28 @@ export interface components {
             id: number;
             status: components["schemas"]["SubmissionStatus"];
         };
+        CustomRunRow: {
+            compile_output?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            error_message?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            language_id: number;
+            /** Format: int32 */
+            memory_kb?: number | null;
+            result?: null | components["schemas"]["JudgeResult"];
+            status: components["schemas"]["SubmissionStatus"];
+            stderr_text?: string | null;
+            stdout_text?: string | null;
+            /** Format: int32 */
+            time_ms?: number | null;
+            /** Format: int64 */
+            user_id: number;
+        };
         DailySubmissionStat: {
             /** Format: int64 */
             accepted: number;
@@ -877,9 +1062,32 @@ export interface components {
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
         };
+        FpsImportResponse: {
+            imported_count: number;
+            problems: components["schemas"]["ImportedProblemSummary"][];
+        };
+        GeneratedUserCredential: {
+            email: string;
+            /** Format: int64 */
+            id: number;
+            nickname: string;
+            password: string;
+            username: string;
+        };
         HealthResponse: {
             database: string;
             status: string;
+        };
+        ImportedProblemSummary: {
+            /** Format: int64 */
+            id: number;
+            spj_compiled: boolean;
+            /** Format: int32 */
+            test_case_count: number;
+            title: string;
+        };
+        JoinContestRequest: {
+            password: string;
         };
         JudgeCaseDetail: {
             case: string;
@@ -954,6 +1162,7 @@ export interface components {
         };
         PaginatedResponse_ContestRow: {
             items: {
+                allowed_language_ids?: number[] | null;
                 /** Format: date-time */
                 created_at: string;
                 /** Format: int64 */
@@ -962,6 +1171,10 @@ export interface components {
                 description_md: string;
                 /** Format: date-time */
                 end_at: string;
+                /** Format: int32 */
+                freeze_minutes: number;
+                has_password: boolean;
+                hide_other_submissions: boolean;
                 /** Format: int64 */
                 id: number;
                 is_public: boolean;
@@ -1046,6 +1259,28 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        PlagiarismMatchRow: {
+            /** Format: int64 */
+            contest_id?: number | null;
+            /** Format: date-time */
+            created_at: string;
+            matched_nickname: string;
+            /** Format: int64 */
+            matched_submission_id: number;
+            /** Format: int64 */
+            matched_user_id: number;
+            matched_username: string;
+            nickname: string;
+            /** Format: int64 */
+            problem_id: number;
+            /** Format: int32 */
+            similarity_pct: number;
+            /** Format: int64 */
+            submission_id: number;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+        };
         ProblemRow: {
             /** Format: int32 */
             accepted_count: number;
@@ -1068,6 +1303,7 @@ export interface components {
             sample_output: string;
             source?: string | null;
             spj_sha256?: string | null;
+            spj_type: string;
             statement_md: string;
             /** Format: int32 */
             submission_count: number;
@@ -1139,30 +1375,22 @@ export interface components {
             user_id: number;
         };
         ScoreboardProblemCell: {
-            /**
-             * Format: int64
-             * @description Minutes from contest start to first AC (ACM mode)
-             */
+            /** Format: int64 */
             ac_time_min?: number | null;
             first_blood: boolean;
             label: string;
             /** Format: int64 */
             problem_id: number;
-            /**
-             * Format: double
-             * @description Best score 0..=100 in OI mode
-             */
+            /** Format: double */
             score?: number | null;
             solved: boolean;
-            /**
-             * Format: int32
-             * @description Wrong attempts before first AC (excluding CE/IE), or total attempts if unsolved
-             */
+            /** Format: int32 */
             wrong_attempts: number;
         };
         ScoreboardResponse: {
             /** Format: int64 */
             contest_id: number;
+            is_frozen: boolean;
             problems: components["schemas"]["ContestProblemRow"][];
             rows: components["schemas"]["ScoreboardRow"][];
             scoring_rule: components["schemas"]["ScoringRule"];
@@ -1171,10 +1399,7 @@ export interface components {
         };
         ScoreboardRow: {
             nickname: string;
-            /**
-             * Format: int64
-             * @description Total penalty in minutes (ACM)
-             */
+            /** Format: int64 */
             penalty_min: number;
             problems: components["schemas"]["ScoreboardProblemCell"][];
             /** Format: int32 */
@@ -1182,10 +1407,7 @@ export interface components {
             school?: string | null;
             /** Format: int32 */
             solved_count: number;
-            /**
-             * Format: double
-             * @description Total score (OI)
-             */
+            /** Format: double */
             total_score: number;
             /** Format: int64 */
             user_id: number;
@@ -1335,11 +1557,17 @@ export interface components {
             title?: string | null;
         };
         UpdateContestRequest: {
+            allowed_language_ids?: number[] | null;
             description_md?: string | null;
             /** Format: date-time */
             end_at?: string | null;
+            /** Format: int32 */
+            freeze_minutes?: number | null;
+            hide_other_submissions?: boolean | null;
             is_public?: boolean | null;
             is_visible?: boolean | null;
+            /** @description Provide non-empty string to set/change password, empty string "" to clear password */
+            password?: string | null;
             scoring_rule?: null | components["schemas"]["ScoringRule"];
             /** Format: date-time */
             start_at?: string | null;
@@ -1649,6 +1877,30 @@ export interface operations {
             };
         };
     };
+    admin_list_plagiarism: {
+        parameters: {
+            query?: {
+                problem_id?: number | null;
+                contest_id?: number | null;
+                min_similarity?: number | null;
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlagiarismMatchRow"][];
+                };
+            };
+        };
+    };
     admin_list_problems: {
         parameters: {
             query?: {
@@ -1691,6 +1943,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemRow"];
+                };
+            };
+        };
+    };
+    admin_import_fps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FpsImportResponse"];
                 };
             };
         };
@@ -1738,6 +2009,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProblemRow"];
                 };
+            };
+        };
+    };
+    admin_export_fps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description HUSTOJ FPS 1.2 XML export */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -1913,6 +2205,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponse_AdminUserItem"];
+                };
+            };
+        };
+    };
+    admin_batch_generate_users: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchGenerateUsersRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchGenerateUsersResponse"];
                 };
             };
         };
@@ -2177,6 +2492,30 @@ export interface operations {
             };
         };
     };
+    join_private_contest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinContestRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_contest_problems: {
         parameters: {
             query?: never;
@@ -2242,6 +2581,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ScoreboardResponse"];
                 };
+            };
+        };
+    };
+    export_contest_scoreboard_csv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 BOM CSV export of contest scoreboard */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2349,6 +2709,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemRow"];
+                };
+            };
+        };
+    };
+    create_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomRunRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateCustomRunResponse"];
+                };
+            };
+        };
+    };
+    get_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Custom run ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomRunRow"];
                 };
             };
         };

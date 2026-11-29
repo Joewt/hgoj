@@ -1,6 +1,7 @@
 use crate::compare::compare_files;
-use crate::testdata::load_problem_testdata;
+use crate::testdata::{load_problem_testdata, subtask_prefix};
 use anyhow::{Context, Result};
+use hgoj_db::custom_runs::{ClaimedCustomRun, FinishCustomRunInput};
 use hgoj_db::models::ClaimedJudgeJob;
 use hgoj_db::submissions::FinishSubmissionInput;
 use hgoj_domain::language::{LANG_JAVA, LANG_PYTHON};
@@ -10,6 +11,7 @@ use hgoj_sandbox::{
     run_sandboxed, run_spj, truncate_utf8, RunRequest, RunStatus, SandboxConfig,
     MAX_DIAGNOSTIC_BYTES,
 };
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use tracing::{info, warn};
 
@@ -20,6 +22,8 @@ pub struct JudgeRunnerConfig {
     pub sandbox: SandboxConfig,
     pub oi_mode: bool,
     pub use_max_time: bool,
+    /// Circuit breaker for cumulative execution time across all testcases (protects against multi-case TLE DoS).
+    pub max_total_time_ms: i32,
 }
 
 pub fn execute_judge_job(
@@ -51,7 +55,7 @@ pub fn execute_judge_job(
     let source_path = run_dir.join(lang.source_file);
     std::fs::write(&source_path, job.source.as_bytes())?;
 
-    // 2. Compile (if language has compile step)
+    // 2. Compile (protected by compile-time Landlock & rlimits)
     if let Some(compile_cmd) = lang.compile_cmd {
         let outcome = compile_command(&run_dir, compile_cmd, lang.compile_time_limit_sec)?;
         if !outcome.success {
@@ -76,6 +80,7 @@ pub fn execute_judge_job(
         &cfg.problems_data_dir,
         job.problem_id,
         job.is_special_judge,
+        &job.spj_type,
         job.spj_sha256.as_deref(),
     ) {
         Ok(td) => td,
@@ -94,15 +99,41 @@ pub fn execute_judge_job(
 
     let effective_time_limit_ms = job.time_limit_ms.saturating_add(lang.time_bonus_ms);
     let effective_memory_limit_kb = job.memory_limit_kb.saturating_add(lang.memory_bonus_kb);
+    let total_time_budget_ms = cfg
+        .max_total_time_ms
+        .max(effective_time_limit_ms.saturating_mul(5));
+
+    // Check whether this problem uses Subtask dot prefixes (e.g. "sub1.01", "sub2.01")
+    let has_subtasks = testdata.cases.iter().any(|c| subtask_prefix(&c.name).is_some());
+    let mut failed_subtasks: HashSet<String> = HashSet::new();
+    let mut case_scores: Vec<(String, f64)> = Vec::with_capacity(testdata.cases.len());
 
     let mut details = Vec::with_capacity(testdata.cases.len());
     let mut final_result = JudgeResult::Accepted;
     let mut total_or_max_time_ms: i32 = 0;
+    let mut cumulative_time_ms: i32 = 0;
     let mut max_memory_kb: i32 = 0;
-    let mut passed_cases: usize = 0;
     let mut runtime_output: Option<String> = None;
 
     for tc in &testdata.cases {
+        // Skip remaining cases in an already-failed subtask (bundled subtask scoring)
+        if has_subtasks {
+            if let Some(sub) = subtask_prefix(&tc.name) {
+                if failed_subtasks.contains(sub) {
+                    case_scores.push((tc.name.clone(), 0.0));
+                    continue;
+                }
+            }
+        }
+
+        // Circuit breaker: stop running remaining cases if cumulative time exceeded budget after a TLE
+        if cumulative_time_ms >= total_time_budget_ms
+            && final_result == JudgeResult::TimeLimitExceeded
+        {
+            case_scores.push((tc.name.clone(), 0.0));
+            continue;
+        }
+
         let local_in = run_dir.join("data.in");
         let local_out = run_dir.join("user.out");
         let local_err = run_dir.join("error.out");
@@ -111,11 +142,13 @@ pub fn execute_judge_job(
         let _ = std::fs::remove_file(&local_out);
         let _ = std::fs::remove_file(&local_err);
 
-        // HUSTOJ OLE threshold: 2 * expected_out_size + 1024 (relaxed for SPJ)
         let max_output_bytes = if job.is_special_judge {
             64 * 1024 * 1024
         } else {
-            tc.out_size.saturating_mul(2).saturating_add(1024).max(64 * 1024)
+            tc.out_size
+                .saturating_mul(2)
+                .saturating_add(1024)
+                .max(64 * 1024)
         };
 
         let req = RunRequest {
@@ -145,7 +178,6 @@ pub fn execute_judge_job(
             RunStatus::RuntimeError => JudgeResult::RuntimeError,
         };
 
-        // Java / Python runtime error correction (aligned with HUSTOJ semantics)
         if case_result == JudgeResult::Accepted || case_result == JudgeResult::RuntimeError {
             if lang.id == LANG_JAVA {
                 if stderr_text.contains("OutOfMemoryError") {
@@ -162,27 +194,40 @@ pub fn execute_judge_job(
             }
         }
 
-        // Compare output when execution succeeded
+        let mut case_score: f64 = 0.0;
         if case_result == JudgeResult::Accepted {
-            if let Some(spj_bin) = &testdata.spj_bin {
-                let ok = run_spj(
+            if let Some((spj_bin, spj_mode)) = &testdata.spj_bin {
+                let spj_out = run_spj(
                     &cfg.sandbox,
                     spj_bin,
+                    *spj_mode,
                     &tc.in_path,
                     &tc.out_path,
                     &local_out,
                     &run_dir,
                     10,
                 )?;
-                case_result = if ok {
-                    JudgeResult::Accepted
+                if spj_out.accepted {
+                    case_result = JudgeResult::Accepted;
+                    case_score = 1.0;
                 } else {
-                    JudgeResult::WrongAnswer
-                };
+                    case_result = JudgeResult::WrongAnswer;
+                    case_score = spj_out.partial_score.unwrap_or(0.0);
+                }
             } else {
                 case_result = compare_files(&tc.out_path, &local_out)?;
+                if case_result == JudgeResult::Accepted {
+                    case_score = 1.0;
+                }
             }
         }
+
+        if case_result != JudgeResult::Accepted {
+            if let Some(sub) = subtask_prefix(&tc.name) {
+                failed_subtasks.insert(sub.to_string());
+            }
+        }
+        case_scores.push((tc.name.clone(), case_score));
 
         if case_result == JudgeResult::RuntimeError && runtime_output.is_none() {
             let mut diag = String::new();
@@ -200,6 +245,7 @@ pub fn execute_judge_job(
             }
         }
 
+        cumulative_time_ms = cumulative_time_ms.saturating_add(run_out.time_ms.max(1));
         if cfg.use_max_time {
             total_or_max_time_ms = total_or_max_time_ms.max(run_out.time_ms);
         } else {
@@ -207,9 +253,8 @@ pub fn execute_judge_job(
         }
         max_memory_kb = max_memory_kb.max(run_out.memory_kb);
 
-        if case_result == JudgeResult::Accepted {
-            passed_cases += 1;
-        } else if case_result.severity() > final_result.severity() {
+        if case_result != JudgeResult::Accepted && case_result.severity() > final_result.severity()
+        {
             final_result = case_result;
         }
 
@@ -220,14 +265,13 @@ pub fn execute_judge_job(
             memory_kb: run_out.memory_kb,
         });
 
-        // In ACM mode, short-circuit on first non-AC testcase.
         if !cfg.oi_mode && case_result != JudgeResult::Accepted {
             break;
         }
     }
 
     let pass_rate = if cfg.oi_mode {
-        Some((passed_cases as f64) / (testdata.cases.len() as f64))
+        Some(aggregate_pass_rate(&case_scores, has_subtasks))
     } else {
         None
     };
@@ -255,6 +299,132 @@ pub fn execute_judge_job(
         runtime_output,
         error_message: None,
     })
+}
+
+/// Execute an online Custom Input self-test inside the hardened sandbox.
+pub fn execute_custom_run(
+    cfg: &JudgeRunnerConfig,
+    run: &ClaimedCustomRun,
+) -> Result<FinishCustomRunInput> {
+    let Some(lang) = LanguageSpec::by_id(run.language_id) else {
+        return Ok(FinishCustomRunInput {
+            id: run.id,
+            result: JudgeResult::InternalError,
+            time_ms: 0,
+            memory_kb: 0,
+            stdout_text: None,
+            stderr_text: None,
+            compile_output: None,
+            error_message: Some(format!("不支持的语言 ID: {}", run.language_id)),
+        });
+    };
+
+    let run_dir = cfg.work_root_dir.join(format!("run_custom_{}", run.id));
+    if run_dir.exists() {
+        let _ = std::fs::remove_dir_all(&run_dir);
+    }
+    std::fs::create_dir_all(&run_dir)?;
+    let _cleanup = DirCleanup(run_dir.clone());
+
+    #[cfg(unix)]
+    prepare_dir_permissions(&run_dir, cfg.sandbox.judge_uid, cfg.sandbox.judge_gid);
+
+    std::fs::write(run_dir.join(lang.source_file), run.source.as_bytes())?;
+
+    if let Some(compile_cmd) = lang.compile_cmd {
+        let outcome = compile_command(&run_dir, compile_cmd, lang.compile_time_limit_sec)?;
+        if !outcome.success {
+            return Ok(FinishCustomRunInput {
+                id: run.id,
+                result: JudgeResult::CompileError,
+                time_ms: 0,
+                memory_kb: 0,
+                stdout_text: None,
+                stderr_text: None,
+                compile_output: Some(outcome.output),
+                error_message: None,
+            });
+        }
+    }
+
+    let in_path = run_dir.join("data.in");
+    let out_path = run_dir.join("user.out");
+    let err_path = run_dir.join("error.out");
+    std::fs::write(&in_path, run.input_text.as_bytes())?;
+
+    let req = RunRequest {
+        work_dir: run_dir.clone(),
+        cmd: lang.run_cmd.iter().map(|s| (*s).to_string()).collect(),
+        input_path: in_path,
+        output_path: out_path.clone(),
+        error_path: err_path.clone(),
+        time_limit_ms: 2000 + lang.time_bonus_ms,
+        memory_limit_kb: 262_144 + lang.memory_bonus_kb,
+        max_output_bytes: 256 * 1024,
+        memory_mode: lang.memory_mode,
+        language_id: lang.id,
+        relaxed_as: lang.relaxed_as,
+        max_procs: lang.max_procs,
+    };
+
+    let run_out = run_sandboxed(&cfg.sandbox, &req)?;
+    let stdout_bytes = std::fs::read(&out_path).unwrap_or_default();
+    let stderr_bytes = std::fs::read(&err_path).unwrap_or_default();
+
+    let result = match run_out.status {
+        RunStatus::Ok => JudgeResult::Accepted,
+        RunStatus::TimeLimitExceeded => JudgeResult::TimeLimitExceeded,
+        RunStatus::MemoryLimitExceeded => JudgeResult::MemoryLimitExceeded,
+        RunStatus::OutputLimitExceeded => JudgeResult::OutputLimitExceeded,
+        RunStatus::RuntimeError => JudgeResult::RuntimeError,
+    };
+
+    Ok(FinishCustomRunInput {
+        id: run.id,
+        result,
+        time_ms: run_out.time_ms,
+        memory_kb: run_out.memory_kb,
+        stdout_text: Some(truncate_utf8(&stdout_bytes, MAX_DIAGNOSTIC_BYTES)),
+        stderr_text: if stderr_bytes.is_empty() {
+            run_out.note
+        } else {
+            Some(truncate_utf8(&stderr_bytes, MAX_DIAGNOSTIC_BYTES))
+        },
+        compile_output: None,
+        error_message: None,
+    })
+}
+
+/// Compute OI pass_rate:
+/// - Without subtasks: average across all cases.
+/// - With subtasks (`sub1.01`, `sub1.02`, `sub2.01`): each subtask's score is the minimum
+///   score among its cases (bundled all-or-nothing / min partial), averaged across subtasks.
+pub fn aggregate_pass_rate(case_scores: &[(String, f64)], has_subtasks: bool) -> f64 {
+    if case_scores.is_empty() {
+        return 0.0;
+    }
+    if !has_subtasks {
+        let sum: f64 = case_scores.iter().map(|(_, s)| *s).sum();
+        return (sum / (case_scores.len() as f64)).clamp(0.0, 1.0);
+    }
+
+    let mut groups: BTreeMap<String, f64> = BTreeMap::new();
+    for (name, score) in case_scores {
+        let key = subtask_prefix(name).unwrap_or(name).to_string();
+        groups
+            .entry(key)
+            .and_modify(|min_s| {
+                if *score < *min_s {
+                    *min_s = *score;
+                }
+            })
+            .or_insert(*score);
+    }
+    if groups.is_empty() {
+        return 0.0;
+    }
+    let sum: f64 = groups.values().sum();
+    (sum / (groups.len() as f64)).clamp(0.0, 1.0)
 }
 
 fn internal_err(job: &ClaimedJudgeJob, message: String) -> FinishSubmissionInput {
@@ -293,5 +463,33 @@ struct DirCleanup(PathBuf);
 impl Drop for DirCleanup {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn subtask_bundled_scoring_penalizes_partial_group_failure() {
+        let scores = vec![
+            ("sub1.01".to_string(), 1.0),
+            ("sub1.02".to_string(), 0.0), // sub1 fails -> 0.0
+            ("sub2.01".to_string(), 1.0),
+            ("sub2.02".to_string(), 1.0), // sub2 passes -> 1.0
+        ];
+        let rate = aggregate_pass_rate(&scores, true);
+        assert!((rate - 0.5).abs() < 1e-6, "expected 0.5, got {}", rate);
+    }
+
+    #[test]
+    fn flat_oi_scoring_averages_all_cases() {
+        let scores = vec![
+            ("01".to_string(), 1.0),
+            ("02".to_string(), 0.5),
+            ("03".to_string(), 0.0),
+        ];
+        let rate = aggregate_pass_rate(&scores, false);
+        assert!((rate - 0.5).abs() < 1e-6);
     }
 }

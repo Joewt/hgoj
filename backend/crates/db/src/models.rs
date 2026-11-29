@@ -53,6 +53,7 @@ pub struct ProblemRow {
     pub time_limit_ms: i32,
     pub memory_limit_kb: i32,
     pub is_special_judge: bool,
+    pub spj_type: String,
     pub spj_sha256: Option<String>,
     pub is_visible: bool,
     pub test_case_count: i32,
@@ -119,6 +120,7 @@ pub struct ClaimedJudgeJob {
     pub time_limit_ms: i32,
     pub memory_limit_kb: i32,
     pub is_special_judge: bool,
+    pub spj_type: String,
     pub spj_sha256: Option<String>,
     pub judge_attempts: i32,
 }

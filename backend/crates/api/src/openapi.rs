@@ -1,10 +1,12 @@
-use crate::routes::{admin, auth, contests, extras, problems, submissions};
+use crate::routes::{admin, auth, contests, extras, fps, problems, runs, submissions};
 use hgoj_db::announcements::AnnouncementRow;
 use hgoj_db::contests::{
-    ContestProblemAssignment, ContestProblemRow, ContestRow, ScoreboardProblemCell, ScoreboardResponse,
-    ScoreboardRow,
+    ContestProblemAssignment, ContestProblemRow, ContestRow, ScoreboardProblemCell,
+    ScoreboardResponse, ScoreboardRow,
 };
+use hgoj_db::custom_runs::CustomRunRow;
 use hgoj_db::models::{LanguageRow, ProblemRow, ProblemSummaryRow, SiteSettings};
+use hgoj_db::plagiarism::PlagiarismMatchRow;
 use hgoj_db::settings::{DailySubmissionStat, StatsOverview};
 use hgoj_domain::{
     ErrorBody, ErrorEnvelope, JudgeCaseDetail, JudgeResult, PaginatedResponse, ScoringRule,
@@ -16,8 +18,8 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v2 API",
-        version = "2.1.0",
-        description = "HGOJ v2 Greenfield REST API (Rust + axum + PostgreSQL)"
+        version = "2.2.0",
+        description = "HGOJ v2.2 Greenfield REST API (Rust + axum + PostgreSQL)"
     ),
     paths(
         auth::health,
@@ -37,11 +39,15 @@ use utoipa::OpenApi;
         extras::get_public_announcement,
         problems::list_public_problems,
         problems::get_public_problem,
+        runs::create_run,
+        runs::get_run,
         contests::list_public_contests,
         contests::get_public_contest,
+        contests::join_private_contest,
         contests::get_contest_problems,
         contests::get_contest_problem_detail,
         contests::get_contest_scoreboard,
+        contests::export_contest_scoreboard_csv,
         contests::get_contest_submissions,
         submissions::create_submission,
         submissions::list_submissions,
@@ -56,7 +62,10 @@ use utoipa::OpenApi;
         admin::admin_upload_testdata,
         admin::admin_download_testdata,
         admin::admin_upload_spj,
+        fps::admin_import_fps,
+        fps::admin_export_fps,
         admin::admin_rejudge,
+        runs::admin_list_plagiarism,
         admin::admin_list_languages,
         admin::admin_update_language,
         contests::admin_list_contests,
@@ -65,6 +74,7 @@ use utoipa::OpenApi;
         contests::admin_delete_contest,
         contests::admin_set_contest_problems,
         extras::admin_list_users,
+        extras::admin_batch_generate_users,
         extras::admin_update_user,
         extras::admin_reset_user_password,
         extras::admin_list_announcements,
@@ -88,6 +98,8 @@ use utoipa::OpenApi;
         StatsOverview,
         DailySubmissionStat,
         AnnouncementRow,
+        CustomRunRow,
+        PlagiarismMatchRow,
         ContestRow,
         ContestProblemRow,
         ContestProblemAssignment,
@@ -108,8 +120,13 @@ use utoipa::OpenApi;
         auth::RegisterRequest,
         auth::LoginRequest,
         auth::ChangePasswordRequest,
+        runs::CreateCustomRunRequest,
+        runs::CreateCustomRunResponse,
+        fps::ImportedProblemSummary,
+        fps::FpsImportResponse,
         contests::ContestDetailResponse,
         contests::ContestProblemDetailResponse,
+        contests::JoinContestRequest,
         contests::CreateContestRequest,
         contests::UpdateContestRequest,
         contests::SetContestProblemsRequest,
@@ -121,6 +138,9 @@ use utoipa::OpenApi;
         extras::CreateAnnouncementRequest,
         extras::UpdateAnnouncementRequest,
         extras::UpdateSiteSettingsRequest,
+        extras::BatchGenerateUsersRequest,
+        extras::GeneratedUserCredential,
+        extras::BatchGenerateUsersResponse,
         submissions::CreateSubmissionRequest,
         submissions::CreateSubmissionResponse,
         submissions::SubmissionSummary,

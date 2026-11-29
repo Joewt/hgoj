@@ -1,4 +1,5 @@
 use anyhow::{bail, Context, Result};
+use hgoj_sandbox::SpjMode;
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
@@ -14,7 +15,13 @@ pub struct TestCase {
 #[derive(Debug, Clone)]
 pub struct ProblemTestData {
     pub cases: Vec<TestCase>,
-    pub spj_bin: Option<PathBuf>,
+    pub spj_bin: Option<(PathBuf, SpjMode)>,
+}
+
+/// Extract subtask prefix before the first `.` (mirrors upstream HUSTOJ `same_subtask`).
+/// Returns `None` if testcase name does not use subtask dot notation (e.g., "01").
+pub fn subtask_prefix(case_name: &str) -> Option<&str> {
+    case_name.split_once('.').map(|(prefix, _)| prefix)
 }
 
 /// Discover paired `.in` and `.out` files under `{data_dir}/{problem_id}` safely (no symlinks).
@@ -22,6 +29,7 @@ pub fn load_problem_testdata(
     problems_data_dir: &Path,
     problem_id: i64,
     is_special_judge: bool,
+    spj_type: &str,
     expected_spj_sha256: Option<&str>,
 ) -> Result<ProblemTestData> {
     let dir = problems_data_dir.join(problem_id.to_string());
@@ -68,14 +76,22 @@ pub fn load_problem_testdata(
     cases.sort_by(|a, b| natural_cmp(&a.name, &b.name));
 
     let spj_bin = if is_special_judge {
+        let tpj = canon_dir.join("tpj");
         let spj = canon_dir.join("spj");
-        let meta = std::fs::symlink_metadata(&spj)
-            .with_context(|| format!("题目 {} 启用了 SPJ，但未找到 spj 可执行文件", problem_id))?;
+        let (chosen, mode) = if spj_type == "testlib" || tpj.is_file() {
+            let bin = if tpj.is_file() { tpj } else { spj };
+            (bin, SpjMode::Testlib)
+        } else {
+            (spj, SpjMode::Hustoj)
+        };
+
+        let meta = std::fs::symlink_metadata(&chosen)
+            .with_context(|| format!("题目 {} 启用了 SPJ，但未找到特判可执行文件", problem_id))?;
         if meta.file_type().is_symlink() || !meta.is_file() {
             bail!("SPJ 文件必须是常规文件");
         }
         if let Some(expected_hash) = expected_spj_sha256 {
-            let bytes = std::fs::read(&spj)?;
+            let bytes = std::fs::read(&chosen)?;
             let mut hasher = Sha256::new();
             hasher.update(&bytes);
             let actual = hex::encode(hasher.finalize());
@@ -83,7 +99,7 @@ pub fn load_problem_testdata(
                 bail!("SPJ 二进制校验和不匹配");
             }
         }
-        Some(spj)
+        Some((chosen, mode))
     } else {
         None
     };
@@ -151,5 +167,12 @@ mod tests {
         let mut names = vec!["case10", "case2", "case1", "case20", "case3"];
         names.sort_by(|a, b| natural_cmp(a, b));
         assert_eq!(names, vec!["case1", "case2", "case3", "case10", "case20"]);
+    }
+
+    #[test]
+    fn subtask_prefix_detection() {
+        assert_eq!(subtask_prefix("sub1.01"), Some("sub1"));
+        assert_eq!(subtask_prefix("sub2.10"), Some("sub2"));
+        assert_eq!(subtask_prefix("01"), None);
     }
 }

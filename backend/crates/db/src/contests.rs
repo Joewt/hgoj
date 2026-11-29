@@ -1,5 +1,5 @@
 use crate::models::{ProblemRow, UserRow};
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use hgoj_domain::{JudgeResult, ScoringRule};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -15,6 +15,10 @@ pub struct ContestRow {
     pub end_at: DateTime<Utc>,
     pub scoring_rule: ScoringRule,
     pub is_public: bool,
+    pub has_password: bool,
+    pub freeze_minutes: i32,
+    pub hide_other_submissions: bool,
+    pub allowed_language_ids: Option<Vec<i16>>,
     pub is_visible: bool,
     pub created_by: Option<i64>,
     pub creator_nickname: Option<String>,
@@ -49,11 +53,8 @@ pub struct ScoreboardProblemCell {
     pub problem_id: i64,
     pub solved: bool,
     pub first_blood: bool,
-    /// Minutes from contest start to first AC (ACM mode)
     pub ac_time_min: Option<i64>,
-    /// Wrong attempts before first AC (excluding CE/IE), or total attempts if unsolved
     pub wrong_attempts: i32,
-    /// Best score 0..=100 in OI mode
     pub score: Option<f64>,
 }
 
@@ -65,9 +66,7 @@ pub struct ScoreboardRow {
     pub nickname: String,
     pub school: Option<String>,
     pub solved_count: i32,
-    /// Total penalty in minutes (ACM)
     pub penalty_min: i64,
-    /// Total score (OI)
     pub total_score: f64,
     pub problems: Vec<ScoreboardProblemCell>,
 }
@@ -76,6 +75,7 @@ pub struct ScoreboardRow {
 pub struct ScoreboardResponse {
     pub contest_id: i64,
     pub scoring_rule: ScoringRule,
+    pub is_frozen: bool,
     pub server_time: DateTime<Utc>,
     pub problems: Vec<ContestProblemRow>,
     pub rows: Vec<ScoreboardRow>,
@@ -88,6 +88,10 @@ pub struct CreateContestInput<'a> {
     pub end_at: DateTime<Utc>,
     pub scoring_rule: ScoringRule,
     pub is_public: bool,
+    pub password_hash: Option<&'a str>,
+    pub freeze_minutes: i32,
+    pub hide_other_submissions: bool,
+    pub allowed_language_ids: Option<&'a [i16]>,
     pub is_visible: bool,
     pub created_by: i64,
 }
@@ -99,6 +103,10 @@ pub struct UpdateContestInput<'a> {
     pub end_at: Option<DateTime<Utc>>,
     pub scoring_rule: Option<ScoringRule>,
     pub is_public: Option<bool>,
+    pub password_hash: Option<Option<&'a str>>,
+    pub freeze_minutes: Option<i32>,
+    pub hide_other_submissions: Option<bool>,
+    pub allowed_language_ids: Option<Option<&'a [i16]>>,
     pub is_visible: Option<bool>,
 }
 
@@ -134,6 +142,10 @@ pub async fn list_contests(
             c.end_at,
             c.scoring_rule,
             c.is_public,
+            (c.password_hash IS NOT NULL AND c.password_hash <> '') AS has_password,
+            c.freeze_minutes,
+            c.hide_other_submissions,
+            c.allowed_language_ids,
             c.is_visible,
             c.created_by,
             u.nickname AS creator_nickname,
@@ -173,6 +185,10 @@ pub async fn get_contest_by_id(
             c.end_at,
             c.scoring_rule,
             c.is_public,
+            (c.password_hash IS NOT NULL AND c.password_hash <> '') AS has_password,
+            c.freeze_minutes,
+            c.hide_other_submissions,
+            c.allowed_language_ids,
             c.is_visible,
             c.created_by,
             u.nickname AS creator_nickname,
@@ -191,14 +207,30 @@ pub async fn get_contest_by_id(
     .await
 }
 
+pub async fn get_contest_password_hash(
+    pool: &PgPool,
+    id: i64,
+) -> Result<Option<String>, sqlx::Error> {
+    let row: Option<(Option<String>,)> =
+        sqlx::query_as("SELECT password_hash FROM contests WHERE id = $1")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    Ok(row.and_then(|(h,)| h))
+}
+
 pub async fn create_contest(
     pool: &PgPool,
     input: CreateContestInput<'_>,
 ) -> Result<ContestRow, sqlx::Error> {
     let (id,): (i64,) = sqlx::query_as(
         r#"
-        INSERT INTO contests (title, description_md, start_at, end_at, scoring_rule, is_public, is_visible, created_by)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        INSERT INTO contests (
+            title, description_md, start_at, end_at, scoring_rule, is_public,
+            password_hash, freeze_minutes, hide_other_submissions, allowed_language_ids,
+            is_visible, created_by
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
         RETURNING id
         "#,
     )
@@ -208,6 +240,10 @@ pub async fn create_contest(
     .bind(input.end_at)
     .bind(input.scoring_rule)
     .bind(input.is_public)
+    .bind(input.password_hash)
+    .bind(input.freeze_minutes)
+    .bind(input.hide_other_submissions)
+    .bind(input.allowed_language_ids)
     .bind(input.is_visible)
     .bind(input.created_by)
     .fetch_one(pool)
@@ -226,6 +262,15 @@ pub async fn update_contest(
     let Some(existing) = get_contest_by_id(pool, id, true, None).await? else {
         return Ok(None);
     };
+    let existing_pwd = get_contest_password_hash(pool, id).await?;
+    let next_pwd = match input.password_hash {
+        Some(v) => v.map(str::to_string),
+        None => existing_pwd,
+    };
+    let next_langs = match input.allowed_language_ids {
+        Some(v) => v.map(|s| s.to_vec()),
+        None => existing.allowed_language_ids.clone(),
+    };
 
     sqlx::query(
         r#"
@@ -237,7 +282,11 @@ pub async fn update_contest(
             end_at = $5,
             scoring_rule = $6,
             is_public = $7,
-            is_visible = $8
+            password_hash = $8,
+            freeze_minutes = $9,
+            hide_other_submissions = $10,
+            allowed_language_ids = $11,
+            is_visible = $12
         WHERE id = $1
         "#,
     )
@@ -248,6 +297,14 @@ pub async fn update_contest(
     .bind(input.end_at.unwrap_or(existing.end_at))
     .bind(input.scoring_rule.unwrap_or(existing.scoring_rule))
     .bind(input.is_public.unwrap_or(existing.is_public))
+    .bind(next_pwd)
+    .bind(input.freeze_minutes.unwrap_or(existing.freeze_minutes))
+    .bind(
+        input
+            .hide_other_submissions
+            .unwrap_or(existing.hide_other_submissions),
+    )
+    .bind(next_langs)
     .bind(input.is_visible.unwrap_or(existing.is_visible))
     .execute(pool)
     .await?;
@@ -387,10 +444,11 @@ struct ContestSubAggRow {
     queued_at: DateTime<Utc>,
 }
 
-/// Compute ACM / OI contest scoreboard in O(N) over indexed contest submissions.
+/// Compute ACM / OI contest scoreboard in O(N), respecting `freeze_minutes` for non-managers.
 pub async fn compute_scoreboard(
     pool: &PgPool,
     contest: &ContestRow,
+    viewer_is_manager: bool,
 ) -> Result<ScoreboardResponse, sqlx::Error> {
     let problems = list_contest_problems(pool, contest.id).await?;
     let problem_index: HashMap<i64, usize> = problems
@@ -398,6 +456,12 @@ pub async fn compute_scoreboard(
         .enumerate()
         .map(|(idx, p)| (p.problem_id, idx))
         .collect();
+
+    let now = Utc::now();
+    let freeze_at = contest.end_at - Duration::minutes(contest.freeze_minutes as i64);
+    let is_frozen =
+        !viewer_is_manager && contest.freeze_minutes > 0 && now >= freeze_at && now <= contest.end_at;
+    let cutoff_time = if is_frozen { freeze_at } else { contest.end_at };
 
     let subs = sqlx::query_as::<_, ContestSubAggRow>(
         r#"
@@ -422,7 +486,7 @@ pub async fn compute_scoreboard(
     )
     .bind(contest.id)
     .bind(contest.start_at)
-    .bind(contest.end_at)
+    .bind(cutoff_time)
     .fetch_all(pool)
     .await?;
 
@@ -549,7 +613,8 @@ pub async fn compute_scoreboard(
     Ok(ScoreboardResponse {
         contest_id: contest.id,
         scoring_rule: contest.scoring_rule,
-        server_time: Utc::now(),
+        is_frozen,
+        server_time: now,
         problems,
         rows,
     })

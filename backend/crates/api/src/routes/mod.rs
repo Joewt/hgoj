@@ -2,7 +2,9 @@ pub mod admin;
 pub mod auth;
 pub mod contests;
 pub mod extras;
+pub mod fps;
 pub mod problems;
+pub mod runs;
 pub mod submissions;
 
 use crate::openapi::ApiDoc;
@@ -26,6 +28,7 @@ pub fn build_router(state: AppState) -> Router {
             get(admin::admin_get_testdata).post(admin::admin_upload_testdata),
         )
         .route("/api/v1/admin/problems/{id}/spj", post(admin::admin_upload_spj))
+        .route("/api/v1/admin/problems/import/fps", post(fps::admin_import_fps))
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES));
 
     let api_routes = Router::new()
@@ -53,9 +56,16 @@ pub fn build_router(state: AppState) -> Router {
         // Problems
         .route("/api/v1/problems", get(problems::list_public_problems))
         .route("/api/v1/problems/{id}", get(problems::get_public_problem))
+        // Custom Input Self-Test Runs
+        .route("/api/v1/runs", post(runs::create_run))
+        .route("/api/v1/runs/{id}", get(runs::get_run))
         // Contests
         .route("/api/v1/contests", get(contests::list_public_contests))
         .route("/api/v1/contests/{id}", get(contests::get_public_contest))
+        .route(
+            "/api/v1/contests/{id}/join",
+            post(contests::join_private_contest),
+        )
         .route(
             "/api/v1/contests/{id}/problems",
             get(contests::get_contest_problems),
@@ -67,6 +77,10 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/contests/{id}/scoreboard",
             get(contests::get_contest_scoreboard),
+        )
+        .route(
+            "/api/v1/contests/{id}/scoreboard/export",
+            get(contests::export_contest_scoreboard_csv),
         )
         .route(
             "/api/v1/contests/{id}/submissions",
@@ -86,7 +100,7 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/submissions/{id}/events",
             get(submissions::submission_events),
         )
-        // Admin (and Teacher for own contests)
+        // Admin (and Teacher for own contests / plagiarism)
         .route(
             "/api/v1/admin/problems",
             get(admin::admin_list_problems).post(admin::admin_create_problem),
@@ -99,7 +113,12 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/admin/problems/{id}/testdata/download",
             get(admin::admin_download_testdata),
         )
+        .route(
+            "/api/v1/admin/problems/{id}/export/fps",
+            get(fps::admin_export_fps),
+        )
         .route("/api/v1/admin/rejudge", post(admin::admin_rejudge))
+        .route("/api/v1/admin/plagiarism", get(runs::admin_list_plagiarism))
         .route("/api/v1/admin/languages", get(admin::admin_list_languages))
         .route(
             "/api/v1/admin/languages/{id}",
@@ -118,6 +137,10 @@ pub fn build_router(state: AppState) -> Router {
             put(contests::admin_set_contest_problems),
         )
         .route("/api/v1/admin/users", get(extras::admin_list_users))
+        .route(
+            "/api/v1/admin/users/batch-generate",
+            post(extras::admin_batch_generate_users),
+        )
         .route("/api/v1/admin/users/{id}", patch(extras::admin_update_user))
         .route(
             "/api/v1/admin/users/{id}/reset-password",

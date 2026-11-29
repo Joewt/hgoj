@@ -2,10 +2,11 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, List } from '@element-plus/icons-vue'
-import { api, extractApiError, type ContestRow } from '@/api/client'
+import { api, extractApiError, type ContestRow, type LanguageRow } from '@/api/client'
 
 const loading = ref(false)
 const items = ref<ContestRow[]>([])
+const languages = ref<LanguageRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
@@ -21,6 +22,12 @@ const form = reactive({
   scoring_rule: 'acm' as 'acm' | 'oi',
   is_public: true,
   is_visible: true,
+  password: '',
+  clear_password: false,
+  has_password: false,
+  freeze_minutes: 0,
+  hide_other_submissions: false,
+  allowed_language_ids: [] as number[],
 })
 
 const probsDialogVisible = ref(false)
@@ -61,6 +68,12 @@ function openCreate() {
     scoring_rule: 'acm',
     is_public: true,
     is_visible: true,
+    password: '',
+    clear_password: false,
+    has_password: false,
+    freeze_minutes: 0,
+    hide_other_submissions: false,
+    allowed_language_ids: [],
   })
   dialogVisible.value = true
 }
@@ -75,6 +88,12 @@ function openEdit(row: ContestRow) {
     scoring_rule: row.scoring_rule,
     is_public: row.is_public,
     is_visible: row.is_visible,
+    password: '',
+    clear_password: false,
+    has_password: row.has_password,
+    freeze_minutes: row.freeze_minutes,
+    hide_other_submissions: row.hide_other_submissions,
+    allowed_language_ids: row.allowed_language_ids ? [...row.allowed_language_ids] : [],
   })
   dialogVisible.value = true
 }
@@ -82,23 +101,47 @@ function openEdit(row: ContestRow) {
 async function handleSave() {
   saving.value = true
   try {
-    const payload = {
-      title: form.title,
-      description_md: form.description_md,
-      start_at: new Date(form.start_at).toISOString(),
-      end_at: new Date(form.end_at).toISOString(),
-      scoring_rule: form.scoring_rule,
-      is_public: form.is_public,
-      is_visible: form.is_visible,
-    }
+    const allowedLangs =
+      form.allowed_language_ids.length > 0 ? form.allowed_language_ids : null
     if (editingId.value === null) {
-      const { error } = await api.POST('/api/v1/admin/contests', { body: payload })
+      const { error } = await api.POST('/api/v1/admin/contests', {
+        body: {
+          title: form.title,
+          description_md: form.description_md,
+          start_at: new Date(form.start_at).toISOString(),
+          end_at: new Date(form.end_at).toISOString(),
+          scoring_rule: form.scoring_rule,
+          is_public: form.is_public,
+          is_visible: form.is_visible,
+          password: form.password.trim() || null,
+          freeze_minutes: form.freeze_minutes,
+          hide_other_submissions: form.hide_other_submissions,
+          allowed_language_ids: allowedLangs,
+        },
+      })
       if (error) throw new Error(extractApiError(error, '创建失败'))
       ElMessage.success('比赛已创建')
     } else {
+      const passwordField = form.clear_password
+        ? ''
+        : form.password.trim()
+          ? form.password.trim()
+          : undefined
       const { error } = await api.PATCH('/api/v1/admin/contests/{id}', {
         params: { path: { id: editingId.value } },
-        body: payload,
+        body: {
+          title: form.title,
+          description_md: form.description_md,
+          start_at: new Date(form.start_at).toISOString(),
+          end_at: new Date(form.end_at).toISOString(),
+          scoring_rule: form.scoring_rule,
+          is_public: form.is_public,
+          is_visible: form.is_visible,
+          password: passwordField,
+          freeze_minutes: form.freeze_minutes,
+          hide_other_submissions: form.hide_other_submissions,
+          allowed_language_ids: allowedLangs,
+        },
       })
       if (error) throw new Error(extractApiError(error, '更新失败'))
       ElMessage.success('比赛已更新')
@@ -173,7 +216,10 @@ async function handleDelete(row: ContestRow) {
 }
 
 watch(page, fetchList)
-onMounted(fetchList)
+onMounted(async () => {
+  const [, langRes] = await Promise.all([fetchList(), api.GET('/api/v1/languages')])
+  if (langRes.data) languages.value = langRes.data
+})
 </script>
 
 <template>
@@ -191,7 +237,16 @@ onMounted(fetchList)
         <el-table-column prop="id" label="#" width="75">
           <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
         </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="200" />
+        <el-table-column prop="title" label="标题" min-width="200">
+          <template #default="{ row }">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+              <span>{{ row.title }}</span>
+              <el-tag v-if="row.has_password" type="danger" size="small" effect="plain">密码</el-tag>
+              <el-tag v-if="row.freeze_minutes > 0" type="warning" size="small" effect="plain">封榜 {{ row.freeze_minutes }}m</el-tag>
+              <el-tag v-if="row.hide_other_submissions" type="info" size="small" effect="plain">防窥</el-tag>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column label="赛制" width="80">
           <template #default="{ row }"><el-tag size="small">{{ row.scoring_rule.toUpperCase() }}</el-tag></template>
         </el-table-column>
@@ -216,7 +271,7 @@ onMounted(fetchList)
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? `编辑比赛 #${editingId}` : '新建比赛'" width="620px">
+    <el-dialog v-model="dialogVisible" :title="editingId ? `编辑比赛 #${editingId}` : '新建比赛'" width="660px">
       <el-form label-position="top">
         <el-form-item label="标题"><el-input v-model="form.title" /></el-form-item>
         <div class="grid-2">
@@ -234,10 +289,41 @@ onMounted(fetchList)
               <el-radio-button value="oi">OI</el-radio-button>
             </el-radio-group>
           </el-form-item>
-          <el-form-item label="可见性">
-            <el-checkbox v-model="form.is_visible">公开列表可见</el-checkbox>
+          <el-form-item label="考试与可见开关">
+            <div style="display: flex; gap: 16px; flex-wrap: wrap">
+              <el-checkbox v-model="form.is_visible">公开列表可见</el-checkbox>
+              <el-checkbox v-model="form.hide_other_submissions">赛中隐藏他人提交</el-checkbox>
+            </div>
           </el-form-item>
         </div>
+        <div class="grid-2">
+          <el-form-item :label="form.has_password ? '参赛密码（已设密码，留空则保持不变）' : '参赛密码（留空则无需密码）'">
+            <el-input
+              v-model="form.password"
+              type="password"
+              show-password
+              :disabled="form.clear_password"
+              placeholder="可选：设置私有比赛密码"
+            />
+            <el-checkbox v-if="editingId && form.has_password" v-model="form.clear_password" style="margin-top: 4px">
+              清除现有密码，转为公开比赛
+            </el-checkbox>
+          </el-form-item>
+          <el-form-item label="赛末封榜时长（分钟，0 表示不封榜）">
+            <el-input-number v-model="form.freeze_minutes" :min="0" :max="10080" style="width: 100%" />
+          </el-form-item>
+        </div>
+        <el-form-item label="限制允许语言（留空表示不限制）">
+          <el-select
+            v-model="form.allowed_language_ids"
+            multiple
+            clearable
+            placeholder="默认允许全部已启用语言"
+            style="width: 100%"
+          >
+            <el-option v-for="lang in languages" :key="lang.id" :label="lang.name" :value="lang.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="比赛说明 (Markdown)">
           <el-input v-model="form.description_md" type="textarea" :rows="4" />
         </el-form-item>

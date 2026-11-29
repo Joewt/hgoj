@@ -110,9 +110,9 @@ onMounted(loadData)
       </div>
 
       <div class="surface-card panel">
-        <h3>Special Judge (spj.c / spj.cc)</h3>
+        <h3>Special Judge (spj.c / spj.cc / tpj.cc)</h3>
         <p class="hint">
-          上传 C/C++ 源码后由服务端编译生成 <code>spj</code> 并记录 SHA-256 校验和。
+          上传 <code>spj.c</code> / <code>spj.cc</code>（HUSTOJ 协议）或 <code>tpj.cc</code>（Codeforces <code>testlib.h</code> 协议，支持 exit code 7 部分分），服务端将自动编译并记录 SHA-256 校验和。
           当前状态：
           <el-tag :type="info?.has_spj_binary ? 'success' : 'info'" size="small">
             {{ info?.has_spj_binary ? '已编译就绪' : '未配置' }}
@@ -120,7 +120,7 @@ onMounted(loadData)
         </p>
         <label class="upload-box">
           <el-icon :size="28" color="var(--verdict-tle)"><UploadFilled /></el-icon>
-          <span>{{ uploadingSpj ? '正在编译 SPJ...' : '点击选择 spj.c / spj.cc 上传并编译' }}</span>
+          <span>{{ uploadingSpj ? '正在编译 SPJ...' : '点击选择 spj.c / spj.cc / tpj.cc 上传并编译' }}</span>
           <input type="file" accept=".c,.cc,.cpp" hidden :disabled="uploadingSpj" @change="onSpjSelected" />
         </label>
         <pre v-if="spjResult && spjResult.compiler_output" class="diag mono">{{ spjResult.compiler_output }}</pre>

@@ -2,12 +2,12 @@
   "openapi": "3.1.0",
   "info": {
     "title": "HGOJ v2 API",
-    "description": "HGOJ v2 Greenfield REST API (Rust + axum + PostgreSQL)",
+    "description": "HGOJ v2.2 Greenfield REST API (Rust + axum + PostgreSQL)",
     "license": {
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "2.1.0"
+    "version": "2.2.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -398,6 +398,79 @@
         }
       }
     },
+    "/api/v1/admin/plagiarism": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_plagiarism",
+        "parameters": [
+          {
+            "name": "problem_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "contest_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "min_similarity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlagiarismMatchRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/problems": {
       "get": {
         "tags": [
@@ -483,6 +556,26 @@
         }
       }
     },
+    "/api/v1/admin/problems/import/fps": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_import_fps",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FpsImportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/problems/{id}": {
       "delete": {
         "tags": [
@@ -544,6 +637,31 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/export/fps": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_export_fps",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "HUSTOJ FPS 1.2 XML export"
           }
         }
       }
@@ -810,6 +928,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedResponse_AdminUserItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/batch-generate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_batch_generate_users",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchGenerateUsersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchGenerateUsersResponse"
                 }
               }
             }
@@ -1190,6 +1338,41 @@
         }
       }
     },
+    "/api/v1/contests/{id}/join": {
+      "post": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "join_private_contest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinContestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/contests/{id}/problems": {
       "get": {
         "tags": [
@@ -1294,6 +1477,31 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/contests/{id}/scoreboard/export": {
+      "get": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "export_contest_scoreboard_csv",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "UTF-8 BOM CSV export of contest scoreboard"
           }
         }
       }
@@ -1479,6 +1687,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "operationId": "create_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCustomRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateCustomRunResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/runs/{id}": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "operationId": "get_run",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Custom run ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomRunRow"
                 }
               }
             }
@@ -2026,6 +2296,57 @@
           }
         }
       },
+      "BatchGenerateUsersRequest": {
+        "type": "object",
+        "required": [
+          "prefix",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "email_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "school": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "BatchGenerateUsersResponse": {
+        "type": "object",
+        "required": [
+          "created_count",
+          "users"
+        ],
+        "properties": {
+          "created_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GeneratedUserCredential"
+            }
+          }
+        }
+      },
       "CaptchaResponse": {
         "type": "object",
         "required": [
@@ -2061,7 +2382,8 @@
         "required": [
           "contest",
           "server_time",
-          "can_manage"
+          "can_manage",
+          "has_access"
         ],
         "properties": {
           "can_manage": {
@@ -2069,6 +2391,9 @@
           },
           "contest": {
             "$ref": "#/components/schemas/ContestRow"
+          },
+          "has_access": {
+            "type": "boolean"
           },
           "server_time": {
             "type": "string",
@@ -2181,11 +2506,24 @@
           "end_at",
           "scoring_rule",
           "is_public",
+          "has_password",
+          "freeze_minutes",
+          "hide_other_submissions",
           "is_visible",
           "problem_count",
           "created_at"
         ],
         "properties": {
+          "allowed_language_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -2209,6 +2547,16 @@
           "end_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "freeze_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "has_password": {
+            "type": "boolean"
+          },
+          "hide_other_submissions": {
+            "type": "boolean"
           },
           "id": {
             "type": "integer",
@@ -2265,6 +2613,16 @@
           "end_at"
         ],
         "properties": {
+          "allowed_language_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
           "description_md": {
             "type": "string"
           },
@@ -2272,11 +2630,24 @@
             "type": "string",
             "format": "date-time"
           },
+          "freeze_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hide_other_submissions": {
+            "type": "boolean"
+          },
           "is_public": {
             "type": "boolean"
           },
           "is_visible": {
             "type": "boolean"
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "scoring_rule": {
             "$ref": "#/components/schemas/ScoringRule"
@@ -2287,6 +2658,41 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "CreateCustomRunRequest": {
+        "type": "object",
+        "required": [
+          "language_id",
+          "source"
+        ],
+        "properties": {
+          "input_text": {
+            "type": "string"
+          },
+          "language_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateCustomRunResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubmissionStatus"
           }
         }
       },
@@ -2385,6 +2791,92 @@
           }
         }
       },
+      "CustomRunRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "language_id",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "compile_output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "language_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "memory_kb": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/JudgeResult"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubmissionStatus"
+          },
+          "stderr_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stdout_text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "DailySubmissionStat": {
         "type": "object",
         "required": [
@@ -2433,6 +2925,53 @@
           }
         }
       },
+      "FpsImportResponse": {
+        "type": "object",
+        "required": [
+          "imported_count",
+          "problems"
+        ],
+        "properties": {
+          "imported_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportedProblemSummary"
+            }
+          }
+        }
+      },
+      "GeneratedUserCredential": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "email",
+          "nickname",
+          "password"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "HealthResponse": {
         "type": "object",
         "required": [
@@ -2444,6 +2983,42 @@
             "type": "string"
           },
           "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportedProblemSummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "test_case_count",
+          "spj_compiled"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "spj_compiled": {
+            "type": "boolean"
+          },
+          "test_case_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "JoinContestRequest": {
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "properties": {
+          "password": {
             "type": "string"
           }
         }
@@ -2721,11 +3296,24 @@
                 "end_at",
                 "scoring_rule",
                 "is_public",
+                "has_password",
+                "freeze_minutes",
+                "hide_other_submissions",
                 "is_visible",
                 "problem_count",
                 "created_at"
               ],
               "properties": {
+                "allowed_language_ids": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "integer",
+                    "format": "int32"
+                  }
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
@@ -2749,6 +3337,16 @@
                 "end_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "freeze_minutes": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "has_password": {
+                  "type": "boolean"
+                },
+                "hide_other_submissions": {
+                  "type": "boolean"
                 },
                 "id": {
                   "type": "integer",
@@ -3003,6 +3601,71 @@
           }
         }
       },
+      "PlagiarismMatchRow": {
+        "type": "object",
+        "required": [
+          "submission_id",
+          "user_id",
+          "username",
+          "nickname",
+          "matched_submission_id",
+          "matched_user_id",
+          "matched_username",
+          "matched_nickname",
+          "problem_id",
+          "similarity_pct",
+          "created_at"
+        ],
+        "properties": {
+          "contest_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "matched_nickname": {
+            "type": "string"
+          },
+          "matched_submission_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "matched_user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "matched_username": {
+            "type": "string"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "similarity_pct": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "submission_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "ProblemRow": {
         "type": "object",
         "required": [
@@ -3017,6 +3680,7 @@
           "time_limit_ms",
           "memory_limit_kb",
           "is_special_judge",
+          "spj_type",
           "is_visible",
           "test_case_count",
           "accepted_count",
@@ -3087,6 +3751,9 @@
               "string",
               "null"
             ]
+          },
+          "spj_type": {
+            "type": "string"
           },
           "statement_md": {
             "type": "string"
@@ -3325,8 +3992,7 @@
               "integer",
               "null"
             ],
-            "format": "int64",
-            "description": "Minutes from contest start to first AC (ACM mode)"
+            "format": "int64"
           },
           "first_blood": {
             "type": "boolean"
@@ -3343,16 +4009,14 @@
               "number",
               "null"
             ],
-            "format": "double",
-            "description": "Best score 0..=100 in OI mode"
+            "format": "double"
           },
           "solved": {
             "type": "boolean"
           },
           "wrong_attempts": {
             "type": "integer",
-            "format": "int32",
-            "description": "Wrong attempts before first AC (excluding CE/IE), or total attempts if unsolved"
+            "format": "int32"
           }
         }
       },
@@ -3361,6 +4025,7 @@
         "required": [
           "contest_id",
           "scoring_rule",
+          "is_frozen",
           "server_time",
           "problems",
           "rows"
@@ -3369,6 +4034,9 @@
           "contest_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "is_frozen": {
+            "type": "boolean"
           },
           "problems": {
             "type": "array",
@@ -3409,8 +4077,7 @@
           },
           "penalty_min": {
             "type": "integer",
-            "format": "int64",
-            "description": "Total penalty in minutes (ACM)"
+            "format": "int64"
           },
           "problems": {
             "type": "array",
@@ -3434,8 +4101,7 @@
           },
           "total_score": {
             "type": "number",
-            "format": "double",
-            "description": "Total score (OI)"
+            "format": "double"
           },
           "user_id": {
             "type": "integer",
@@ -3983,6 +4649,16 @@
       "UpdateContestRequest": {
         "type": "object",
         "properties": {
+          "allowed_language_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
           "description_md": {
             "type": [
               "string",
@@ -3996,6 +4672,19 @@
             ],
             "format": "date-time"
           },
+          "freeze_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "hide_other_submissions": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "is_public": {
             "type": [
               "boolean",
@@ -4007,6 +4696,13 @@
               "boolean",
               "null"
             ]
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Provide non-empty string to set/change password, empty string \"\" to clear password"
           },
           "scoring_rule": {
             "oneOf": [

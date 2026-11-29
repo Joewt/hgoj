@@ -103,6 +103,11 @@ const router = createRouter({
           component: () => import('@/views/admin/AdminContestsView.vue'),
         },
         {
+          path: 'plagiarism',
+          name: 'admin-plagiarism',
+          component: () => import('@/views/admin/AdminPlagiarismView.vue'),
+        },
+        {
           path: 'users',
           name: 'admin-users',
           meta: { requiresAdmin: true },

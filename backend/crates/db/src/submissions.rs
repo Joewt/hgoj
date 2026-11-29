@@ -127,13 +127,14 @@ pub async fn claim_next_submission(
             .fetch_one(&mut *tx)
             .await?;
 
-    let (time_limit_ms, memory_limit_kb, is_special_judge, spj_sha256): (
+    let (time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256): (
         i32,
         i32,
         bool,
+        String,
         Option<String>,
     ) = sqlx::query_as(
-        "SELECT time_limit_ms, memory_limit_kb, is_special_judge, spj_sha256 FROM problems WHERE id = $1",
+        "SELECT time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256 FROM problems WHERE id = $1",
     )
     .bind(problem_id)
     .fetch_one(&mut *tx)
@@ -170,6 +171,7 @@ pub async fn claim_next_submission(
         time_limit_ms,
         memory_limit_kb,
         is_special_judge,
+        spj_type,
         spj_sha256,
         judge_attempts,
     }))

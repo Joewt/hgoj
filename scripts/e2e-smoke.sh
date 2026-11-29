@@ -5,8 +5,10 @@ set -euo pipefail
 API_URL="${API_URL:-http://127.0.0.1:18080}"
 COOKIE_JAR="$(mktemp)"
 USER_JAR="$(mktemp)"
+USER2_JAR="$(mktemp)"
 TMP_ZIP="$(mktemp -u).zip"
-trap 'rm -f "$COOKIE_JAR" "$USER_JAR" "$TMP_ZIP"' EXIT
+TMP_FPS="$(mktemp -u).xml"
+trap 'rm -f "$COOKIE_JAR" "$USER_JAR" "$USER2_JAR" "$TMP_ZIP" "$TMP_FPS"' EXIT
 
 echo "1. Checking /api/v1/health..."
 curl -sf "$API_URL/api/v1/health" | grep -q '"status":"ok"'
@@ -213,4 +215,150 @@ curl -sf "$API_URL/api/v1/announcements" | grep -q "Welcome to HGOJ v2"
 curl -sf "$API_URL/api/v1/stats/overview" | grep -q '"today_accepted":'
 curl -sf "$API_URL/api/v1/stats/submissions?days=7" | grep -q '"accepted":'
 
-echo "✅ ALL E2E v1.1 API + POSTGRES + RUST JUDGE CHECKS PASSED!"
+echo "11. Testing v1.2 Online Custom Input Self-Test..."
+RUN_JSON=$(curl -sf -b "$COOKIE_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF" \
+  -d '{"language_id":1,"source":"#include <iostream>\nint main(){long long a,b;std::cin>>a>>b;std::cout<<(a*b)<<\"\\n\";}","input_text":"6 7\n"}' \
+  "$API_URL/api/v1/runs")
+RUN_ID=$(echo "$RUN_JSON" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
+for _ in $(seq 1 40); do
+  RDET=$(curl -sf -b "$COOKIE_JAR" "$API_URL/api/v1/runs/$RUN_ID")
+  RST=$(echo "$RDET" | python3 -c 'import sys,json; print(json.load(sys.stdin)["status"])')
+  if [ "$RST" = "finished" ] || [ "$RST" = "failed" ]; then
+    ROUT=$(echo "$RDET" | python3 -c 'import sys,json; print((json.load(sys.stdin).get("stdout_text") or "").strip())')
+    echo "   Custom run #$RUN_ID -> status=$RST stdout='$ROUT' (expected '42')"
+    test "$ROUT" = "42"
+    break
+  fi
+  sleep 0.25
+done
+
+echo "12. Testing v1.2 HUSTOJ FPS XML Import & Export..."
+cat > "$TMP_FPS" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<fps version="1.2">
+  <item>
+    <title><![CDATA[FPS Echo Test]]></title>
+    <time_limit unit="ms"><![CDATA[1000]]></time_limit>
+    <memory_limit unit="mb"><![CDATA[128]]></memory_limit>
+    <description><![CDATA[Output the input integer.]]></description>
+    <sample_input><![CDATA[123
+]]></sample_input>
+    <sample_output><![CDATA[123
+]]></sample_output>
+    <test_input><![CDATA[999
+]]></test_input>
+    <test_output><![CDATA[999
+]]></test_output>
+  </item>
+</fps>
+XML
+FPS_RES=$(curl -sf -b "$COOKIE_JAR" -X POST \
+  -H "X-CSRF-Token: $CSRF" \
+  -F "file=@$TMP_FPS" \
+  "$API_URL/api/v1/admin/problems/import/fps")
+echo "   FPS import response: $FPS_RES"
+echo "$FPS_RES" | grep -q '"imported_count":1'
+FPS_PID=$(echo "$FPS_RES" | python3 -c 'import sys,json; print(json.load(sys.stdin)["problems"][0]["id"])')
+FPS_EXP=$(curl -sf -b "$COOKIE_JAR" "$API_URL/api/v1/admin/problems/$FPS_PID/export/fps")
+echo "$FPS_EXP" | grep -q "FPS Echo Test"
+echo "$FPS_EXP" | grep -q "<test_input>"
+
+echo "13. Testing v1.2 Exam Mode (Private Password, Allowed Languages, Hide Others, CSV Export)..."
+EXAM_JSON=$(curl -sf -b "$COOKIE_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF" \
+  -d "{\"title\":\"Private Exam 1\",\"start_at\":\"$START_ISO\",\"end_at\":\"$END_ISO\",\"scoring_rule\":\"acm\",\"password\":\"ExamSecret99\",\"freeze_minutes\":30,\"hide_other_submissions\":true,\"allowed_language_ids\":[1]}" \
+  "$API_URL/api/v1/admin/contests")
+EXAM_ID=$(echo "$EXAM_JSON" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
+curl -sf -b "$COOKIE_JAR" -X PUT \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF" \
+  -d "{\"problems\":[{\"problem_id\":$PID,\"label\":\"A\",\"ordinal\":1}]}" \
+  "$API_URL/api/v1/admin/contests/$EXAM_ID/problems" >/dev/null
+
+# Register student2
+U2ME=$(curl -sf -c "$USER2_JAR" "$API_URL/api/v1/auth/me")
+U2CSRF=$(echo "$U2ME" | python3 -c 'import sys,json; print(json.load(sys.stdin)["csrf_token"])')
+U2REG=$(curl -sf -b "$USER2_JAR" -c "$USER2_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $U2CSRF" \
+  -d '{"username":"student2","email":"student2@hgoj.local","nickname":"Student 2","password":"StudentPassword123"}' \
+  "$API_URL/api/v1/auth/register")
+U2CSRF=$(echo "$U2REG" | python3 -c 'import sys,json; print(json.load(sys.stdin)["csrf_token"])')
+
+# Before join -> 403
+LOCKED_CODE=$(curl -s -o /dev/null -w "%{http_code}" -b "$USER2_JAR" "$API_URL/api/v1/contests/$EXAM_ID/problems")
+echo "   Private contest before join HTTP: $LOCKED_CODE (expected 403)"
+test "$LOCKED_CODE" = "403"
+
+# Wrong password -> 403
+BAD_PW_CODE=$(curl -s -o /dev/null -w "%{http_code}" -b "$USER2_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $U2CSRF" \
+  -d '{"password":"wrong"}' \
+  "$API_URL/api/v1/contests/$EXAM_ID/join")
+test "$BAD_PW_CODE" = "403"
+
+# Correct password -> 200
+curl -sf -b "$USER2_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $U2CSRF" \
+  -d '{"password":"ExamSecret99"}' \
+  "$API_URL/api/v1/contests/$EXAM_ID/join" >/dev/null
+
+# Disallowed language (Python=6) -> 400
+BAD_LANG_CODE=$(curl -s -o /dev/null -w "%{http_code}" -b "$USER2_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $U2CSRF" \
+  -d "{\"problem_id\":$PID,\"contest_id\":$EXAM_ID,\"language_id\":6,\"source\":\"print(1)\"}" \
+  "$API_URL/api/v1/submissions")
+echo "   Disallowed language in exam HTTP: $BAD_LANG_CODE (expected 400)"
+test "$BAD_LANG_CODE" = "400"
+
+# Allowed language (C++=1) -> submits & gets AC (also triggers SIM vs admin's A+B!)
+U2SUB=$(curl -sf -b "$USER2_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $U2CSRF" \
+  -d "{\"problem_id\":$PID,\"contest_id\":$EXAM_ID,\"language_id\":1,\"source\":\"#include <iostream>\nint main(){ long long x,y; std::cin>>x>>y; std::cout<<(x+y)<<\\\"\\\\n\\\"; }\"}" \
+  "$API_URL/api/v1/submissions")
+U2SID=$(echo "$U2SUB" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
+for _ in $(seq 1 40); do
+  ST=$(curl -sf -b "$USER2_JAR" "$API_URL/api/v1/submissions/$U2SID" | python3 -c 'import sys,json; print(json.load(sys.stdin)["status"])')
+  if [ "$ST" = "finished" ]; then break; fi
+  sleep 0.25
+done
+
+# Export Scoreboard CSV (UTF-8 BOM + contains student2)
+CSV_OUT=$(curl -sf -b "$COOKIE_JAR" "$API_URL/api/v1/contests/$EXAM_ID/scoreboard/export")
+echo "$CSV_OUT" | grep -q "student2"
+
+echo "14. Testing v1.2 Batch User Generation..."
+BATCH_JSON=$(curl -sf -b "$COOKIE_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF" \
+  -d '{"prefix":"examteam","start":1,"count":3,"school":"CS2026"}' \
+  "$API_URL/api/v1/admin/users/batch-generate")
+echo "$BATCH_JSON" | grep -q '"created_count":3'
+
+echo "15. Testing v1.2 Code Plagiarism Detection (SIM) & Teacher RBAC..."
+# student2 submits a renamed-variable copy of Admin's AC solution inside Teacher's contest $CID
+SIM_SUB=$(curl -sf -b "$USER2_JAR" -X POST \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $U2CSRF" \
+  -d "{\"problem_id\":$PID,\"contest_id\":$CID,\"language_id\":1,\"source\":\"#include <iostream>\nint main(){long long x,y;std::cin>>x>>y;std::cout<<(x+y)<<std::endl;}\"}" \
+  "$API_URL/api/v1/submissions")
+SIM_SID=$(echo "$SIM_SUB" | python3 -c 'import sys,json; print(json.load(sys.stdin)["id"])')
+for _ in $(seq 1 40); do
+  ST=$(curl -sf -b "$USER2_JAR" "$API_URL/api/v1/submissions/$SIM_SID" | python3 -c 'import sys,json; print(json.load(sys.stdin)["status"])')
+  if [ "$ST" = "finished" ]; then break; fi
+  sleep 0.25
+done
+# Small grace window for async post-AC SIM insert
+sleep 0.5
+SIM_JSON=$(curl -sf -b "$USER_JAR" "$API_URL/api/v1/admin/plagiarism?contest_id=$CID&min_similarity=75")
+echo "   Teacher plagiarism matches for contest #$CID: $SIM_JSON"
+echo "$SIM_JSON" | python3 -c 'import sys,json; rows=json.load(sys.stdin); assert len(rows)>=1 and rows[0]["similarity_pct"]>=80, f"expected SIM match >=80%, got {rows}"'
+
+echo "✅ ALL E2E v1.2 API + POSTGRES + RUST JUDGE CHECKS PASSED!"

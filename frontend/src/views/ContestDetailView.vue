@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Refresh } from '@element-plus/icons-vue'
+import { Refresh, Download, Lock } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import {
   api,
+  extractApiError,
   type ContestProblemRow,
   type ContestRow,
   type ScoreboardResponse,
@@ -19,6 +21,10 @@ const contestId = computed(() => Number(route.params.id))
 const loading = ref(true)
 const activeTab = ref('problems')
 const contest = ref<ContestRow | null>(null)
+const hasAccess = ref(true)
+const canManage = ref(false)
+const joinPassword = ref('')
+const joining = ref(false)
 const clockOffsetMs = ref(0)
 const nowMs = ref(Date.now())
 const problems = ref<ContestProblemRow[]>([])
@@ -77,6 +83,34 @@ async function loadSubmissions() {
   if (data) submissions.value = data.items
 }
 
+async function handleJoin() {
+  if (!joinPassword.value.trim()) {
+    ElMessage.warning('请输入参赛密码')
+    return
+  }
+  joining.value = true
+  try {
+    const { error } = await api.POST('/api/v1/contests/{id}/join', {
+      params: { path: { id: contestId.value } },
+      body: { password: joinPassword.value },
+    })
+    if (error) {
+      throw new Error(extractApiError(error, '参赛密码不正确'))
+    }
+    ElMessage.success('验证通过，已进入比赛')
+    joinPassword.value = ''
+    await loadAll()
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : '进入比赛失败')
+  } finally {
+    joining.value = false
+  }
+}
+
+function exportScoreboardCsv() {
+  window.open(`/api/v1/contests/${contestId.value}/scoreboard/export`, '_blank')
+}
+
 async function loadAll() {
   loading.value = true
   try {
@@ -85,7 +119,16 @@ async function loadAll() {
     })
     if (!data) return
     contest.value = data.contest
+    hasAccess.value = data.has_access
+    canManage.value = data.can_manage
     clockOffsetMs.value = new Date(data.server_time).getTime() - Date.now()
+
+    if (!data.has_access) {
+      problems.value = []
+      scoreboard.value = null
+      submissions.value = []
+      return
+    }
 
     const probRes = await api.GET('/api/v1/contests/{id}/problems', {
       params: { path: { id: contestId.value } },
@@ -121,11 +164,18 @@ onBeforeUnmount(() => {
       <div class="surface-card header-card">
         <div class="head-top">
           <div>
-            <div style="display: flex; align-items: center; gap: 10px">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
               <h1 class="contest-title">{{ contest.title }}</h1>
               <el-tag size="small">{{ contest.scoring_rule.toUpperCase() }}</el-tag>
               <el-tag :type="phase === 'running' ? 'success' : phase === 'upcoming' ? 'warning' : 'info'" size="small">
                 {{ phase === 'running' ? '进行中' : phase === 'upcoming' ? '未开始' : '已结束' }}
+              </el-tag>
+              <el-tag v-if="contest.has_password" type="danger" size="small" effect="plain">私有比赛</el-tag>
+              <el-tag v-if="contest.freeze_minutes > 0" type="warning" size="small" effect="plain">
+                赛末封榜 {{ contest.freeze_minutes }} 分钟
+              </el-tag>
+              <el-tag v-if="contest.hide_other_submissions" type="info" size="small" effect="plain">
+                考试防窥模式
               </el-tag>
             </div>
             <p class="time-range tabular-nums">
@@ -140,7 +190,25 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div class="surface-card tabs-card">
+      <div v-if="!hasAccess" class="surface-card lock-card">
+        <el-icon :size="36" color="var(--brand-primary)"><Lock /></el-icon>
+        <h2 style="margin: 12px 0 6px; font-size: 18px">该比赛需要参赛密码</h2>
+        <p style="margin: 0 0 18px; font-size: 13.5px; color: var(--text-secondary)">
+          请输入管理员或授课教师提供的参赛密码以解锁赛题与提交权限。
+        </p>
+        <div class="lock-form">
+          <el-input
+            v-model="joinPassword"
+            type="password"
+            show-password
+            placeholder="请输入参赛密码"
+            @keyup.enter="handleJoin"
+          />
+          <el-button type="primary" :loading="joining" @click="handleJoin">解锁进入</el-button>
+        </div>
+      </div>
+
+      <div v-else class="surface-card tabs-card">
         <el-tabs v-model="activeTab">
           <el-tab-pane label="题目列表" name="problems">
             <div v-if="problemsBlockedMsg" class="blocked-note">{{ problemsBlockedMsg }}</div>
@@ -167,7 +235,13 @@ onBeforeUnmount(() => {
 
           <el-tab-pane label="实时排行榜" name="scoreboard">
             <div class="board-toolbar">
-              <el-button size="small" :icon="Refresh" @click="loadScoreboard">刷新榜单</el-button>
+              <el-tag v-if="scoreboard?.is_frozen" type="warning" effect="dark" size="small">
+                当前榜单已封榜（仅显示封榜前提交）
+              </el-tag>
+              <div style="display: flex; gap: 8px; margin-left: auto">
+                <el-button size="small" :icon="Download" @click="exportScoreboardCsv">导出 CSV</el-button>
+                <el-button size="small" :icon="Refresh" @click="loadScoreboard">刷新榜单</el-button>
+              </div>
             </div>
             <div v-if="scoreboard" class="board-scroll">
               <table class="board-table tabular-nums">
@@ -265,7 +339,9 @@ onBeforeUnmount(() => {
 .tabs-card { padding: 14px 20px 20px; }
 .blocked-note { padding: 36px 0; text-align: center; color: var(--text-secondary); font-size: 14px; }
 .label-badge { font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--bg-subtle); }
-.board-toolbar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.board-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+.lock-card { padding: 48px 24px; text-align: center; }
+.lock-form { display: flex; gap: 10px; max-width: 360px; margin: 0 auto; }
 .board-scroll { overflow-x: auto; }
 .board-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .board-table th, .board-table td { border: 1px solid var(--border-default); padding: 8px 10px; text-align: center; }

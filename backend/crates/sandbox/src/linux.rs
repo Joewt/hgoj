@@ -444,24 +444,31 @@ fn monitor_child(
 pub fn run_spj(
     config: &SandboxConfig,
     spj_bin: &Path,
+    mode: crate::SpjMode,
     in_file: &Path,
     expected_out: &Path,
     user_out: &Path,
     work_dir: &Path,
     timeout_sec: u64,
-) -> Result<bool, SandboxError> {
+) -> Result<crate::SpjOutcome, SandboxError> {
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
 
     let mut command = Command::new(spj_bin);
+    match mode {
+        crate::SpjMode::Hustoj => {
+            command.arg(in_file).arg(expected_out).arg(user_out);
+        }
+        crate::SpjMode::Testlib => {
+            // Codeforces testlib.h argument order: <input> <output/user> <answer/expected>
+            command.arg(in_file).arg(user_out).arg(expected_out);
+        }
+    }
     command
-        .arg(in_file)
-        .arg(expected_out)
-        .arg(user_out)
         .current_dir(work_dir)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
 
     let uid = config.judge_uid;
     let gid = config.judge_gid;
@@ -491,17 +498,70 @@ pub fn run_spj(
     let mut child = command.spawn()?;
     let deadline = Instant::now() + Duration::from_secs(timeout_sec + 2);
     loop {
-        if let Some(status) = child.try_wait()? {
-            return Ok(status.code() == Some(0));
+        if let Some(_status) = child.try_wait()? {
+            let output = child.wait_with_output()?;
+            let code = output.status.code().unwrap_or(-1);
+            let stderr_msg = crate::truncate_utf8(&output.stderr, 1024);
+            let msg = if stderr_msg.trim().is_empty() {
+                None
+            } else {
+                Some(stderr_msg.trim().to_string())
+            };
+
+            if code == 0 {
+                return Ok(crate::SpjOutcome {
+                    accepted: true,
+                    partial_score: Some(1.0),
+                    message: msg,
+                });
+            }
+
+            // Codeforces testlib.h exit code 7 (_points): parse "points <float>" from stderr
+            if mode == crate::SpjMode::Testlib && code == 7 {
+                let score = parse_testlib_points(&stderr_msg);
+                return Ok(crate::SpjOutcome {
+                    accepted: false,
+                    partial_score: score,
+                    message: msg,
+                });
+            }
+
+            return Ok(crate::SpjOutcome {
+                accepted: false,
+                partial_score: Some(0.0),
+                message: msg,
+            });
         }
         if Instant::now() >= deadline {
             kill_group(child.id() as libc::pid_t);
             let _ = child.kill();
             let _ = child.wait();
-            return Ok(false);
+            return Ok(crate::SpjOutcome {
+                accepted: false,
+                partial_score: Some(0.0),
+                message: Some("SPJ checker timed out".into()),
+            });
         }
         std::thread::sleep(Duration::from_millis(10));
     }
+}
+
+fn parse_testlib_points(stderr: &str) -> Option<f64> {
+    for line in stderr.lines() {
+        let lower = line.trim().to_lowercase();
+        if let Some(rest) = lower.strip_prefix("points ") {
+            if let Some(tok) = rest.split_whitespace().next() {
+                if let Ok(val) = tok.parse::<f64>() {
+                    if val.is_finite() && val >= 0.0 {
+                        // Normalize 0..=100 percentage or 0..=1 ratio to 0.0..=1.0
+                        let norm = if val > 1.0 { val / 100.0 } else { val };
+                        return Some(norm.clamp(0.0, 1.0));
+                    }
+                }
+            }
+        }
+    }
+    None
 }
 
 fn kill_group(pid: libc::pid_t) {

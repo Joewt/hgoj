@@ -11,6 +11,7 @@ import {
   User,
   Bell,
   Setting,
+  WarnTriangleFilled,
 } from '@element-plus/icons-vue'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
@@ -37,6 +38,10 @@ const auth = useAuthStore()
         <router-link to="/admin/contests" :class="{ active: route.path.startsWith('/admin/contests') }">
           <el-icon><Trophy /></el-icon>
           <span>比赛管理</span>
+        </router-link>
+        <router-link to="/admin/plagiarism" :class="{ active: route.path.startsWith('/admin/plagiarism') }">
+          <el-icon><WarnTriangleFilled /></el-icon>
+          <span>代码查重</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/users" :class="{ active: route.path.startsWith('/admin/users') }">
           <el-icon><User /></el-icon>

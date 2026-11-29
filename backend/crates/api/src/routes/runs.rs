@@ -1,0 +1,166 @@
+use crate::auth_extract::{
+    load_session_context, require_teacher_or_admin, require_user, verify_csrf,
+};
+use crate::error::ApiResult;
+use crate::state::AppState;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::Json;
+use hgoj_db::contests::{can_manage_contest, get_contest_by_id};
+use hgoj_db::custom_runs::{create_custom_run, get_custom_run, CustomRunRow};
+use hgoj_db::plagiarism::{list_plagiarism_matches, PlagiarismMatchRow};
+use hgoj_db::settings::get_language_by_id;
+use hgoj_domain::{AppError, SubmissionStatus};
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+use utoipa::{IntoParams, ToSchema};
+
+const MAX_SOURCE_BYTES: usize = 64 * 1024;
+const MAX_INPUT_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CreateCustomRunRequest {
+    pub language_id: i16,
+    pub source: String,
+    #[serde(default)]
+    pub input_text: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct CreateCustomRunResponse {
+    pub id: i64,
+    pub status: SubmissionStatus,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct ListPlagiarismQuery {
+    pub problem_id: Option<i64>,
+    pub contest_id: Option<i64>,
+    pub min_similarity: Option<i16>,
+    pub limit: Option<i64>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/runs",
+    tag = "Runs",
+    request_body = CreateCustomRunRequest,
+    responses((status = 201, body = CreateCustomRunResponse))
+)]
+pub async fn create_run(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<CreateCustomRunRequest>,
+) -> ApiResult<(StatusCode, Json<CreateCustomRunResponse>)> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_user(&ctx, false)?;
+    verify_csrf(&headers, session)?;
+
+    state.rate_limiter.check(
+        &format!("custom_run:{}", user.id),
+        15,
+        Duration::from_secs(60),
+    )?;
+
+    if req.source.trim().is_empty() {
+        return Err(AppError::validation("代码不能为空", None).into());
+    }
+    if req.source.len() > MAX_SOURCE_BYTES {
+        return Err(AppError::validation("代码长度不能超过 64KB", None).into());
+    }
+    if req.input_text.len() > MAX_INPUT_BYTES {
+        return Err(AppError::validation("自定义输入不能超过 64KB", None).into());
+    }
+
+    let lang = get_language_by_id(&state.pool, req.language_id)
+        .await?
+        .ok_or_else(|| AppError::bad_request("language_disabled", "不支持的编程语言"))?;
+    if !lang.enabled {
+        return Err(AppError::bad_request("language_disabled", "该语言当前未启用").into());
+    }
+
+    let id = create_custom_run(
+        &state.pool,
+        user.id,
+        lang.id,
+        &req.source,
+        &req.input_text,
+    )
+    .await?;
+
+    Ok((
+        StatusCode::CREATED,
+        Json(CreateCustomRunResponse {
+            id,
+            status: SubmissionStatus::Queued,
+        }),
+    ))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/runs/{id}",
+    tag = "Runs",
+    params(("id" = i64, Path, description = "Custom run ID")),
+    responses((status = 200, body = CustomRunRow))
+)]
+pub async fn get_run(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<CustomRunRow>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_user(&ctx, false)?;
+
+    let run = get_custom_run(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("自测记录不存在"))?;
+
+    if run.user_id != user.id && !user.role.is_admin() {
+        return Err(AppError::forbidden("forbidden", "无权查看他人自测记录").into());
+    }
+
+    Ok(Json(run))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/plagiarism",
+    tag = "Admin",
+    params(ListPlagiarismQuery),
+    responses((status = 200, body = [PlagiarismMatchRow]))
+)]
+pub async fn admin_list_plagiarism(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<ListPlagiarismQuery>,
+) -> ApiResult<Json<Vec<PlagiarismMatchRow>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_teacher_or_admin(&ctx)?;
+
+    // Teacher may ONLY inspect plagiarism for their own contest
+    if !user.role.is_admin() {
+        let Some(cid) = query.contest_id else {
+            return Err(AppError::forbidden("forbidden", "教师仅可查看自己创建的比赛查重记录").into());
+        };
+        let contest = get_contest_by_id(&state.pool, cid, true, Some(user.id))
+            .await?
+            .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+        if !can_manage_contest(&contest, user) {
+            return Err(AppError::forbidden("forbidden", "无权查看该比赛的查重记录").into());
+        }
+    }
+
+    let min_sim = query.min_similarity.unwrap_or(75).clamp(0, 100);
+    let limit = query.limit.unwrap_or(100).clamp(1, 500);
+    let rows = list_plagiarism_matches(
+        &state.pool,
+        query.problem_id,
+        query.contest_id,
+        min_sim,
+        limit,
+    )
+    .await?;
+
+    Ok(Json(rows))
+}

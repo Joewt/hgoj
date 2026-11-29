@@ -117,6 +117,56 @@ impl PreparedLandlock {
         }
     }
 
+    /// Prepare a Landlock ruleset for the compiler process: allows toolchain & work_dir,
+    /// explicitly excluding `/dev/random`, `/etc/passwd`, and `/data/problems` to stop
+    /// compile-time `#include </dev/random>` or testdata exfiltration attacks.
+    pub fn prepare_for_compile(work_dir: &Path) -> Self {
+        let ro_candidates = [
+            "/usr",
+            "/lib",
+            "/lib64",
+            "/bin",
+            "/etc/ld.so.cache",
+            "/etc/ld.so.conf",
+            "/etc/ld.so.conf.d",
+            "/etc/alternatives",
+            "/etc/java-17-openjdk",
+            "/etc/java-21-openjdk",
+            "/etc/localtime",
+            "/dev/null",
+            "/dev/zero",
+            "/dev/urandom",
+            "/proc/self",
+            "/proc/cpuinfo",
+            "/proc/meminfo",
+            "/proc/stat",
+            "/sys/devices/system/cpu",
+        ];
+
+        let read_only_paths = ro_candidates
+            .iter()
+            .filter(|p| Path::new(p).exists())
+            .filter_map(|p| CString::new(*p).ok())
+            .collect();
+
+        let mut read_write_paths = Vec::new();
+        if let Some(s) = work_dir.to_str() {
+            if let Ok(cs) = CString::new(s) {
+                read_write_paths.push(cs);
+            }
+        }
+        if Path::new("/tmp").exists() {
+            if let Ok(cs) = CString::new("/tmp") {
+                read_write_paths.push(cs);
+            }
+        }
+
+        Self {
+            read_only_paths,
+            read_write_paths,
+        }
+    }
+
     /// Enforce Landlock ruleset on the current process (async-signal-safe).
     /// Returns `0` on success or graceful skip if kernel lacks Landlock support.
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]

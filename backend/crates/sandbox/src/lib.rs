@@ -102,22 +102,58 @@ pub fn run_sandboxed(config: &SandboxConfig, req: &RunRequest) -> Result<RunOutc
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpjMode {
+    /// Traditional HUSTOJ SPJ: `spj <in> <expected_out> <user_out>`, exit 0 = AC
+    Hustoj,
+    /// Codeforces testlib.h checker (`tpj`): `tpj <in> <user_out> <expected_out>`,
+    /// exit 0 = AC, exit 7 = partial points ("points <val>" on stderr)
+    Testlib,
+}
+
+#[derive(Debug, Clone)]
+pub struct SpjOutcome {
+    pub accepted: bool,
+    /// Normalized score in `0.0..=1.0` when testlib returns exit code 7 (`_points`)
+    pub partial_score: Option<f64>,
+    pub message: Option<String>,
+}
+
 pub fn run_spj(
     config: &SandboxConfig,
     spj_bin: &std::path::Path,
+    mode: SpjMode,
     in_file: &std::path::Path,
     expected_out: &std::path::Path,
     user_out: &std::path::Path,
     work_dir: &std::path::Path,
     timeout_sec: u64,
-) -> Result<bool, SandboxError> {
+) -> Result<SpjOutcome, SandboxError> {
     #[cfg(target_os = "linux")]
     {
-        linux::run_spj(config, spj_bin, in_file, expected_out, user_out, work_dir, timeout_sec)
+        linux::run_spj(
+            config,
+            spj_bin,
+            mode,
+            in_file,
+            expected_out,
+            user_out,
+            work_dir,
+            timeout_sec,
+        )
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = (config, spj_bin, in_file, expected_out, user_out, work_dir, timeout_sec);
+        let _ = (
+            config,
+            spj_bin,
+            mode,
+            in_file,
+            expected_out,
+            user_out,
+            work_dir,
+            timeout_sec,
+        );
         Err(SandboxError::UnsupportedPlatform)
     }
 }

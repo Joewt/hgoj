@@ -2,8 +2,14 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { CopyDocument, Promotion, Grid, Tickets, Close } from '@element-plus/icons-vue'
-import { api, extractApiError, type LanguageRow, type ProblemDetail } from '@/api/client'
+import { CopyDocument, Promotion, Grid, Tickets, Close, VideoPlay } from '@element-plus/icons-vue'
+import {
+  api,
+  extractApiError,
+  type CustomRunRow,
+  type LanguageRow,
+  type ProblemDetail,
+} from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useSubmissionEvents } from '@/composables/useSubmissionEvents'
 import MarkdownView from '@/components/MarkdownView.vue'
@@ -35,6 +41,11 @@ const fontSize = ref(14)
 const isSplitLayout = ref(true)
 const leftRatio = ref(48)
 const showDrawer = ref(false)
+const drawerTab = ref<'run' | 'submit'>('submit')
+const customInput = ref('')
+const runningCustom = ref(false)
+const customRun = ref<CustomRunRow | null>(null)
+let customPollTimer: number | null = null
 
 const templates: Record<string, string> = {
   cpp: `#include <bits/stdc++.h>
@@ -123,6 +134,81 @@ async function copyText(text: string) {
   }
 }
 
+function stopCustomPoll() {
+  if (customPollTimer !== null) {
+    window.clearInterval(customPollTimer)
+    customPollTimer = null
+  }
+}
+
+function fillSampleInput() {
+  customInput.value = problem.value?.sample_input ?? ''
+  drawerTab.value = 'run'
+  showDrawer.value = true
+}
+
+async function handleCustomRun() {
+  if (!auth.isLoggedIn) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  if (!sourceCode.value.trim()) {
+    ElMessage.warning('请输入代码后再运行')
+    return
+  }
+  stopCustomPoll()
+  runningCustom.value = true
+  drawerTab.value = 'run'
+  showDrawer.value = true
+  try {
+    const { data, error } = await api.POST('/api/v1/runs', {
+      body: {
+        language_id: selectedLangId.value,
+        source: sourceCode.value,
+        input_text: customInput.value,
+      },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, '自测请求失败'))
+    }
+    const runId = data.id
+    customRun.value = {
+      id: runId,
+      user_id: auth.user?.id ?? 0,
+      language_id: selectedLangId.value,
+      status: data.status,
+      result: null,
+      time_ms: null,
+      memory_kb: null,
+      stdout_text: null,
+      stderr_text: null,
+      compile_output: null,
+      error_message: null,
+      created_at: new Date().toISOString(),
+      finished_at: null,
+    }
+    let polls = 0
+    customPollTimer = window.setInterval(async () => {
+      polls += 1
+      const res = await api.GET('/api/v1/runs/{id}', { params: { path: { id: runId } } })
+      if (res.data) {
+        customRun.value = res.data
+        if (res.data.status === 'finished' || res.data.status === 'failed') {
+          stopCustomPoll()
+          runningCustom.value = false
+        }
+      }
+      if (polls >= 60) {
+        stopCustomPoll()
+        runningCustom.value = false
+      }
+    }, 500)
+  } catch (e: unknown) {
+    runningCustom.value = false
+    ElMessage.error(e instanceof Error ? e.message : '自测运行失败')
+  }
+}
+
 async function handleSubmit() {
   if (!auth.isLoggedIn) {
     router.push({ path: '/login', query: { redirect: route.fullPath } })
@@ -145,6 +231,7 @@ async function handleSubmit() {
     if (error || !data) {
       throw new Error(extractApiError(error, '提交失败'))
     }
+    drawerTab.value = 'submit'
     showDrawer.value = true
     subscribe(data.id)
   } catch (e: unknown) {
@@ -191,6 +278,7 @@ onMounted(async () => {
     ])
     if (probData) {
       problem.value = probData
+      customInput.value = probData.sample_input || ''
     }
     if (langRes.data) {
       languages.value = langRes.data
@@ -207,6 +295,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   stopDrag()
   stop()
+  stopCustomPoll()
 })
 </script>
 
@@ -322,7 +411,16 @@ onBeforeUnmount(() => {
             <el-button size="small" text @click="resetTemplate">重置模板</el-button>
           </div>
 
-          <div class="toolbar-right">
+          <div class="toolbar-right" style="display: flex; align-items: center; gap: 8px">
+            <el-button
+              size="small"
+              plain
+              :loading="runningCustom"
+              @click="showDrawer = true; drawerTab = 'run'"
+            >
+              <el-icon style="margin-right: 4px"><VideoPlay /></el-icon>
+              在线自测
+            </el-button>
             <el-button
               type="primary"
               size="small"
@@ -345,20 +443,36 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <!-- Collapsible Live SSE Submission Result Drawer -->
-        <div v-if="showDrawer && liveEvent" class="result-drawer">
+        <!-- Collapsible 2-Tab Drawer: Online Custom Run & Live SSE Submission Result -->
+        <div v-if="showDrawer" class="result-drawer">
           <div class="drawer-head">
             <div class="drawer-title">
-              <span class="mono" style="font-size: 13px; color: var(--text-secondary)">
-                #{{ liveEvent.id }}
-              </span>
-              <ResultBadge :status="liveEvent.status" :result="liveEvent.result" />
-              <span v-if="liveEvent.time_ms != null" class="drawer-metric tabular-nums">
-                {{ liveEvent.time_ms }} ms · {{ Math.round((liveEvent.memory_kb ?? 0) / 1024) }} MB
-              </span>
+              <el-radio-group v-model="drawerTab" size="small">
+                <el-radio-button value="run">在线自测</el-radio-button>
+                <el-radio-button value="submit">提交结果</el-radio-button>
+              </el-radio-group>
+              <template v-if="drawerTab === 'submit' && liveEvent">
+                <span class="mono" style="font-size: 13px; color: var(--text-secondary)">
+                  #{{ liveEvent.id }}
+                </span>
+                <ResultBadge :status="liveEvent.status" :result="liveEvent.result" />
+                <span v-if="liveEvent.time_ms != null" class="drawer-metric tabular-nums">
+                  {{ liveEvent.time_ms }} ms · {{ Math.round((liveEvent.memory_kb ?? 0) / 1024) }} MB
+                </span>
+              </template>
+              <template v-else-if="drawerTab === 'run' && customRun">
+                <ResultBadge :status="customRun.status" :result="customRun.result" />
+                <span v-if="customRun.time_ms != null" class="drawer-metric tabular-nums">
+                  {{ customRun.time_ms }} ms · {{ Math.round((customRun.memory_kb ?? 0) / 1024) }} MB
+                </span>
+              </template>
             </div>
             <div class="drawer-actions">
-              <router-link :to="`/submissions/${liveEvent.id}`" class="detail-link">
+              <router-link
+                v-if="drawerTab === 'submit' && liveEvent"
+                :to="`/submissions/${liveEvent.id}`"
+                class="detail-link"
+              >
                 查看完整详情 →
               </router-link>
               <el-button size="small" text circle @click="showDrawer = false">
@@ -368,11 +482,63 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="drawer-body">
-            <p v-if="streaming" class="judging-hint">正在等待判题节点实时回报...</p>
-            <pre v-if="liveEvent.compile_output" class="diag-pre mono">{{ liveEvent.compile_output }}</pre>
-            <pre v-if="liveEvent.runtime_output" class="diag-pre mono">{{ liveEvent.runtime_output }}</pre>
-            <p v-if="liveEvent.error_message" class="err-line">{{ liveEvent.error_message }}</p>
-            <TestcaseGrid v-if="liveEvent.judge_detail.length" :cases="liveEvent.judge_detail" />
+            <!-- Tab 1: Online Custom Input Self-Test -->
+            <template v-if="drawerTab === 'run'">
+              <div class="custom-run-grid">
+                <div class="custom-box">
+                  <div class="custom-box-head">
+                    <span>自定义输入 (stdin)</span>
+                    <div style="display: flex; gap: 6px">
+                      <el-button size="small" text @click="fillSampleInput">填入样例</el-button>
+                      <el-button
+                        size="small"
+                        type="success"
+                        :loading="runningCustom"
+                        @click="handleCustomRun"
+                      >
+                        运行自测
+                      </el-button>
+                    </div>
+                  </div>
+                  <el-input
+                    v-model="customInput"
+                    type="textarea"
+                    :rows="4"
+                    placeholder="输入测试数据..."
+                    class="mono"
+                  />
+                </div>
+                <div class="custom-box">
+                  <div class="custom-box-head">
+                    <span>程序输出 (stdout / stderr)</span>
+                  </div>
+                  <div v-if="!customRun" class="judging-hint" style="padding: 12px 0">
+                    点击「运行自测」将在隔离沙箱中编译并运行当前代码（不计入提交记录）。
+                  </div>
+                  <template v-else>
+                    <p v-if="customRun.status === 'queued' || customRun.status === 'judging'" class="judging-hint">
+                      正在沙箱中运行自测...
+                    </p>
+                    <pre v-if="customRun.compile_output" class="diag-pre mono">{{ customRun.compile_output }}</pre>
+                    <pre v-if="customRun.stdout_text != null" class="diag-pre mono">{{ customRun.stdout_text || '(无标准输出)' }}</pre>
+                    <pre v-if="customRun.stderr_text" class="diag-pre mono err-pre">{{ customRun.stderr_text }}</pre>
+                    <p v-if="customRun.error_message" class="err-line">{{ customRun.error_message }}</p>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <!-- Tab 2: Live SSE Submission Result -->
+            <template v-else>
+              <div v-if="!liveEvent" class="judging-hint">尚未提交代码，请点击右上角「提交代码」。</div>
+              <template v-else>
+                <p v-if="streaming" class="judging-hint">正在等待判题节点实时回报...</p>
+                <pre v-if="liveEvent.compile_output" class="diag-pre mono">{{ liveEvent.compile_output }}</pre>
+                <pre v-if="liveEvent.runtime_output" class="diag-pre mono">{{ liveEvent.runtime_output }}</pre>
+                <p v-if="liveEvent.error_message" class="err-line">{{ liveEvent.error_message }}</p>
+                <TestcaseGrid v-if="liveEvent.judge_detail.length" :cases="liveEvent.judge_detail" />
+              </template>
+            </template>
           </div>
         </div>
       </section>
@@ -637,6 +803,33 @@ onBeforeUnmount(() => {
   color: var(--verdict-wa);
   font-size: 13px;
   margin: 0 0 8px;
+}
+
+.err-pre {
+  border-color: var(--verdict-wa);
+  color: var(--verdict-wa);
+}
+
+.custom-run-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.custom-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.custom-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 1024px) {

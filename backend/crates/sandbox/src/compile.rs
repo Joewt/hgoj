@@ -31,6 +31,9 @@ pub fn compile_command(
         .env("TMPDIR", work_dir);
 
     #[cfg(target_os = "linux")]
+    let compile_landlock = crate::landlock::PreparedLandlock::prepare_for_compile(work_dir);
+
+    #[cfg(target_os = "linux")]
     unsafe {
         let cpu = cpu_limit_sec;
         command.pre_exec(move || {
@@ -54,6 +57,10 @@ pub fn compile_command(
             libc::setrlimit(libc::RLIMIT_CORE, &core);
 
             libc::setsid();
+
+            // Prevent compile-time #include </dev/random> or #include </data/problems/...> attacks
+            libc::prctl(libc::PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0);
+            let _ = compile_landlock.enforce();
             Ok(())
         });
     }

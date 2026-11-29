@@ -109,7 +109,7 @@ pub async fn get_problem_by_id(
         r#"
         SELECT
             id, title, statement_md, input_md, output_md, sample_input, sample_output,
-            hint_md, source, time_limit_ms, memory_limit_kb, is_special_judge, spj_sha256,
+            hint_md, source, time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256,
             is_visible, test_case_count, data_updated_at, accepted_count, submission_count,
             created_by, created_at, updated_at
         FROM problems
@@ -126,17 +126,18 @@ pub async fn create_problem(
     pool: &PgPool,
     input: CreateProblemInput<'_>,
 ) -> Result<ProblemRow, sqlx::Error> {
+    let spj_type = if input.is_special_judge { "hustoj" } else { "none" };
     sqlx::query_as::<_, ProblemRow>(
         r#"
         INSERT INTO problems (
             title, statement_md, input_md, output_md, sample_input, sample_output,
-            hint_md, source, time_limit_ms, memory_limit_kb, is_special_judge,
+            hint_md, source, time_limit_ms, memory_limit_kb, is_special_judge, spj_type,
             is_visible, created_by
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
         RETURNING
             id, title, statement_md, input_md, output_md, sample_input, sample_output,
-            hint_md, source, time_limit_ms, memory_limit_kb, is_special_judge, spj_sha256,
+            hint_md, source, time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256,
             is_visible, test_case_count, data_updated_at, accepted_count, submission_count,
             created_by, created_at, updated_at
         "#,
@@ -152,6 +153,7 @@ pub async fn create_problem(
     .bind(input.time_limit_ms)
     .bind(input.memory_limit_kb)
     .bind(input.is_special_judge)
+    .bind(spj_type)
     .bind(input.is_visible)
     .bind(input.created_by)
     .fetch_one(pool)
@@ -192,7 +194,7 @@ pub async fn update_problem(
         WHERE id = $1
         RETURNING
             id, title, statement_md, input_md, output_md, sample_input, sample_output,
-            hint_md, source, time_limit_ms, memory_limit_kb, is_special_judge, spj_sha256,
+            hint_md, source, time_limit_ms, memory_limit_kb, is_special_judge, spj_type, spj_sha256,
             is_visible, test_case_count, data_updated_at, accepted_count, submission_count,
             created_by, created_at, updated_at
         "#,
@@ -251,12 +253,14 @@ pub async fn update_testdata_metadata(
 pub async fn update_spj_metadata(
     pool: &PgPool,
     problem_id: i64,
+    spj_type: &str,
     spj_sha256: &str,
 ) -> Result<(), sqlx::Error> {
     sqlx::query(
-        "UPDATE problems SET is_special_judge = true, spj_sha256 = $2, data_updated_at = now(), updated_at = now() WHERE id = $1",
+        "UPDATE problems SET is_special_judge = true, spj_type = $2, spj_sha256 = $3, data_updated_at = now(), updated_at = now() WHERE id = $1",
     )
     .bind(problem_id)
+    .bind(spj_type)
     .bind(spj_sha256)
     .execute(pool)
     .await?;

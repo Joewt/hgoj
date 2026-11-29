@@ -4,10 +4,11 @@
 
 #[cfg(target_os = "linux")]
 mod linux_tests {
+    use hgoj_db::custom_runs::ClaimedCustomRun;
     use hgoj_db::models::ClaimedJudgeJob;
     use hgoj_domain::language::{LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON};
     use hgoj_domain::JudgeResult;
-    use hgoj_judge::runner::{execute_judge_job, JudgeRunnerConfig};
+    use hgoj_judge::runner::{execute_custom_run, execute_judge_job, JudgeRunnerConfig};
     use hgoj_sandbox::compile::compile_spj;
     use hgoj_sandbox::SandboxConfig;
     use std::path::{Path, PathBuf};
@@ -60,6 +61,17 @@ mod linux_tests {
             sha.expect("spj sha256")
         }
 
+        fn add_tpj(&self, pid: i64, tpj_cc: &str) -> String {
+            let pdir = self.problems_dir.join(pid.to_string());
+            std::fs::create_dir_all(&pdir).unwrap();
+            let src = pdir.join("tpj.cc");
+            let bin = pdir.join("tpj");
+            std::fs::write(&src, tpj_cc).unwrap();
+            let (outcome, sha) = compile_spj(&src, &bin).unwrap();
+            assert!(outcome.success, "TPJ compile failed: {}", outcome.output);
+            sha.expect("tpj sha256")
+        }
+
         fn cfg(&self) -> JudgeRunnerConfig {
             JudgeRunnerConfig {
                 problems_data_dir: self.problems_dir.clone(),
@@ -75,6 +87,7 @@ mod linux_tests {
                 },
                 oi_mode: false,
                 use_max_time: true,
+                max_total_time_ms: 15_000,
             }
         }
 
@@ -97,6 +110,11 @@ mod linux_tests {
                 time_limit_ms,
                 memory_limit_kb,
                 is_special_judge: spj_sha.is_some(),
+                spj_type: if spj_sha.is_some() {
+                    "hustoj".to_string()
+                } else {
+                    "none".to_string()
+                },
                 spj_sha256: spj_sha,
                 judge_attempts: 1,
             };
@@ -371,6 +389,7 @@ int main(){ int fd = socket(AF_INET, SOCK_STREAM, 0); return fd < 0 ? 1 : 0; }"#
             time_limit_ms: 1000,
             memory_limit_kb: 65536,
             is_special_judge: false,
+            spj_type: "none".to_string(),
             spj_sha256: None,
             judge_attempts: 1,
         };
@@ -381,5 +400,128 @@ int main(){ int fd = socket(AF_INET, SOCK_STREAM, 0); return fd < 0 ? 1 : 0; }"#
             "seccomp-bpf must kill socket() with SIGSYS even when ptrace=false: {:?}",
             seccomp_res.runtime_output
         );
+    }
+
+    #[test]
+    fn v12_compile_landlock_testlib_subtask_and_custom_run() {
+        let env = TestEnv::new("v12");
+
+        // 1. Compile-time Landlock blocks #include </etc/passwd>
+        env.add_problem(5001, &[("01", "\n", "ok\n")]);
+        let abi = unsafe { libc::syscall(444, std::ptr::null::<libc::c_void>(), 0usize, 1u32) };
+        if abi >= 1 {
+            let ce = env.run_job(
+                5001,
+                LANG_CPP,
+                "#include </etc/passwd>\nint main(){ return 0; }\n",
+                1000,
+                65536,
+                None,
+            );
+            assert_eq!(
+                ce.result,
+                JudgeResult::CompileError,
+                "compile-time Landlock must block #include </etc/passwd>: {:?}",
+                ce.compile_output
+            );
+            let out = ce.compile_output.as_deref().unwrap_or("");
+            assert!(
+                !out.contains("root:x:0:0"),
+                "compiler error output must NEVER leak /etc/passwd contents! got: {}",
+                out
+            );
+        }
+
+        // 2. Testlib `tpj` partial score (exit code 7 + stderr "points 0.6") in OI mode
+        env.add_problem(5002, &[("01", "10\n", "10\n")]);
+        let tpj_sha = env.add_tpj(
+            5002,
+            r#"#include <cstdio>
+#include <fstream>
+int main(int argc, char** argv) {
+    // testlib argv: <in> <user_out> <ans>
+    if (argc < 4) return 3;
+    std::ifstream fu(argv[2]), fa(argv[3]);
+    int u = 0, a = 0;
+    if (!(fu >> u) || !(fa >> a)) return 1;
+    if (u == a) return 0;
+    if (u == a / 2) {
+        std::fprintf(stderr, "points 0.6 half credit\n");
+        return 7;
+    }
+    return 1;
+}"#,
+        );
+        let mut oi_cfg = env.cfg();
+        oi_cfg.oi_mode = true;
+        let tpj_job = ClaimedJudgeJob {
+            id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
+            user_id: 1,
+            problem_id: 5002,
+            contest_id: None,
+            language_id: LANG_CPP,
+            source: "#include <iostream>\nint main(){ std::cout << 5 << \"\\n\"; }\n".to_string(),
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: true,
+            spj_type: "testlib".to_string(),
+            spj_sha256: Some(tpj_sha),
+            judge_attempts: 1,
+        };
+        let tpj_res = execute_judge_job(&oi_cfg, &tpj_job).unwrap();
+        assert_eq!(tpj_res.result, JudgeResult::WrongAnswer);
+        let rate = tpj_res.pass_rate.expect("pass_rate in OI mode");
+        assert!(
+            (rate - 0.6).abs() < 1e-6,
+            "expected testlib partial score 0.6, got {} detail={:?}",
+            rate,
+            tpj_res.judge_detail
+        );
+
+        // 3. Subtask bundled scoring: sub1.01 passes, sub1.02 fails -> sub1=0; sub2.01 passes -> sub2=1 => pass_rate=0.5
+        env.add_problem(
+            5003,
+            &[
+                ("sub1.01", "1\n", "1\n"),
+                ("sub1.02", "2\n", "2\n"),
+                ("sub2.01", "3\n", "3\n"),
+            ],
+        );
+        let sub_job = ClaimedJudgeJob {
+            id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
+            user_id: 1,
+            problem_id: 5003,
+            contest_id: None,
+            language_id: LANG_CPP,
+            source: "#include <iostream>\nint main(){ int x; std::cin>>x; std::cout<<(x==2?99:x)<<\"\\n\"; }\n"
+                .to_string(),
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: false,
+            spj_type: "none".to_string(),
+            spj_sha256: None,
+            judge_attempts: 1,
+        };
+        let sub_res = execute_judge_job(&oi_cfg, &sub_job).unwrap();
+        assert_eq!(sub_res.result, JudgeResult::WrongAnswer);
+        let sub_rate = sub_res.pass_rate.expect("subtask pass_rate");
+        assert!(
+            (sub_rate - 0.5).abs() < 1e-6,
+            "expected subtask bundled pass_rate 0.5, got {}",
+            sub_rate
+        );
+
+        // 4. Online custom run returns stdout & timing
+        let run = ClaimedCustomRun {
+            id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
+            user_id: 1,
+            language_id: LANG_CPP,
+            source: "#include <iostream>\nint main(){ long long a,b; std::cin>>a>>b; std::cout<<(a*b)<<\"\\n\"; }\n"
+                .to_string(),
+            input_text: "6 7\n".to_string(),
+        };
+        let custom_res = execute_custom_run(&env.cfg(), &run).unwrap();
+        assert_eq!(custom_res.result, JudgeResult::Accepted);
+        assert_eq!(custom_res.stdout_text.as_deref().map(str::trim), Some("42"));
     }
 }
