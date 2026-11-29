@@ -1,13 +1,17 @@
-FROM rust:1-bookworm AS builder
+# syntax=docker/dockerfile:1.7
+FROM rust:1-slim AS builder
 WORKDIR /app
 
-COPY backend/Cargo.toml backend/Cargo.lock* ./
+COPY backend/Cargo.toml backend/Cargo.lock ./
 COPY backend/migrations ./migrations
 COPY backend/crates ./crates
 
-RUN cargo build --release -p hgoj-judge --bin hgoj-judge
+RUN --mount=type=cache,id=hgoj-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=hgoj-cargo-target,target=/app/target,sharing=locked \
+    cargo build --release -p hgoj-judge --bin hgoj-judge && \
+    cp /app/target/release/hgoj-judge /usr/local/bin/hgoj-judge
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     gcc \
@@ -22,6 +26,6 @@ RUN useradd -m -u 1536 -s /sbin/nologin judge \
     && chown judge:judge /data/judge
 
 WORKDIR /app
-COPY --from=builder /app/target/release/hgoj-judge /usr/local/bin/hgoj-judge
+COPY --from=builder /usr/local/bin/hgoj-judge /usr/local/bin/hgoj-judge
 
 CMD ["hgoj-judge"]

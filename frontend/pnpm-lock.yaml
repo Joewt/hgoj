@@ -63,9 +63,6 @@ importers:
         specifier: ^4.5.0
         version: 4.6.5(vue@3.5.46(typescript@5.9.3))
     devDependencies:
-      '@types/dompurify':
-        specifier: ^3.0.5
-        version: 3.2.0
       '@types/katex':
         specifier: ^0.16.7
         version: 0.16.8
@@ -522,10 +519,6 @@ packages:
     peerDependenciesMeta:
       '@vue/composition-api':
         optional: true
-
-  '@types/dompurify@3.2.0':
-    resolution: {integrity: sha512-Fgg31wv9QbLDA0SpTOXO3MaxySc4DKGLi8sna4/Utjo4r3ZRPdCt4UQee8BWr+Q5z21yifghREPJGYaEOEIACg==}
-    deprecated: This is a stub types definition. dompurify provides its own type definitions, so you do not need this installed.
 
   '@types/estree@1.0.11':
     resolution: {integrity: sha512-YBdNe5JcjYR0sPhJW1QIeRCmI11YhYvaRuGCs9+WCeTTb+Yhb2BE2XMe5/wAqF10FK5g3+q1PDhQABfT7aX0gg==}
@@ -1369,10 +1362,6 @@ snapshots:
       '@vue/devtools-api': 6.6.4
       vue: 3.5.46(typescript@5.9.3)
       vue-demi: 0.14.10(vue@3.5.46(typescript@5.9.3))
-
-  '@types/dompurify@3.2.0':
-    dependencies:
-      dompurify: 3.5.0
 
   '@types/estree@1.0.11': {}
 

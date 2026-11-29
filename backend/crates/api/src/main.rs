@@ -31,13 +31,17 @@ async fn main() -> Result<()> {
     let pool = hgoj_db::connect_pool(&database_url, 20).await?;
     hgoj_db::run_migrations(&pool).await?;
 
-    // Optional bootstrap admin ONLY when zero admins exist and env vars are explicitly provided
+    // Optional bootstrap admin ONLY when zero admins exist and non-empty env vars are explicitly provided
     if let (Ok(admin_user), Ok(admin_email), Ok(admin_pass)) = (
         std::env::var("INIT_ADMIN_USERNAME"),
         std::env::var("INIT_ADMIN_EMAIL"),
         std::env::var("INIT_ADMIN_PASSWORD"),
     ) {
-        if hgoj_db::users::count_admins(&pool).await? == 0 {
+        if !admin_user.trim().is_empty()
+            && !admin_email.trim().is_empty()
+            && !admin_pass.is_empty()
+            && hgoj_db::users::count_admins(&pool).await? == 0
+        {
             let hash = hgoj_api::security::hash_password(&admin_pass)?;
             hgoj_db::users::create_user(
                 &pool,

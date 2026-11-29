@@ -1,0 +1,16 @@
+# Demo override: zero-config admin bootstrap & convenient local ports
+# Usage:
+#   docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.demo.yml up -d --build
+services:
+  api:
+    environment:
+      INIT_ADMIN_USERNAME: ${INIT_ADMIN_USERNAME:-admin}
+      INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:-admin@hgoj.local}
+      INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:-AdminPassword123}
+      COOKIE_SECURE: "false"
+
+  judge:
+    environment:
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+      JUDGE_SIM_ENABLE: "true"
+      JUDGE_SIM_THRESHOLD: "75"

@@ -1,4 +1,4 @@
-# HGOJ v2 (Rust + PostgreSQL + Vue 3)
+# HGOJ v2 (Rust + PostgreSQL 18 + Vue 3)
 
 湖南工学院在线判题系统（HGOJ）绿色重建版本。
 
@@ -7,17 +7,52 @@
 - **后端 API & 判题核心** (`backend/`): Rust Workspace (`axum` + `sqlx` + `utoipa` + 原生 Linux 沙箱判题引擎 `hgoj-judge`)
 - **前端** (`frontend/`): Vue 3 + Vite + TypeScript + Element Plus + CodeMirror 6 + OpenAPI 类型生成
 - **数据库**: PostgreSQL 18（业务表 + `FOR UPDATE SKIP LOCKED` 判题队列 + Session）
-- **部署与开发编排** (`deploy/`): Docker Compose、Nginx 同源反代、多阶段容器镜像
+- **部署与一键演示** (`deploy/`, `scripts/`): Docker Compose（`postgres` + `api` + `judge` + `web` Nginx 同源反代）
 - **参考与一致性对比** (`oracle/`): 旧版 HUSTOJ C 判题核心，仅用于测试环境差分验证
 - **设计文档** (`docs/`):
   - [v2 设计规范（API / RBAC / UI）](docs/v2-spec-api-rbac-ui.md)
   - [Greenfield 架构方案](docs/greenfield-rust-postgres-vue-plan.md)
   - [PostgreSQL Schema](docs/postgres-schema.sql)
 
-## 快速启动（开发）
+## 一键 Docker Compose 启动演示
+
+无需在宿主机安装 Rust、Node.js 或 PostgreSQL，仅需 Docker 即可一键拉起完整 4 容器栈（PostgreSQL 18 + Rust API + Linux 多语言沙箱判题节点 + Vue 3 / Nginx 前端）：
 
 ```bash
-# 1. 启动 PostgreSQL 18（以及可选的 Linux 判题容器）
+# 一键构建、启动并自动初始化示例题目、公告与演示赛（默认端口 8080）
+./scripts/demo-up.sh
+
+# 如 8080 端口被占用，可指定自定义端口：
+HGOJ_PORT=18080 ./scripts/demo-up.sh
+```
+
+启动成功后可直接访问：
+
+- **前端页面**：`http://localhost:8080`
+- **OpenAPI 交互文档**：`http://localhost:8080/api/docs`
+- **默认演示管理员**：`admin` / `AdminPassword123`
+
+停止并清理演示栈：
+
+```bash
+# 仅停止容器（保留数据卷）
+./scripts/demo-down.sh
+
+# 停止并彻底清除演示数据卷
+./scripts/demo-down.sh --volumes
+```
+
+### 基于运行中的 Docker Compose 执行全量自动化验收
+
+```bash
+# 覆盖 Nginx/SPA 网关、15 步全业务 E2E、5 语言真机编译判题、全 Verdict & 沙箱安全加固、HUSTOJ/Testlib SPJ 与 SSE 实时推送
+bash scripts/full-compose-test.sh
+```
+
+## 本地开发快速启动
+
+```bash
+# 1. 启动 PostgreSQL 18
 docker compose -f deploy/docker-compose.yml up -d postgres
 
 # 2. 启动后端 API（自动执行 migration）
