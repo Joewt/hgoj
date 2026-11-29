@@ -30,3 +30,7 @@ deploy/.env
 data/
 logs/
 *.log
+
+# Python
+__pycache__/
+*.pyc

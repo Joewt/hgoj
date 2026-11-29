@@ -28,32 +28,91 @@ BASE_URL = os.environ.get("API_URL", "http://127.0.0.1:18080").rstrip("/")
 PROJECT = os.environ.get("COMPOSE_PROJECT_NAME", "hgoj-demo")
 ADMIN_USER = os.environ.get("INIT_ADMIN_USERNAME", "admin")
 ADMIN_PASS = os.environ.get("INIT_ADMIN_PASSWORD", "AdminPassword123")
+TOGGLE_DOCKER_CAPTCHA = os.environ.get("TOGGLE_DOCKER_CAPTCHA", "auto")
 MAX_SINGLE_TEST_BYTES = 30 * 1024 * 1024
 MAX_ZIP_BYTES = 60 * 1024 * 1024
 
 
+_MATH_SYMBOLS = {
+    "times": "×", "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "ne": "≠", "neq": "≠",
+    "forall": "∀", "exists": "∃", "in": "∈", "notin": "∉", "sum": "∑", "prod": "∏",
+    "sigma": "σ", "pi": "π", "mu": "μ", "lambda": "λ", "alpha": "α", "beta": "β",
+    "gamma": "γ", "delta": "δ", "theta": "θ", "omega": "ω", "cdot": "·", "pm": "±",
+    "mp": "∓", "infty": "∞", "rightarrow": "→", "leftarrow": "←", "to": "→",
+    "sqrt": "√", "ldots": "…", "dots": "…", "cdots": "⋯", "%": "%", "{": "{", "}": "}",
+    "_": "_", "&": "&", " ": " ",
+}
+
+
+def _normalize_math_text(s: str) -> str:
+    """Normalize rendered MathML text / LaTeX to compare whether they describe the same formula."""
+    s = html.unescape(s)
+
+    def replace_command(match: re.Match) -> str:
+        return _MATH_SYMBOLS.get(match.group(1), "")
+
+    s = re.sub(r'\\([a-zA-Z]+)', replace_command, s)
+    s = s.replace("−", "-")
+    s = re.sub(r'[\s{}_^\\]', '', s)
+    return s
+
+
+def _balanced_latex(s: str) -> bool:
+    depth = 0
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c == '\\':
+            i += 2
+            continue
+        if c == '{':
+            depth += 1
+        elif c == '}':
+            if depth == 0:
+                return False
+            depth -= 1
+        i += 1
+    return depth == 0
+
+
 def extract_tex_from_katex_mathml(inner_text: str) -> str:
-    """Recover original LaTeX from KaTeX's flattened mathml+annotation span text."""
+    """Recover original LaTeX from KaTeX's flattened mathml+annotation span text.
+
+    LOJ and YBT put the rendered plain text directly before the original LaTeX
+    inside the same ``katex-mathml`` span (e.g. ``1,21, 2`` for ``1, 2``).
+    Split at the boundary where the plain prefix and the LaTeX suffix normalize
+    to the same formula, preferring a boundary that starts with whitespace.
+    """
     t = html.unescape(inner_text).strip()
     if not t:
         return ""
-    # Case 1: "<spaceless_mathml> <original_latex>" (LOJ format)
+    # Duplicated compact string like "nn" or "a_ia_i".
+    if len(t) >= 2 and len(t) % 2 == 0 and t[: len(t) // 2] == t[len(t) // 2 :]:
+        return t[: len(t) // 2]
+    candidates = []
+    for split_pos in range(1, len(t)):
+        prefix = t[:split_pos]
+        suffix = t[split_pos:]
+        # The plain-text prefix never contains LaTeX syntax.
+        if not prefix or re.search(r'[\\_^{}]', prefix):
+            continue
+        if not _balanced_latex(suffix):
+            continue
+        normalized_prefix = _normalize_math_text(prefix)
+        if normalized_prefix and normalized_prefix == _normalize_math_text(suffix):
+            candidates.append((split_pos, suffix))
+    if candidates:
+        spaced = [item for item in candidates if item[1][:1].isspace()]
+        pool = spaced or candidates
+        _, suffix = max(pool, key=lambda item: item[0])
+        return suffix.strip()
+    # Fallback for older MathML dumps that separate plain text and LaTeX with a space.
     if " " in t:
         first, rest = t.split(" ", 1)
         rest = rest.strip()
         if rest:
             return rest
         return first
-    # Case 2: duplicated compact string like "nn" or "a_ia_i" (YBT format)
-    if len(t) >= 2 and len(t) % 2 == 0 and t[: len(t) // 2] == t[len(t) // 2 :]:
-        return t[: len(t) // 2]
-    # Case 3: YBT concatenated "<plain><tex>" without space, e.g. "sis_i" or "E={1,2,..,n}E=\{1,2,..,n\}"
-    for split_pos in range(1, len(t) - 1):
-        prefix = t[:split_pos]
-        suffix = t[split_pos:]
-        stripped = re.sub(r'[\\_^{}]', '', suffix)
-        if stripped == prefix:
-            return suffix
     return t
 
 
@@ -106,10 +165,13 @@ def replace_katex_blocks(src: str) -> str:
                 plain = re.sub(r'<[^>]+>', '', mm.group(1))
                 tex = extract_tex_from_katex_mathml(plain)
             if tex:
+                # Escape HTML-significant characters inside the formula so the
+                # subsequent HTML parser does not treat LaTeX such as `<p` as a tag.
+                safe_tex = tex.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 if is_display:
-                    out.append(f"\n\n$$\n{tex}\n$$\n\n")
+                    out.append(f"\n\n$$\n{safe_tex}\n$$\n\n")
                 else:
-                    out.append(f" ${tex}$ ")
+                    out.append(f" ${safe_tex}$ ")
         i = j
     return "".join(out)
 
@@ -348,6 +410,14 @@ def infer_pack_source(pack_name: str, item_source: str) -> str:
     return "FreeProblemSet 开源题库"
 
 
+def should_toggle_local_captcha() -> bool:
+    if TOGGLE_DOCKER_CAPTCHA == "0":
+        return False
+    if TOGGLE_DOCKER_CAPTCHA == "1":
+        return True
+    return "127.0.0.1" in BASE_URL or "localhost" in BASE_URL
+
+
 def main():
     if len(sys.argv) < 2:
         print("Usage: python3 scripts/import-fps-clean.py <pack1.xml|zip> [...]")
@@ -366,7 +436,9 @@ def main():
                 print(f"=== [{pack_name}] {title} ===\n{desc[:450]}\n")
         return
 
-    set_captcha(False)
+    toggled = should_toggle_local_captcha()
+    if toggled:
+        set_captcha(False)
     try:
         client = AdminClient(BASE_URL)
         client.login()
@@ -518,7 +590,8 @@ def main():
             f"skipped_filtered={total_skipped_filter}, failed={total_failed}"
         )
     finally:
-        set_captcha(True)
+        if toggled:
+            set_captcha(True)
 
 
 if __name__ == "__main__":

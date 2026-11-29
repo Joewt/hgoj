@@ -152,3 +152,64 @@ docker run --rm -v hgoj_problem_data:/data -v /opt/hgoj/backup:/backup alpine \
 - 建议安全组仅放通 Cloudflare 回源网段访问 8080（见 <https://www.cloudflare.com/ips/>）；
 - 定期轮换 `JUDGE_BOOTSTRAP_TOKEN` 与数据库密码；
 - `INIT_ADMIN_*` 仅在库中无管理员时生效，后续改密请走站点/数据库。
+
+## 9. 导入 FreeProblemSet 开源题库
+
+生产环境已从 <https://github.com/zhblue/freeproblemset> 导入：
+
+- 独立题库：`开源题库`（slug `fps`，bank_id 4），来源标签 `FreeProblemSet`（slug `freeproblemset`）；
+- 共 **2097 道**：Codeforces 1912 道、LibreOJ 180 道、CSP-S 2024 提高级 4 道、其他 1 道；
+- 题目测试数据已随 import 上传，判题机按需通过 API 拉取。
+
+### 导入流程
+
+```bash
+# 1. 服务器无法直连 github.com，用镜像下载源码包
+cd /opt/hgoj/import
+curl -L -o fps.tar.gz "https://ghfast.top/https://github.com/zhblue/freeproblemset/archive/refs/heads/master.tar.gz"
+tar xzf fps.tar.gz
+
+# 2. 本机导入前临时关闭 Secure Cookie（API 以 HTTP 访问时 Cookie 才不会丢）
+sed -i 's/^COOKIE_SECURE=.*/COOKIE_SECURE=false/' /opt/hgoj/.env
+docker compose -f /opt/hgoj/docker-compose.prod.yml --env-file /opt/hgoj/.env up -d api
+
+# 3. 关闭验证码（导入脚本需要登录管理员）
+docker exec -i hgoj-postgres-1 psql -U hgoj -d hgoj <<'SQL'
+INSERT INTO settings (key, value) VALUES ('site.captcha_enabled', 'false'::jsonb)
+ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb;
+SQL
+
+# 4. 创建独立题库/标签并导入（幂等：按标题去重）
+cd /opt/hgoj/import
+set -a; . /opt/hgoj/.env; set +a
+API_URL=http://127.0.0.1:8080 python3 fps-admin.py
+API_URL=http://127.0.0.1:8080 TOGGLE_DOCKER_CAPTCHA=0 \
+  python3 import-fps-clean.py \
+  freeproblemset-master/fps-examples/fps-loj-small-pics.zip \
+  freeproblemset-master/fps-examples/fps-www.educg.net-codeforce-1-2833.xml.zip \
+  "freeproblemset-master/fps-examples/fps-zhblue-CSP-J_S 2024 第二轮认证 提高级.zip"
+
+# 5. 归入 fps 题库并打来源标签
+API_URL=http://127.0.0.1:8080 python3 fps-admin.py assign <导入前的最大 problem id>
+
+# 6. 恢复安全配置
+sed -i 's/^COOKIE_SECURE=.*/COOKIE_SECURE=true/' /opt/hgoj/.env
+docker compose -f /opt/hgoj/docker-compose.prod.yml --env-file /opt/hgoj/.env up -d api
+```
+
+### 清洗规则（`scripts/import-fps-clean.py`）
+
+- FPS XML 中的 HTML 题面转换为 Markdown，KaTeX 的 `katex-mathml` 还原为 `$...$` / `$$...$$`；
+- 跳过无测试数据、含外部 `<img>`、交互题/文件 IO/提交答案、单题测试数据超过 60 MB 的题目；
+- 测试数据按 `01.in/01.out` 命名压缩为 ZIP 上传；SPJ 会尝试编译，失败则自动隐藏该题；
+- 按标题幂等去重，可安全重复执行；
+- 题面文本后续可用 `scripts/fps-refresh-text.py` 重新清洗并 PATCH，不会影响测试数据。
+
+### 剩余限制
+
+- 仓库中 `fps-bas-3001-3482.xml`（480 题）与 `fps-my-1000-1128.xml`（129 题）只有题面、没有测试数据，已跳过；
+- `fps-zhblue-SQL.xml`（3 题）需要 SQL 判题语言，当前判题机只支持 C/C++/Java/Python/Go，已跳过；
+- CSP-J/S 2024 入门级包只有样例数据，已跳过；
+- Codeforces 题面来自社区整理（educg.net），对外公开前请自行确认版权与来源标注；
+- 题面中的外部图片被整体跳过，以保证不会出现裂图。
+
