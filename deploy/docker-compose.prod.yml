@@ -123,7 +123,7 @@ services:
     pids_limit: 512
     mem_limit: 860m
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f hgoj-judge >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "grep -q hgoj-judge /proc/1/cmdline"]
       interval: 10s
       timeout: 3s
       start_period: 10s
@@ -141,7 +141,7 @@ services:
       api:
         condition: service_healthy
     environment:
-      API_DOMAIN: ${API_DOMAIN:?API_DOMAIN is required for the tls profile}
+      API_DOMAIN: ${API_DOMAIN:-}
     ports:
       - "80:80"
       - "443:443"
