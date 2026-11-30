@@ -84,8 +84,9 @@ SQL
       . /opt/hgoj-demo/.env
       set +a
       API_URL="http://127.0.0.1:8081" \
-      ADMIN_USER="${INIT_ADMIN_USERNAME:-admin}" \
-      ADMIN_PASS="${INIT_ADMIN_PASSWORD:-}" \
+      TOGGLE_DOCKER_CAPTCHA=0 \
+      INIT_ADMIN_USERNAME="${INIT_ADMIN_USERNAME:-admin}" \
+      INIT_ADMIN_PASSWORD="${INIT_ADMIN_PASSWORD:-}" \
       python3 /opt/hgoj-demo/seed-problem-bank.py
     ) || echo "WARN: seed-problem-bank.py returned non-zero; restoring secure settings anyway"
 

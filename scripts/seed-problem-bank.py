@@ -95,6 +95,8 @@ def make_zip(cases: list[tuple[str, str]], subtask_prefix: bool = False) -> byte
 
 
 def set_captcha(enabled: bool):
+    if os.environ.get("TOGGLE_DOCKER_CAPTCHA", "1") in ("0", "false", "False"):
+        return
     val = "true" if enabled else "false"
     subprocess.run(
         [
