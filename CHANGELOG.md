@@ -11,6 +11,27 @@
 
 ---
 
+## [3.2.0] - 2026-11-30
+
+> 需求文档：[`docs/releases/v3.2.0/PRD.md`](docs/releases/v3.2.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.2.0/DESIGN.md`](docs/releases/v3.2.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.2.0/RELEASE_NOTES.md`](docs/releases/v3.2.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库搜索索引迁移（`0005_selector_search_indexes.sql`）**：为 `contests.title`、`users.nickname`、`users.username` 添加幂等 `pg_trgm` GIN 索引，支撑大数据量远程检索。
+- **后端检索参数扩展**：
+  - `GET /api/v1/admin/contests` 与 `GET /api/v1/contests` 新增可选 `q` 参数（支持 `#ID`/`CID` 精确匹配与标题模糊匹配，保持 Admin/Teacher 权限隔离）。
+  - `GET /api/v1/submissions` 新增可选 `q` 参数（纯数字走主键 `s.id = $id` 快路径避免大表全扫，非数字匹配用户名/昵称/题目标题，保持隐藏题可见性红线）。
+- **通用大数据量远程选择器组件**：新增 `composables/useRemoteSelect.ts` 与 `components/selectors/{ProblemSelector,ContestSelector,SubmissionSelector}.vue`，统一支持 `page_size=20` 远程分页、250ms 防抖、递增 `requestSeq` 防竞态、下拉底部「加载更多」、100 条渲染上限提示与 `cacheMap` 已选项回显。
+- **重判防呆与预览**：`AdminRejudgeView` 按范围动态切换三类选择器，选中后展示目标详情摘要卡片，整题/整赛重判前增加二次确认框。
+
+### Changed
+- **管理端与关联页面升级**：`AdminContestsView`（编排赛题，支持防重与上下调序）、`AdminPlagiarismView`（比赛/题目筛选）、`ProblemListDetailView`（多选搜题 + 保留「批量粘贴 ID」模式）与公开端 `StatusView`（按题号/标题筛选题目）全面替换手工填 ID 输入。
+- **i18n 与版本号同步**：同步补齐 `zh-CN` / `en-US` 双语键并通过 `pnpm i18n:check`；`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json` 版本号同步至 `3.2.0`。
+
+### Fixed
+- **教师访问代码查重页首次报 403**：`AdminPlagiarismView` 在 Teacher 角色挂载时改为先预加载自建比赛并默认选中首场（无比赛时显示友好空态），不再无参请求查重接口。
+
+---
+
 ## [3.1.2] - 2026-11-30
 
 > 缺陷修复版本：需求与技术方案沿用 [`v3.1.1`](docs/releases/v3.1.1/PRD.md)，按 PATCH 规范仅记录于本变更日志。

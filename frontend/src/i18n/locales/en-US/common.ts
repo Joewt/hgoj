@@ -180,4 +180,20 @@ export default {
     defaultTitle: 'Online Judge',
     titleTemplate: '{page} - {site}',
   },
+  selector: {
+    problemPlaceholder: 'Search by problem ID or title...',
+    contestPlaceholder: 'Search by contest ID or title...',
+    submissionPlaceholder: 'Search by submission ID, user, or problem...',
+    loading: 'Searching...',
+    noMatch: 'No matching records',
+    loadMore: 'Load more',
+    showingCount: 'Showing {shown} of {total}',
+    refineHint: 'Too many results — type keywords to narrow down',
+    hiddenBadge: 'Hidden',
+    contestStatus: {
+      upcoming: 'Upcoming',
+      running: 'Running',
+      ended: 'Ended',
+    },
+  },
 }

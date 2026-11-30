@@ -9,8 +9,8 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.1.2`（已发布：修复 `nav.logout` 未国际化并新增 `pnpm i18n:check` 键覆盖率检查；继承 `v3.1.1` 全站中英文 i18n 底座与 `v3.1.0` 题库分类、统一题单、`user_problem_status` 状态聚合）。
-  - **下一迭代**：待在 `docs/releases/v3.2.0/` 规划（候选：后端 `Accept-Language` 服务端文案本地化，见 `v3.1.1/DESIGN.md` 第 8.2 节）。
+  - **当前代码基线**：`v3.2.0`（已发布：管理端与关联场景大数据量远程可搜索实体选择器、比赛/提交 `q` 检索与 `0005` trigram 索引、重判防呆预览与查重教师引导；继承 `v3.1.2` i18n 门禁、`v3.1.1` 双语底座与 `v3.1.0` 题库分类/题单体系）。
+  - **下一迭代**：待在 `docs/releases/v3.3.0/` 规划（候选：后端 `Accept-Language` 服务端文案本地化，见 `v3.1.1/DESIGN.md` 第 8.2 节）。
 
 ---
 
@@ -23,9 +23,9 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.1.1/PRD.md`](docs/releases/v3.1.1/PRD.md)
-   - 技术设计：[`docs/releases/v3.1.1/DESIGN.md`](docs/releases/v3.1.1/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.1.1/TASKS.md`](docs/releases/v3.1.1/TASKS.md)
+   - 需求文档：[`docs/releases/v3.2.0/PRD.md`](docs/releases/v3.2.0/PRD.md)
+   - 技术设计：[`docs/releases/v3.2.0/DESIGN.md`](docs/releases/v3.2.0/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.2.0/TASKS.md`](docs/releases/v3.2.0/TASKS.md)
    - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
 
 ---
@@ -35,11 +35,12 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0005 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0006 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
-│   └── 0004_problem_taxonomy.sql         # problem_banks、tags、problem_tags、problem_lists、user_problem_status
+│   ├── 0004_problem_taxonomy.sql         # problem_banks、tags、problem_tags、problem_lists、user_problem_status
+│   └── 0005_selector_search_indexes.sql  # contests.title 与 users.{username,nickname} pg_trgm GIN 搜索索引
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）

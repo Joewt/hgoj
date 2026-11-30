@@ -24,6 +24,7 @@ pub struct ListSubmissionsFilter<'a> {
     pub language_id: Option<i16>,
     pub status: Option<SubmissionStatus>,
     pub result: Option<JudgeResult>,
+    pub query: Option<&'a str>,
     pub page: i64,
     pub page_size: i64,
 }
@@ -536,6 +537,19 @@ pub async fn list_submissions(
     filter: ListSubmissionsFilter<'_>,
 ) -> Result<(Vec<SubmissionDetailRow>, i64), sqlx::Error> {
     let offset = (filter.page - 1).max(0) * filter.page_size;
+    let trimmed_q = filter.query.map(str::trim).filter(|s| !s.is_empty());
+    let exact_id = trimmed_q.and_then(|q| {
+        q.trim_start_matches('#')
+            .parse::<i64>()
+            .ok()
+            .filter(|&id| id > 0)
+    });
+    // Pure numeric input uses primary-key fast path only, avoiding full scans on large submission tables.
+    let pattern = if exact_id.is_some() {
+        None
+    } else {
+        trimmed_q.map(|q| format!("%{}%", q))
+    };
 
     let (total,): (i64,) = sqlx::query_as(
         r#"
@@ -551,6 +565,13 @@ pub async fn list_submissions(
           AND ($7::smallint IS NULL OR s.language_id = $7)
           AND ($8::submission_status IS NULL OR s.status = $8)
           AND ($9::judge_result IS NULL OR s.result = $9)
+          AND ($10::bigint IS NULL OR s.id = $10)
+          AND (
+              $11::text IS NULL
+              OR u.username::text ILIKE $11
+              OR u.nickname ILIKE $11
+              OR p.title ILIKE $11
+          )
         "#,
     )
     .bind(filter.include_hidden_problems)
@@ -562,6 +583,8 @@ pub async fn list_submissions(
     .bind(filter.language_id)
     .bind(filter.status)
     .bind(filter.result)
+    .bind(exact_id)
+    .bind(pattern.as_deref())
     .fetch_one(pool)
     .await?;
 
@@ -606,8 +629,15 @@ pub async fn list_submissions(
           AND ($7::smallint IS NULL OR s.language_id = $7)
           AND ($8::submission_status IS NULL OR s.status = $8)
           AND ($9::judge_result IS NULL OR s.result = $9)
+          AND ($10::bigint IS NULL OR s.id = $10)
+          AND (
+              $11::text IS NULL
+              OR u.username::text ILIKE $11
+              OR u.nickname ILIKE $11
+              OR p.title ILIKE $11
+          )
         ORDER BY s.id DESC
-        LIMIT $10 OFFSET $11
+        LIMIT $12 OFFSET $13
         "#,
     )
     .bind(filter.include_hidden_problems)
@@ -619,6 +649,8 @@ pub async fn list_submissions(
     .bind(filter.language_id)
     .bind(filter.status)
     .bind(filter.result)
+    .bind(exact_id)
+    .bind(pattern.as_deref())
     .bind(filter.page_size)
     .bind(offset)
     .fetch_all(pool)

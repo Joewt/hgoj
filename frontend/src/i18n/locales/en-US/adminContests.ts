@@ -33,6 +33,11 @@ export default {
     title: 'Assign problems to contest #{id}',
     addProblem: 'Add problem',
     save: 'Save assignment',
+    emptyHint: 'No problems assigned yet. Click “Add problem” below to search and select problems.',
+    missingProblem: 'Please select a valid problem for every row',
+    duplicateProblem: 'Problem #{id} cannot be added more than once in the same contest',
+    duplicateLabel: 'Duplicate problem label “{label}”. Please change it before saving.',
+    invalidLabel: 'Please enter a 1–3 character label (e.g. A, B, C) for every problem',
   },
   deleteConfirm: {
     title: 'Delete confirmation',

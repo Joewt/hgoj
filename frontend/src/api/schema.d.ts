@@ -2504,6 +2504,8 @@ export interface operations {
     admin_list_contests: {
         parameters: {
             query?: {
+                /** @description Optional keyword: exact contest ID or case-insensitive title match. */
+                q?: string | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -3623,6 +3625,8 @@ export interface operations {
     list_public_contests: {
         parameters: {
             query?: {
+                /** @description Optional keyword: exact contest ID or case-insensitive title match. */
+                q?: string | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -4355,6 +4359,8 @@ export interface operations {
     list_submissions: {
         parameters: {
             query?: {
+                /** @description Optional keyword: exact submission ID (with optional '#') or username/nickname/problem title match. */
+                q?: string | null;
                 user_id?: number | null;
                 username?: string | null;
                 problem_id?: number | null;

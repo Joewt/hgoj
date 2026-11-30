@@ -2,11 +2,14 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Edit, Delete, List } from '@element-plus/icons-vue'
+import { Plus, Edit, Delete, List, Top, Bottom } from '@element-plus/icons-vue'
 import { api, extractApiError, type ContestRow, type LanguageRow } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
+import { useAuthStore } from '@/stores/auth'
+import ProblemSelector, { type ProblemOption } from '@/components/selectors/ProblemSelector.vue'
 
 const { t } = useI18n()
+const auth = useAuthStore()
 
 const loading = ref(false)
 const items = ref<ContestRow[]>([])
@@ -37,7 +40,8 @@ const form = reactive({
 const probsDialogVisible = ref(false)
 const probsContestId = ref<number | null>(null)
 const savingProbs = ref(false)
-const assignedProblems = ref<{ problem_id: number; label: string; ordinal: number }[]>([])
+const assignedProblems = ref<{ problem_id: number | null; label: string; ordinal: number }[]>([])
+const initialProblemOptions = ref<ProblemOption[]>([])
 
 async function fetchList() {
   loading.value = true
@@ -164,7 +168,12 @@ async function openProblemsDialog(row: ContestRow) {
   const { data } = await api.GET('/api/v1/contests/{id}/problems', {
     params: { path: { id: row.id } },
   })
-  assignedProblems.value = (data ?? []).map((p, idx) => ({
+  const rows = data ?? []
+  initialProblemOptions.value = rows.map((p) => ({
+    id: p.problem_id,
+    title: p.title,
+  }))
+  assignedProblems.value = rows.map((p, idx) => ({
     problem_id: p.problem_id,
     label: p.label,
     ordinal: idx + 1,
@@ -173,16 +182,57 @@ async function openProblemsDialog(row: ContestRow) {
 }
 
 function addProblemRow() {
-  const nextChar = String.fromCharCode(65 + assignedProblems.value.length)
+  const idx = assignedProblems.value.length
+  const nextChar = idx < 26 ? String.fromCharCode(65 + idx) : `P${idx + 1}`
   assignedProblems.value.push({
-    problem_id: 1,
+    problem_id: null,
     label: nextChar,
-    ordinal: assignedProblems.value.length + 1,
+    ordinal: idx + 1,
   })
+}
+
+function moveProblemRow(idx: number, delta: -1 | 1) {
+  const target = idx + delta
+  if (target < 0 || target >= assignedProblems.value.length) return
+  const arr = [...assignedProblems.value]
+  const [moved] = arr.splice(idx, 1)
+  arr.splice(target, 0, moved)
+  assignedProblems.value = arr
+}
+
+function otherSelectedProblemIds(currentIdx: number): number[] {
+  return assignedProblems.value
+    .filter((_, idx) => idx !== currentIdx)
+    .map((p) => p.problem_id)
+    .filter((id): id is number => typeof id === 'number' && id > 0)
 }
 
 async function saveProblems() {
   if (probsContestId.value === null) return
+  const seenIds = new Set<number>()
+  const seenLabels = new Set<string>()
+  for (const item of assignedProblems.value) {
+    const lbl = item.label.trim().toUpperCase()
+    if (!lbl || lbl.length > 3) {
+      ElMessage.warning(t('adminContests.problemsDialog.invalidLabel'))
+      return
+    }
+    if (seenLabels.has(lbl)) {
+      ElMessage.warning(t('adminContests.problemsDialog.duplicateLabel', { label: lbl }))
+      return
+    }
+    seenLabels.add(lbl)
+    if (typeof item.problem_id !== 'number' || item.problem_id <= 0) {
+      ElMessage.warning(t('adminContests.problemsDialog.missingProblem'))
+      return
+    }
+    if (seenIds.has(item.problem_id)) {
+      ElMessage.warning(t('adminContests.problemsDialog.duplicateProblem', { id: item.problem_id }))
+      return
+    }
+    seenIds.add(item.problem_id)
+  }
+
   savingProbs.value = true
   try {
     const payload = assignedProblems.value.map((p, idx) => ({
@@ -351,12 +401,42 @@ onMounted(async () => {
     <el-dialog
       v-model="probsDialogVisible"
       :title="t('adminContests.problemsDialog.title', { id: probsContestId })"
-      width="540px"
+      width="680px"
     >
+      <p v-if="assignedProblems.length === 0" class="probs-empty">
+        {{ t('adminContests.problemsDialog.emptyHint') }}
+      </p>
       <div v-for="(item, idx) in assignedProblems" :key="idx" class="prob-assign-row">
-        <el-input v-model="item.label" placeholder="A" style="width: 80px" />
-        <el-input-number v-model="item.problem_id" :min="1" style="flex: 1" />
-        <el-button type="danger" text @click="assignedProblems.splice(idx, 1)">{{ t('common.actions.remove') }}</el-button>
+        <el-input v-model="item.label" maxlength="3" placeholder="A" style="width: 72px; flex-shrink: 0" />
+        <div style="flex: 1; min-width: 0">
+          <ProblemSelector
+            v-model="item.problem_id"
+            :scope="auth.isAdmin ? 'admin' : 'public'"
+            :disabled-ids="otherSelectedProblemIds(idx)"
+            :initial-options="initialProblemOptions"
+          />
+        </div>
+        <div class="prob-row-actions">
+          <el-button
+            size="small"
+            text
+            :icon="Top"
+            :disabled="idx === 0"
+            :title="t('common.actions.moveUp')"
+            @click="moveProblemRow(idx, -1)"
+          />
+          <el-button
+            size="small"
+            text
+            :icon="Bottom"
+            :disabled="idx === assignedProblems.length - 1"
+            :title="t('common.actions.moveDown')"
+            @click="moveProblemRow(idx, 1)"
+          />
+          <el-button type="danger" size="small" text @click="assignedProblems.splice(idx, 1)">
+            {{ t('common.actions.remove') }}
+          </el-button>
+        </div>
       </div>
       <el-button plain size="small" :icon="Plus" @click="addProblemRow">{{ t('adminContests.problemsDialog.addProblem') }}</el-button>
       <template #footer>
@@ -384,4 +464,6 @@ onMounted(async () => {
   color: var(--text-primary);
 }
 .prob-assign-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.prob-row-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.probs-empty { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
 </style>

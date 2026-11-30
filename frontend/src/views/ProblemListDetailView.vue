@@ -22,6 +22,7 @@ import {
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import DifficultyBadge from '@/components/DifficultyBadge.vue'
+import ProblemSelector from '@/components/selectors/ProblemSelector.vue'
 import { useCatalogLabels } from '@/composables/useCatalogLabels'
 import { loadHideTagsPref } from '@/utils/difficulty'
 
@@ -47,11 +48,17 @@ const editForm = reactive({
 
 const addVisible = ref(false)
 const addingItems = ref(false)
+const addMode = ref<'search' | 'paste'>('search')
 const addForm = reactive({
+  problemIds: [] as number[],
   problemIdsText: '',
   section_title: '',
   note: '',
 })
+
+const existingProblemIds = computed(() =>
+  (detail.value?.items ?? []).map((item) => item.problem_id),
+)
 
 const canManage = computed(() => {
   if (!detail.value || !auth.user) return false
@@ -158,11 +165,15 @@ async function handleDeleteList() {
 }
 
 async function handleAddItems() {
-  const ids = addForm.problemIdsText
-    .split(/[\s,，]+/)
-    .map((s) => Number(s.trim()))
-    .filter((n) => Number.isInteger(n) && n > 0)
-  if (ids.length === 0) {
+  const ids =
+    addMode.value === 'search'
+      ? addForm.problemIds.filter((n) => Number.isInteger(n) && n > 0)
+      : addForm.problemIdsText
+          .split(/[\s,，]+/)
+          .map((s) => Number(s.trim()))
+          .filter((n) => Number.isInteger(n) && n > 0)
+  const uniqueIds = Array.from(new Set(ids))
+  if (uniqueIds.length === 0) {
     ElMessage.warning(t('lists.detail.invalidProblemIds'))
     return
   }
@@ -171,7 +182,7 @@ async function handleAddItems() {
     const { error } = await api.POST('/api/v1/problem-lists/{id}/items', {
       params: { path: { id: listId.value } },
       body: {
-        items: ids.map((pid) => ({
+        items: uniqueIds.map((pid) => ({
           problem_id: pid,
           section_title: addForm.section_title.trim() || null,
           note: addForm.note.trim() || null,
@@ -181,6 +192,7 @@ async function handleAddItems() {
     if (error) throw new Error(extractApiError(error, 'lists.hints.addFailed'))
     ElMessage.success(t('lists.hints.addSuccess'))
     addVisible.value = false
+    addForm.problemIds = []
     addForm.problemIdsText = ''
     addForm.section_title = ''
     addForm.note = ''
@@ -402,11 +414,32 @@ onMounted(fetchDetail)
     </el-dialog>
 
     <!-- Add Items Dialog -->
-    <el-dialog v-model="addVisible" :title="t('lists.detail.addDialogTitle')" width="460px">
+    <el-dialog v-model="addVisible" :title="t('lists.detail.addDialogTitle')" width="520px">
       <el-form label-position="top">
-        <el-form-item :label="t('lists.detail.problemIdsLabel')" required>
+        <el-form-item>
+          <el-radio-group v-model="addMode" size="small">
+            <el-radio-button value="search">{{ t('lists.detail.addModeSearch') }}</el-radio-button>
+            <el-radio-button value="paste">{{ t('lists.detail.addModePaste') }}</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item
+          v-if="addMode === 'search'"
+          :label="t('lists.detail.selectProblemsLabel')"
+          required
+        >
+          <ProblemSelector
+            v-model="addForm.problemIds"
+            multiple
+            :scope="auth.isAdmin ? 'admin' : 'public'"
+            :disabled-ids="existingProblemIds"
+            :placeholder="t('lists.detail.selectProblemsPlaceholder')"
+          />
+        </el-form-item>
+        <el-form-item v-else :label="t('lists.detail.problemIdsLabel')" required>
           <el-input
             v-model="addForm.problemIdsText"
+            type="textarea"
+            :rows="3"
             :placeholder="t('lists.detail.problemIdsPlaceholder')"
           />
         </el-form-item>

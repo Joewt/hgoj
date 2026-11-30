@@ -6,6 +6,7 @@ import { Refresh } from '@element-plus/icons-vue'
 import { api, type JudgeResult, type LanguageRow, type SubmissionSummary } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
 import ResultBadge from '@/components/ResultBadge.vue'
+import ProblemSelector from '@/components/selectors/ProblemSelector.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -16,7 +17,7 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
 
-const filterProblemId = ref('')
+const filterProblemId = ref<number | null>(null)
 const filterUsername = ref('')
 const filterResult = ref<JudgeResult | ''>('')
 const filterLangId = ref<number | ''>('')
@@ -37,11 +38,10 @@ const resultOptions: { labelKey: string; value: JudgeResult }[] = [
 async function fetchStatus(silent = false) {
   if (!silent) loading.value = true
   try {
-    const pid = filterProblemId.value.trim() ? Number(filterProblemId.value.trim()) : undefined
     const { data } = await api.GET('/api/v1/submissions', {
       params: {
         query: {
-          problem_id: Number.isFinite(pid) ? pid : undefined,
+          problem_id: filterProblemId.value ?? undefined,
           username: filterUsername.value.trim() || undefined,
           result: filterResult.value || undefined,
           language_id: filterLangId.value === '' ? undefined : filterLangId.value,
@@ -92,14 +92,14 @@ onBeforeUnmount(() => {
     <div class="header-row">
       <h1 class="page-title">{{ t('status.title') }}</h1>
       <div class="filter-bar">
-        <el-input
-          v-model="filterProblemId"
-          :placeholder="t('common.fields.problemId')"
-          clearable
-          size="small"
-          style="width: 110px"
-          @keyup.enter="handleFilter"
-        />
+        <div style="width: 220px">
+          <ProblemSelector
+            v-model="filterProblemId"
+            scope="public"
+            size="small"
+            @change="handleFilter"
+          />
+        </div>
         <el-input
           v-model="filterUsername"
           :placeholder="t('common.fields.username')"

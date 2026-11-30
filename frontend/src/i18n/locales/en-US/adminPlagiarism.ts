@@ -23,5 +23,7 @@ export default {
   },
   hints: {
     loadFailed: 'Failed to load plagiarism records',
+    teacherNoContests: 'You have not created any contests yet. Create a contest to inspect plagiarism records here.',
+    teacherSelectContest: 'Please select one of your contests above to view plagiarism records.',
   },
 }

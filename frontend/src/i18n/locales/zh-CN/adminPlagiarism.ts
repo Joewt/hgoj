@@ -23,5 +23,7 @@ export default {
   },
   hints: {
     loadFailed: '加载查重记录失败',
+    teacherNoContests: '你还没有创建任何比赛，创建比赛后即可在此查看该比赛的代码查重记录。',
+    teacherSelectContest: '请先在右上角选择一场你创建的比赛以查看查重记录。',
   },
 }

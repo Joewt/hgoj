@@ -180,4 +180,20 @@ export default {
     defaultTitle: '在线判题系统',
     titleTemplate: '{page} - {site}',
   },
+  selector: {
+    problemPlaceholder: '搜索题号或题目标题...',
+    contestPlaceholder: '搜索比赛 ID 或比赛标题...',
+    submissionPlaceholder: '搜索提交 ID、用户名或题目标题...',
+    loading: '正在搜索...',
+    noMatch: '没有匹配的记录',
+    loadMore: '加载更多',
+    showingCount: '已显示 {shown} / 共 {total} 条',
+    refineHint: '结果较多，请输入关键词筛选',
+    hiddenBadge: '隐藏',
+    contestStatus: {
+      upcoming: '未开始',
+      running: '进行中',
+      ended: '已结束',
+    },
+  },
 }

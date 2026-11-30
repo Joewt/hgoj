@@ -5,14 +5,20 @@ import { ElMessage } from 'element-plus'
 import { Search, View } from '@element-plus/icons-vue'
 import { api, extractApiError, type PlagiarismMatchRow } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
+import { useAuthStore } from '@/stores/auth'
+import ContestSelector, { type ContestOption } from '@/components/selectors/ContestSelector.vue'
+import ProblemSelector from '@/components/selectors/ProblemSelector.vue'
 
 const { t } = useI18n()
+const auth = useAuthStore()
 
 const loading = ref(false)
 const items = ref<PlagiarismMatchRow[]>([])
-const contestId = ref<string>('')
-const problemId = ref<string>('')
+const contestId = ref<number | null>(null)
+const problemId = ref<number | null>(null)
 const minSimilarity = ref<number>(75)
+const initialContestOptions = ref<ContestOption[]>([])
+const teacherNoContests = ref(false)
 
 const compareVisible = ref(false)
 const compareLoading = ref(false)
@@ -27,15 +33,17 @@ const compareTitle = computed(() =>
 )
 
 async function fetchMatches() {
+  if (!auth.isAdmin && contestId.value === null) {
+    items.value = []
+    return
+  }
   loading.value = true
   try {
-    const cid = contestId.value.trim() ? Number(contestId.value.trim()) : undefined
-    const pid = problemId.value.trim() ? Number(problemId.value.trim()) : undefined
     const { data, error } = await api.GET('/api/v1/admin/plagiarism', {
       params: {
         query: {
-          contest_id: Number.isFinite(cid) ? cid : undefined,
-          problem_id: Number.isFinite(pid) ? pid : undefined,
+          contest_id: contestId.value ?? undefined,
+          problem_id: problemId.value ?? undefined,
           min_similarity: minSimilarity.value,
           limit: 100,
         },
@@ -71,7 +79,37 @@ async function openCompare(row: PlagiarismMatchRow) {
   }
 }
 
-onMounted(fetchMatches)
+onMounted(async () => {
+  if (auth.isAdmin) {
+    await fetchMatches()
+    return
+  }
+  // Teacher can only inspect plagiarism for their own contests; preload first page to avoid an initial 403
+  loading.value = true
+  try {
+    const { data } = await api.GET('/api/v1/admin/contests', {
+      params: { query: { page: 1, page_size: 20 } },
+    })
+    const contests = (data?.items ?? []).map((c) => ({
+      id: c.id,
+      title: c.title,
+      scoring_rule: c.scoring_rule,
+      start_at: c.start_at,
+      end_at: c.end_at,
+      problem_count: c.problem_count,
+      is_visible: c.is_visible,
+    }))
+    initialContestOptions.value = contests
+    if (contests.length > 0) {
+      contestId.value = contests[0].id
+      await fetchMatches()
+    } else {
+      teacherNoContests.value = true
+    }
+  } finally {
+    loading.value = false
+  }
+})
 </script>
 
 <template>
@@ -82,24 +120,27 @@ onMounted(fetchMatches)
         <p class="sub">{{ t('adminPlagiarism.subtitle') }}</p>
       </div>
       <div class="filters">
-        <el-input
-          v-model="contestId"
-          :placeholder="t('adminPlagiarism.filters.contestId')"
-          clearable
-          style="width: 110px"
-        />
-        <el-input
-          v-model="problemId"
-          :placeholder="t('adminPlagiarism.filters.problemId')"
-          clearable
-          style="width: 110px"
-        />
+        <div class="selector-wrap">
+          <ContestSelector
+            v-model="contestId"
+            :initial-options="initialContestOptions"
+            :clearable="auth.isAdmin"
+            @change="fetchMatches"
+          />
+        </div>
+        <div class="selector-wrap">
+          <ProblemSelector
+            v-model="problemId"
+            :scope="auth.isAdmin ? 'admin' : 'public'"
+            @change="fetchMatches"
+          />
+        </div>
         <el-input-number
           v-model="minSimilarity"
           :min="50"
           :max="100"
           :step="5"
-          style="width: 120px"
+          style="width: 112px"
           controls-position="right"
         />
         <el-button type="primary" :icon="Search" @click="fetchMatches">
@@ -108,7 +149,15 @@ onMounted(fetchMatches)
       </div>
     </div>
 
-    <div class="surface-card table-card">
+    <div v-if="teacherNoContests" class="surface-card empty-hint">
+      {{ t('adminPlagiarism.hints.teacherNoContests') }}
+    </div>
+
+    <div v-else-if="!auth.isAdmin && contestId === null" class="surface-card empty-hint">
+      {{ t('adminPlagiarism.hints.teacherSelectContest') }}
+    </div>
+
+    <div v-else class="surface-card table-card">
       <el-table v-loading="loading" :data="items" style="width: 100%">
         <el-table-column :label="t('adminPlagiarism.columns.similarity')" width="100" align="center">
           <template #default="{ row }">
@@ -184,6 +233,8 @@ onMounted(fetchMatches)
 .title { margin: 0; font-size: 20px; font-weight: 700; }
 .sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
 .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.selector-wrap { width: 240px; }
+.empty-hint { padding: 36px 20px; text-align: center; font-size: 13.5px; color: var(--text-secondary); }
 .table-card { overflow: hidden; }
 .sub-id { margin-left: 6px; font-size: 12px; color: var(--text-secondary); }
 .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

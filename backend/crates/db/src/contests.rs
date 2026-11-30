@@ -114,10 +114,19 @@ pub async fn list_contests(
     pool: &PgPool,
     include_hidden: bool,
     only_created_by: Option<i64>,
+    query: Option<&str>,
     page: i64,
     page_size: i64,
 ) -> Result<(Vec<ContestRow>, i64), sqlx::Error> {
     let offset = (page - 1).max(0) * page_size;
+    let trimmed_q = query.map(str::trim).filter(|s| !s.is_empty());
+    let pattern = trimmed_q.map(|q| format!("%{}%", q));
+    let exact_id = trimmed_q.and_then(|q| {
+        q.trim_start_matches(['#', 'C', 'c'])
+            .parse::<i64>()
+            .ok()
+            .filter(|&id| id > 0)
+    });
 
     let (total,): (i64,) = sqlx::query_as(
         r#"
@@ -125,10 +134,17 @@ pub async fn list_contests(
         FROM contests c
         WHERE ($1 OR c.is_visible = true)
           AND ($2::bigint IS NULL OR c.created_by = $2)
+          AND (
+              $3::text IS NULL
+              OR c.title ILIKE $3
+              OR ($4::bigint IS NOT NULL AND c.id = $4)
+          )
         "#,
     )
     .bind(include_hidden)
     .bind(only_created_by)
+    .bind(pattern.as_deref())
+    .bind(exact_id)
     .fetch_one(pool)
     .await?;
 
@@ -155,12 +171,19 @@ pub async fn list_contests(
         LEFT JOIN users u ON u.id = c.created_by
         WHERE ($1 OR c.is_visible = true)
           AND ($2::bigint IS NULL OR c.created_by = $2)
+          AND (
+              $3::text IS NULL
+              OR c.title ILIKE $3
+              OR ($4::bigint IS NOT NULL AND c.id = $4)
+          )
         ORDER BY c.start_at DESC, c.id DESC
-        LIMIT $3 OFFSET $4
+        LIMIT $5 OFFSET $6
         "#,
     )
     .bind(include_hidden)
     .bind(only_created_by)
+    .bind(pattern.as_deref())
+    .bind(exact_id)
     .bind(page_size)
     .bind(offset)
     .fetch_all(pool)

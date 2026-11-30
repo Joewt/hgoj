@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.1.2"
+    "version": "3.2.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -156,6 +156,18 @@
         ],
         "operationId": "admin_list_contests",
         "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Optional keyword: exact contest ID or case-insensitive title match.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -1847,6 +1859,18 @@
         "operationId": "list_public_contests",
         "parameters": [
           {
+            "name": "q",
+            "in": "query",
+            "description": "Optional keyword: exact contest ID or case-insensitive title match.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -3130,6 +3154,18 @@
         ],
         "operationId": "list_submissions",
         "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Optional keyword: exact submission ID (with optional '#') or username/nickname/problem title match.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
           {
             "name": "user_id",
             "in": "query",

@@ -29,6 +29,14 @@ pub struct PageQuery {
     pub page_size: Option<i64>,
 }
 
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct ListContestsQuery {
+    /// Optional keyword: exact contest ID or case-insensitive title match.
+    pub q: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ContestDetailResponse {
     pub contest: ContestRow,
@@ -124,16 +132,17 @@ pub fn user_has_contest_access(
     get,
     path = "/api/v1/contests",
     tag = "Contests",
-    params(PageQuery),
+    params(ListContestsQuery),
     responses((status = 200, body = PaginatedResponse<ContestRow>))
 )]
 pub async fn list_public_contests(
     State(state): State<AppState>,
-    Query(query): Query<PageQuery>,
+    Query(query): Query<ListContestsQuery>,
 ) -> ApiResult<Json<PaginatedResponse<ContestRow>>> {
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
-    let (items, total) = list_contests(&state.pool, false, None, page, page_size).await?;
+    let q = query.q.as_deref().filter(|s| !s.trim().is_empty());
+    let (items, total) = list_contests(&state.pool, false, None, q, page, page_size).await?;
     Ok(Json(PaginatedResponse {
         items,
         total,
@@ -532,6 +541,7 @@ pub async fn get_contest_submissions(
             language_id: None,
             status: None,
             result: None,
+            query: None,
             page,
             page_size,
         },
@@ -574,25 +584,26 @@ pub async fn get_contest_submissions(
     get,
     path = "/api/v1/admin/contests",
     tag = "Admin",
-    params(PageQuery),
+    params(ListContestsQuery),
     responses((status = 200, body = PaginatedResponse<ContestRow>))
 )]
 pub async fn admin_list_contests(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(query): Query<PageQuery>,
+    Query(query): Query<ListContestsQuery>,
 ) -> ApiResult<Json<PaginatedResponse<ContestRow>>> {
     let ctx = load_session_context(&state, &headers).await?;
     let (_session, user) = require_teacher_or_admin(&ctx)?;
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+    let q = query.q.as_deref().filter(|s| !s.trim().is_empty());
 
     let owner_filter = if user.role.is_admin() {
         None
     } else {
         Some(user.id)
     };
-    let (items, total) = list_contests(&state.pool, true, owner_filter, page, page_size).await?;
+    let (items, total) = list_contests(&state.pool, true, owner_filter, q, page, page_size).await?;
 
     Ok(Json(PaginatedResponse {
         items,

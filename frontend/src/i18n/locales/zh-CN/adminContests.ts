@@ -33,6 +33,11 @@ export default {
     title: '编排比赛 #{id} 题目',
     addProblem: '添加题目',
     save: '保存编排',
+    emptyHint: '暂未挂载赛题，点击下方「添加题目」搜索并选择题目',
+    missingProblem: '请为每一行选择有效的题目',
+    duplicateProblem: '同一道题目不能在同一场比赛中重复添加（#{id}）',
+    duplicateLabel: '赛题编号「{label}」重复，请修改后再保存',
+    invalidLabel: '请为每道赛题填写 1-3 位编号（如 A、B、C）',
   },
   deleteConfirm: {
     title: '删除确认',

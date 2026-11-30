@@ -99,6 +99,8 @@ pub struct SubmissionSourceResponse {
 
 #[derive(Debug, Deserialize, IntoParams)]
 pub struct ListSubmissionsQuery {
+    /// Optional keyword: exact submission ID (with optional '#') or username/nickname/problem title match.
+    pub q: Option<String>,
     pub user_id: Option<i64>,
     pub username: Option<String>,
     pub problem_id: Option<i64>,
@@ -287,6 +289,7 @@ pub async fn list_submissions(
             language_id: query.language_id,
             status: query.status,
             result: query.result,
+            query: query.q.as_deref().filter(|s| !s.trim().is_empty()),
             page,
             page_size,
         },
