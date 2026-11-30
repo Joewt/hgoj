@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import {
   Document,
   Refresh,
@@ -18,7 +19,9 @@ import {
 } from '@element-plus/icons-vue'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
+import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const theme = useThemeStore()
@@ -29,65 +32,68 @@ const auth = useAuthStore()
   <div class="admin-layout">
     <aside class="admin-sidebar">
       <div class="sidebar-header">
-        <span class="brand-badge">HG</span>
-        <span class="sidebar-title">{{ auth.isAdmin ? 'HGOJ Admin' : 'HGOJ Teacher' }}</span>
+        <span class="brand-badge">{{ t('common.brandInitials') }}</span>
+        <span class="sidebar-title">{{ auth.isAdmin ? t('admin.sidebar.title') : t('admin.sidebar.teacherTitle') }}</span>
       </div>
 
       <nav class="sidebar-nav">
         <router-link v-if="auth.isAdmin" to="/admin/problems" :class="{ active: route.path.startsWith('/admin/problems') }">
           <el-icon><Document /></el-icon>
-          <span>题目与数据</span>
+          <span>{{ t('admin.menu.problems') }}</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/taxonomy" :class="{ active: route.path.startsWith('/admin/taxonomy') }">
           <el-icon><PriceTag /></el-icon>
-          <span>分类与标签</span>
+          <span>{{ t('admin.menu.taxonomy') }}</span>
         </router-link>
         <router-link to="/admin/problem-lists" :class="{ active: route.path.startsWith('/admin/problem-lists') }">
           <el-icon><Collection /></el-icon>
-          <span>专题与题单</span>
+          <span>{{ t('admin.menu.problemLists') }}</span>
         </router-link>
         <router-link to="/admin/contests" :class="{ active: route.path.startsWith('/admin/contests') }">
           <el-icon><Trophy /></el-icon>
-          <span>比赛管理</span>
+          <span>{{ t('admin.menu.contests') }}</span>
         </router-link>
         <router-link to="/admin/plagiarism" :class="{ active: route.path.startsWith('/admin/plagiarism') }">
           <el-icon><WarnTriangleFilled /></el-icon>
-          <span>代码查重</span>
+          <span>{{ t('admin.menu.plagiarism') }}</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/users" :class="{ active: route.path.startsWith('/admin/users') }">
           <el-icon><User /></el-icon>
-          <span>用户管理</span>
+          <span>{{ t('admin.menu.users') }}</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/announcements" :class="{ active: route.path.startsWith('/admin/announcements') }">
           <el-icon><Bell /></el-icon>
-          <span>公告管理</span>
+          <span>{{ t('admin.menu.announcements') }}</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/rejudge" :class="{ active: route.path.startsWith('/admin/rejudge') }">
           <el-icon><Refresh /></el-icon>
-          <span>批量重判</span>
+          <span>{{ t('admin.menu.rejudge') }}</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/judges" :class="{ active: route.path.startsWith('/admin/judges') }">
           <el-icon><Monitor /></el-icon>
-          <span>判题集群</span>
+          <span>{{ t('admin.menu.judges') }}</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/languages" :class="{ active: route.path.startsWith('/admin/languages') }">
           <el-icon><Cpu /></el-icon>
-          <span>语言配置</span>
+          <span>{{ t('admin.menu.languages') }}</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/settings" :class="{ active: route.path.startsWith('/admin/settings') }">
           <el-icon><Setting /></el-icon>
-          <span>站点设置</span>
+          <span>{{ t('admin.menu.settings') }}</span>
         </router-link>
       </nav>
 
       <div class="sidebar-footer">
         <el-button text @click="router.push('/')">
           <el-icon style="margin-right: 6px"><Back /></el-icon>
-          返回前台
+          {{ t('nav.backToSite') }}
         </el-button>
-        <el-button circle text @click="theme.toggleTheme()">
-          <el-icon><Sunny v-if="theme.isDark" /><Moon v-else /></el-icon>
-        </el-button>
+        <div class="sidebar-actions">
+          <LocaleSwitcher />
+          <el-button circle text :title="theme.isDark ? t('nav.theme.toLight') : t('nav.theme.toDark')" @click="theme.toggleTheme()">
+            <el-icon><Sunny v-if="theme.isDark" /><Moon v-else /></el-icon>
+          </el-button>
+        </div>
       </div>
     </aside>
 
@@ -172,6 +178,13 @@ const auth = useAuthStore()
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+}
+
+.sidebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .admin-content {

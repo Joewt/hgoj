@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { api, extractApiError, type ProblemBankRow, type TagRow } from '@/api/client'
+
+const { t } = useI18n()
 
 const activeTab = ref<'banks' | 'tags'>('tags')
 const loading = ref(false)
@@ -21,6 +24,19 @@ const bankForm = reactive({
   is_visible: true,
 })
 
+// 标签大类是写入数据库的字典值（历史数据为中文），这里只保存 value，展示文案走 i18n
+const TAG_GROUPS: { value: string; labelKey: string }[] = [
+  { value: '基础算法', labelKey: 'adminTaxonomy.tagGroups.algorithms' },
+  { value: '数据结构', labelKey: 'adminTaxonomy.tagGroups.dataStructures' },
+  { value: '动态规划', labelKey: 'adminTaxonomy.tagGroups.dynamicProgramming' },
+  { value: '搜索', labelKey: 'adminTaxonomy.tagGroups.search' },
+  { value: '图论', labelKey: 'adminTaxonomy.tagGroups.graph' },
+  { value: '数学与数论', labelKey: 'adminTaxonomy.tagGroups.math' },
+  { value: '字符串与几何', labelKey: 'adminTaxonomy.tagGroups.stringGeometry' },
+  { value: '其他', labelKey: 'adminTaxonomy.tagGroups.other' },
+]
+const DEFAULT_TAG_GROUP = TAG_GROUPS[0].value
+
 // Tag dialog
 const tagDialog = ref(false)
 const editingTagId = ref<number | null>(null)
@@ -28,12 +44,10 @@ const savingTag = ref(false)
 const tagForm = reactive({
   slug: '',
   name: '',
-  group_name: '基础算法',
+  group_name: DEFAULT_TAG_GROUP,
   color: '#0284c7',
   sort_order: 100,
 })
-
-const presetGroups = ['基础算法', '数据结构', '动态规划', '搜索', '图论', '数学与数论', '字符串与几何', '其他']
 
 async function fetchAll() {
   loading.value = true
@@ -78,20 +92,20 @@ async function saveBank() {
   try {
     if (editingBankId.value === null) {
       const { error } = await api.POST('/api/v1/admin/problem-banks', { body: { ...bankForm } })
-      if (error) throw new Error(extractApiError(error, '创建分区失败'))
-      ElMessage.success('分区已创建')
+      if (error) throw new Error(extractApiError(error, 'adminTaxonomy.hints.createBankFailed'))
+      ElMessage.success(t('adminTaxonomy.hints.bankCreated'))
     } else {
       const { error } = await api.PATCH('/api/v1/admin/problem-banks/{id}', {
         params: { path: { id: editingBankId.value } },
         body: { ...bankForm },
       })
-      if (error) throw new Error(extractApiError(error, '更新分区失败'))
-      ElMessage.success('分区已更新')
+      if (error) throw new Error(extractApiError(error, 'adminTaxonomy.hints.updateBankFailed'))
+      ElMessage.success(t('adminTaxonomy.hints.bankUpdated'))
     }
     bankDialog.value = false
     await fetchAll()
   } catch (err: unknown) {
-    ElMessage.error(err instanceof Error ? err.message : '保存失败')
+    ElMessage.error(err instanceof Error ? err.message : t('common.hints.saveFailed'))
   } finally {
     savingBank.value = false
   }
@@ -100,18 +114,18 @@ async function saveBank() {
 async function deleteBank(row: ProblemBankRow) {
   try {
     await ElMessageBox.confirm(
-      `确认删除分区「${row.name}」？所属题目将自动迁移至默认主题库。`,
-      '删除确认',
+      t('adminTaxonomy.confirm.bank', { name: row.name }),
+      t('adminTaxonomy.confirm.title'),
       { type: 'warning' },
     )
     const { error } = await api.DELETE('/api/v1/admin/problem-banks/{id}', {
       params: { path: { id: row.id } },
     })
-    if (error) throw new Error(extractApiError(error, '删除失败'))
-    ElMessage.success('已删除')
+    if (error) throw new Error(extractApiError(error, 'common.hints.deleteFailed'))
+    ElMessage.success(t('adminTaxonomy.hints.deleted'))
     await fetchAll()
   } catch (err: unknown) {
-    if (err !== 'cancel') ElMessage.error(err instanceof Error ? err.message : '删除失败')
+    if (err !== 'cancel') ElMessage.error(err instanceof Error ? err.message : t('common.hints.deleteFailed'))
   }
 }
 
@@ -120,7 +134,7 @@ function openCreateTag() {
   Object.assign(tagForm, {
     slug: '',
     name: '',
-    group_name: '基础算法',
+    group_name: DEFAULT_TAG_GROUP,
     color: '#0284c7',
     sort_order: 100,
   })
@@ -144,20 +158,20 @@ async function saveTag() {
   try {
     if (editingTagId.value === null) {
       const { error } = await api.POST('/api/v1/admin/tags', { body: { ...tagForm } })
-      if (error) throw new Error(extractApiError(error, '创建标签失败'))
-      ElMessage.success('标签已创建')
+      if (error) throw new Error(extractApiError(error, 'adminTaxonomy.hints.createTagFailed'))
+      ElMessage.success(t('adminTaxonomy.hints.tagCreated'))
     } else {
       const { error } = await api.PATCH('/api/v1/admin/tags/{id}', {
         params: { path: { id: editingTagId.value } },
         body: { ...tagForm },
       })
-      if (error) throw new Error(extractApiError(error, '更新标签失败'))
-      ElMessage.success('标签已更新')
+      if (error) throw new Error(extractApiError(error, 'adminTaxonomy.hints.updateTagFailed'))
+      ElMessage.success(t('adminTaxonomy.hints.tagUpdated'))
     }
     tagDialog.value = false
     await fetchAll()
   } catch (err: unknown) {
-    ElMessage.error(err instanceof Error ? err.message : '保存失败')
+    ElMessage.error(err instanceof Error ? err.message : t('common.hints.saveFailed'))
   } finally {
     savingTag.value = false
   }
@@ -165,17 +179,17 @@ async function saveTag() {
 
 async function deleteTag(row: TagRow) {
   try {
-    await ElMessageBox.confirm(`确认删除算法标签「${row.name}」？`, '删除确认', {
+    await ElMessageBox.confirm(t('adminTaxonomy.confirm.tag', { name: row.name }), t('adminTaxonomy.confirm.title'), {
       type: 'warning',
     })
     const { error } = await api.DELETE('/api/v1/admin/tags/{id}', {
       params: { path: { id: row.id } },
     })
-    if (error) throw new Error(extractApiError(error, '删除失败'))
-    ElMessage.success('已删除')
+    if (error) throw new Error(extractApiError(error, 'common.hints.deleteFailed'))
+    ElMessage.success(t('adminTaxonomy.hints.deleted'))
     await fetchAll()
   } catch (err: unknown) {
-    if (err !== 'cancel') ElMessage.error(err instanceof Error ? err.message : '删除失败')
+    if (err !== 'cancel') ElMessage.error(err instanceof Error ? err.message : t('common.hints.deleteFailed'))
   }
 }
 
@@ -186,24 +200,24 @@ onMounted(fetchAll)
   <div>
     <div class="top-bar">
       <div>
-        <h1 class="title">分类与标签管理</h1>
-        <p class="sub">维护题库一级分区与两层算法标签字典（分组、配色、排序）</p>
+        <h1 class="title">{{ t('adminTaxonomy.title') }}</h1>
+        <p class="sub">{{ t('adminTaxonomy.subtitle') }}</p>
       </div>
       <div class="actions">
         <el-button v-if="activeTab === 'banks'" type="primary" :icon="Plus" @click="openCreateBank">
-          新建分区
+          {{ t('adminTaxonomy.actions.createBank') }}
         </el-button>
         <el-button v-else type="primary" :icon="Plus" @click="openCreateTag">
-          新建标签
+          {{ t('adminTaxonomy.actions.createTag') }}
         </el-button>
       </div>
     </div>
 
     <div class="surface-card panel-card">
       <el-tabs v-model="activeTab" style="padding: 0 16px">
-        <el-tab-pane :label="`算法标签 (${tags.length})`" name="tags">
+        <el-tab-pane :label="t('adminTaxonomy.tabs.tags', { count: tags.length })" name="tags">
           <el-table v-loading="loading" :data="tags" style="width: 100%">
-            <el-table-column prop="name" label="标签名" min-width="140">
+            <el-table-column prop="name" :label="t('adminTaxonomy.tags.columns.name')" min-width="140">
               <template #default="{ row }">
                 <span class="tag-preview">
                   <span class="dot" :style="{ backgroundColor: row.color }" />
@@ -211,44 +225,44 @@ onMounted(fetchAll)
                 </span>
               </template>
             </el-table-column>
-            <el-table-column prop="slug" label="Slug" width="160">
+            <el-table-column prop="slug" :label="t('adminTaxonomy.tags.columns.slug')" width="160">
               <template #default="{ row }"><span class="mono meta">{{ row.slug }}</span></template>
             </el-table-column>
-            <el-table-column prop="group_name" label="所属大类" width="130">
+            <el-table-column prop="group_name" :label="t('adminTaxonomy.tags.columns.group')" width="130">
               <template #default="{ row }">
                 <el-tag size="small" effect="plain">{{ row.group_name }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="problem_count" label="关联题数" width="100" align="center" />
-            <el-table-column prop="sort_order" label="排序权重" width="96" align="center" />
-            <el-table-column label="操作" width="150" align="right">
+            <el-table-column prop="problem_count" :label="t('adminTaxonomy.tags.columns.problemCount')" width="100" align="center" />
+            <el-table-column prop="sort_order" :label="t('adminTaxonomy.fields.sortOrder')" width="96" align="center" />
+            <el-table-column :label="t('common.fields.actions')" width="150" align="right">
               <template #default="{ row }">
-                <el-button size="small" :icon="Edit" @click="openEditTag(row)">编辑</el-button>
+                <el-button size="small" :icon="Edit" @click="openEditTag(row)">{{ t('common.actions.edit') }}</el-button>
                 <el-button size="small" type="danger" plain :icon="Delete" @click="deleteTag(row)" />
               </template>
             </el-table-column>
           </el-table>
         </el-tab-pane>
 
-        <el-tab-pane :label="`题库分区 (${banks.length})`" name="banks">
+        <el-tab-pane :label="t('adminTaxonomy.tabs.banks', { count: banks.length })" name="banks">
           <el-table v-loading="loading" :data="banks" style="width: 100%">
-            <el-table-column prop="name" label="分区名称" width="150" />
-            <el-table-column prop="slug" label="Slug" width="130">
+            <el-table-column prop="name" :label="t('adminTaxonomy.fields.bankName')" width="150" />
+            <el-table-column prop="slug" :label="t('adminTaxonomy.banks.columns.slug')" width="130">
               <template #default="{ row }"><span class="mono meta">{{ row.slug }}</span></template>
             </el-table-column>
-            <el-table-column prop="description" label="简介" min-width="220" />
-            <el-table-column prop="problem_count" label="题数" width="84" align="center" />
-            <el-table-column prop="sort_order" label="排序" width="80" align="center" />
-            <el-table-column label="可见" width="80" align="center">
+            <el-table-column prop="description" :label="t('adminTaxonomy.fields.summary')" min-width="220" />
+            <el-table-column prop="problem_count" :label="t('adminTaxonomy.banks.columns.problemCount')" width="84" align="center" />
+            <el-table-column prop="sort_order" :label="t('adminTaxonomy.banks.columns.sort')" width="80" align="center" />
+            <el-table-column :label="t('adminTaxonomy.banks.columns.visible')" width="80" align="center">
               <template #default="{ row }">
                 <el-tag :type="row.is_visible ? 'success' : 'info'" size="small">
-                  {{ row.is_visible ? '显示' : '隐藏' }}
+                  {{ row.is_visible ? t('adminTaxonomy.banks.shown') : t('adminTaxonomy.banks.hidden') }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="150" align="right">
+            <el-table-column :label="t('common.fields.actions')" width="150" align="right">
               <template #default="{ row }">
-                <el-button size="small" :icon="Edit" @click="openEditBank(row)">编辑</el-button>
+                <el-button size="small" :icon="Edit" @click="openEditBank(row)">{{ t('common.actions.edit') }}</el-button>
                 <el-button size="small" type="danger" plain :icon="Delete" @click="deleteBank(row)" />
               </template>
             </el-table-column>
@@ -258,58 +272,58 @@ onMounted(fetchAll)
     </div>
 
     <!-- Bank Dialog -->
-    <el-dialog v-model="bankDialog" :title="editingBankId ? '编辑题库分区' : '新建题库分区'" width="460px">
+    <el-dialog v-model="bankDialog" :title="editingBankId ? t('adminTaxonomy.bankDialog.editTitle') : t('adminTaxonomy.bankDialog.createTitle')" width="460px">
       <el-form label-position="top">
-        <el-form-item label="Slug（小写字母/数字/连字符）" required>
-          <el-input v-model="bankForm.slug" placeholder="例如：contest" />
+        <el-form-item :label="t('adminTaxonomy.fields.slugLabel')" required>
+          <el-input v-model="bankForm.slug" :placeholder="t('adminTaxonomy.bankDialog.slugPlaceholder')" />
         </el-form-item>
-        <el-form-item label="分区名称" required>
-          <el-input v-model="bankForm.name" placeholder="例如：竞赛真题" />
+        <el-form-item :label="t('adminTaxonomy.fields.bankName')" required>
+          <el-input v-model="bankForm.name" :placeholder="t('adminTaxonomy.bankDialog.namePlaceholder')" />
         </el-form-item>
-        <el-form-item label="简介">
+        <el-form-item :label="t('adminTaxonomy.fields.summary')">
           <el-input v-model="bankForm.description" type="textarea" :rows="2" />
         </el-form-item>
         <div class="grid-2">
-          <el-form-item label="排序权重">
+          <el-form-item :label="t('adminTaxonomy.fields.sortOrder')">
             <el-input-number v-model="bankForm.sort_order" style="width: 100%" />
           </el-form-item>
-          <el-form-item label="可见性">
-            <el-switch v-model="bankForm.is_visible" active-text="前台可见" />
+          <el-form-item :label="t('adminTaxonomy.fields.visibility')">
+            <el-switch v-model="bankForm.is_visible" :active-text="t('adminTaxonomy.fields.visibleOnSite')" />
           </el-form-item>
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="bankDialog = false">取消</el-button>
-        <el-button type="primary" :loading="savingBank" @click="saveBank">保存</el-button>
+        <el-button @click="bankDialog = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="savingBank" @click="saveBank">{{ t('common.actions.save') }}</el-button>
       </template>
     </el-dialog>
 
     <!-- Tag Dialog -->
-    <el-dialog v-model="tagDialog" :title="editingTagId ? '编辑算法标签' : '新建算法标签'" width="460px">
+    <el-dialog v-model="tagDialog" :title="editingTagId ? t('adminTaxonomy.tagDialog.editTitle') : t('adminTaxonomy.tagDialog.createTitle')" width="460px">
       <el-form label-position="top">
-        <el-form-item label="Slug（小写字母/数字/连字符）" required>
-          <el-input v-model="tagForm.slug" placeholder="例如：segment-tree" />
+        <el-form-item :label="t('adminTaxonomy.fields.slugLabel')" required>
+          <el-input v-model="tagForm.slug" :placeholder="t('adminTaxonomy.tagDialog.slugPlaceholder')" />
         </el-form-item>
-        <el-form-item label="标签名称" required>
-          <el-input v-model="tagForm.name" placeholder="例如：线段树" />
+        <el-form-item :label="t('adminTaxonomy.fields.tagName')" required>
+          <el-input v-model="tagForm.name" :placeholder="t('adminTaxonomy.tagDialog.namePlaceholder')" />
         </el-form-item>
-        <el-form-item label="所属大类">
+        <el-form-item :label="t('adminTaxonomy.fields.group')">
           <el-select v-model="tagForm.group_name" allow-create filterable style="width: 100%">
-            <el-option v-for="g in presetGroups" :key="g" :label="g" :value="g" />
+            <el-option v-for="g in TAG_GROUPS" :key="g.value" :label="t(g.labelKey)" :value="g.value" />
           </el-select>
         </el-form-item>
         <div class="grid-2">
-          <el-form-item label="点缀色">
+          <el-form-item :label="t('adminTaxonomy.fields.color')">
             <el-input v-model="tagForm.color" placeholder="#0284c7" />
           </el-form-item>
-          <el-form-item label="排序权重">
+          <el-form-item :label="t('adminTaxonomy.fields.sortOrder')">
             <el-input-number v-model="tagForm.sort_order" style="width: 100%" />
           </el-form-item>
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="tagDialog = false">取消</el-button>
-        <el-button type="primary" :loading="savingTag" @click="saveTag">保存</el-button>
+        <el-button @click="tagDialog = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="savingTag" @click="saveTag">{{ t('common.actions.save') }}</el-button>
       </template>
     </el-dialog>
   </div>

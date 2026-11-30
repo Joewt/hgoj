@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { api, extractApiError, type LanguageRow } from '@/api/client'
 
+const { t } = useI18n()
 const loading = ref(false)
 const items = ref<LanguageRow[]>([])
 
@@ -22,12 +24,12 @@ async function toggleEnabled(row: LanguageRow, enabled: boolean) {
     body: { enabled },
   })
   if (error) {
-    ElMessage.error(extractApiError(error, '更新失败'))
+    ElMessage.error(extractApiError(error, 'adminLanguages.hints.updateFailed'))
     await fetchLanguages()
     return
   }
   row.enabled = enabled
-  ElMessage.success(`${row.name} 已${enabled ? '启用' : '禁用'}`)
+  ElMessage.success(t(enabled ? 'adminLanguages.hints.enabled' : 'adminLanguages.hints.disabled', { name: row.name }))
 }
 
 onMounted(fetchLanguages)
@@ -35,22 +37,22 @@ onMounted(fetchLanguages)
 
 <template>
   <div>
-    <h1 class="title">编程语言配置</h1>
-    <p class="sub">语言 ID 沿用 HUSTOJ 编号体系；首期默认支持 C++ / Java / Python / Go</p>
+    <h1 class="title">{{ t('adminLanguages.title') }}</h1>
+    <p class="sub">{{ t('adminLanguages.subtitle') }}</p>
 
     <div class="surface-card table-card">
       <el-table v-loading="loading" :data="items" style="width: 100%">
-        <el-table-column prop="id" label="ID" width="76">
+        <el-table-column prop="id" :label="t('common.fields.id')" width="76">
           <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
         </el-table-column>
-        <el-table-column prop="name" label="名称" width="160" />
-        <el-table-column prop="code" label="代码标识" width="140">
+        <el-table-column prop="name" :label="t('common.fields.name')" width="160" />
+        <el-table-column prop="code" :label="t('adminLanguages.columns.code')" width="140">
           <template #default="{ row }"><span class="mono">{{ row.code }}</span></template>
         </el-table-column>
-        <el-table-column prop="extension" label="扩展名" width="110">
+        <el-table-column prop="extension" :label="t('adminLanguages.columns.extension')" width="110">
           <template #default="{ row }"><span class="mono">.{{ row.extension }}</span></template>
         </el-table-column>
-        <el-table-column label="启用" width="120">
+        <el-table-column :label="t('adminLanguages.columns.enabled')" width="120">
           <template #default="{ row }">
             <el-switch
               :model-value="row.enabled"

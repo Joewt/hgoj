@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus, StarFilled, Collection, Lock, Unlock } from '@element-plus/icons-vue'
@@ -12,6 +13,7 @@ import {
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
+const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
 
@@ -32,11 +34,11 @@ const form = reactive({
 const canCreate = computed(() => auth.isLoggedIn)
 
 const allowedKinds = computed(() => {
-  const arr: { value: ProblemListKind; label: string }[] = [
-    { value: 'personal', label: '个人题单' },
+  const arr: { value: ProblemListKind; labelKey: string }[] = [
+    { value: 'personal', labelKey: 'lists.kind.personal' },
   ]
-  if (auth.isTeacherOrAdmin) arr.push({ value: 'course', label: '课程题单' })
-  if (auth.isAdmin) arr.push({ value: 'official', label: '官方精选专题' })
+  if (auth.isTeacherOrAdmin) arr.push({ value: 'course', labelKey: 'lists.kind.course' })
+  if (auth.isAdmin) arr.push({ value: 'official', labelKey: 'lists.kind.official' })
   return arr
 })
 
@@ -77,7 +79,7 @@ function openCreate() {
 
 async function handleCreate() {
   if (!form.title.trim()) {
-    ElMessage.warning('请输入题单标题')
+    ElMessage.warning(t('lists.form.titleRequired'))
     return
   }
   saving.value = true
@@ -92,12 +94,12 @@ async function handleCreate() {
         is_featured: form.kind === 'official',
       },
     })
-    if (error || !data) throw new Error(extractApiError(error, '创建失败'))
-    ElMessage.success('题单创建成功')
+    if (error || !data) throw new Error(extractApiError(error, 'lists.hints.createFailed'))
+    ElMessage.success(t('lists.hints.createSuccess'))
     createVisible.value = false
     router.push(`/lists/${data.id}`)
   } catch (err: unknown) {
-    ElMessage.error(err instanceof Error ? err.message : '创建失败')
+    ElMessage.error(err instanceof Error ? err.message : t('lists.hints.createFailed'))
   } finally {
     saving.value = false
   }
@@ -112,11 +114,11 @@ onMounted(fetchLists)
   <div class="page-container">
     <div class="header-row">
       <div>
-        <h1 class="page-title">题单广场</h1>
-        <p class="page-subtitle">按精选专题、课程实验或个人复习清单系统化刷题</p>
+        <h1 class="page-title">{{ t('lists.title') }}</h1>
+        <p class="page-subtitle">{{ t('lists.subtitle') }}</p>
       </div>
       <el-button v-if="canCreate" type="primary" :icon="Plus" @click="openCreate">
-        新建题单
+        {{ t('lists.create') }}
       </el-button>
     </div>
 
@@ -126,32 +128,34 @@ onMounted(fetchLists)
         :class="{ active: activeTab === 'official' }"
         @click="activeTab = 'official'"
       >
-        精选专题
+        {{ t('lists.tabs.official') }}
       </button>
       <button
         class="tab-pill"
         :class="{ active: activeTab === 'course' }"
         @click="activeTab = 'course'"
       >
-        课程题单
+        {{ t('lists.tabs.course') }}
       </button>
       <button
         class="tab-pill"
         :class="{ active: activeTab === 'personal' }"
         @click="activeTab = 'personal'"
       >
-        我的收藏与题单
+        {{ t('lists.tabs.personal') }}
       </button>
     </div>
 
     <div v-loading="loading" class="list-grid-wrap">
       <div v-if="activeTab === 'personal' && !auth.isLoggedIn" class="surface-card empty-card">
-        <p>登录后可管理「我的收藏」与自定义刷题清单</p>
-        <el-button type="primary" @click="router.push('/login?redirect=/lists')">前往登录</el-button>
+        <p>{{ t('lists.loginRequired') }}</p>
+        <el-button type="primary" @click="router.push('/login?redirect=/lists')">
+          {{ t('lists.goLogin') }}
+        </el-button>
       </div>
 
       <div v-else-if="lists.length === 0 && !loading" class="surface-card empty-card">
-        <p>当前分类下暂无题单</p>
+        <p>{{ t('lists.empty') }}</p>
       </div>
 
       <div v-else class="cards-grid">
@@ -169,23 +173,27 @@ onMounted(fetchLists)
               <h3 class="card-title">{{ item.title }}</h3>
             </div>
             <el-tag v-if="item.visibility === 'private'" size="small" type="info" effect="plain">
-              <el-icon style="vertical-align: middle"><Lock /></el-icon> 私有
+              <el-icon style="vertical-align: middle"><Lock /></el-icon> {{ t('lists.badges.private') }}
             </el-tag>
             <el-tag v-else-if="item.is_featured" size="small" type="primary" effect="plain">
-              精选
+              {{ t('lists.badges.featured') }}
             </el-tag>
             <el-tag v-else size="small" type="success" effect="plain">
-              <el-icon style="vertical-align: middle"><Unlock /></el-icon> 公开
+              <el-icon style="vertical-align: middle"><Unlock /></el-icon> {{ t('lists.visibility.public') }}
             </el-tag>
           </div>
 
-          <p class="card-desc">{{ item.description || '暂无简介' }}</p>
+          <p class="card-desc">{{ item.description || t('lists.card.noDescription') }}</p>
 
           <div class="card-footer">
             <div class="meta-line tabular-nums">
-              <span>共 {{ item.problem_count }} 题</span>
-              <span v-if="auth.isLoggedIn">已通过 {{ item.solved_count }}/{{ item.problem_count }}</span>
-              <span v-else-if="item.owner_nickname">创建者：{{ item.owner_nickname }}</span>
+              <span>{{ t('lists.card.problemCount', { count: item.problem_count }) }}</span>
+              <span v-if="auth.isLoggedIn">
+                {{ t('lists.card.solvedRatio', { solved: item.solved_count, total: item.problem_count }) }}
+              </span>
+              <span v-else-if="item.owner_nickname">
+                {{ t('lists.card.owner', { name: item.owner_nickname }) }}
+              </span>
             </div>
             <div class="bar-track">
               <div
@@ -203,47 +211,53 @@ onMounted(fetchLists)
       </div>
     </div>
 
-    <el-dialog v-model="createVisible" title="新建题单" width="480px">
+    <el-dialog v-model="createVisible" :title="t('lists.create')" width="480px">
       <el-form label-position="top">
-        <el-form-item label="题单标题" required>
-          <el-input v-model="form.title" maxlength="80" placeholder="例如：动态规划专项练习" />
+        <el-form-item :label="t('lists.form.title')" required>
+          <el-input
+            v-model="form.title"
+            maxlength="80"
+            :placeholder="t('lists.form.titlePlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="题单类型">
+        <el-form-item :label="t('lists.form.kind')">
           <el-select v-model="form.kind" style="width: 100%">
             <el-option
               v-for="k in allowedKinds"
               :key="k.value"
-              :label="k.label"
+              :label="t(k.labelKey)"
               :value="k.value"
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="简介">
+        <el-form-item :label="t('lists.form.description')">
           <el-input v-model="form.description" type="textarea" :rows="3" />
         </el-form-item>
         <div class="grid-2">
-          <el-form-item label="可见性">
+          <el-form-item :label="t('lists.form.visibility')">
             <el-select v-model="form.visibility" style="width: 100%">
-              <el-option label="公开" value="public" />
-              <el-option label="仅链接可见" value="unlisted" />
-              <el-option label="仅自己可见" value="private" />
+              <el-option :label="t('lists.visibility.public')" value="public" />
+              <el-option :label="t('lists.visibility.unlisted')" value="unlisted" />
+              <el-option :label="t('lists.visibility.private')" value="private" />
             </el-select>
           </el-form-item>
-          <el-form-item label="卡片主题色">
+          <el-form-item :label="t('lists.form.coverTheme')">
             <el-select v-model="form.cover_theme" style="width: 100%">
-              <el-option label="科技蓝" value="blue" />
-              <el-option label="翠绿" value="emerald" />
-              <el-option label="极光紫" value="purple" />
-              <el-option label="琥珀橙" value="amber" />
-              <el-option label="玫红" value="rose" />
-              <el-option label="天青" value="cyan" />
+              <el-option :label="t('lists.theme.blue')" value="blue" />
+              <el-option :label="t('lists.theme.emerald')" value="emerald" />
+              <el-option :label="t('lists.theme.purple')" value="purple" />
+              <el-option :label="t('lists.theme.amber')" value="amber" />
+              <el-option :label="t('lists.theme.rose')" value="rose" />
+              <el-option :label="t('lists.theme.cyan')" value="cyan" />
             </el-select>
           </el-form-item>
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="createVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleCreate">创建</el-button>
+        <el-button @click="createVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="handleCreate">
+          {{ t('common.actions.create') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>

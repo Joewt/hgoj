@@ -1,7 +1,8 @@
 export interface DifficultyMeta {
   value: number
   code: 'unrated' | 'intro' | 'easy' | 'medium' | 'hard'
-  label: string
+  /** i18n 文案键，展示时通过 t(labelKey) 获取当前语言名称 */
+  labelKey: string
   colorVar: string
   bgVar: string
 }
@@ -10,35 +11,35 @@ export const DIFFICULTY_OPTIONS: DifficultyMeta[] = [
   {
     value: 0,
     code: 'unrated',
-    label: '未评定',
+    labelKey: 'common.difficulty.unrated',
     colorVar: 'var(--diff-unrated)',
     bgVar: 'var(--diff-unrated-bg)',
   },
   {
     value: 100,
     code: 'intro',
-    label: '入门',
+    labelKey: 'common.difficulty.intro',
     colorVar: 'var(--diff-intro)',
     bgVar: 'var(--diff-intro-bg)',
   },
   {
     value: 200,
     code: 'easy',
-    label: '简单',
+    labelKey: 'common.difficulty.easy',
     colorVar: 'var(--diff-easy)',
     bgVar: 'var(--diff-easy-bg)',
   },
   {
     value: 300,
     code: 'medium',
-    label: '中等',
+    labelKey: 'common.difficulty.medium',
     colorVar: 'var(--diff-medium)',
     bgVar: 'var(--diff-medium-bg)',
   },
   {
     value: 400,
     code: 'hard',
-    label: '困难',
+    labelKey: 'common.difficulty.hard',
     colorVar: 'var(--diff-hard)',
     bgVar: 'var(--diff-hard-bg)',
   },

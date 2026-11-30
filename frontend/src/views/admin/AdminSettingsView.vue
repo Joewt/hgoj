@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { api, extractApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const loading = ref(false)
 const saving = ref(false)
@@ -27,12 +29,12 @@ async function handleSave() {
   saving.value = true
   try {
     const { data, error } = await api.PATCH('/api/v1/admin/settings', { body: form })
-    if (error || !data) throw new Error(extractApiError(error, '保存失败'))
+    if (error || !data) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
     Object.assign(form, data)
     await auth.fetchMe()
-    ElMessage.success('站点设置已保存')
+    ElMessage.success(t('adminSettings.saved'))
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -41,21 +43,21 @@ async function handleSave() {
 
 <template>
   <div v-loading="loading">
-    <h1 class="title">站点设置</h1>
-    <p class="sub">配置站点名称、注册开放开关与图形验证码</p>
+    <h1 class="title">{{ t('adminSettings.title') }}</h1>
+    <p class="sub">{{ t('adminSettings.subtitle') }}</p>
 
     <div class="surface-card panel">
       <el-form label-position="top" @submit.prevent="handleSave">
-        <el-form-item label="站点名称">
+        <el-form-item :label="t('adminSettings.fields.siteName')">
           <el-input v-model="form.name" style="max-width: 320px" />
         </el-form-item>
-        <el-form-item label="开放用户自主注册">
+        <el-form-item :label="t('adminSettings.fields.registrationEnabled')">
           <el-switch v-model="form.registration_enabled" />
         </el-form-item>
-        <el-form-item label="登录/注册启用图形验证码">
+        <el-form-item :label="t('adminSettings.fields.captchaEnabled')">
           <el-switch v-model="form.captcha_enabled" />
         </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="saving">保存配置</el-button>
+        <el-button type="primary" native-type="submit" :loading="saving">{{ t('adminSettings.save') }}</el-button>
       </el-form>
     </div>
   </div>

@@ -1,0 +1,60 @@
+import type { MessageSchema } from '../zh-CN'
+import common from './common'
+import nav from './nav'
+import auth from './auth'
+import catalog from './catalog'
+import home from './home'
+import problem from './problem'
+import problemDetail from './problemDetail'
+import lists from './lists'
+import contests from './contests'
+import contestDetail from './contestDetail'
+import status from './status'
+import submission from './submission'
+import profile from './profile'
+import errors from './errors'
+import admin from './admin'
+import adminProblems from './adminProblems'
+import adminTaxonomy from './adminTaxonomy'
+import adminLists from './adminLists'
+import adminContests from './adminContests'
+import adminUsers from './adminUsers'
+import adminAnnouncements from './adminAnnouncements'
+import adminJudges from './adminJudges'
+import adminPlagiarism from './adminPlagiarism'
+import adminRejudge from './adminRejudge'
+import adminSettings from './adminSettings'
+import adminLanguages from './adminLanguages'
+import adminProblemData from './adminProblemData'
+
+export const messages: MessageSchema = {
+  common,
+  nav,
+  auth,
+  catalog,
+  home,
+  problem,
+  problemDetail,
+  lists,
+  contests,
+  contestDetail,
+  status,
+  submission,
+  profile,
+  errors,
+  admin,
+  adminProblems,
+  adminTaxonomy,
+  adminLists,
+  adminContests,
+  adminUsers,
+  adminAnnouncements,
+  adminJudges,
+  adminPlagiarism,
+  adminRejudge,
+  adminSettings,
+  adminLanguages,
+  adminProblemData,
+}
+
+export default messages

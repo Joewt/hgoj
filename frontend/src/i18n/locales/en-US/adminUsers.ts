@@ -1,0 +1,48 @@
+export default {
+  title: 'User Management',
+  subtitle: 'Manage user roles (User / Teacher / Admin), active status, and one-time password resets',
+  searchPlaceholder: 'Search username / email / nickname',
+  batchButton: 'Batch create accounts',
+  table: {
+    active: 'Active',
+  },
+  roles: {
+    user: 'User',
+    teacher: 'Teacher',
+    admin: 'Admin',
+  },
+  actions: {
+    resetPassword: 'Reset password',
+  },
+  batch: {
+    title: 'Batch create contest / exam accounts',
+    prefix: 'Username prefix',
+    prefixPlaceholder: 'e.g. team',
+    start: 'Starting number',
+    count: 'Number to create (1-200)',
+    school: 'School / class (optional)',
+    schoolPlaceholder: 'e.g. CS2401',
+    emailDomain: 'Placeholder email domain',
+    generatedList: 'Generated accounts (initial passwords are shown only once, export them now)',
+    exportCsv: 'Export CSV',
+    initialPassword: 'Initial password',
+    generateNow: 'Generate now',
+  },
+  reset: {
+    message: 'Reset the password for {username}? A one-time password will be generated and the user must change it at the next sign-in.',
+    done: 'Password reset',
+    tempPassword: 'One-time temporary password (shown only once): {password}',
+    copyAndClose: 'Copy and close',
+  },
+  messages: {
+    batchSuccess: 'Created {count} accounts. Export the password list now.',
+    batchFailed: 'Failed to batch create accounts',
+    roleFailed: 'Failed to update the role',
+    roleUpdated: 'Role updated',
+    statusFailed: 'Failed to update the status',
+    enabled: 'Account enabled',
+    disabled: 'Account disabled and sessions revoked',
+    resetFailed: 'Failed to reset the password',
+    tempPasswordCopied: 'Temporary password copied',
+  },
+}

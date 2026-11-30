@@ -1,0 +1,50 @@
+export default {
+  title: '比赛管理',
+  subtitle: '管理员管理全量比赛，教师仅管理自己创建的比赛及赛题编排',
+  create: '新建比赛',
+  table: {
+    scoring: '赛制',
+    problemCount: '题数',
+  },
+  tags: {
+    freeze: '封榜 {minutes}m',
+    hideOthers: '防窥',
+  },
+  actions: {
+    assignProblems: '编排赛题',
+  },
+  dialog: {
+    createTitle: '新建比赛',
+    editTitle: '编辑比赛 #{id}',
+    scoringRule: '计分规则',
+    examVisibility: '考试与可见开关',
+    isPublic: '公开列表可见',
+    hideOtherSubmissions: '赛中隐藏他人提交',
+    passwordExisting: '参赛密码（已设密码，留空则保持不变）',
+    passwordNew: '参赛密码（留空则无需密码）',
+    passwordPlaceholder: '可选：设置私有比赛密码',
+    clearPassword: '清除现有密码，转为公开比赛',
+    freezeMinutes: '赛末封榜时长（分钟，0 表示不封榜）',
+    allowedLanguages: '限制允许语言（留空表示不限制）',
+    allowedLanguagesPlaceholder: '默认允许全部已启用语言',
+    descriptionMd: '比赛说明 (Markdown)',
+  },
+  problemsDialog: {
+    title: '编排比赛 #{id} 题目',
+    addProblem: '添加题目',
+    save: '保存编排',
+  },
+  deleteConfirm: {
+    title: '删除确认',
+    message: '确认删除比赛 #{id} {title}？',
+  },
+  messages: {
+    created: '比赛已创建',
+    updated: '比赛已更新',
+    deleted: '已删除',
+    problemsSaved: '赛题编排已保存',
+    createFailed: '创建失败',
+    updateFailed: '更新失败',
+    saveProblemsFailed: '保存赛题失败',
+  },
+}

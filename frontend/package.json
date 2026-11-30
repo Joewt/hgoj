@@ -1,6 +1,6 @@
 {
   "name": "hgoj-frontend",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -31,6 +31,7 @@
     "openapi-fetch": "^0.13.8",
     "pinia": "^3.0.2",
     "vue": "^3.5.13",
+    "vue-i18n": "^11.4.24",
     "vue-router": "^4.5.0"
   },
   "devDependencies": {

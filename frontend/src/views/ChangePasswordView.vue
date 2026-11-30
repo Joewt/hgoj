@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 
+const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
@@ -15,7 +17,7 @@ const form = reactive({
 
 async function handleSubmit() {
   if (form.new_password !== form.confirm_password) {
-    ElMessage.warning('两次输入的新密码不一致')
+    ElMessage.warning(t('auth.changePassword.mismatch'))
     return
   }
   loading.value = true
@@ -24,10 +26,10 @@ async function handleSubmit() {
       old_password: form.old_password,
       new_password: form.new_password,
     })
-    ElMessage.success('密码已修改，旧会话已全部注销')
+    ElMessage.success(t('auth.changePassword.success'))
     router.push('/problems')
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '修改密码失败')
+    ElMessage.error(e instanceof Error ? e.message : t('auth.changePassword.failed'))
   } finally {
     loading.value = false
   }
@@ -37,22 +39,22 @@ async function handleSubmit() {
 <template>
   <div class="auth-wrap">
     <div class="surface-card auth-card">
-      <h1>修改密码</h1>
+      <h1>{{ t('auth.changePassword.title') }}</h1>
       <p v-if="auth.user?.must_change_password" class="warn-banner">
-        当前账号被要求重置密码，请先设置新密码后继续使用。
+        {{ t('auth.changePassword.mustChange') }}
       </p>
       <el-form label-position="top" @submit.prevent="handleSubmit">
-        <el-form-item label="当前密码">
+        <el-form-item :label="t('auth.changePassword.current')">
           <el-input v-model="form.old_password" type="password" show-password />
         </el-form-item>
-        <el-form-item label="新密码 (至少 8 位)">
+        <el-form-item :label="t('auth.changePassword.newPassword')">
           <el-input v-model="form.new_password" type="password" show-password />
         </el-form-item>
-        <el-form-item label="确认新密码">
+        <el-form-item :label="t('auth.changePassword.confirm')">
           <el-input v-model="form.confirm_password" type="password" show-password />
         </el-form-item>
         <el-button type="primary" native-type="submit" :loading="loading" style="width: 100%">
-          保存新密码
+          {{ t('auth.changePassword.submit') }}
         </el-button>
       </el-form>
     </div>

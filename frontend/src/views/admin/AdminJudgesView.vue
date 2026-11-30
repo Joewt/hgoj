@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Key,
@@ -19,6 +20,8 @@ import {
   type JudgeNodeView,
   type JudgeTokenRow,
 } from '@/api/client'
+
+const { t } = useI18n()
 
 const loading = ref(true)
 const overview = ref<JudgeClusterOverview | null>(null)
@@ -61,7 +64,7 @@ async function fetchOverview() {
   try {
     const { data, error } = await api.GET('/api/v1/admin/judges/overview')
     if (error || !data) {
-      ElMessage.error(extractApiError(error, '加载判题集群状态失败'))
+      ElMessage.error(extractApiError(error, 'adminJudges.hints.loadOverviewFailed'))
       return
     }
     overview.value = data
@@ -117,50 +120,62 @@ async function toggleDrain(node: JudgeNodeView) {
       params: { path: { node_id: node.node_id } },
       body: { draining: nextDraining },
     })
-    if (error) throw new Error(extractApiError(error, '操作失败'))
-    ElMessage.success(nextDraining ? `节点 ${node.node_id} 已进入排空维护模式` : `节点 ${node.node_id} 已恢复接单`)
+    if (error) throw new Error(extractApiError(error, 'common.hints.operationFailed'))
+    ElMessage.success(
+      nextDraining
+        ? t('adminJudges.hints.drainEnabled', { node: node.node_id })
+        : t('adminJudges.hints.drainDisabled', { node: node.node_id }),
+    )
     await fetchOverview()
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '操作失败')
+    ElMessage.error(e instanceof Error ? e.message : t('common.hints.operationFailed'))
   }
 }
 
 async function disconnectNode(node: JudgeNodeView) {
   try {
     await ElMessageBox.confirm(
-      `确定强制断开节点 ${node.node_id}？其进行中的任务将立刻重新入队并由其他在线节点接管。`,
-      '强制断开节点',
-      { type: 'warning', confirmButtonText: '确认断开', cancelButtonText: '取消' },
+      t('adminJudges.confirm.disconnectMessage', { node: node.node_id }),
+      t('adminJudges.confirm.disconnectTitle'),
+      {
+        type: 'warning',
+        confirmButtonText: t('adminJudges.actions.confirmDisconnect'),
+        cancelButtonText: t('common.actions.cancel'),
+      },
     )
     const { error } = await api.POST('/api/v1/admin/judges/{node_id}/disconnect', {
       params: { path: { node_id: node.node_id } },
       body: { reason: 'admin_manual_disconnect' },
     })
-    if (error) throw new Error(extractApiError(error, '断开失败'))
-    ElMessage.success(`已向 ${node.node_id} 下发断开指令`)
+    if (error) throw new Error(extractApiError(error, 'adminJudges.hints.disconnectFailed'))
+    ElMessage.success(t('adminJudges.hints.disconnectSent', { node: node.node_id }))
     await fetchOverview()
   } catch (e: unknown) {
     if (e === 'cancel') return
-    ElMessage.error(e instanceof Error ? e.message : '断开失败')
+    ElMessage.error(e instanceof Error ? e.message : t('adminJudges.hints.disconnectFailed'))
   }
 }
 
 async function removeOfflineNode(node: JudgeNodeView) {
   try {
-    await ElMessageBox.confirm(`移除离线节点记录 ${node.node_id}？`, '移除记录', {
-      type: 'warning',
-      confirmButtonText: '移除',
-      cancelButtonText: '取消',
-    })
+    await ElMessageBox.confirm(
+      t('adminJudges.confirm.removeMessage', { node: node.node_id }),
+      t('adminJudges.confirm.removeTitle'),
+      {
+        type: 'warning',
+        confirmButtonText: t('common.actions.remove'),
+        cancelButtonText: t('common.actions.cancel'),
+      },
+    )
     const { error } = await api.DELETE('/api/v1/admin/judges/{node_id}', {
       params: { path: { node_id: node.node_id } },
     })
-    if (error) throw new Error(extractApiError(error, '移除失败'))
-    ElMessage.success('节点记录已移除')
+    if (error) throw new Error(extractApiError(error, 'adminJudges.hints.removeFailed'))
+    ElMessage.success(t('adminJudges.hints.removeSuccess'))
     await fetchOverview()
   } catch (e: unknown) {
     if (e === 'cancel') return
-    ElMessage.error(e instanceof Error ? e.message : '移除失败')
+    ElMessage.error(e instanceof Error ? e.message : t('adminJudges.hints.removeFailed'))
   }
 }
 
@@ -175,7 +190,7 @@ async function fetchTokens() {
   try {
     const { data, error } = await api.GET('/api/v1/admin/judge-tokens')
     if (error || !data) {
-      ElMessage.error(extractApiError(error, '加载令牌列表失败'))
+      ElMessage.error(extractApiError(error, 'adminJudges.hints.loadTokensFailed'))
       return
     }
     tokens.value = data
@@ -187,7 +202,7 @@ async function fetchTokens() {
 async function handleCreateToken() {
   const name = newTokenName.value.trim()
   if (!name) {
-    ElMessage.warning('请输入令牌名称（如 cloud-node-01）')
+    ElMessage.warning(t('adminJudges.hints.tokenNameRequired'))
     return
   }
   creatingToken.value = true
@@ -195,13 +210,13 @@ async function handleCreateToken() {
     const { data, error } = await api.POST('/api/v1/admin/judge-tokens', {
       body: { name },
     })
-    if (error || !data) throw new Error(extractApiError(error, '签发令牌失败'))
+    if (error || !data) throw new Error(extractApiError(error, 'adminJudges.hints.issueTokenFailed'))
     freshlyCreated.value = data
     newTokenName.value = ''
-    ElMessage.success('判题机接入令牌已签发，请及时复制保存')
+    ElMessage.success(t('adminJudges.hints.issueSuccess'))
     await fetchTokens()
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '签发失败')
+    ElMessage.error(e instanceof Error ? e.message : t('adminJudges.hints.issueFailed'))
   } finally {
     creatingToken.value = false
   }
@@ -209,29 +224,33 @@ async function handleCreateToken() {
 
 async function handleRevokeToken(row: JudgeTokenRow) {
   try {
-    await ElMessageBox.confirm(`确定吊销令牌「${row.name}」(${row.token_prefix}...)？吊销后使用该令牌的新连接将被拒绝。`, '吊销令牌', {
-      type: 'warning',
-      confirmButtonText: '确认吊销',
-      cancelButtonText: '取消',
-    })
+    await ElMessageBox.confirm(
+      t('adminJudges.confirm.revokeMessage', { name: row.name, prefix: row.token_prefix }),
+      t('adminJudges.confirm.revokeTitle'),
+      {
+        type: 'warning',
+        confirmButtonText: t('adminJudges.actions.confirmRevoke'),
+        cancelButtonText: t('common.actions.cancel'),
+      },
+    )
     const { error } = await api.DELETE('/api/v1/admin/judge-tokens/{id}', {
       params: { path: { id: row.id } },
     })
-    if (error) throw new Error(extractApiError(error, '吊销失败'))
-    ElMessage.success('令牌已吊销')
+    if (error) throw new Error(extractApiError(error, 'adminJudges.hints.revokeFailed'))
+    ElMessage.success(t('adminJudges.hints.revokeSuccess'))
     await fetchTokens()
   } catch (e: unknown) {
     if (e === 'cancel') return
-    ElMessage.error(e instanceof Error ? e.message : '吊销失败')
+    ElMessage.error(e instanceof Error ? e.message : t('adminJudges.hints.revokeFailed'))
   }
 }
 
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text)
-    ElMessage.success('已复制到剪贴板')
+    ElMessage.success(t('common.hints.copySuccess'))
   } catch {
-    ElMessage.error('复制失败')
+    ElMessage.error(t('adminJudges.hints.copyFailed'))
   }
 }
 
@@ -261,10 +280,10 @@ function formatUptime(sec: number): string {
 function formatAgo(iso?: string | null): string {
   if (!iso) return '-'
   const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
-  if (diffSec < 5) return '刚刚'
-  if (diffSec < 60) return `${diffSec} 秒前`
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`
-  return `${Math.floor(diffSec / 3600)} 小时前`
+  if (diffSec < 5) return t('common.time.justNow')
+  if (diffSec < 60) return t('adminJudges.time.secondsAgo', { count: diffSec })
+  if (diffSec < 3600) return t('common.time.minutesAgo', { count: Math.floor(diffSec / 60) })
+  return t('common.time.hoursAgo', { count: Math.floor(diffSec / 3600) })
 }
 
 function statusTagType(status: JudgeNodeView['status']) {
@@ -274,15 +293,15 @@ function statusTagType(status: JudgeNodeView['status']) {
 }
 
 function statusLabel(status: JudgeNodeView['status']) {
-  if (status === 'online') return '在线'
-  if (status === 'draining') return '排空维护'
-  return '离线'
+  if (status === 'online') return t('adminJudges.status.online')
+  if (status === 'draining') return t('adminJudges.status.draining')
+  return t('adminJudges.status.offline')
 }
 
 function stageLabel(stage: string) {
-  if (stage === 'fetching_data') return '拉取数据'
-  if (stage === 'compiling') return '编译中'
-  return '评测中'
+  if (stage === 'fetching_data') return t('adminJudges.stage.fetchingData')
+  if (stage === 'compiling') return t('common.judgeStage.compiling')
+  return t('common.judgeStage.running')
 }
 
 function buildJoinCommand(rawToken: string): string {
@@ -301,36 +320,45 @@ onBeforeUnmount(stopSse)
   <div class="judges-page">
     <div class="page-head">
       <div class="head-left">
-        <h2>判题集群监控</h2>
+        <h2>{{ t('adminJudges.title') }}</h2>
         <el-tag :type="sseConnected ? 'success' : 'warning'" size="small" effect="plain">
-          {{ sseConnected ? 'SSE 实时流已连接' : 'SSE 重连中...' }}
+          {{ sseConnected ? t('adminJudges.connection.sseConnected') : t('adminJudges.connection.sseReconnecting') }}
         </el-tag>
         <el-tag v-if="overview" :type="overview.redis_enabled ? 'primary' : 'info'" size="small" effect="plain">
-          API 副本: {{ overview.api_replicas_online }} · {{ overview.redis_enabled ? 'Redis 多副本同步' : '单机模式' }}
+          {{
+            t(
+              overview.redis_enabled
+                ? 'adminJudges.connection.replicasRedis'
+                : 'adminJudges.connection.replicasStandalone',
+              { count: overview.api_replicas_online },
+            )
+          }}
         </el-tag>
       </div>
       <div class="head-actions">
-        <el-button :icon="Key" type="primary" plain @click="openTokensDrawer">接入令牌 / 扩容</el-button>
-        <el-button :icon="Refresh" @click="fetchOverview">立即刷新</el-button>
+        <el-button :icon="Key" type="primary" plain @click="openTokensDrawer">
+          {{ t('adminJudges.actions.openTokens') }}
+        </el-button>
+        <el-button :icon="Refresh" @click="fetchOverview">{{ t('adminJudges.actions.refreshNow') }}</el-button>
       </div>
     </div>
 
     <!-- Top 4 KPI Cards -->
     <div v-loading="loading" class="kpi-grid tabular-nums">
       <div class="surface-card kpi-card">
-        <div class="kpi-label">判题节点状态</div>
+        <div class="kpi-label">{{ t('adminJudges.kpi.nodes.title') }}</div>
         <div class="kpi-value">
           <span class="val-ok">{{ overview?.nodes_online ?? 0 }}</span>
           <span class="val-sub">/ {{ overview?.nodes.length ?? 0 }}</span>
         </div>
         <div class="kpi-foot">
-          <span>排空中 {{ overview?.nodes_draining ?? 0 }}</span>
-          <span>离线 {{ overview?.nodes_offline ?? 0 }}</span>
+          <span>{{ t('adminJudges.kpi.nodes.draining', { count: overview?.nodes_draining ?? 0 }) }}</span>
+          <span>{{ t('adminJudges.kpi.nodes.offline', { count: overview?.nodes_offline ?? 0 }) }}</span>
         </div>
       </div>
 
       <div class="surface-card kpi-card">
-        <div class="kpi-label">集群并发槽位</div>
+        <div class="kpi-label">{{ t('adminJudges.kpi.slots.title') }}</div>
         <div class="kpi-value">
           <span>{{ overview?.active_slots ?? 0 }}</span>
           <span class="val-sub">/ {{ overview?.total_concurrency ?? 0 }}</span>
@@ -339,26 +367,26 @@ onBeforeUnmount(stopSse)
       </div>
 
       <div class="surface-card kpi-card">
-        <div class="kpi-label">当前任务队列</div>
+        <div class="kpi-label">{{ t('adminJudges.kpi.queue.title') }}</div>
         <div class="kpi-value">
           <span>{{ totalQueued }}</span>
-          <span class="val-sub">排队 · {{ totalJudging }} 评测中</span>
+          <span class="val-sub">{{ t('adminJudges.kpi.queue.summary', { judging: totalJudging }) }}</span>
         </div>
         <div class="kpi-foot">
-          <span>正式提交排队 {{ overview?.queue.queued_submissions ?? 0 }}</span>
-          <span>自测排队 {{ overview?.queue.queued_custom_runs ?? 0 }}</span>
+          <span>{{ t('adminJudges.kpi.queue.formalQueued', { count: overview?.queue.queued_submissions ?? 0 }) }}</span>
+          <span>{{ t('adminJudges.kpi.queue.customQueued', { count: overview?.queue.queued_custom_runs ?? 0 }) }}</span>
         </div>
       </div>
 
       <div class="surface-card kpi-card">
-        <div class="kpi-label">近 5 分钟吞吐 & 延迟</div>
+        <div class="kpi-label">{{ t('adminJudges.kpi.rolling.title') }}</div>
         <div class="kpi-value">
           <span>{{ overview?.rolling_5m.throughput_per_min ?? 0 }}</span>
-          <span class="val-sub">次/分</span>
+          <span class="val-sub">{{ t('adminJudges.kpi.rolling.perMinute') }}</span>
         </div>
         <div class="kpi-foot">
-          <span>排队均值 {{ overview?.rolling_5m.avg_queue_wait_ms ?? 0 }}ms</span>
-          <span>判题均值 {{ overview?.rolling_5m.avg_judge_ms ?? 0 }}ms</span>
+          <span>{{ t('adminJudges.kpi.rolling.avgQueueWait', { value: overview?.rolling_5m.avg_queue_wait_ms ?? 0 }) }}</span>
+          <span>{{ t('adminJudges.kpi.rolling.avgJudge', { value: overview?.rolling_5m.avg_judge_ms ?? 0 }) }}</span>
         </div>
       </div>
     </div>
@@ -370,26 +398,35 @@ onBeforeUnmount(stopSse)
           <template #default="{ row }">
             <div class="expand-box">
               <div class="expand-grid">
-                <div><strong>主机名：</strong>{{ row.hostname || '-' }}</div>
-                <div><strong>IP：</strong>{{ row.ip || '-' }}</div>
-                <div><strong>版本：</strong>{{ row.version || '-' }}</div>
-                <div><strong>在线时长：</strong>{{ formatUptime(row.metrics.uptime_sec) }}</div>
-                <div><strong>1 分钟负载：</strong>{{ row.metrics.load_1m.toFixed(2) }}</div>
+                <div><strong>{{ t('adminJudges.node.hostname') }}</strong>{{ row.hostname || '-' }}</div>
+                <div><strong>{{ t('adminJudges.node.ip') }}</strong>{{ row.ip || '-' }}</div>
+                <div><strong>{{ t('adminJudges.node.version') }}</strong>{{ row.version || '-' }}</div>
+                <div><strong>{{ t('adminJudges.node.uptime') }}</strong>{{ formatUptime(row.metrics.uptime_sec) }}</div>
+                <div><strong>{{ t('adminJudges.node.load1m') }}</strong>{{ row.metrics.load_1m.toFixed(2) }}</div>
                 <div>
-                  <strong>测试数据缓存：</strong>
-                  {{ formatBytes(row.metrics.cache_bytes) }}（{{ row.metrics.cache_entries }} 题，命中率
-                  {{ formatHitRate(row.metrics.cache_hits, row.metrics.cache_misses) }}）
+                  <strong>{{ t('adminJudges.node.cache') }}</strong>
+                  {{
+                    t('adminJudges.node.cacheSummary', {
+                      size: formatBytes(row.metrics.cache_bytes),
+                      count: row.metrics.cache_entries,
+                      rate: formatHitRate(row.metrics.cache_hits, row.metrics.cache_misses),
+                    })
+                  }}
                 </div>
                 <div>
-                  <strong>支持语言 ID：</strong>
-                  {{ row.supported_languages.length ? row.supported_languages.join(', ') : '全部' }}
+                  <strong>{{ t('adminJudges.node.supportedLanguages') }}</strong>
+                  {{
+                    row.supported_languages.length
+                      ? row.supported_languages.join(', ')
+                      : t('adminJudges.node.all')
+                  }}
                 </div>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="节点" min-width="170">
+        <el-table-column :label="t('adminJudges.columns.node')" min-width="170">
           <template #default="{ row }">
             <div class="node-title">
               <span class="mono node-id">{{ row.node_id }}</span>
@@ -397,11 +434,13 @@ onBeforeUnmount(stopSse)
                 {{ row.display_name }}
               </span>
             </div>
-            <div class="node-meta mono">{{ row.api_instance_id || '未连接' }}</div>
+            <div class="node-meta mono">
+              {{ row.api_instance_id || t('adminJudges.node.notConnected') }}
+            </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="状态" width="110">
+        <el-table-column :label="t('adminJudges.columns.status')" width="110">
           <template #default="{ row }">
             <el-tag :type="statusTagType(row.status)" size="small">
               {{ statusLabel(row.status) }}
@@ -409,13 +448,13 @@ onBeforeUnmount(stopSse)
           </template>
         </el-table-column>
 
-        <el-table-column label="并发槽位" width="120">
+        <el-table-column :label="t('adminJudges.columns.concurrency')" width="120">
           <template #default="{ row }">
             <span class="mono tabular-nums">{{ row.active_jobs }} / {{ row.max_concurrency }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="CPU / 内存" width="165">
+        <el-table-column :label="t('adminJudges.columns.cpuMemory')" width="165">
           <template #default="{ row }">
             <div v-if="row.status !== 'offline'" class="mono tabular-nums metric-lines">
               <div>CPU {{ row.metrics.cpu_pct.toFixed(1) }}%</div>
@@ -427,7 +466,7 @@ onBeforeUnmount(stopSse)
           </template>
         </el-table-column>
 
-        <el-table-column label="运行中任务" min-width="190">
+        <el-table-column :label="t('adminJudges.columns.runningJobs')" min-width="190">
           <template #default="{ row }">
             <div v-if="row.running_jobs.length" class="running-list">
               <div v-for="j in row.running_jobs" :key="`${j.job_type}-${j.job_id}`" class="running-item">
@@ -438,30 +477,30 @@ onBeforeUnmount(stopSse)
                 >
                   #{{ j.job_id }}
                 </router-link>
-                <span v-else class="mono">自测 #{{ j.job_id }}</span>
+                <span v-else class="mono">{{ t('adminJudges.node.customRun', { id: j.job_id }) }}</span>
                 <span class="job-stage">
                   {{ stageLabel(j.stage) }}
                   <template v-if="j.total_cases > 0"> ({{ j.completed_cases }}/{{ j.total_cases }})</template>
                 </span>
               </div>
             </div>
-            <span v-else class="node-meta">空闲</span>
+            <span v-else class="node-meta">{{ t('adminJudges.node.idle') }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="累计完成 / 异常" width="135">
+        <el-table-column :label="t('adminJudges.columns.completedFailed')" width="135">
           <template #default="{ row }">
             <span class="mono tabular-nums">{{ row.total_completed }} / {{ row.total_failed }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="最近心跳" width="110">
+        <el-table-column :label="t('adminJudges.columns.lastHeartbeat')" width="110">
           <template #default="{ row }">
             <span class="node-meta">{{ formatAgo(row.last_heartbeat_at) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="210" fixed="right">
+        <el-table-column :label="t('common.fields.actions')" width="210" fixed="right">
           <template #default="{ row }">
             <div class="row-actions">
               <el-button
@@ -471,7 +510,7 @@ onBeforeUnmount(stopSse)
                 :icon="row.admin_draining ? VideoPlay : VideoPause"
                 @click="toggleDrain(row)"
               >
-                {{ row.admin_draining ? '恢复' : '排空' }}
+                {{ row.admin_draining ? t('adminJudges.actions.resume') : t('adminJudges.actions.drain') }}
               </el-button>
               <el-button
                 v-if="row.status !== 'offline'"
@@ -481,7 +520,7 @@ onBeforeUnmount(stopSse)
                 :icon="SwitchButton"
                 @click="disconnectNode(row)"
               >
-                断开
+                {{ t('adminJudges.actions.disconnect') }}
               </el-button>
               <el-button
                 v-else
@@ -491,7 +530,7 @@ onBeforeUnmount(stopSse)
                 :icon="Delete"
                 @click="removeOfflineNode(row)"
               >
-                移除
+                {{ t('common.actions.remove') }}
               </el-button>
             </div>
           </template>
@@ -500,15 +539,15 @@ onBeforeUnmount(stopSse)
     </div>
 
     <!-- Judge Token Management Drawer -->
-    <el-drawer v-model="tokenDrawerOpen" title="判题机接入令牌管理" size="560px">
+    <el-drawer v-model="tokenDrawerOpen" :title="t('adminJudges.tokens.title')" size="560px">
       <div class="token-create-row">
         <el-input
           v-model="newTokenName"
-          placeholder="输入节点或集群令牌名称，如 lab-server-01"
+          :placeholder="t('adminJudges.tokens.namePlaceholder')"
           @keyup.enter="handleCreateToken"
         />
         <el-button type="primary" :icon="Plus" :loading="creatingToken" @click="handleCreateToken">
-          签发令牌
+          {{ t('adminJudges.tokens.issue') }}
         </el-button>
       </div>
 
@@ -517,16 +556,16 @@ onBeforeUnmount(stopSse)
         type="success"
         :closable="false"
         style="margin-bottom: 16px"
-        title="新令牌仅本次显示，请立即妥善保存"
+        :title="t('adminJudges.tokens.alertTitle')"
       >
         <div class="secret-box">
           <div class="secret-line">
             <code class="mono">{{ freshlyCreated.raw_token }}</code>
             <el-button size="small" text :icon="CopyDocument" @click="copyText(freshlyCreated.raw_token)">
-              复制令牌
+              {{ t('adminJudges.tokens.copyToken') }}
             </el-button>
           </div>
-          <div class="cmd-label">一键启动远程判题机命令：</div>
+          <div class="cmd-label">{{ t('adminJudges.tokens.commandLabel') }}</div>
           <pre class="cmd-pre mono">{{ buildJoinCommand(freshlyCreated.raw_token) }}</pre>
           <el-button
             size="small"
@@ -534,31 +573,31 @@ onBeforeUnmount(stopSse)
             :icon="CopyDocument"
             @click="copyText(buildJoinCommand(freshlyCreated.raw_token))"
           >
-            复制启动命令
+            {{ t('adminJudges.tokens.copyCommand') }}
           </el-button>
         </div>
       </el-alert>
 
       <el-table v-loading="tokensLoading" :data="tokens" size="small" stripe>
-        <el-table-column prop="name" label="名称" min-width="120" />
-        <el-table-column label="前缀" width="135">
+        <el-table-column prop="name" :label="t('common.fields.name')" min-width="120" />
+        <el-table-column :label="t('adminJudges.columns.prefix')" width="135">
           <template #default="{ row }">
             <code class="mono">{{ row.token_prefix }}...</code>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="80">
+        <el-table-column :label="t('common.fields.status')" width="80">
           <template #default="{ row }">
             <el-tag :type="row.is_active ? 'success' : 'info'" size="small">
-              {{ row.is_active ? '有效' : '已吊销' }}
+              {{ row.is_active ? t('adminJudges.tokens.active') : t('adminJudges.tokens.revoked') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="最近使用" width="95">
+        <el-table-column :label="t('adminJudges.columns.lastUsed')" width="95">
           <template #default="{ row }">
             <span class="node-meta">{{ formatAgo(row.last_used_at) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="76">
+        <el-table-column :label="t('common.fields.actions')" width="76">
           <template #default="{ row }">
             <el-button
               v-if="row.is_active"
@@ -567,7 +606,7 @@ onBeforeUnmount(stopSse)
               text
               @click="handleRevokeToken(row)"
             >
-              吊销
+              {{ t('adminJudges.tokens.revoke') }}
             </el-button>
           </template>
         </el-table-column>

@@ -1,0 +1,23 @@
+export default {
+  home: 'Home',
+  problems: 'Problems',
+  lists: 'Lists',
+  contests: 'Contests',
+  status: 'Status',
+  login: 'Sign in',
+  register: 'Sign up',
+  profile: 'Profile',
+  userProfile: 'User profile',
+  changePassword: 'Change password',
+  admin: 'Admin',
+  contestAdmin: 'Contest admin',
+  problemDetail: 'Problem',
+  listDetail: 'List',
+  contestDetail: 'Contest',
+  submissionDetail: 'Submission',
+  backToSite: 'Back to site',
+  theme: {
+    toLight: 'Switch to light mode',
+    toDark: 'Switch to dark mode',
+  },
+}

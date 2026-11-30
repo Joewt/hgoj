@@ -36,7 +36,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
     const { data, error } = await api.POST('/api/v1/auth/login', { body: payload })
     if (error || !data) {
-      throw new Error(extractApiError(error, '登录失败'))
+      throw new Error(extractApiError(error, 'auth.login.failed'))
     }
     user.value = data.user ?? null
     csrfToken.value = data.csrf_token
@@ -50,7 +50,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
     const { data, error } = await api.POST('/api/v1/auth/register', { body: payload })
     if (error || !data) {
-      throw new Error(extractApiError(error, '注册失败'))
+      throw new Error(extractApiError(error, 'auth.register.failed'))
     }
     user.value = data.user ?? null
     csrfToken.value = data.csrf_token
@@ -68,7 +68,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function changePassword(payload: Schemas['ChangePasswordRequest']) {
     const { data, error } = await api.PATCH('/api/v1/auth/password', { body: payload })
     if (error || !data) {
-      throw new Error(extractApiError(error, '修改密码失败'))
+      throw new Error(extractApiError(error, 'auth.changePassword.failed'))
     }
     user.value = data.user ?? null
     csrfToken.value = data.csrf_token

@@ -1,0 +1,48 @@
+export default {
+  title: '用户管理',
+  subtitle: '管理用户角色（User / Teacher / Admin）、启停状态与一次性重置密码',
+  searchPlaceholder: '搜索用户名/邮箱/昵称',
+  batchButton: '批量生成账号',
+  table: {
+    active: '启用',
+  },
+  roles: {
+    user: 'User',
+    teacher: 'Teacher',
+    admin: 'Admin',
+  },
+  actions: {
+    resetPassword: '重置密码',
+  },
+  batch: {
+    title: '批量生成比赛/考试账号',
+    prefix: '用户名前缀',
+    prefixPlaceholder: '例如 team',
+    start: '起始编号',
+    count: '生成数量 (1-200)',
+    school: '学校/班级（可选）',
+    schoolPlaceholder: '例如 计科2401',
+    emailDomain: '占位邮箱域名',
+    generatedList: '已生成账号清单（初始密码仅展示本次，请及时导出）',
+    exportCsv: '导出 CSV',
+    initialPassword: '初始密码',
+    generateNow: '立即生成',
+  },
+  reset: {
+    message: '确认重置用户 {username} 的密码？将生成一次性密码并强制该用户下次登录改密。',
+    done: '密码已重置',
+    tempPassword: '一次性临时密码（仅显示一次）：{password}',
+    copyAndClose: '复制并关闭',
+  },
+  messages: {
+    batchSuccess: '成功生成 {count} 个账号，请立即导出密码清单',
+    batchFailed: '批量生成失败',
+    roleFailed: '更新角色失败',
+    roleUpdated: '角色已更新',
+    statusFailed: '更新状态失败',
+    enabled: '账号已启用',
+    disabled: '账号已禁用并注销会话',
+    resetFailed: '重置失败',
+    tempPasswordCopied: '临时密码已复制',
+  },
+}
