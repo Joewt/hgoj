@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { DailySubmissionStat } from '@/api/client'
 
 const props = defineProps<{
   data: DailySubmissionStat[]
 }>()
+
+const { t } = useI18n()
 
 const hoveredIdx = ref<number | null>(null)
 const maxVal = computed(() => Math.max(5, ...props.data.map((d) => d.total)))
@@ -17,8 +20,8 @@ function barHeight(val: number): number {
 <template>
   <div class="trend-chart">
     <div class="legend">
-      <span class="leg-item"><i class="dot total" /> 总提交</span>
-      <span class="leg-item"><i class="dot ac" /> 通过 (AC)</span>
+      <span class="leg-item"><i class="dot total" /> {{ t('home.trend.legendTotal') }}</span>
+      <span class="leg-item"><i class="dot ac" /> {{ t('home.trend.legendAccepted') }}</span>
     </div>
     <div class="bars-wrap">
       <div

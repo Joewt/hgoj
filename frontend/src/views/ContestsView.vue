@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { api, type ContestRow } from '@/api/client'
+import { formatDateTime } from '@/i18n/datetime'
 
+const { t } = useI18n()
 const router = useRouter()
 const loading = ref(false)
 const items = ref<ContestRow[]>([])
@@ -25,13 +28,13 @@ async function fetchContests() {
   }
 }
 
-function contestStatus(c: ContestRow): { label: string; type: 'info' | 'success' | 'warning' } {
+function contestStatus(c: ContestRow): { labelKey: string; type: 'info' | 'success' | 'warning' } {
   const now = Date.now()
   const s = new Date(c.start_at).getTime()
   const e = new Date(c.end_at).getTime()
-  if (now < s) return { label: '未开始', type: 'warning' }
-  if (now <= e) return { label: '进行中', type: 'success' }
-  return { label: '已结束', type: 'info' }
+  if (now < s) return { labelKey: 'contests.status.notStarted', type: 'warning' }
+  if (now <= e) return { labelKey: 'contests.status.running', type: 'success' }
+  return { labelKey: 'contests.status.ended', type: 'info' }
 }
 
 function durationText(c: ContestRow): string {
@@ -49,8 +52,8 @@ onMounted(fetchContests)
   <div class="page-container">
     <div class="head-row">
       <div>
-        <h1 class="page-title">比赛</h1>
-        <p class="page-sub">支持 ACM 实时罚时榜与 OI 部分分赛制</p>
+        <h1 class="page-title">{{ t('contests.title') }}</h1>
+        <p class="page-sub">{{ t('contests.subtitle') }}</p>
       </div>
     </div>
 
@@ -65,7 +68,7 @@ onMounted(fetchContests)
         <el-table-column prop="id" label="#" width="80">
           <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
         </el-table-column>
-        <el-table-column prop="title" label="比赛名称" min-width="240">
+        <el-table-column prop="title" :label="t('contests.table.name')" min-width="240">
           <template #default="{ row }">
             <div style="display: flex; align-items: center; gap: 8px">
               <span style="font-weight: 600">{{ row.title }}</span>
@@ -73,24 +76,24 @@ onMounted(fetchContests)
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column :label="t('common.fields.status')" width="100">
           <template #default="{ row }">
             <el-tag :type="contestStatus(row).type" size="small">
-              {{ contestStatus(row).label }}
+              {{ t(contestStatus(row).labelKey) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="开始时间" width="180">
+        <el-table-column :label="t('common.fields.startAt')" width="180">
           <template #default="{ row }">
-            <span class="tabular-nums meta">{{ new Date(row.start_at).toLocaleString() }}</span>
+            <span class="tabular-nums meta">{{ formatDateTime(row.start_at) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="时长" width="100" align="right">
+        <el-table-column :label="t('contests.table.duration')" width="100" align="right">
           <template #default="{ row }">
             <span class="tabular-nums meta">{{ durationText(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="题数" width="80" align="right">
+        <el-table-column :label="t('contests.table.problemCount')" width="80" align="right">
           <template #default="{ row }">
             <span class="tabular-nums meta">{{ row.problem_count }}</span>
           </template>

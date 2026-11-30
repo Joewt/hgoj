@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -21,8 +22,11 @@ import {
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import DifficultyBadge from '@/components/DifficultyBadge.vue'
+import { useCatalogLabels } from '@/composables/useCatalogLabels'
 import { loadHideTagsPref } from '@/utils/difficulty'
 
+const { t } = useI18n()
+const { tagName: tagLabel } = useCatalogLabels()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -72,7 +76,7 @@ const groupedSections = computed(() => {
   }
   const groups: { title: string; items: ProblemListItem[] }[] = []
   for (const item of items) {
-    const sec = item.section_title?.trim() || '未分组'
+    const sec = item.section_title?.trim() || t('lists.detail.ungrouped')
     const last = groups[groups.length - 1]
     if (last && last.title === sec) {
       last.items.push(item)
@@ -90,7 +94,7 @@ async function fetchDetail() {
       params: { path: { id: listId.value } },
     })
     if (error || !data) {
-      ElMessage.error(extractApiError(error, '加载题单失败'))
+      ElMessage.error(extractApiError(error, 'lists.hints.loadFailed'))
       router.replace('/lists')
       return
     }
@@ -121,12 +125,12 @@ async function saveEdit() {
         cover_theme: editForm.cover_theme,
       },
     })
-    if (error) throw new Error(extractApiError(error, '更新失败'))
-    ElMessage.success('题单已更新')
+    if (error) throw new Error(extractApiError(error, 'lists.hints.updateFailed'))
+    ElMessage.success(t('lists.hints.updateSuccess'))
     editVisible.value = false
     await fetchDetail()
   } catch (err: unknown) {
-    ElMessage.error(err instanceof Error ? err.message : '更新失败')
+    ElMessage.error(err instanceof Error ? err.message : t('lists.hints.updateFailed'))
   } finally {
     savingEdit.value = false
   }
@@ -135,18 +139,20 @@ async function saveEdit() {
 async function handleDeleteList() {
   if (!detail.value) return
   try {
-    await ElMessageBox.confirm(`确认删除题单「${detail.value.list.title}」？`, '删除确认', {
-      type: 'warning',
-    })
+    await ElMessageBox.confirm(
+      t('lists.confirmDelete', { title: detail.value.list.title }),
+      t('lists.confirmDeleteTitle'),
+      { type: 'warning' },
+    )
     const { error } = await api.DELETE('/api/v1/problem-lists/{id}', {
       params: { path: { id: listId.value } },
     })
-    if (error) throw new Error(extractApiError(error, '删除失败'))
-    ElMessage.success('题单已删除')
+    if (error) throw new Error(extractApiError(error, 'lists.hints.deleteFailed'))
+    ElMessage.success(t('lists.hints.deleteSuccess'))
     router.replace('/lists')
   } catch (err: unknown) {
     if (err !== 'cancel') {
-      ElMessage.error(err instanceof Error ? err.message : '删除失败')
+      ElMessage.error(err instanceof Error ? err.message : t('lists.hints.deleteFailed'))
     }
   }
 }
@@ -157,7 +163,7 @@ async function handleAddItems() {
     .map((s) => Number(s.trim()))
     .filter((n) => Number.isInteger(n) && n > 0)
   if (ids.length === 0) {
-    ElMessage.warning('请输入至少一个有效题号（多个题号用空格或逗号分隔）')
+    ElMessage.warning(t('lists.detail.invalidProblemIds'))
     return
   }
   addingItems.value = true
@@ -172,15 +178,15 @@ async function handleAddItems() {
         })),
       },
     })
-    if (error) throw new Error(extractApiError(error, '添加失败'))
-    ElMessage.success('题目已加入题单')
+    if (error) throw new Error(extractApiError(error, 'lists.hints.addFailed'))
+    ElMessage.success(t('lists.hints.addSuccess'))
     addVisible.value = false
     addForm.problemIdsText = ''
     addForm.section_title = ''
     addForm.note = ''
     await fetchDetail()
   } catch (err: unknown) {
-    ElMessage.error(err instanceof Error ? err.message : '添加失败')
+    ElMessage.error(err instanceof Error ? err.message : t('lists.hints.addFailed'))
   } finally {
     addingItems.value = false
   }
@@ -192,10 +198,10 @@ async function removeItem(problemId: number, e: Event) {
     params: { path: { id: listId.value, problem_id: problemId } },
   })
   if (error) {
-    ElMessage.error(extractApiError(error, '移除失败'))
+    ElMessage.error(extractApiError(error, 'lists.hints.removeFailed'))
     return
   }
-  ElMessage.success('已从题单移除')
+  ElMessage.success(t('lists.hints.removeSuccess'))
   await fetchDetail()
 }
 
@@ -221,7 +227,7 @@ async function moveItem(problemId: number, delta: -1 | 1, e: Event) {
     },
   })
   if (error || !data) {
-    ElMessage.error(extractApiError(error, '调整顺序失败'))
+    ElMessage.error(extractApiError(error, 'lists.hints.reorderFailed'))
     return
   }
   detail.value = data
@@ -239,7 +245,7 @@ onMounted(fetchDetail)
   <div v-loading="loading" class="page-container">
     <template v-if="detail">
       <div class="back-row">
-        <el-button text :icon="Back" @click="router.push('/lists')">返回题单广场</el-button>
+        <el-button text :icon="Back" @click="router.push('/lists')">{{ t('lists.detail.back') }}</el-button>
       </div>
 
       <div class="surface-card hero-card" :class="`theme-${detail.list.cover_theme}`">
@@ -249,25 +255,25 @@ onMounted(fetchDetail)
               <el-tag size="small" effect="plain">
                 {{
                   detail.list.kind === 'official'
-                    ? '官方专题'
+                    ? t('lists.kind.officialShort')
                     : detail.list.kind === 'course'
-                      ? '课程题单'
-                      : '个人题单'
+                      ? t('lists.kind.course')
+                      : t('lists.kind.personal')
                 }}
               </el-tag>
               <el-tag v-if="detail.list.visibility === 'private'" size="small" type="info">
-                仅自己可见
+                {{ t('lists.visibility.private') }}
               </el-tag>
             </div>
             <h1 class="hero-title">{{ detail.list.title }}</h1>
-            <p class="hero-desc">{{ detail.list.description || '按顺序逐题攻克本专题。' }}</p>
+            <p class="hero-desc">{{ detail.list.description || t('lists.detail.descriptionFallback') }}</p>
           </div>
 
           <div v-if="canManage" class="hero-actions">
             <el-button type="primary" size="small" :icon="Plus" @click="addVisible = true">
-              添加题目
+              {{ t('lists.detail.addProblems') }}
             </el-button>
-            <el-button size="small" :icon="Edit" @click="openEdit">编辑</el-button>
+            <el-button size="small" :icon="Edit" @click="openEdit">{{ t('common.actions.edit') }}</el-button>
             <el-button
               v-if="!detail.list.is_default_favorite"
               size="small"
@@ -276,16 +282,22 @@ onMounted(fetchDetail)
               :icon="Delete"
               @click="handleDeleteList"
             >
-              删除
+              {{ t('common.actions.delete') }}
             </el-button>
           </div>
         </div>
 
         <div class="hero-progress">
           <div class="progress-text tabular-nums">
-            <span>共 {{ detail.list.problem_count }} 道题</span>
+            <span>{{ t('lists.detail.problemCount', { count: detail.list.problem_count }) }}</span>
             <span v-if="auth.isLoggedIn">
-              已完成 {{ detail.list.solved_count }} / {{ detail.list.problem_count }} ({{ progressPct }}%)
+              {{
+                t('lists.detail.completed', {
+                  solved: detail.list.solved_count,
+                  total: detail.list.problem_count,
+                  percent: progressPct,
+                })
+              }}
             </span>
           </div>
           <div class="progress-track">
@@ -295,7 +307,7 @@ onMounted(fetchDetail)
       </div>
 
       <div v-if="detail.items.length === 0" class="surface-card empty-box">
-        暂无题目，点击右上角「添加题目」或到题库页将题目加入本清单。
+        {{ t('lists.detail.empty') }}
       </div>
 
       <div v-for="(sec, sIdx) in groupedSections" :key="sIdx" class="surface-card section-card">
@@ -306,7 +318,7 @@ onMounted(fetchDetail)
           row-class-name="clickable-row"
           @row-click="(row: ProblemListItem) => router.push(`/problems/${row.problem_id}`)"
         >
-          <el-table-column label="状态" width="56" align="center">
+          <el-table-column :label="t('common.fields.status')" width="56" align="center">
             <template #default="{ row }">
               <el-icon v-if="row.user_status === 'solved'" color="var(--verdict-ac)" :size="18">
                 <CircleCheckFilled />
@@ -324,7 +336,7 @@ onMounted(fetchDetail)
             </template>
           </el-table-column>
 
-          <el-table-column label="题目" min-width="260">
+          <el-table-column :label="t('common.fields.problem')" min-width="260">
             <template #default="{ row }">
               <div class="title-cell">
                 <div class="title-line">
@@ -335,31 +347,31 @@ onMounted(fetchDetail)
                 </div>
                 <div v-if="row.note" class="item-note">{{ row.note }}</div>
                 <div v-if="!hideTags && row.tags && row.tags.length > 0" class="row-tags">
-                  <span v-for="t in row.tags.slice(0, 4)" :key="t.id" class="mini-tag">
-                    {{ t.name }}
+                  <span v-for="tag in row.tags.slice(0, 4)" :key="tag.id" class="mini-tag">
+                    {{ tagLabel(tag) }}
                   </span>
                 </div>
               </div>
             </template>
           </el-table-column>
 
-          <el-table-column label="难度" width="90" align="center">
+          <el-table-column :label="t('common.fields.difficulty')" width="90" align="center">
             <template #default="{ row }">
               <DifficultyBadge :difficulty="row.difficulty" />
             </template>
           </el-table-column>
 
-          <el-table-column label="通过率" width="120" align="right">
+          <el-table-column :label="t('lists.detail.acceptanceRate')" width="120" align="right">
             <template #default="{ row }">
               <span class="tabular-nums meta-text">{{ acRate(row) }}</span>
             </template>
           </el-table-column>
 
-          <el-table-column v-if="canManage" label="管理" width="136" align="right">
+          <el-table-column v-if="canManage" :label="t('lists.detail.manage')" width="136" align="right">
             <template #default="{ row }">
-              <el-button size="small" text :icon="Top" title="上移" @click="moveItem(row.problem_id, -1, $event)" />
-              <el-button size="small" text :icon="Bottom" title="下移" @click="moveItem(row.problem_id, 1, $event)" />
-              <el-button size="small" text type="danger" :icon="Delete" title="移除" @click="removeItem(row.problem_id, $event)" />
+              <el-button size="small" text :icon="Top" :title="t('common.actions.moveUp')" @click="moveItem(row.problem_id, -1, $event)" />
+              <el-button size="small" text :icon="Bottom" :title="t('common.actions.moveDown')" @click="moveItem(row.problem_id, 1, $event)" />
+              <el-button size="small" text type="danger" :icon="Delete" :title="t('common.actions.remove')" @click="removeItem(row.problem_id, $event)" />
             </template>
           </el-table-column>
         </el-table>
@@ -367,44 +379,52 @@ onMounted(fetchDetail)
     </template>
 
     <!-- Edit List Dialog -->
-    <el-dialog v-model="editVisible" title="编辑题单" width="460px">
+    <el-dialog v-model="editVisible" :title="t('lists.detail.editTitle')" width="460px">
       <el-form label-position="top">
-        <el-form-item label="标题" required>
+        <el-form-item :label="t('common.fields.title')" required>
           <el-input v-model="editForm.title" maxlength="80" />
         </el-form-item>
-        <el-form-item label="简介">
+        <el-form-item :label="t('lists.form.description')">
           <el-input v-model="editForm.description" type="textarea" :rows="3" />
         </el-form-item>
-        <el-form-item label="可见性">
+        <el-form-item :label="t('lists.form.visibility')">
           <el-select v-model="editForm.visibility" style="width: 100%">
-            <el-option label="公开" value="public" />
-            <el-option label="仅链接可见" value="unlisted" />
-            <el-option label="仅自己可见" value="private" />
+            <el-option :label="t('lists.visibility.public')" value="public" />
+            <el-option :label="t('lists.visibility.unlisted')" value="unlisted" />
+            <el-option :label="t('lists.visibility.private')" value="private" />
           </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingEdit" @click="saveEdit">保存</el-button>
+        <el-button @click="editVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="savingEdit" @click="saveEdit">{{ t('common.actions.save') }}</el-button>
       </template>
     </el-dialog>
 
     <!-- Add Items Dialog -->
-    <el-dialog v-model="addVisible" title="添加题目到题单" width="460px">
+    <el-dialog v-model="addVisible" :title="t('lists.detail.addDialogTitle')" width="460px">
       <el-form label-position="top">
-        <el-form-item label="题号列表（逗号或空格分隔）" required>
-          <el-input v-model="addForm.problemIdsText" placeholder="例如：1, 2, 5, 10" />
+        <el-form-item :label="t('lists.detail.problemIdsLabel')" required>
+          <el-input
+            v-model="addForm.problemIdsText"
+            :placeholder="t('lists.detail.problemIdsPlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="所属章节（可选）">
-          <el-input v-model="addForm.section_title" placeholder="例如：第一章 基础入门" />
+        <el-form-item :label="t('lists.detail.sectionLabel')">
+          <el-input
+            v-model="addForm.section_title"
+            :placeholder="t('lists.detail.sectionPlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="备注（可选）">
-          <el-input v-model="addForm.note" placeholder="提示或复习要点" />
+        <el-form-item :label="t('lists.detail.noteLabel')">
+          <el-input v-model="addForm.note" :placeholder="t('lists.detail.notePlaceholder')" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="addVisible = false">取消</el-button>
-        <el-button type="primary" :loading="addingItems" @click="handleAddItems">添加</el-button>
+        <el-button @click="addVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="addingItems" @click="handleAddItems">
+          {{ t('common.actions.add') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>

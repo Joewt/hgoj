@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Key, Plus, Download } from '@element-plus/icons-vue'
 import {
@@ -8,6 +9,8 @@ import {
   type AdminUserItem,
   type GeneratedUserCredential,
 } from '@/api/client'
+
+const { t } = useI18n()
 
 const loading = ref(false)
 const items = ref<AdminUserItem[]>([])
@@ -44,12 +47,12 @@ async function handleBatchGenerate() {
         email_domain: batchForm.email_domain.trim() || null,
       },
     })
-    if (error || !data) throw new Error(extractApiError(error, '批量生成失败'))
+    if (error || !data) throw new Error(extractApiError(error, 'adminUsers.messages.batchFailed'))
     generatedUsers.value = data.users
-    ElMessage.success(`成功生成 ${data.created_count} 个账号，请立即导出密码清单`)
+    ElMessage.success(t('adminUsers.messages.batchSuccess', { count: data.created_count }))
     await fetchUsers()
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '批量生成失败')
+    ElMessage.error(e instanceof Error ? e.message : t('adminUsers.messages.batchFailed'))
   } finally {
     batchSaving.value = false
   }
@@ -58,7 +61,15 @@ async function handleBatchGenerate() {
 function downloadGeneratedCsv() {
   if (!generatedUsers.value.length) return
   const esc = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s)
-  const lines = ['ID,用户名,昵称,初始密码,邮箱']
+  const lines = [
+    [
+      t('common.fields.id'),
+      t('common.fields.username'),
+      t('common.fields.nickname'),
+      t('adminUsers.batch.initialPassword'),
+      t('common.fields.email'),
+    ].join(','),
+  ]
   for (const u of generatedUsers.value) {
     lines.push([String(u.id), esc(u.username), esc(u.nickname), esc(u.password), esc(u.email)].join(','))
   }
@@ -92,12 +103,12 @@ async function changeRole(row: AdminUserItem, role: 'user' | 'teacher' | 'admin'
     body: { role },
   })
   if (error) {
-    ElMessage.error(extractApiError(error, '更新角色失败'))
+    ElMessage.error(extractApiError(error, 'adminUsers.messages.roleFailed'))
     await fetchUsers()
     return
   }
   row.role = role
-  ElMessage.success('角色已更新')
+  ElMessage.success(t('adminUsers.messages.roleUpdated'))
 }
 
 async function toggleActive(row: AdminUserItem, isActive: boolean) {
@@ -106,34 +117,34 @@ async function toggleActive(row: AdminUserItem, isActive: boolean) {
     body: { is_active: isActive },
   })
   if (error) {
-    ElMessage.error(extractApiError(error, '更新状态失败'))
+    ElMessage.error(extractApiError(error, 'adminUsers.messages.statusFailed'))
     await fetchUsers()
     return
   }
   row.is_active = isActive
-  ElMessage.success(isActive ? '账号已启用' : '账号已禁用并注销会话')
+  ElMessage.success(isActive ? t('adminUsers.messages.enabled') : t('adminUsers.messages.disabled'))
 }
 
 async function resetPassword(row: AdminUserItem) {
   try {
     await ElMessageBox.confirm(
-      `确认重置用户 ${row.username} 的密码？将生成一次性密码并强制该用户下次登录改密。`,
-      '重置密码',
+      t('adminUsers.reset.message', { username: row.username }),
+      t('adminUsers.actions.resetPassword'),
       { type: 'warning' },
     )
     const { data, error } = await api.POST('/api/v1/admin/users/{id}/reset-password', {
       params: { path: { id: row.id } },
     })
-    if (error || !data) throw new Error(extractApiError(error, '重置失败'))
+    if (error || !data) throw new Error(extractApiError(error, 'adminUsers.messages.resetFailed'))
     await ElMessageBox.alert(
-      `一次性临时密码（仅显示一次）：${data.temporary_password}`,
-      '密码已重置',
-      { confirmButtonText: '复制并关闭' },
+      t('adminUsers.reset.tempPassword', { password: data.temporary_password }),
+      t('adminUsers.reset.done'),
+      { confirmButtonText: t('adminUsers.reset.copyAndClose') },
     )
     await navigator.clipboard.writeText(data.temporary_password).catch(() => {})
-    ElMessage.success('临时密码已复制')
+    ElMessage.success(t('adminUsers.messages.tempPasswordCopied'))
   } catch (e: unknown) {
-    if (e !== 'cancel') ElMessage.error(e instanceof Error ? e.message : '操作失败')
+    if (e !== 'cancel') ElMessage.error(e instanceof Error ? e.message : t('common.hints.operationFailed'))
   }
 }
 
@@ -145,13 +156,13 @@ onMounted(fetchUsers)
   <div>
     <div class="top-bar">
       <div>
-        <h1 class="title">用户管理</h1>
-        <p class="sub">管理用户角色（User / Teacher / Admin）、启停状态与一次性重置密码</p>
+        <h1 class="title">{{ t('adminUsers.title') }}</h1>
+        <p class="sub">{{ t('adminUsers.subtitle') }}</p>
       </div>
       <div style="display: flex; gap: 8px">
-        <el-input v-model="q" placeholder="搜索用户名/邮箱/昵称" clearable style="width: 240px" @keyup.enter="page = 1; fetchUsers()" />
-        <el-button @click="page = 1; fetchUsers()">搜索</el-button>
-        <el-button type="primary" :icon="Plus" @click="openBatchDialog">批量生成账号</el-button>
+        <el-input v-model="q" :placeholder="t('adminUsers.searchPlaceholder')" clearable style="width: 240px" @keyup.enter="page = 1; fetchUsers()" />
+        <el-button @click="page = 1; fetchUsers()">{{ t('common.actions.search') }}</el-button>
+        <el-button type="primary" :icon="Plus" @click="openBatchDialog">{{ t('adminUsers.batchButton') }}</el-button>
       </div>
     </div>
 
@@ -160,23 +171,23 @@ onMounted(fetchUsers)
         <el-table-column prop="id" label="#" width="72">
           <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
         </el-table-column>
-        <el-table-column prop="username" label="用户名" width="140" />
-        <el-table-column prop="nickname" label="昵称" width="140" />
-        <el-table-column prop="email" label="邮箱" min-width="180" />
-        <el-table-column label="角色" width="135">
+        <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
+        <el-table-column prop="nickname" :label="t('common.fields.nickname')" width="140" />
+        <el-table-column prop="email" :label="t('common.fields.email')" min-width="180" />
+        <el-table-column :label="t('common.fields.role')" width="135">
           <template #default="{ row }">
             <el-select
               size="small"
               :model-value="row.role"
               @update:model-value="(val: 'user' | 'teacher' | 'admin') => changeRole(row, val)"
             >
-              <el-option value="user" label="User" />
-              <el-option value="teacher" label="Teacher" />
-              <el-option value="admin" label="Admin" />
+              <el-option value="user" :label="t('adminUsers.roles.user')" />
+              <el-option value="teacher" :label="t('adminUsers.roles.teacher')" />
+              <el-option value="admin" :label="t('adminUsers.roles.admin')" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column label="启用" width="84" align="center">
+        <el-table-column :label="t('adminUsers.table.active')" width="84" align="center">
           <template #default="{ row }">
             <el-switch
               :model-value="row.is_active"
@@ -184,9 +195,9 @@ onMounted(fetchUsers)
             />
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="130" align="right">
+        <el-table-column :label="t('common.fields.actions')" width="130" align="right">
           <template #default="{ row }">
-            <el-button size="small" :icon="Key" @click="resetPassword(row)">重置密码</el-button>
+            <el-button size="small" :icon="Key" @click="resetPassword(row)">{{ t('adminUsers.actions.resetPassword') }}</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -195,24 +206,24 @@ onMounted(fetchUsers)
       </div>
     </div>
 
-    <el-dialog v-model="batchDialogVisible" title="批量生成比赛/考试账号" width="680px">
+    <el-dialog v-model="batchDialogVisible" :title="t('adminUsers.batch.title')" width="680px">
       <el-form label-position="top">
         <div class="grid-3">
-          <el-form-item label="用户名前缀">
-            <el-input v-model="batchForm.prefix" placeholder="例如 team" />
+          <el-form-item :label="t('adminUsers.batch.prefix')">
+            <el-input v-model="batchForm.prefix" :placeholder="t('adminUsers.batch.prefixPlaceholder')" />
           </el-form-item>
-          <el-form-item label="起始编号">
+          <el-form-item :label="t('adminUsers.batch.start')">
             <el-input-number v-model="batchForm.start" :min="0" :max="9999" style="width: 100%" />
           </el-form-item>
-          <el-form-item label="生成数量 (1-200)">
+          <el-form-item :label="t('adminUsers.batch.count')">
             <el-input-number v-model="batchForm.count" :min="1" :max="200" style="width: 100%" />
           </el-form-item>
         </div>
         <div class="grid-2">
-          <el-form-item label="学校/班级（可选）">
-            <el-input v-model="batchForm.school" placeholder="例如 计科2401" />
+          <el-form-item :label="t('adminUsers.batch.school')">
+            <el-input v-model="batchForm.school" :placeholder="t('adminUsers.batch.schoolPlaceholder')" />
           </el-form-item>
-          <el-form-item label="占位邮箱域名">
+          <el-form-item :label="t('adminUsers.batch.emailDomain')">
             <el-input v-model="batchForm.email_domain" placeholder="contest.hgoj.local" />
           </el-form-item>
         </div>
@@ -220,23 +231,23 @@ onMounted(fetchUsers)
 
       <div v-if="generatedUsers.length" style="margin-top: 12px">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
-          <strong style="font-size: 13.5px">已生成账号清单（初始密码仅展示本次，请及时导出）</strong>
+          <strong style="font-size: 13.5px">{{ t('adminUsers.batch.generatedList') }}</strong>
           <el-button size="small" type="success" :icon="Download" @click="downloadGeneratedCsv">
-            导出 CSV
+            {{ t('adminUsers.batch.exportCsv') }}
           </el-button>
         </div>
         <el-table :data="generatedUsers" size="small" max-height="260">
-          <el-table-column prop="username" label="用户名" width="140" />
-          <el-table-column prop="password" label="初始密码" width="150">
+          <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
+          <el-table-column prop="password" :label="t('adminUsers.batch.initialPassword')" width="150">
             <template #default="{ row }"><span class="mono">{{ row.password }}</span></template>
           </el-table-column>
-          <el-table-column prop="email" label="邮箱" />
+          <el-table-column prop="email" :label="t('common.fields.email')" />
         </el-table>
       </div>
 
       <template #footer>
-        <el-button @click="batchDialogVisible = false">关闭</el-button>
-        <el-button type="primary" :loading="batchSaving" @click="handleBatchGenerate">立即生成</el-button>
+        <el-button @click="batchDialogVisible = false">{{ t('common.actions.close') }}</el-button>
+        <el-button type="primary" :loading="batchSaving" @click="handleBatchGenerate">{{ t('adminUsers.batch.generateNow') }}</el-button>
       </template>
     </el-dialog>
   </div>

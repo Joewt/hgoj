@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { UploadFilled, Download, Back } from '@element-plus/icons-vue'
 import {
   api,
+  extractApiError,
   uploadMultipart,
   type SpjUploadResponse,
   type TestDataInfo,
 } from '@/api/client'
+
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -44,9 +48,9 @@ async function onZipSelected(e: Event) {
       'file',
     )
     info.value = res
-    ElMessage.success(`上传成功，共解析 ${res.test_case_count} 组有效测试点`)
+    ElMessage.success(t('adminProblemData.hints.uploadSuccess', { count: res.test_case_count }))
   } catch (err: unknown) {
-    ElMessage.error(err instanceof Error ? err.message : '上传失败')
+    ElMessage.error(extractApiError(err, 'adminProblemData.hints.uploadFailed'))
   } finally {
     uploadingZip.value = false
     input.value = ''
@@ -66,13 +70,13 @@ async function onSpjSelected(e: Event) {
     )
     spjResult.value = res
     if (res.compiled) {
-      ElMessage.success('SPJ 编译成功并已启用')
+      ElMessage.success(t('adminProblemData.hints.spjCompiled'))
       await loadData()
     } else {
-      ElMessage.error('SPJ 编译失败，请查看编译器输出')
+      ElMessage.error(t('adminProblemData.hints.spjCompileFailed'))
     }
   } catch (err: unknown) {
-    ElMessage.error(err instanceof Error ? err.message : '上传 SPJ 失败')
+    ElMessage.error(extractApiError(err, 'adminProblemData.hints.spjUploadFailed'))
   } finally {
     uploadingSpj.value = false
     input.value = ''
@@ -90,37 +94,65 @@ onMounted(loadData)
   <div v-loading="loading">
     <div class="head-row">
       <div style="display: flex; align-items: center; gap: 10px">
-        <el-button :icon="Back" text @click="router.push('/admin/problems')">返回题目列表</el-button>
-        <h1 class="title">题目 #{{ problemId }} 测试数据与 SPJ</h1>
+        <el-button :icon="Back" text @click="router.push('/admin/problems')">
+          {{ t('adminProblemData.actions.backToList') }}
+        </el-button>
+        <h1 class="title">{{ t('adminProblemData.title', { id: problemId }) }}</h1>
       </div>
       <el-button v-if="info && info.files.length" :icon="Download" @click="downloadZip">
-        下载当前数据包
+        {{ t('adminProblemData.actions.downloadPackage') }}
       </el-button>
     </div>
 
     <div class="cards-grid">
       <div class="surface-card panel">
-        <h3>上传测试数据 (.zip)</h3>
-        <p class="hint">压缩包需包含成对的 <code>.in</code> / <code>.out</code> 文件（上限 64MB），将安全校验并原子替换旧数据。</p>
+        <h3>{{ t('adminProblemData.upload.testdataTitle') }}</h3>
+        <p class="hint">
+          <i18n-t keypath="adminProblemData.upload.testdataHint">
+            <template #inFile><code>.in</code></template>
+            <template #outFile><code>.out</code></template>
+          </i18n-t>
+        </p>
         <label class="upload-box">
           <el-icon :size="28" color="var(--brand-primary)"><UploadFilled /></el-icon>
-          <span>{{ uploadingZip ? '正在解压与校验...' : '点击选择 .zip 文件上传' }}</span>
+          <span>
+            {{
+              uploadingZip
+                ? t('adminProblemData.upload.zipUploading')
+                : t('adminProblemData.upload.zipIdle')
+            }}
+          </span>
           <input type="file" accept=".zip" hidden :disabled="uploadingZip" @change="onZipSelected" />
         </label>
       </div>
 
       <div class="surface-card panel">
-        <h3>Special Judge (spj.c / spj.cc / tpj.cc)</h3>
+        <h3>{{ t('adminProblemData.upload.spjTitle') }}</h3>
         <p class="hint">
-          上传 <code>spj.c</code> / <code>spj.cc</code>（HUSTOJ 协议）或 <code>tpj.cc</code>（Codeforces <code>testlib.h</code> 协议，支持 exit code 7 部分分），服务端将自动编译并记录 SHA-256 校验和。
-          当前状态：
+          <i18n-t keypath="adminProblemData.upload.spjHint">
+            <template #spjC><code>spj.c</code></template>
+            <template #spjCc><code>spj.cc</code></template>
+            <template #tpjCc><code>tpj.cc</code></template>
+            <template #testlib><code>testlib.h</code></template>
+          </i18n-t>
+          {{ t('adminProblemData.upload.spjStatus') }}
           <el-tag :type="info?.has_spj_binary ? 'success' : 'info'" size="small">
-            {{ info?.has_spj_binary ? '已编译就绪' : '未配置' }}
+            {{
+              info?.has_spj_binary
+                ? t('adminProblemData.upload.spjReady')
+                : t('adminProblemData.upload.spjNotConfigured')
+            }}
           </el-tag>
         </p>
         <label class="upload-box">
           <el-icon :size="28" color="var(--verdict-tle)"><UploadFilled /></el-icon>
-          <span>{{ uploadingSpj ? '正在编译 SPJ...' : '点击选择 spj.c / spj.cc / tpj.cc 上传并编译' }}</span>
+          <span>
+            {{
+              uploadingSpj
+                ? t('adminProblemData.upload.spjUploading')
+                : t('adminProblemData.upload.spjIdle')
+            }}
+          </span>
           <input type="file" accept=".c,.cc,.cpp" hidden :disabled="uploadingSpj" @change="onSpjSelected" />
         </label>
         <pre v-if="spjResult && spjResult.compiler_output" class="diag mono">{{ spjResult.compiler_output }}</pre>
@@ -128,15 +160,20 @@ onMounted(loadData)
     </div>
 
     <div v-if="info" class="surface-card panel" style="margin-top: 18px">
-      <h3>当前文件清单（已配对测试点：{{ info.test_case_count }} 组）</h3>
+      <h3>{{ t('adminProblemData.files.title', { count: info.test_case_count }) }}</h3>
       <div v-if="info.paired_cases.length" class="cases-chips">
         <el-tag v-for="c in info.paired_cases" :key="c" size="small" effect="plain" class="mono">{{ c }}</el-tag>
       </div>
       <el-table :data="info.files" size="small" style="margin-top: 12px">
-        <el-table-column prop="name" label="文件名">
+        <el-table-column prop="name" :label="t('adminProblemData.files.name')">
           <template #default="{ row }"><span class="mono">{{ row.name }}</span></template>
         </el-table-column>
-        <el-table-column prop="size_bytes" label="大小 (Bytes)" width="160" align="right">
+        <el-table-column
+          prop="size_bytes"
+          :label="t('adminProblemData.files.size')"
+          width="160"
+          align="right"
+        >
           <template #default="{ row }"><span class="tabular-nums">{{ row.size_bytes }}</span></template>
         </el-table-column>
       </el-table>

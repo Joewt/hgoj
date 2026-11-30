@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import {
   Search,
@@ -29,6 +30,7 @@ import {
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import DifficultyBadge from '@/components/DifficultyBadge.vue'
+import { useCatalogLabels } from '@/composables/useCatalogLabels'
 import {
   DIFFICULTY_OPTIONS,
   RATED_DIFFICULTIES,
@@ -37,6 +39,8 @@ import {
   saveHideTagsPref,
 } from '@/utils/difficulty'
 
+const { t } = useI18n()
+const { bankName, tagName: tagLabel, tagGroupName } = useCatalogLabels()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
@@ -60,6 +64,17 @@ const sortOrder = ref<'asc' | 'desc'>('asc')
 const queryText = ref('')
 const page = ref(1)
 const pageSize = ref(20)
+
+// 静态选项只存 value，文案通过 i18n 键在模板中渲染，保证切换语言即时更新
+const STATUS_OPTIONS = ['todo', 'attempted', 'solved'] as const
+const SORT_OPTIONS = [
+  { value: 'id', labelKey: 'problem.filters.sortDefault' },
+  { value: 'difficulty', labelKey: 'problem.filters.sortDifficulty' },
+  { value: 'ac_rate', labelKey: 'problem.filters.sortAcRate' },
+  { value: 'submissions', labelKey: 'problem.filters.sortSubmissions' },
+  { value: 'accepted', labelKey: 'problem.filters.sortAccepted' },
+] as const
+const VISIBILITY_OPTIONS = ['private', 'public'] as const
 
 // UI state
 const loading = ref(false)
@@ -306,7 +321,7 @@ async function pickRandom() {
     if (res.data) {
       router.push(`/problems/${res.data.problem_id}`)
     } else {
-      ElMessage.warning('当前筛选条件下没有可抽取的题目')
+      ElMessage.warning(t('problem.messages.randomEmpty'))
     }
   } finally {
     pickingRandom.value = false
@@ -316,7 +331,7 @@ async function pickRandom() {
 async function toggleFavorite(row: ProblemSummary, e: Event) {
   e.stopPropagation()
   if (!auth.isLoggedIn) {
-    ElMessage.info('请先登录后收藏题目')
+    ElMessage.info(t('problem.messages.loginRequiredToFavorite'))
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
@@ -325,11 +340,13 @@ async function toggleFavorite(row: ProblemSummary, e: Event) {
     ? await api.POST('/api/v1/problems/{id}/favorite', { params: { path: { id: row.id } } })
     : await api.DELETE('/api/v1/problems/{id}/favorite', { params: { path: { id: row.id } } })
   if (error || !data) {
-    ElMessage.error(extractApiError(error, '操作失败'))
+    ElMessage.error(extractApiError(error, 'common.hints.operationFailed'))
     return
   }
   row.is_favorited = data.is_favorited
-  ElMessage.success(data.is_favorited ? '已加入我的收藏' : '已取消收藏')
+  ElMessage.success(
+    data.is_favorited ? t('problem.messages.favoriteAdded') : t('problem.messages.favoriteRemoved'),
+  )
   fetchMyLists()
   if (favoriteOnly.value && !data.is_favorited) {
     fetchProblems()
@@ -338,7 +355,7 @@ async function toggleFavorite(row: ProblemSummary, e: Event) {
 
 async function handleCreateList() {
   if (!newListForm.title.trim()) {
-    ElMessage.warning('请输入题单名称')
+    ElMessage.warning(t('problem.createList.nameRequired'))
     return
   }
   creatingList.value = true
@@ -351,15 +368,15 @@ async function handleCreateList() {
         visibility: newListForm.visibility,
       },
     })
-    if (error || !data) throw new Error(extractApiError(error, '创建失败'))
-    ElMessage.success('题单创建成功')
+    if (error || !data) throw new Error(extractApiError(error, 'problem.createList.failed'))
+    ElMessage.success(t('problem.createList.success'))
     createListVisible.value = false
     newListForm.title = ''
     newListForm.description = ''
     newListForm.visibility = 'private'
     await fetchMyLists()
   } catch (err: unknown) {
-    ElMessage.error(err instanceof Error ? err.message : '创建失败')
+    ElMessage.error(err instanceof Error ? err.message : t('problem.createList.failed'))
   } finally {
     creatingList.value = false
   }
@@ -371,11 +388,23 @@ function acRate(row: ProblemSummary): string {
 }
 
 function tagNameBySlug(slug: string): string {
-  return tags.value.find((t) => t.slug === slug)?.name ?? slug
+  const found = tags.value.find((tag) => tag.slug === slug)
+  return found ? tagLabel(found) : tagLabel({ slug })
 }
 
 function diffLabelByCode(code: string): string {
-  return DIFFICULTY_OPTIONS.find((d) => d.code === code || String(d.value) === code)?.label ?? code
+  const meta = DIFFICULTY_OPTIONS.find((d) => d.code === code || String(d.value) === code)
+  return meta ? t(meta.labelKey) : code
+}
+
+function statusLabelOf(code: string): string {
+  if (code === 'solved') return t('problem.filters.statusSolved')
+  if (code === 'attempted') return t('problem.filters.statusAttempted')
+  return t('problem.filters.statusTodo')
+}
+
+function visibilityLabelOf(value: string): string {
+  return value === 'public' ? t('problem.createList.public') : t('problem.createList.private')
 }
 
 watch(page, () => {
@@ -408,7 +437,7 @@ onMounted(async () => {
           :class="{ active: selectedBank === '' }"
           @click="selectBank('')"
         >
-          <span>全部题目</span>
+          <span>{{ t('problem.allProblems') }}</span>
           <span class="tab-count tabular-nums">{{ totalVisibleAcrossBanks }}</span>
         </button>
         <button
@@ -418,13 +447,13 @@ onMounted(async () => {
           :class="{ active: selectedBank === b.slug }"
           @click="selectBank(b.slug)"
         >
-          <span>{{ b.name }}</span>
+          <span>{{ bankName(b) }}</span>
           <span class="tab-count tabular-nums">{{ b.problem_count }}</span>
         </button>
       </div>
       <router-link to="/lists" class="all-lists-link">
         <el-icon><Collection /></el-icon>
-        <span>题单广场</span>
+        <span>{{ t('problem.listSquare') }}</span>
       </router-link>
     </div>
 
@@ -434,8 +463,8 @@ onMounted(async () => {
         <!-- Featured Official Study Plans -->
         <section v-if="featuredLists.length > 0" class="featured-section">
           <div class="section-head">
-            <span class="section-label">精选专题题单</span>
-            <router-link to="/lists" class="more-link">查看全部 →</router-link>
+            <span class="section-label">{{ t('problem.featured.heading') }}</span>
+            <router-link to="/lists" class="more-link">{{ t('problem.featured.viewAll') }}</router-link>
           </div>
           <div class="featured-grid">
             <div
@@ -447,12 +476,14 @@ onMounted(async () => {
             >
               <div class="study-card-top">
                 <div class="study-title">{{ lst.title }}</div>
-                <div class="study-desc">{{ lst.description || '精选算法专题训练' }}</div>
+                <div class="study-desc">{{ lst.description || t('problem.featured.defaultDescription') }}</div>
               </div>
               <div class="study-footer">
                 <div class="study-progress-text tabular-nums">
-                  <span v-if="auth.isLoggedIn">已通过 {{ lst.solved_count }} / {{ lst.problem_count }}</span>
-                  <span v-else>共 {{ lst.problem_count }} 题</span>
+                  <span v-if="auth.isLoggedIn">
+                    {{ t('problem.featured.solvedProgress', { solved: lst.solved_count, total: lst.problem_count }) }}
+                  </span>
+                  <span v-else>{{ t('problem.featured.problemCount', { count: lst.problem_count }) }}</span>
                 </div>
                 <div class="study-bar">
                   <div
@@ -475,26 +506,26 @@ onMounted(async () => {
           <div v-if="!tagsExpanded" class="tag-cloud-compact">
             <div class="tag-pills-row">
               <button
-                v-for="t in hotTags"
-                :key="t.id"
+                v-for="tag in hotTags"
+                :key="tag.id"
                 class="tag-pill"
-                :class="{ active: selectedTags.includes(t.slug) }"
-                @click="toggleTag(t.slug)"
+                :class="{ active: selectedTags.includes(tag.slug) }"
+                @click="toggleTag(tag.slug)"
               >
-                <span class="tag-dot" :style="{ backgroundColor: t.color }" />
-                <span>{{ t.name }}</span>
-                <span class="tag-count tabular-nums">{{ t.problem_count }}</span>
+                <span class="tag-dot" :style="{ backgroundColor: tag.color }" />
+                <span>{{ tagLabel(tag) }}</span>
+                <span class="tag-count tabular-nums">{{ tag.problem_count }}</span>
               </button>
             </div>
             <button class="expand-btn" @click="tagsExpanded = true">
-              <span>展开全部 ({{ tags.length }})</span>
+              <span>{{ t('problem.tags.expandAll', { count: tags.length }) }}</span>
               <el-icon><ArrowDown /></el-icon>
             </button>
           </div>
 
           <div v-else class="tag-cloud-expanded">
             <div class="tag-expanded-head">
-              <span class="tag-expanded-title">按算法知识点筛选</span>
+              <span class="tag-expanded-title">{{ t('problem.tags.filterTitle') }}</span>
               <div class="tag-expanded-actions">
                 <el-radio-group
                   v-if="selectedTags.length >= 2"
@@ -502,29 +533,29 @@ onMounted(async () => {
                   size="small"
                   @change="applyFilters(true)"
                 >
-                  <el-radio-button value="and">同时满足 (AND)</el-radio-button>
-                  <el-radio-button value="or">满足任一 (OR)</el-radio-button>
+                  <el-radio-button value="and">{{ t('problem.tags.and') }}</el-radio-button>
+                  <el-radio-button value="or">{{ t('problem.tags.or') }}</el-radio-button>
                 </el-radio-group>
                 <button class="expand-btn" @click="tagsExpanded = false">
-                  <span>收起</span>
+                  <span>{{ t('problem.tags.collapse') }}</span>
                   <el-icon><ArrowUp /></el-icon>
                 </button>
               </div>
             </div>
             <div class="tag-groups-list">
               <div v-for="grp in tagGroups" :key="grp.group" class="tag-group-row">
-                <span class="tag-group-name">{{ grp.group }}</span>
+                <span class="tag-group-name">{{ tagGroupName(grp.group) }}</span>
                 <div class="tag-pills-row">
                   <button
-                    v-for="t in grp.list"
-                    :key="t.id"
+                    v-for="tag in grp.list"
+                    :key="tag.id"
                     class="tag-pill"
-                    :class="{ active: selectedTags.includes(t.slug) }"
-                    @click="toggleTag(t.slug)"
+                    :class="{ active: selectedTags.includes(tag.slug) }"
+                    @click="toggleTag(tag.slug)"
                   >
-                    <span class="tag-dot" :style="{ backgroundColor: t.color }" />
-                    <span>{{ t.name }}</span>
-                    <span class="tag-count tabular-nums">{{ t.problem_count }}</span>
+                    <span class="tag-dot" :style="{ backgroundColor: tag.color }" />
+                    <span>{{ tagLabel(tag) }}</span>
+                    <span class="tag-count tabular-nums">{{ tag.problem_count }}</span>
                   </button>
                 </div>
               </div>
@@ -540,14 +571,14 @@ onMounted(async () => {
               multiple
               collapse-tags
               clearable
-              placeholder="难度"
+              :placeholder="t('problem.filters.difficultyPlaceholder')"
               style="width: 150px"
               @change="applyFilters(true)"
             >
               <el-option
                 v-for="d in DIFFICULTY_OPTIONS"
                 :key="d.code"
-                :label="d.label"
+                :label="t(d.labelKey)"
                 :value="d.code"
               />
             </el-select>
@@ -556,29 +587,33 @@ onMounted(async () => {
               v-if="auth.isLoggedIn"
               v-model="selectedStatus"
               clearable
-              placeholder="状态"
+              :placeholder="t('problem.filters.statusPlaceholder')"
               style="width: 118px"
               @change="applyFilters(true)"
             >
-              <el-option label="未开始" value="todo" />
-              <el-option label="尝试过" value="attempted" />
-              <el-option label="已通过" value="solved" />
+              <el-option
+                v-for="s in STATUS_OPTIONS"
+                :key="s"
+                :label="statusLabelOf(s)"
+                :value="s"
+              />
             </el-select>
 
             <div class="sort-group">
               <el-select
                 v-model="sortBy"
-                style="width: 116px"
+                style="width: 150px"
                 @change="applyFilters(false)"
               >
-                <el-option label="默认题号" value="id" />
-                <el-option label="按难度" value="difficulty" />
-                <el-option label="按通过率" value="ac_rate" />
-                <el-option label="按提交数" value="submissions" />
-                <el-option label="按通过数" value="accepted" />
+                <el-option
+                  v-for="o in SORT_OPTIONS"
+                  :key="o.value"
+                  :label="t(o.labelKey)"
+                  :value="o.value"
+                />
               </el-select>
               <el-button
-                :title="sortOrder === 'asc' ? '当前升序，点击切换降序' : '当前降序，点击切换升序'"
+                :title="sortOrder === 'asc' ? t('problem.filters.sortAscTitle') : t('problem.filters.sortDescTitle')"
                 @click="toggleSortOrder"
               >
                 <el-icon><SortUp v-if="sortOrder === 'asc'" /><SortDown v-else /></el-icon>
@@ -587,7 +622,7 @@ onMounted(async () => {
 
             <el-input
               v-model="queryText"
-              placeholder="搜索题号、标题或来源..."
+              :placeholder="t('problem.filters.searchPlaceholder')"
               clearable
               class="search-input"
               @keyup.enter="applyFilters(true)"
@@ -605,25 +640,25 @@ onMounted(async () => {
               @click="favoriteOnly = !favoriteOnly; applyFilters(true)"
             >
               <el-icon style="margin-right: 4px"><StarFilled v-if="favoriteOnly" /><Star v-else /></el-icon>
-              收藏
+              {{ t('problem.filters.favorite') }}
             </el-button>
 
             <el-button type="primary" plain :loading="pickingRandom" @click="pickRandom">
               <el-icon style="margin-right: 4px"><Refresh /></el-icon>
-              随机一题
+              {{ t('problem.filters.random') }}
             </el-button>
 
-            <el-tooltip :content="hideTags ? '当前已隐藏标签（防剧透），点击显示' : '点击隐藏算法标签（防剧透）'">
+            <el-tooltip :content="hideTags ? t('problem.tags.hideTooltipHidden') : t('problem.tags.hideTooltipVisible')">
               <el-button text @click="toggleHideTags">
                 <el-icon style="margin-right: 4px"><Hide v-if="hideTags" /><View v-else /></el-icon>
-                {{ hideTags ? '标签已隐' : '显示标签' }}
+                {{ hideTags ? t('problem.tags.hidden') : t('problem.tags.show') }}
               </el-button>
             </el-tooltip>
           </div>
 
           <!-- Active Filter Chips -->
           <div v-if="hasActiveFilters" class="active-chips-row">
-            <span class="chips-label">已选条件：</span>
+            <span class="chips-label">{{ t('problem.filters.activeLabel') }}</span>
             <el-tag
               v-for="d in selectedDifficulties"
               :key="`d-${d}`"
@@ -631,17 +666,17 @@ onMounted(async () => {
               size="small"
               @close="selectedDifficulties = selectedDifficulties.filter((x) => x !== d); applyFilters(true)"
             >
-              难度：{{ diffLabelByCode(d) }}
+              {{ t('problem.filters.difficultyChip', { name: diffLabelByCode(d) }) }}
             </el-tag>
             <el-tag
-              v-for="t in selectedTags"
-              :key="`t-${t}`"
+              v-for="slug in selectedTags"
+              :key="`t-${slug}`"
               closable
               size="small"
               type="primary"
-              @close="toggleTag(t)"
+              @close="toggleTag(slug)"
             >
-              {{ tagNameBySlug(t) }}
+              {{ tagNameBySlug(slug) }}
             </el-tag>
             <el-tag
               v-if="selectedTags.length >= 2"
@@ -650,7 +685,7 @@ onMounted(async () => {
               style="cursor: pointer"
               @click="tagMode = tagMode === 'and' ? 'or' : 'and'; applyFilters(true)"
             >
-              模式：{{ tagMode.toUpperCase() }}（点击切换）
+              {{ t('problem.filters.modeChip', { mode: tagMode.toUpperCase() }) }}
             </el-tag>
             <el-tag
               v-if="selectedStatus"
@@ -659,7 +694,7 @@ onMounted(async () => {
               type="success"
               @close="selectedStatus = ''; applyFilters(true)"
             >
-              状态：{{ selectedStatus === 'solved' ? '已通过' : selectedStatus === 'attempted' ? '尝试过' : '未开始' }}
+              {{ t('problem.filters.statusChip', { status: statusLabelOf(selectedStatus) }) }}
             </el-tag>
             <el-tag
               v-if="favoriteOnly"
@@ -668,9 +703,9 @@ onMounted(async () => {
               type="warning"
               @close="favoriteOnly = false; applyFilters(true)"
             >
-              仅看收藏
+              {{ t('problem.filters.favoriteOnly') }}
             </el-tag>
-            <el-button link type="primary" size="small" @click="clearAllFilters">清空全部</el-button>
+            <el-button link type="primary" size="small" @click="clearAllFilters">{{ t('problem.filters.clearAll') }}</el-button>
           </div>
         </section>
 
@@ -683,7 +718,7 @@ onMounted(async () => {
             row-class-name="clickable-row"
             @row-click="(row: ProblemSummary) => router.push(`/problems/${row.id}`)"
           >
-            <el-table-column label="状态" width="56" align="center">
+            <el-table-column :label="t('common.fields.status')" width="84" align="center">
               <template #default="{ row }">
                 <el-icon v-if="row.user_status === 'solved'" color="var(--verdict-ac)" :size="18">
                   <CircleCheckFilled />
@@ -701,7 +736,7 @@ onMounted(async () => {
               </template>
             </el-table-column>
 
-            <el-table-column prop="title" label="题目" min-width="260">
+            <el-table-column prop="title" :label="t('common.fields.problem')" min-width="260">
               <template #default="{ row }">
                 <div class="title-cell">
                   <div class="title-line">
@@ -727,13 +762,13 @@ onMounted(async () => {
               </template>
             </el-table-column>
 
-            <el-table-column label="难度" width="88" align="center">
+            <el-table-column :label="t('common.fields.difficulty')" width="116" align="center">
               <template #default="{ row }">
                 <DifficultyBadge :difficulty="row.difficulty" />
               </template>
             </el-table-column>
 
-            <el-table-column label="通过率" width="132" align="right">
+            <el-table-column :label="t('problem.table.acceptRate')" width="132" align="right">
               <template #default="{ row }">
                 <div class="rate-cell tabular-nums">
                   <span class="rate-main">{{ acRate(row) }}</span>
@@ -747,7 +782,7 @@ onMounted(async () => {
                 <button
                   class="fav-btn"
                   :class="{ active: row.is_favorited }"
-                  :title="row.is_favorited ? '取消收藏' : '加入收藏'"
+                  :title="row.is_favorited ? t('problem.table.favoriteRemove') : t('problem.table.favoriteAdd')"
                   @click="toggleFavorite(row, $event)"
                 >
                   <el-icon :size="16">
@@ -775,9 +810,9 @@ onMounted(async () => {
       <aside class="right-col">
         <div class="surface-card side-card">
           <div class="side-card-head">
-            <h3>{{ auth.isLoggedIn ? '我的刷题进度' : '题库难度分布' }}</h3>
+            <h3>{{ auth.isLoggedIn ? t('problem.sidebar.myProgress') : t('problem.sidebar.difficultyDistribution') }}</h3>
             <span v-if="selectedBank" class="scope-hint">
-              {{ banks.find((b) => b.slug === selectedBank)?.name }}
+              {{ bankName(banks.find((b) => b.slug === selectedBank)) }}
             </span>
           </div>
 
@@ -808,13 +843,13 @@ onMounted(async () => {
                 @click="toggleDifficultyQuick(d.code)"
               >
                 <div class="diff-bar-head">
-                  <span class="diff-label" :style="{ color: d.colorVar }">{{ d.label }}</span>
+                  <span class="diff-label" :style="{ color: d.colorVar }">{{ t(d.labelKey) }}</span>
                   <span class="diff-num tabular-nums">
                     <template v-if="auth.isLoggedIn">
                       <strong>{{ statForDifficulty(d.value).solved }}</strong>/{{ statForDifficulty(d.value).total }}
                     </template>
                     <template v-else>
-                      {{ statForDifficulty(d.value).total }} 题
+                      {{ t('problem.sidebar.problemCount', { count: statForDifficulty(d.value).total }) }}
                     </template>
                   </span>
                 </div>
@@ -837,12 +872,16 @@ onMounted(async () => {
                 @click="toggleDifficultyQuick('unrated')"
               >
                 <div class="diff-bar-head">
-                  <span class="diff-label" :style="{ color: getDifficultyMeta(0).colorVar }">未评定</span>
+                  <span class="diff-label" :style="{ color: getDifficultyMeta(0).colorVar }">
+                    {{ t('common.difficulty.unrated') }}
+                  </span>
                   <span class="diff-num tabular-nums">
                     <template v-if="auth.isLoggedIn">
                       <strong>{{ statForDifficulty(0).solved }}</strong>/{{ statForDifficulty(0).total }}
                     </template>
-                    <template v-else>{{ statForDifficulty(0).total }} 题</template>
+                    <template v-else>
+                      {{ t('problem.sidebar.problemCount', { count: statForDifficulty(0).total }) }}
+                    </template>
                   </span>
                 </div>
               </div>
@@ -857,7 +896,7 @@ onMounted(async () => {
               style="width: 100%"
               @click="selectedStatus = 'todo'; applyFilters(true)"
             >
-              去刷未通过的题
+              {{ t('problem.sidebar.goUnsolved') }}
             </el-button>
             <el-button
               v-else
@@ -865,7 +904,7 @@ onMounted(async () => {
               style="width: 100%"
               @click="router.push({ path: '/login', query: { redirect: route.fullPath } })"
             >
-              登录记录个人刷题进度
+              {{ t('problem.sidebar.loginToTrack') }}
             </el-button>
           </div>
         </div>
@@ -873,14 +912,14 @@ onMounted(async () => {
         <!-- My Personal Lists & Favorites -->
         <div v-if="auth.isLoggedIn" class="surface-card side-card">
           <div class="side-card-head">
-            <h3>我的收藏与题单</h3>
+            <h3>{{ t('problem.sidebar.myLists') }}</h3>
             <el-button size="small" text type="primary" :icon="Plus" @click="createListVisible = true">
-              新建
+              {{ t('problem.sidebar.newList') }}
             </el-button>
           </div>
 
           <div v-if="myLists.length === 0" class="empty-lists">
-            点击题目右侧 ★ 即可自动收藏，或新建专属复习题单
+            {{ t('problem.sidebar.emptyLists') }}
           </div>
           <div v-else class="my-lists-items">
             <div
@@ -906,24 +945,36 @@ onMounted(async () => {
     </div>
 
     <!-- Quick Create Personal List Dialog -->
-    <el-dialog v-model="createListVisible" title="新建个人题单" width="440px">
+    <el-dialog v-model="createListVisible" :title="t('problem.createList.title')" width="440px">
       <el-form label-position="top">
-        <el-form-item label="题单名称" required>
-          <el-input v-model="newListForm.title" maxlength="80" placeholder="例如：待二刷难题 / 蓝桥杯冲刺" />
+        <el-form-item :label="t('problem.createList.name')" required>
+          <el-input
+            v-model="newListForm.title"
+            maxlength="80"
+            :placeholder="t('problem.createList.namePlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="简介（可选）">
-          <el-input v-model="newListForm.description" type="textarea" :rows="3" placeholder="记录这个题单的用途..." />
+        <el-form-item :label="t('problem.createList.description')">
+          <el-input
+            v-model="newListForm.description"
+            type="textarea"
+            :rows="3"
+            :placeholder="t('problem.createList.descriptionPlaceholder')"
+          />
         </el-form-item>
-        <el-form-item label="可见性">
+        <el-form-item :label="t('problem.createList.visibility')">
           <el-radio-group v-model="newListForm.visibility">
-            <el-radio value="private">仅自己可见</el-radio>
-            <el-radio value="public">公开可见</el-radio>
+            <el-radio v-for="v in VISIBILITY_OPTIONS" :key="v" :value="v">
+              {{ visibilityLabelOf(v) }}
+            </el-radio>
           </el-radio-group>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="createListVisible = false">取消</el-button>
-        <el-button type="primary" :loading="creatingList" @click="handleCreateList">创建</el-button>
+        <el-button @click="createListVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="creatingList" @click="handleCreateList">
+          {{ t('common.actions.create') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>

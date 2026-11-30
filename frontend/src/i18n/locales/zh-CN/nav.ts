@@ -1,0 +1,23 @@
+export default {
+  home: '首页',
+  problems: '题库',
+  lists: '题单',
+  contests: '比赛',
+  status: '提交状态',
+  login: '登录',
+  register: '注册',
+  profile: '个人中心',
+  userProfile: '用户主页',
+  changePassword: '修改密码',
+  admin: '管理后台',
+  contestAdmin: '比赛管理',
+  problemDetail: '题目详情',
+  listDetail: '题单详情',
+  contestDetail: '比赛详情',
+  submissionDetail: '提交详情',
+  backToSite: '返回前台',
+  theme: {
+    toLight: '切换亮色模式',
+    toDark: '切换暗色模式',
+  },
+}

@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { api, extractApiError, type AnnouncementRow } from '@/api/client'
+import { formatDateTime } from '@/i18n/datetime'
 
+const { t } = useI18n()
 const loading = ref(false)
 const items = ref<AnnouncementRow[]>([])
 const dialogVisible = ref(false)
@@ -50,20 +53,20 @@ async function handleSave() {
   try {
     if (editingId.value === null) {
       const { error } = await api.POST('/api/v1/admin/announcements', { body: form })
-      if (error) throw new Error(extractApiError(error, '发布失败'))
-      ElMessage.success('公告已发布')
+      if (error) throw new Error(extractApiError(error, 'adminAnnouncements.messages.publishFailed'))
+      ElMessage.success(t('adminAnnouncements.messages.published'))
     } else {
       const { error } = await api.PATCH('/api/v1/admin/announcements/{id}', {
         params: { path: { id: editingId.value } },
         body: form,
       })
-      if (error) throw new Error(extractApiError(error, '更新失败'))
-      ElMessage.success('公告已更新')
+      if (error) throw new Error(extractApiError(error, 'adminAnnouncements.messages.updateFailed'))
+      ElMessage.success(t('adminAnnouncements.messages.updated'))
     }
     dialogVisible.value = false
     await fetchList()
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -71,15 +74,19 @@ async function handleSave() {
 
 async function handleDelete(row: AnnouncementRow) {
   try {
-    await ElMessageBox.confirm(`确认删除公告 "${row.title}"？`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(
+      t('adminAnnouncements.messages.deleteConfirm', { title: row.title }),
+      t('adminAnnouncements.messages.deleteTitle'),
+      { type: 'warning' },
+    )
     const { error } = await api.DELETE('/api/v1/admin/announcements/{id}', {
       params: { path: { id: row.id } },
     })
-    if (error) throw new Error(extractApiError(error, '删除失败'))
-    ElMessage.success('已删除')
+    if (error) throw new Error(extractApiError(error, 'common.hints.deleteFailed'))
+    ElMessage.success(t('adminAnnouncements.messages.deleted'))
     await fetchList()
   } catch (e: unknown) {
-    if (e !== 'cancel') ElMessage.error(e instanceof Error ? e.message : '删除失败')
+    if (e !== 'cancel') ElMessage.error(e instanceof Error ? e.message : t('common.hints.deleteFailed'))
   }
 }
 
@@ -90,50 +97,50 @@ onMounted(fetchList)
   <div>
     <div class="top-bar">
       <div>
-        <h1 class="title">公告管理</h1>
-        <p class="sub">首页公告发布、置顶与可见性控制</p>
+        <h1 class="title">{{ t('adminAnnouncements.title') }}</h1>
+        <p class="sub">{{ t('adminAnnouncements.subtitle') }}</p>
       </div>
-      <el-button type="primary" :icon="Plus" @click="openCreate">发布公告</el-button>
+      <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('adminAnnouncements.actions.create') }}</el-button>
     </div>
 
     <div class="surface-card table-card">
       <el-table v-loading="loading" :data="items" style="width: 100%">
         <el-table-column prop="id" label="#" width="72" />
-        <el-table-column prop="title" label="标题" min-width="240" />
-        <el-table-column label="状态" width="140">
+        <el-table-column prop="title" :label="t('common.fields.title')" min-width="240" />
+        <el-table-column :label="t('common.fields.status')" width="140">
           <template #default="{ row }">
-            <el-tag v-if="row.is_pinned" size="small" type="warning" style="margin-right: 6px">置顶</el-tag>
+            <el-tag v-if="row.is_pinned" size="small" type="warning" style="margin-right: 6px">{{ t('adminAnnouncements.pinned') }}</el-tag>
             <el-tag :type="row.is_visible ? 'success' : 'info'" size="small">
-              {{ row.is_visible ? '可见' : '隐藏' }}
+              {{ row.is_visible ? t('adminAnnouncements.status.visible') : t('adminAnnouncements.status.hidden') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="发布时间" width="180">
-          <template #default="{ row }">{{ new Date(row.published_at).toLocaleString() }}</template>
+        <el-table-column :label="t('adminAnnouncements.publishedAt')" width="180">
+          <template #default="{ row }">{{ formatDateTime(row.published_at) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="160" align="right">
+        <el-table-column :label="t('common.fields.actions')" width="160" align="right">
           <template #default="{ row }">
-            <el-button size="small" :icon="Edit" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
             <el-button size="small" type="danger" plain :icon="Delete" @click="handleDelete(row)" />
           </template>
         </el-table-column>
       </el-table>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? '编辑公告' : '发布公告'" width="620px">
+    <el-dialog v-model="dialogVisible" :title="editingId ? t('adminAnnouncements.dialog.edit') : t('adminAnnouncements.dialog.create')" width="620px">
       <el-form label-position="top">
-        <el-form-item label="标题"><el-input v-model="form.title" /></el-form-item>
-        <el-form-item label="内容 (Markdown)">
+        <el-form-item :label="t('common.fields.title')"><el-input v-model="form.title" /></el-form-item>
+        <el-form-item :label="t('adminAnnouncements.form.content')">
           <el-input v-model="form.content_md" type="textarea" :rows="6" />
         </el-form-item>
         <div style="display: flex; gap: 20px">
-          <el-checkbox v-model="form.is_pinned">置顶</el-checkbox>
-          <el-checkbox v-model="form.is_visible">公开可见</el-checkbox>
+          <el-checkbox v-model="form.is_pinned">{{ t('adminAnnouncements.form.isPinned') }}</el-checkbox>
+          <el-checkbox v-model="form.is_visible">{{ t('adminAnnouncements.form.isVisible') }}</el-checkbox>
         </div>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+        <el-button @click="dialogVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSave">{{ t('common.actions.save') }}</el-button>
       </template>
     </el-dialog>
   </div>

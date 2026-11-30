@@ -1,0 +1,50 @@
+export default {
+  title: 'Contest Management',
+  subtitle: 'Administrators manage all contests; teachers manage only the contests they created and their problem assignments',
+  create: 'New contest',
+  table: {
+    scoring: 'Scoring',
+    problemCount: 'Problems',
+  },
+  tags: {
+    freeze: 'Frozen {minutes}m',
+    hideOthers: 'Hidden submissions',
+  },
+  actions: {
+    assignProblems: 'Assign problems',
+  },
+  dialog: {
+    createTitle: 'New contest',
+    editTitle: 'Edit contest #{id}',
+    scoringRule: 'Scoring rule',
+    examVisibility: 'Exam and visibility options',
+    isPublic: 'Visible in the public list',
+    hideOtherSubmissions: 'Hide other users\' submissions during the contest',
+    passwordExisting: 'Contest password (a password is set; leave blank to keep it)',
+    passwordNew: 'Contest password (leave blank for no password)',
+    passwordPlaceholder: 'Optional: set a private contest password',
+    clearPassword: 'Remove the current password and make the contest public',
+    freezeMinutes: 'Scoreboard freeze at the end (minutes, 0 disables freezing)',
+    allowedLanguages: 'Restrict allowed languages (leave blank for no restriction)',
+    allowedLanguagesPlaceholder: 'All enabled languages are allowed by default',
+    descriptionMd: 'Contest description (Markdown)',
+  },
+  problemsDialog: {
+    title: 'Assign problems to contest #{id}',
+    addProblem: 'Add problem',
+    save: 'Save assignment',
+  },
+  deleteConfirm: {
+    title: 'Delete confirmation',
+    message: 'Delete contest #{id} {title}?',
+  },
+  messages: {
+    created: 'Contest created',
+    updated: 'Contest updated',
+    deleted: 'Deleted',
+    problemsSaved: 'Problem assignment saved',
+    createFailed: 'Failed to create',
+    updateFailed: 'Failed to update',
+    saveProblemsFailed: 'Failed to save the problem assignment',
+  },
+}

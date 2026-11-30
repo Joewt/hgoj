@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import {
   CopyDocument,
@@ -29,11 +30,14 @@ import CodeEditor from '@/components/CodeEditor.vue'
 import ResultBadge from '@/components/ResultBadge.vue'
 import TestcaseGrid from '@/components/TestcaseGrid.vue'
 import DifficultyBadge from '@/components/DifficultyBadge.vue'
+import { useCatalogLabels } from '@/composables/useCatalogLabels'
 import { loadHideTagsPref } from '@/utils/difficulty'
 
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const { t } = useI18n()
+const { bankName, tagName: tagLabel } = useCatalogLabels()
 const { event: liveEvent, streaming, subscribe, stop } = useSubmissionEvents()
 
 const contestId = computed(() =>
@@ -70,7 +74,7 @@ let customEventSource: EventSource | null = null
 async function toggleFavorite() {
   if (!problem.value) return
   if (!auth.isLoggedIn) {
-    ElMessage.info('请先登录后收藏题目')
+    ElMessage.info(t('problemDetail.favorite.loginRequired'))
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
@@ -83,17 +87,19 @@ async function toggleFavorite() {
         params: { path: { id: problem.value.id } },
       })
   if (error || !data) {
-    ElMessage.error(extractApiError(error, '操作失败'))
+    ElMessage.error(extractApiError(error, 'common.hints.operationFailed'))
     return
   }
   problem.value.is_favorited = data.is_favorited
-  ElMessage.success(data.is_favorited ? '已加入我的收藏' : '已取消收藏')
+  ElMessage.success(
+    t(data.is_favorited ? 'problemDetail.favorite.added' : 'problemDetail.favorite.removed'),
+  )
 }
 
 async function openAddToListDialog() {
   if (!problem.value) return
   if (!auth.isLoggedIn) {
-    ElMessage.info('请先登录后管理题单')
+    ElMessage.info(t('problemDetail.lists.loginRequired'))
     router.push({ path: '/login', query: { redirect: route.fullPath } })
     return
   }
@@ -121,7 +127,7 @@ async function toggleListMembership(list: ProblemListSummary) {
       params: { path: { id: list.id, problem_id: problem.value.id } },
     })
     if (error) {
-      ElMessage.error(extractApiError(error, '移出失败'))
+      ElMessage.error(extractApiError(error, 'problemDetail.lists.removeFailed'))
       return
     }
     memberListIds.value = memberListIds.value.filter((x) => x !== list.id)
@@ -132,7 +138,7 @@ async function toggleListMembership(list: ProblemListSummary) {
       body: { items: [{ problem_id: problem.value.id }] },
     })
     if (error) {
-      ElMessage.error(extractApiError(error, '加入失败'))
+      ElMessage.error(extractApiError(error, 'problemDetail.lists.addFailed'))
       return
     }
     memberListIds.value = [...memberListIds.value, list.id]
@@ -143,14 +149,16 @@ async function toggleListMembership(list: ProblemListSummary) {
 const liveStageHint = computed(() => {
   const ev = liveEvent.value
   if (!ev) return ''
-  if (ev.stage === 'fetching_data') return '正在同步测试数据...'
-  if (ev.stage === 'compiling') return '正在编译代码...'
+  if (ev.stage === 'fetching_data') return t('problemDetail.live.fetchingData')
+  if (ev.stage === 'compiling') return t('problemDetail.live.compiling')
   if (ev.stage === 'running_case') {
     const done = ev.completed_cases ?? ev.judge_detail.length
     const total = ev.total_cases ?? 0
-    return total > 0 ? `正在评测测试点 (${done} / ${total})...` : `已完成 ${done} 个测试点...`
+    return total > 0
+      ? t('problemDetail.live.runningCase', { done, total })
+      : t('problemDetail.live.casesFinished', { done })
   }
-  return ev.status === 'judging' ? '正在判题中...' : '正在等待判题节点实时回报...'
+  return ev.status === 'judging' ? t('problemDetail.live.judging') : t('problemDetail.live.waiting')
 })
 
 const templates: Record<string, string> = {
@@ -234,9 +242,9 @@ function resetTemplate() {
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text)
-    ElMessage.success('已复制到剪贴板')
+    ElMessage.success(t('common.hints.copySuccess'))
   } catch {
-    ElMessage.error('复制失败')
+    ElMessage.error(t('problemDetail.copy.failed'))
   }
 }
 
@@ -263,7 +271,7 @@ async function handleCustomRun() {
     return
   }
   if (!sourceCode.value.trim()) {
-    ElMessage.warning('请输入代码后再运行')
+    ElMessage.warning(t('problemDetail.run.noCode'))
     return
   }
   stopCustomPoll()
@@ -279,7 +287,7 @@ async function handleCustomRun() {
       },
     })
     if (error || !data) {
-      throw new Error(extractApiError(error, '自测请求失败'))
+      throw new Error(extractApiError(error, 'problemDetail.run.requestFailed'))
     }
     const runId = data.id
     customRun.value = {
@@ -367,7 +375,7 @@ async function handleCustomRun() {
     }
   } catch (e: unknown) {
     runningCustom.value = false
-    ElMessage.error(e instanceof Error ? e.message : '自测运行失败')
+    ElMessage.error(e instanceof Error ? e.message : t('problemDetail.run.failed'))
   }
 }
 
@@ -377,7 +385,7 @@ async function handleSubmit() {
     return
   }
   if (!sourceCode.value.trim()) {
-    ElMessage.warning('请输入代码后再提交')
+    ElMessage.warning(t('problemDetail.submit.noCode'))
     return
   }
   submitting.value = true
@@ -391,13 +399,13 @@ async function handleSubmit() {
       },
     })
     if (error || !data) {
-      throw new Error(extractApiError(error, '提交失败'))
+      throw new Error(extractApiError(error, 'problemDetail.submit.failed'))
     }
     drawerTab.value = 'submit'
     showDrawer.value = true
     subscribe(data.id)
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '提交失败')
+    ElMessage.error(e instanceof Error ? e.message : t('problemDetail.submit.failed'))
   } finally {
     submitting.value = false
   }
@@ -472,7 +480,7 @@ onBeforeUnmount(() => {
         <div class="pane-header">
           <div class="title-group">
             <router-link v-if="contestId" :to="`/contests/${contestId}`" class="pid-pill mono" style="text-decoration: none">
-              ← 比赛 #{{ contestId }} / {{ contestLabel }}
+              {{ t('problemDetail.header.contestLink', { id: contestId, label: contestLabel }) }}
             </router-link>
             <span v-else class="pid-pill mono">#{{ problem.id }}</span>
             <h1 class="problem-heading">{{ problem.title }}</h1>
@@ -482,7 +490,11 @@ onBeforeUnmount(() => {
               <el-button
                 size="small"
                 text
-                :title="problem.is_favorited ? '取消收藏' : '加入收藏'"
+                :title="
+                  problem.is_favorited
+                    ? t('problemDetail.favorite.remove')
+                    : t('problemDetail.favorite.add')
+                "
                 @click="toggleFavorite"
               >
                 <el-icon :color="problem.is_favorited ? '#f59e0b' : undefined">
@@ -490,7 +502,12 @@ onBeforeUnmount(() => {
                   <Star v-else />
                 </el-icon>
               </el-button>
-              <el-button size="small" text title="加入题单" @click="openAddToListDialog">
+              <el-button
+                size="small"
+                text
+                :title="t('problemDetail.lists.addTo')"
+                @click="openAddToListDialog"
+              >
                 <el-icon><Collection /></el-icon>
               </el-button>
             </template>
@@ -498,7 +515,7 @@ onBeforeUnmount(() => {
               size="small"
               text
               @click="isSplitLayout = !isSplitLayout"
-              :title="isSplitLayout ? '切换上下布局' : '切换左右分栏'"
+              :title="isSplitLayout ? t('problemDetail.layout.stack') : t('problemDetail.layout.split')"
             >
               <el-icon><Tickets v-if="isSplitLayout" /><Grid v-else /></el-icon>
             </el-button>
@@ -512,36 +529,49 @@ onBeforeUnmount(() => {
             :to="{ path: '/problems', query: { bank: problem.bank.slug } }"
             class="meta-pill bank-link"
           >
-            {{ problem.bank.name }}
+            {{ bankName(problem.bank) }}
           </router-link>
-          <span class="meta-pill">时间限制：{{ problem.time_limit_ms }} ms</span>
-          <span class="meta-pill">内存限制：{{ Math.round(problem.memory_limit_kb / 1024) }} MB</span>
-          <span class="meta-pill">通过：{{ problem.accepted_count }} / {{ problem.submission_count }}</span>
-          <span v-if="problem.is_special_judge" class="meta-pill spj">Special Judge</span>
+          <span class="meta-pill">{{
+            t('problemDetail.meta.timeLimit', { value: problem.time_limit_ms })
+          }}</span>
+          <span class="meta-pill">{{
+            t('problemDetail.meta.memoryLimit', {
+              value: Math.round(problem.memory_limit_kb / 1024),
+            })
+          }}</span>
+          <span class="meta-pill">{{
+            t('problemDetail.meta.accepted', {
+              accepted: problem.accepted_count,
+              total: problem.submission_count,
+            })
+          }}</span>
+          <span v-if="problem.is_special_judge" class="meta-pill spj">{{
+            t('problemDetail.meta.specialJudge')
+          }}</span>
         </div>
 
         <div class="statement-scroll">
           <div v-if="problem.statement_md" class="section-block">
-            <h2>题目描述</h2>
+            <h2>{{ t('problemDetail.statement.description') }}</h2>
             <MarkdownView :content="problem.statement_md" />
           </div>
 
           <div v-if="problem.input_md" class="section-block">
-            <h2>输入格式</h2>
+            <h2>{{ t('problemDetail.statement.inputFormat') }}</h2>
             <MarkdownView :content="problem.input_md" />
           </div>
 
           <div v-if="problem.output_md" class="section-block">
-            <h2>输出格式</h2>
+            <h2>{{ t('problemDetail.statement.outputFormat') }}</h2>
             <MarkdownView :content="problem.output_md" />
           </div>
 
           <div v-if="problem.sample_input || problem.sample_output" class="section-block">
-            <h2>样例</h2>
+            <h2>{{ t('problemDetail.statement.samples') }}</h2>
             <div class="sample-grid">
               <div class="sample-box">
                 <div class="sample-head">
-                  <span>输入</span>
+                  <span>{{ t('problemDetail.statement.sampleInput') }}</span>
                   <el-button size="small" text @click="copyText(problem.sample_input)">
                     <el-icon><CopyDocument /></el-icon>
                   </el-button>
@@ -550,7 +580,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="sample-box">
                 <div class="sample-head">
-                  <span>输出</span>
+                  <span>{{ t('problemDetail.statement.sampleOutput') }}</span>
                   <el-button size="small" text @click="copyText(problem.sample_output)">
                     <el-icon><CopyDocument /></el-icon>
                   </el-button>
@@ -561,7 +591,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div v-if="problem.hint_md" class="section-block">
-            <h2>提示</h2>
+            <h2>{{ t('problemDetail.statement.hint') }}</h2>
             <MarkdownView :content="problem.hint_md" />
           </div>
 
@@ -569,11 +599,11 @@ onBeforeUnmount(() => {
             <div v-if="!tagsRevealed" class="tags-spoiler-row">
               <el-button size="small" plain @click="tagsRevealed = true">
                 <el-icon style="margin-right: 4px"><View /></el-icon>
-                点击查看算法标签 ({{ problem.tags.length }})
+                {{ t('problemDetail.tags.reveal', { count: problem.tags.length }) }}
               </el-button>
             </div>
             <div v-else class="detail-tags-row">
-              <span class="detail-tags-label">算法标签：</span>
+              <span class="detail-tags-label">{{ t('problemDetail.tags.label') }}</span>
               <router-link
                 v-for="tag in problem.tags"
                 :key="tag.id"
@@ -581,13 +611,13 @@ onBeforeUnmount(() => {
                 class="detail-tag-chip"
               >
                 <span class="detail-tag-dot" :style="{ backgroundColor: tag.color }" />
-                <span>{{ tag.name }}</span>
+                <span>{{ tagLabel(tag) }}</span>
               </router-link>
             </div>
           </div>
 
           <div v-if="problem.source" class="section-block source-line">
-            来源：{{ problem.source }}
+            {{ t('problemDetail.meta.source', { source: problem.source }) }}
           </div>
         </div>
       </section>
@@ -617,7 +647,9 @@ onBeforeUnmount(() => {
               <el-option :value="14" label="14px" />
               <el-option :value="16" label="16px" />
             </el-select>
-            <el-button size="small" text @click="resetTemplate">重置模板</el-button>
+            <el-button size="small" text @click="resetTemplate">{{
+              t('problemDetail.toolbar.resetTemplate')
+            }}</el-button>
           </div>
 
           <div class="toolbar-right" style="display: flex; align-items: center; gap: 8px">
@@ -628,7 +660,7 @@ onBeforeUnmount(() => {
               @click="showDrawer = true; drawerTab = 'run'"
             >
               <el-icon style="margin-right: 4px"><VideoPlay /></el-icon>
-              在线自测
+              {{ t('problemDetail.toolbar.customRun') }}
             </el-button>
             <el-button
               type="primary"
@@ -637,7 +669,7 @@ onBeforeUnmount(() => {
               @click="handleSubmit"
             >
               <el-icon style="margin-right: 4px"><Promotion /></el-icon>
-              {{ auth.isLoggedIn ? '提交代码 (⌘↵)' : '登录后提交' }}
+              {{ auth.isLoggedIn ? t('problemDetail.toolbar.submit') : t('problemDetail.toolbar.submitLogin') }}
             </el-button>
           </div>
         </div>
@@ -657,8 +689,12 @@ onBeforeUnmount(() => {
           <div class="drawer-head">
             <div class="drawer-title">
               <el-radio-group v-model="drawerTab" size="small">
-                <el-radio-button value="run">在线自测</el-radio-button>
-                <el-radio-button value="submit">提交结果</el-radio-button>
+                <el-radio-button value="run">{{
+                  t('problemDetail.toolbar.customRun')
+                }}</el-radio-button>
+                <el-radio-button value="submit">{{
+                  t('problemDetail.drawer.submitResult')
+                }}</el-radio-button>
               </el-radio-group>
               <template v-if="drawerTab === 'submit' && liveEvent">
                 <span class="mono" style="font-size: 13px; color: var(--text-secondary)">
@@ -682,7 +718,7 @@ onBeforeUnmount(() => {
                 :to="`/submissions/${liveEvent.id}`"
                 class="detail-link"
               >
-                查看完整详情 →
+                {{ t('problemDetail.drawer.viewDetail') }}
               </router-link>
               <el-button size="small" text circle @click="showDrawer = false">
                 <el-icon><Close /></el-icon>
@@ -696,16 +732,18 @@ onBeforeUnmount(() => {
               <div class="custom-run-grid">
                 <div class="custom-box">
                   <div class="custom-box-head">
-                    <span>自定义输入 (stdin)</span>
+                    <span>{{ t('problemDetail.customRun.inputLabel') }}</span>
                     <div style="display: flex; gap: 6px">
-                      <el-button size="small" text @click="fillSampleInput">填入样例</el-button>
+                      <el-button size="small" text @click="fillSampleInput">{{
+                        t('problemDetail.customRun.fillSample')
+                      }}</el-button>
                       <el-button
                         size="small"
                         type="success"
                         :loading="runningCustom"
                         @click="handleCustomRun"
                       >
-                        运行自测
+                        {{ t('problemDetail.customRun.run') }}
                       </el-button>
                     </div>
                   </div>
@@ -713,23 +751,25 @@ onBeforeUnmount(() => {
                     v-model="customInput"
                     type="textarea"
                     :rows="4"
-                    placeholder="输入测试数据..."
+                    :placeholder="t('problemDetail.customRun.inputPlaceholder')"
                     class="mono"
                   />
                 </div>
                 <div class="custom-box">
                   <div class="custom-box-head">
-                    <span>程序输出 (stdout / stderr)</span>
+                    <span>{{ t('problemDetail.customRun.outputLabel') }}</span>
                   </div>
                   <div v-if="!customRun" class="judging-hint" style="padding: 12px 0">
-                    点击「运行自测」将在隔离沙箱中编译并运行当前代码（不计入提交记录）。
+                    {{ t('problemDetail.customRun.emptyHint') }}
                   </div>
                   <template v-else>
                     <p v-if="customRun.status === 'queued' || customRun.status === 'judging'" class="judging-hint">
-                      正在沙箱中运行自测...
+                      {{ t('problemDetail.customRun.running') }}
                     </p>
                     <pre v-if="customRun.compile_output" class="diag-pre mono">{{ customRun.compile_output }}</pre>
-                    <pre v-if="customRun.stdout_text != null" class="diag-pre mono">{{ customRun.stdout_text || '(无标准输出)' }}</pre>
+                    <pre v-if="customRun.stdout_text != null" class="diag-pre mono">{{
+                      customRun.stdout_text || t('problemDetail.customRun.emptyOutput')
+                    }}</pre>
                     <pre v-if="customRun.stderr_text" class="diag-pre mono err-pre">{{ customRun.stderr_text }}</pre>
                     <p v-if="customRun.error_message" class="err-line">{{ customRun.error_message }}</p>
                   </template>
@@ -739,7 +779,9 @@ onBeforeUnmount(() => {
 
             <!-- Tab 2: Live SSE Submission Result -->
             <template v-else>
-              <div v-if="!liveEvent" class="judging-hint">尚未提交代码，请点击右上角「提交代码」。</div>
+              <div v-if="!liveEvent" class="judging-hint">{{
+                t('problemDetail.drawer.notSubmitted')
+              }}</div>
               <template v-else>
                 <p v-if="streaming" class="judging-hint">{{ liveStageHint }}</p>
                 <pre v-if="liveEvent.compile_output" class="diag-pre mono">{{ liveEvent.compile_output }}</pre>
@@ -753,10 +795,14 @@ onBeforeUnmount(() => {
       </section>
     </template>
 
-    <el-dialog v-model="listDialogVisible" title="加入我的题单" width="420px">
+    <el-dialog
+      v-model="listDialogVisible"
+      :title="t('problemDetail.listDialog.title')"
+      width="420px"
+    >
       <div v-loading="loadingMyLists" class="list-picker-body">
         <div v-if="myEditableLists.length === 0 && !loadingMyLists" class="empty-picker">
-          暂无个人题单，请先点击星标收藏或前往题单广场新建。
+          {{ t('problemDetail.listDialog.empty') }}
         </div>
         <div
           v-for="lst in myEditableLists"
@@ -771,12 +817,18 @@ onBeforeUnmount(() => {
           >
             {{ lst.title }}
           </el-checkbox>
-          <span class="picker-count tabular-nums">{{ lst.problem_count }} 题</span>
+          <span class="picker-count tabular-nums">{{
+            t('problemDetail.listDialog.problemCount', { count: lst.problem_count })
+          }}</span>
         </div>
       </div>
       <template #footer>
-        <el-button @click="router.push('/lists')">管理全部题单</el-button>
-        <el-button type="primary" @click="listDialogVisible = false">完成</el-button>
+        <el-button @click="router.push('/lists')">{{
+          t('problemDetail.listDialog.manageAll')
+        }}</el-button>
+        <el-button type="primary" @click="listDialogVisible = false">{{
+          t('problemDetail.listDialog.done')
+        }}</el-button>
       </template>
     </el-dialog>
   </div>

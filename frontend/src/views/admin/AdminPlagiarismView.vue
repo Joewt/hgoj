@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Search, View } from '@element-plus/icons-vue'
 import { api, extractApiError, type PlagiarismMatchRow } from '@/api/client'
+import { formatDateTime } from '@/i18n/datetime'
+
+const { t } = useI18n()
 
 const loading = ref(false)
 const items = ref<PlagiarismMatchRow[]>([])
@@ -13,8 +17,14 @@ const minSimilarity = ref<number>(75)
 const compareVisible = ref(false)
 const compareLoading = ref(false)
 const activeMatch = ref<PlagiarismMatchRow | null>(null)
-const leftSource = ref('')
-const rightSource = ref('')
+const leftSource = ref<string | null>('')
+const rightSource = ref<string | null>('')
+
+const compareTitle = computed(() =>
+  activeMatch.value
+    ? t('adminPlagiarism.compare.titleWithSimilarity', { pct: activeMatch.value.similarity_pct })
+    : t('adminPlagiarism.compare.title'),
+)
 
 async function fetchMatches() {
   loading.value = true
@@ -32,7 +42,7 @@ async function fetchMatches() {
       },
     })
     if (error) {
-      ElMessage.error(extractApiError(error, '加载查重记录失败'))
+      ElMessage.error(extractApiError(error, 'adminPlagiarism.hints.loadFailed'))
       return
     }
     items.value = data ?? []
@@ -54,8 +64,8 @@ async function openCompare(row: PlagiarismMatchRow) {
         params: { path: { id: row.matched_submission_id } },
       }),
     ])
-    leftSource.value = aRes.data?.source ?? '（无权查看该提交源码）'
-    rightSource.value = bRes.data?.source ?? '（无权查看该提交源码）'
+    leftSource.value = aRes.data?.source ?? null
+    rightSource.value = bRes.data?.source ?? null
   } finally {
     compareLoading.value = false
   }
@@ -68,12 +78,22 @@ onMounted(fetchMatches)
   <div>
     <div class="top-bar">
       <div>
-        <h1 class="title">代码查重 (SIM)</h1>
-        <p class="sub">基于 Token 归一化 5-gram Dice 相似度算法自动检测疑似雷同 AC 提交（教师仅可查看自己比赛内的记录）</p>
+        <h1 class="title">{{ t('adminPlagiarism.title') }}</h1>
+        <p class="sub">{{ t('adminPlagiarism.subtitle') }}</p>
       </div>
       <div class="filters">
-        <el-input v-model="contestId" placeholder="比赛 ID" clearable style="width: 110px" />
-        <el-input v-model="problemId" placeholder="题目 ID" clearable style="width: 110px" />
+        <el-input
+          v-model="contestId"
+          :placeholder="t('adminPlagiarism.filters.contestId')"
+          clearable
+          style="width: 110px"
+        />
+        <el-input
+          v-model="problemId"
+          :placeholder="t('adminPlagiarism.filters.problemId')"
+          clearable
+          style="width: 110px"
+        />
         <el-input-number
           v-model="minSimilarity"
           :min="50"
@@ -82,13 +102,15 @@ onMounted(fetchMatches)
           style="width: 120px"
           controls-position="right"
         />
-        <el-button type="primary" :icon="Search" @click="fetchMatches">筛选</el-button>
+        <el-button type="primary" :icon="Search" @click="fetchMatches">
+          {{ t('common.actions.filter') }}
+        </el-button>
       </div>
     </div>
 
     <div class="surface-card table-card">
       <el-table v-loading="loading" :data="items" style="width: 100%">
-        <el-table-column label="相似度" width="100" align="center">
+        <el-table-column :label="t('adminPlagiarism.columns.similarity')" width="100" align="center">
           <template #default="{ row }">
             <el-tag
               :type="row.similarity_pct >= 90 ? 'danger' : row.similarity_pct >= 80 ? 'warning' : 'info'"
@@ -99,62 +121,58 @@ onMounted(fetchMatches)
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="当前提交" min-width="190">
+        <el-table-column :label="t('adminPlagiarism.columns.submission')" min-width="190">
           <template #default="{ row }">
             <span class="mono">#{{ row.submission_id }}</span>
             <span style="margin-left: 8px; font-weight: 600">{{ row.nickname }}</span>
             <span class="sub-id">@{{ row.username }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="雷同源提交" min-width="190">
+        <el-table-column :label="t('adminPlagiarism.columns.matchedSubmission')" min-width="190">
           <template #default="{ row }">
             <span class="mono">#{{ row.matched_submission_id }}</span>
             <span style="margin-left: 8px; font-weight: 600">{{ row.matched_nickname }}</span>
             <span class="sub-id">@{{ row.matched_username }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="题目 / 比赛" width="160">
+        <el-table-column :label="t('adminPlagiarism.columns.problemContest')" width="160">
           <template #default="{ row }">
             <span class="mono">P{{ row.problem_id }}</span>
             <span v-if="row.contest_id" class="mono sub-id"> / C{{ row.contest_id }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="检测时间" width="180">
+        <el-table-column :label="t('adminPlagiarism.columns.detectedAt')" width="180">
           <template #default="{ row }">
             <span class="tabular-nums" style="font-size: 12.5px">
-              {{ new Date(row.created_at).toLocaleString() }}
+              {{ formatDateTime(row.created_at) }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="120" align="right">
+        <el-table-column :label="t('common.fields.actions')" width="120" align="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" plain :icon="View" @click="openCompare(row)">
-              并排对比
+              {{ t('adminPlagiarism.actions.compare') }}
             </el-button>
           </template>
         </el-table-column>
       </el-table>
     </div>
 
-    <el-dialog
-      v-model="compareVisible"
-      :title="activeMatch ? `代码雷同对比 · 相似度 ${activeMatch.similarity_pct}%` : '代码对比'"
-      width="920px"
-    >
+    <el-dialog v-model="compareVisible" :title="compareTitle" width="920px">
       <div v-loading="compareLoading" class="diff-grid">
         <div class="code-col">
           <div class="code-head">
             <span class="mono">#{{ activeMatch?.submission_id }}</span>
             <span>{{ activeMatch?.nickname }} (@{{ activeMatch?.username }})</span>
           </div>
-          <pre class="code-pre mono">{{ leftSource }}</pre>
+          <pre class="code-pre mono">{{ leftSource ?? t('adminPlagiarism.compare.noSourcePermission') }}</pre>
         </div>
         <div class="code-col">
           <div class="code-head">
             <span class="mono">#{{ activeMatch?.matched_submission_id }}</span>
             <span>{{ activeMatch?.matched_nickname }} (@{{ activeMatch?.matched_username }})</span>
           </div>
-          <pre class="code-pre mono">{{ rightSource }}</pre>
+          <pre class="code-pre mono">{{ rightSource ?? t('adminPlagiarism.compare.noSourcePermission') }}</pre>
         </div>
       </div>
     </el-dialog>

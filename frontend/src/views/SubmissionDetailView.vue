@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { CopyDocument, Refresh } from '@element-plus/icons-vue'
@@ -10,6 +11,7 @@ import ResultBadge from '@/components/ResultBadge.vue'
 import TestcaseGrid from '@/components/TestcaseGrid.vue'
 import CodeEditor from '@/components/CodeEditor.vue'
 
+const { t } = useI18n()
 const route = useRoute()
 const auth = useAuthStore()
 const { event: liveEvent, streaming, subscribe } = useSubmissionEvents()
@@ -30,14 +32,16 @@ const displayedCases = computed(() => {
 const liveProgressText = computed(() => {
   const ev = liveEvent.value
   if (!streaming.value || !ev) return ''
-  if (ev.stage === 'fetching_data') return '正在同步测试数据...'
-  if (ev.stage === 'compiling') return '正在编译代码...'
+  if (ev.stage === 'fetching_data') return t('submission.progress.fetchingData')
+  if (ev.stage === 'compiling') return t('submission.progress.compiling')
   if (ev.stage === 'running_case') {
     const done = ev.completed_cases ?? ev.judge_detail.length
     const total = ev.total_cases ?? 0
-    return total > 0 ? `正在评测测试点 (${done} / ${total})` : `已完成 ${done} 个测试点`
+    return total > 0
+      ? t('submission.progress.runningCase', { done, total })
+      : t('submission.progress.casesDone', { done })
   }
-  return ev.status === 'judging' ? '正在评测中...' : '排队等待判题节点...'
+  return ev.status === 'judging' ? t('submission.progress.judging') : t('submission.progress.queued')
 })
 const liveProgressPct = computed(() => {
   const ev = liveEvent.value
@@ -52,7 +56,7 @@ async function loadAll() {
       params: { path: { id: subId.value } },
     })
     if (error || !data) {
-      ElMessage.error(extractApiError(error, '加载提交记录失败'))
+      ElMessage.error(extractApiError(error, 'submission.hints.loadFailed'))
       return
     }
     detail.value = data
@@ -80,11 +84,11 @@ async function handleRejudge() {
     const { error } = await api.POST('/api/v1/admin/rejudge', {
       body: { scope: 'submission', id: subId.value },
     })
-    if (error) throw new Error(extractApiError(error, '重判失败'))
-    ElMessage.success('已重新入队判题')
+    if (error) throw new Error(extractApiError(error, 'submission.hints.rejudgeFailed'))
+    ElMessage.success(t('submission.hints.rejudgeQueued'))
     await loadAll()
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '重判失败')
+    ElMessage.error(e instanceof Error ? e.message : t('submission.hints.rejudgeFailed'))
   } finally {
     rejudging.value = false
   }
@@ -93,7 +97,7 @@ async function handleRejudge() {
 async function copySource() {
   if (!source.value) return
   await navigator.clipboard.writeText(source.value)
-  ElMessage.success('源码已复制')
+  ElMessage.success(t('submission.hints.sourceCopied'))
 }
 
 onMounted(loadAll)
@@ -118,50 +122,50 @@ onMounted(loadAll)
             :loading="rejudging"
             @click="handleRejudge"
           >
-            重判此提交
+            {{ t('submission.actions.rejudge') }}
           </el-button>
         </div>
 
         <div class="metrics-row tabular-nums">
           <div class="metric-item">
-            <span class="label">提交者</span>
+            <span class="label">{{ t('submission.metrics.submitter') }}</span>
             <span class="val">{{ detail.nickname }} ({{ detail.username }})</span>
           </div>
           <div class="metric-item">
-            <span class="label">语言</span>
+            <span class="label">{{ t('common.fields.language') }}</span>
             <span class="val">{{ detail.language_name }}</span>
           </div>
           <div class="metric-item">
-            <span class="label">耗时</span>
+            <span class="label">{{ t('common.fields.time') }}</span>
             <span class="val">{{ detail.time_ms != null ? `${detail.time_ms} ms` : '-' }}</span>
           </div>
           <div class="metric-item">
-            <span class="label">内存</span>
+            <span class="label">{{ t('common.fields.memory') }}</span>
             <span class="val">
               {{ detail.memory_kb != null ? `${(detail.memory_kb / 1024).toFixed(2)} MB` : '-' }}
             </span>
           </div>
           <div class="metric-item">
-            <span class="label">代码长度</span>
+            <span class="label">{{ t('submission.metrics.codeLength') }}</span>
             <span class="val">{{ detail.code_length }} B</span>
           </div>
         </div>
       </div>
 
       <div v-if="detail.compile_output" class="surface-card panel">
-        <h3>编译输出</h3>
+        <h3>{{ t('submission.compileOutput.title') }}</h3>
         <pre class="diag-box mono">{{ detail.compile_output }}</pre>
       </div>
 
       <div v-if="detail.runtime_output || detail.error_message" class="surface-card panel">
-        <h3>运行诊断</h3>
+        <h3>{{ t('submission.runtimeDiagnostics.title') }}</h3>
         <pre v-if="detail.runtime_output" class="diag-box mono">{{ detail.runtime_output }}</pre>
         <p v-if="detail.error_message" class="err-text">{{ detail.error_message }}</p>
       </div>
 
       <div v-if="streaming && liveProgressText" class="surface-card panel">
         <div class="panel-head">
-          <h3>实时判题进度</h3>
+          <h3>{{ t('submission.progress.title') }}</h3>
           <span style="font-size: 13px; color: var(--text-secondary)">{{ liveProgressText }}</span>
         </div>
         <el-progress
@@ -173,14 +177,14 @@ onMounted(loadAll)
       </div>
 
       <div v-if="displayedCases.length" class="surface-card panel">
-        <h3>测试点明细 ({{ displayedCases.length }})</h3>
+        <h3>{{ t('submission.testcases.title', { count: displayedCases.length }) }}</h3>
         <TestcaseGrid :cases="displayedCases" />
       </div>
 
       <div v-if="source !== null" class="surface-card panel">
         <div class="panel-head">
-          <h3>提交源码</h3>
-          <el-button size="small" text :icon="CopyDocument" @click="copySource">复制</el-button>
+          <h3>{{ t('submission.source.title') }}</h3>
+          <el-button size="small" text :icon="CopyDocument" @click="copySource">{{ t('common.actions.copy') }}</el-button>
         </div>
         <div class="readonly-editor">
           <CodeEditor :model-value="source" :language-code="detail.language_code" read-only />

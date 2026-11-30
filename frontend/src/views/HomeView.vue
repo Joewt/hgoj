@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { api, type AnnouncementRow, type DailySubmissionStat, type StatsOverview } from '@/api/client'
+import { formatDate, formatDateTime } from '@/i18n/datetime'
 import MarkdownView from '@/components/MarkdownView.vue'
 
+const { t } = useI18n()
 const loading = ref(true)
 const overview = ref<StatsOverview | null>(null)
 const trend = ref<DailySubmissionStat[]>([])
@@ -30,38 +33,38 @@ onMounted(async () => {
   <div v-loading="loading" class="page-container">
     <div class="hero-row">
       <div>
-        <h1 class="hero-title">欢迎使用 HGOJ</h1>
-        <p class="hero-sub">基于 Rust 原生沙箱与 PostgreSQL 构建的新一代在线判题平台</p>
+        <h1 class="hero-title">{{ t('home.hero.title') }}</h1>
+        <p class="hero-sub">{{ t('home.hero.subtitle') }}</p>
       </div>
       <div class="hero-actions">
-        <router-link to="/problems"><el-button type="primary">开始刷题</el-button></router-link>
-        <router-link to="/contests"><el-button>查看比赛</el-button></router-link>
+        <router-link to="/problems"><el-button type="primary">{{ t('home.hero.startProblems') }}</el-button></router-link>
+        <router-link to="/contests"><el-button>{{ t('home.hero.viewContests') }}</el-button></router-link>
       </div>
     </div>
 
     <div v-if="overview" class="stats-grid tabular-nums">
       <div class="surface-card stat-card">
-        <span class="stat-label">今日提交</span>
+        <span class="stat-label">{{ t('home.stats.todaySubmissions') }}</span>
         <span class="stat-value">{{ overview.today_submissions }}</span>
       </div>
       <div class="surface-card stat-card">
-        <span class="stat-label">今日通过 (AC)</span>
+        <span class="stat-label">{{ t('home.stats.todayAccepted') }}</span>
         <span class="stat-value ac">{{ overview.today_accepted }}</span>
       </div>
       <div class="surface-card stat-card">
-        <span class="stat-label">公开题目</span>
+        <span class="stat-label">{{ t('home.stats.publicProblems') }}</span>
         <span class="stat-value">{{ overview.total_problems }}</span>
       </div>
       <div class="surface-card stat-card">
-        <span class="stat-label">注册用户</span>
+        <span class="stat-label">{{ t('home.stats.registeredUsers') }}</span>
         <span class="stat-value">{{ overview.total_users }}</span>
       </div>
     </div>
 
     <div class="content-grid">
       <section class="surface-card panel">
-        <h2>最新公告</h2>
-        <div v-if="announcements.length === 0" class="empty-note">暂无公告</div>
+        <h2>{{ t('home.announcements.title') }}</h2>
+        <div v-if="announcements.length === 0" class="empty-note">{{ t('home.announcements.empty') }}</div>
         <div v-else class="ann-list">
           <article
             v-for="ann in announcements"
@@ -70,18 +73,18 @@ onMounted(async () => {
             @click="activeAnnouncement = ann"
           >
             <div class="ann-top">
-              <el-tag v-if="ann.is_pinned" size="small" type="warning" effect="plain">置顶</el-tag>
+              <el-tag v-if="ann.is_pinned" size="small" type="warning" effect="plain">{{ t('home.announcements.pinned') }}</el-tag>
               <span class="ann-title">{{ ann.title }}</span>
             </div>
             <span class="ann-meta tabular-nums">
-              {{ ann.author_nickname ?? '管理员' }} · {{ new Date(ann.published_at).toLocaleDateString() }}
+              {{ ann.author_nickname ?? t('home.announcements.adminFallback') }} · {{ formatDate(ann.published_at) }}
             </span>
           </article>
         </div>
       </section>
 
       <section class="surface-card panel">
-        <h2>近 7 日提交趋势</h2>
+        <h2>{{ t('home.trend.title') }}</h2>
         <TrendChart v-if="trend.length" :data="trend" />
       </section>
     </div>
@@ -89,8 +92,8 @@ onMounted(async () => {
     <el-dialog v-model="activeAnnouncement" :title="activeAnnouncement?.title ?? ''" width="680px">
       <template v-if="activeAnnouncement">
         <div class="dialog-meta">
-          发布于 {{ new Date(activeAnnouncement.published_at).toLocaleString() }} ·
-          {{ activeAnnouncement.author_nickname ?? '管理员' }}
+          {{ t('home.announcements.publishedAt', { time: formatDateTime(activeAnnouncement.published_at) }) }} ·
+          {{ activeAnnouncement.author_nickname ?? t('home.announcements.adminFallback') }}
         </div>
         <MarkdownView :content="activeAnnouncement.content_md" />
       </template>

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api, extractApiError, type PublicUserProfile } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
+const { t } = useI18n()
 const route = useRoute()
 const auth = useAuthStore()
 const loading = ref(true)
@@ -42,12 +44,12 @@ async function saveProfile() {
     const { data, error } = await api.PATCH('/api/v1/users/me', {
       body: { nickname: editForm.nickname, school: editForm.school || null },
     })
-    if (error || !data) throw new Error(extractApiError(error, '保存失败'))
-    ElMessage.success('个人资料已更新')
+    if (error || !data) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
+    ElMessage.success(t('profile.messages.updated'))
     await auth.fetchMe()
     await loadProfile()
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -67,29 +69,29 @@ onMounted(loadProfile)
             <p class="meta">
               @{{ profile.username }}
               <span v-if="profile.school"> · {{ profile.school }}</span>
-              · <el-tag size="small" effect="plain">{{ profile.role }}</el-tag>
+              · <el-tag size="small" effect="plain">{{ t(`common.role.${profile.role}`) }}</el-tag>
             </p>
           </div>
           <div class="stats tabular-nums">
             <div class="stat-box">
               <span class="num ac">{{ profile.solved_problem_ids.length }}</span>
-              <span class="lbl">已解决题目</span>
+              <span class="lbl">{{ t('profile.stats.solved') }}</span>
             </div>
             <div class="stat-box">
               <span class="num">{{ profile.accepted_submissions }}</span>
-              <span class="lbl">通过提交</span>
+              <span class="lbl">{{ t('profile.stats.accepted') }}</span>
             </div>
             <div class="stat-box">
               <span class="num">{{ profile.total_submissions }}</span>
-              <span class="lbl">总提交</span>
+              <span class="lbl">{{ t('profile.stats.total') }}</span>
             </div>
           </div>
         </div>
       </div>
 
       <div class="surface-card section-card">
-        <h2>已通过题目 ({{ profile.solved_problem_ids.length }})</h2>
-        <div v-if="profile.solved_problem_ids.length === 0" class="empty">暂无通过题目</div>
+        <h2>{{ t('profile.solved.title', { count: profile.solved_problem_ids.length }) }}</h2>
+        <div v-if="profile.solved_problem_ids.length === 0" class="empty">{{ t('profile.solved.empty') }}</div>
         <div v-else class="solved-chips">
           <router-link
             v-for="pid in profile.solved_problem_ids"
@@ -103,15 +105,15 @@ onMounted(loadProfile)
       </div>
 
       <div v-if="isMe" class="surface-card section-card" style="max-width: 520px">
-        <h2>编辑资料</h2>
+        <h2>{{ t('profile.edit.title') }}</h2>
         <el-form label-position="top" @submit.prevent="saveProfile">
-          <el-form-item label="昵称">
+          <el-form-item :label="t('common.fields.nickname')">
             <el-input v-model="editForm.nickname" />
           </el-form-item>
-          <el-form-item label="学校 / 单位">
+          <el-form-item :label="t('common.fields.school')">
             <el-input v-model="editForm.school" />
           </el-form-item>
-          <el-button type="primary" native-type="submit" :loading="saving">保存修改</el-button>
+          <el-button type="primary" native-type="submit" :loading="saving">{{ t('common.actions.saveChanges') }}</el-button>
         </el-form>
       </div>
     </template>

@@ -11,6 +11,26 @@
 
 ---
 
+## [3.1.1] - 2026-11-30
+
+> 需求文档：[`docs/releases/v3.1.1/PRD.md`](docs/releases/v3.1.1/PRD.md) ｜ 技术设计：[`docs/releases/v3.1.1/DESIGN.md`](docs/releases/v3.1.1/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.1.1/RELEASE_NOTES.md`](docs/releases/v3.1.1/RELEASE_NOTES.md)
+
+### Added
+- **国际化基础设施**：引入 `vue-i18n@11`（Composition 模式），新增语言注册表 `i18n/registry.ts`、语言状态 `stores/locale.ts`、标题同步 `i18n/title.ts`、日期/数字格式化 `i18n/datetime.ts` 与统一切换控件 `components/LocaleSwitcher.vue`。
+- **中英双语语言包**：按业务域拆分 26 个命名空间（`common` / `nav` / `auth` / `home` / `problem` / `problemDetail` / `lists` / `contests` / `contestDetail` / `status` / `submission` / `profile` / `catalog` / `errors` 及 12 个 `admin*` 子域），`en-US` 由 `MessageSchema` 强制与 `zh-CN` 键结构一致。
+- **全站页面覆盖**：公开端（首页、题库、题面、题单、比赛/榜单、提交状态、提交详情、个人中心、登录/注册/改密）与全部管理后台页面（题目与数据、分类标签、题单、比赛、用户、公告、查重、重判、判题集群、语言、站点设置）完成文案抽取。
+- **Element Plus 与格式化**：`<el-config-provider :locale>` 随语言切换分页、日期选择、空状态等内置文案；时间展示统一为 `formatDateTime` / `formatDate` / `formatNumber` / `formatRelativeTime`。
+- **API 错误本地化**：`extractApiError` 按后端 `error.code` 映射 `errors.codes.*`，未命中回退后端 `message`，覆盖 17 个稳定错误码。
+- **内置分类英文展示**：`i18n/catalog.ts` + `useCatalogLabels` 对内置题库分区（`slug`）、标签大类与 38 个内置算法标签提供英文名称，管理员重命名后回退原文。
+- **文档**：新增 `docs/releases/v3.1.1/PRD.md`、`DESIGN.md`、`TASKS.md`、`RELEASE_NOTES.md` 与 `frontend/src/i18n/CONVENTIONS.md`（新增语言操作手册）。
+
+### Changed
+- 语言切换即时生效、刷新保持，首次访问按 `localStorage` → 浏览器语言 → 简体中文优先级自动选择；`<html lang>` 与 `document.title` 随语言同步。
+- 题库难度枚举改为 `labelKey`，由 `DifficultyBadge` 统一本地化；题库表格状态/难度列与排序下拉在英文下加宽，避免截断。
+- `frontend/package.json`、`backend/Cargo.toml`、`openapi.rs` 版本号同步至 `3.1.1`；无数据库迁移、无 API 契约变更。
+
+---
+
 ## [3.1.0] - 2026-11-29
 
 > 需求文档：[`docs/releases/v3.1.0/PRD.md`](docs/releases/v3.1.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.1.0/DESIGN.md`](docs/releases/v3.1.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.1.0/RELEASE_NOTES.md`](docs/releases/v3.1.0/RELEASE_NOTES.md)

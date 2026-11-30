@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { useRouter, useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { Moon, Sunny, Setting, User, SwitchButton, Lock } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
@@ -33,31 +36,32 @@ async function handleCommand(cmd: string) {
             <span class="brand-text">{{ auth.site.name }}</span>
           </router-link>
           <nav class="nav-links">
-            <router-link to="/" :class="{ active: route.path === '/' }">首页</router-link>
+            <router-link to="/" :class="{ active: route.path === '/' }">{{ t('nav.home') }}</router-link>
             <router-link to="/problems" :class="{ active: route.path.startsWith('/problems') }">
-              题库
+              {{ t('nav.problems') }}
             </router-link>
             <router-link to="/lists" :class="{ active: route.path.startsWith('/lists') }">
-              题单
+              {{ t('nav.lists') }}
             </router-link>
             <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
-              比赛
+              {{ t('nav.contests') }}
             </router-link>
             <router-link to="/status" :class="{ active: route.path.startsWith('/status') || route.path.startsWith('/submissions') }">
-              提交状态
+              {{ t('nav.status') }}
             </router-link>
           </nav>
         </div>
 
         <div class="nav-right">
-          <el-button circle text @click="theme.toggleTheme()" :title="theme.isDark ? '切换亮色模式' : '切换暗色模式'">
+          <LocaleSwitcher />
+          <el-button circle text @click="theme.toggleTheme()" :title="theme.isDark ? t('nav.theme.toLight') : t('nav.theme.toDark')">
             <el-icon><Sunny v-if="theme.isDark" /><Moon v-else /></el-icon>
           </el-button>
 
           <router-link v-if="auth.isTeacherOrAdmin" :to="auth.isAdmin ? '/admin/problems' : '/admin/contests'" class="admin-link">
             <el-button size="small" plain>
               <el-icon style="margin-right: 4px"><Setting /></el-icon>
-              {{ auth.isAdmin ? '管理后台' : '比赛管理' }}
+              {{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}
             </el-button>
           </router-link>
 
@@ -70,19 +74,19 @@ async function handleCommand(cmd: string) {
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item disabled>
-                    {{ auth.user.username }} ({{ auth.user.role }})
+                    {{ auth.user.username }} ({{ t(`common.role.${auth.user.role}`) }})
                   </el-dropdown-item>
                   <el-dropdown-item command="profile" :icon="User" divided>
-                    个人中心
+                    {{ t('nav.profile') }}
                   </el-dropdown-item>
                   <el-dropdown-item v-if="auth.isTeacherOrAdmin" command="admin" :icon="Setting">
-                    {{ auth.isAdmin ? '管理后台' : '比赛管理' }}
+                    {{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}
                   </el-dropdown-item>
                   <el-dropdown-item command="password" :icon="Lock" divided>
-                    修改密码
+                    {{ t('nav.changePassword') }}
                   </el-dropdown-item>
                   <el-dropdown-item command="logout" :icon="SwitchButton">
-                    退出登录
+                    {{ t('nav.logout') }}
                   </el-dropdown-item>
                 </el-dropdown-menu>
               </template>
@@ -90,10 +94,10 @@ async function handleCommand(cmd: string) {
           </template>
           <template v-else>
             <router-link to="/login">
-              <el-button size="small" text>登录</el-button>
+              <el-button size="small" text>{{ t('nav.login') }}</el-button>
             </router-link>
             <router-link v-if="auth.site.registration_enabled" to="/register">
-              <el-button size="small" type="primary">注册</el-button>
+              <el-button size="small" type="primary">{{ t('nav.register') }}</el-button>
             </router-link>
           </template>
         </div>

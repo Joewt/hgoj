@@ -1,0 +1,60 @@
+export default {
+  title: '专题与课程题单管理',
+  subtitle: {
+    admin: '维护题库首页推荐的官方专题题单与课程题单',
+    teacher: '创建与编排本人名下的课程练习题单',
+  },
+  actions: {
+    create: '新建题单',
+    arrange: '编排题目',
+  },
+  table: {
+    kind: '类型',
+    featured: '首页推荐',
+    featuredTag: '精选',
+    problemCount: '题数',
+    sortOrder: '排序',
+  },
+  kind: {
+    official: '官方专题',
+    course: '课程题单',
+  },
+  visibility: {
+    public: '公开',
+    unlisted: '仅链接可见',
+    private: '仅自己可见',
+  },
+  form: {
+    title: '题单标题',
+    slug: 'Slug（可选，便于脚本幂等引用）',
+    slugPlaceholder: '例如：beginner-essentials',
+    kind: '题单类型',
+    visibility: '可见性',
+    description: '简介',
+    coverTheme: '卡片主题色',
+    sortOrder: '排序权重',
+    featured: '展示在题库首页「精选专题」卡片区',
+  },
+  theme: {
+    blue: '科技蓝',
+    emerald: '翠绿',
+    purple: '极光紫',
+    amber: '琥珀橙',
+    rose: '玫红',
+    cyan: '天青',
+  },
+  dialog: {
+    create: '新建题单',
+    edit: '编辑题单',
+  },
+  messages: {
+    titleRequired: '请输入题单标题',
+    created: '题单已创建',
+    updated: '题单已更新',
+    createFailed: '创建失败',
+    updateFailed: '更新失败',
+    deleted: '已删除',
+    deleteTitle: '删除确认',
+    deleteConfirm: '确认删除题单「{title}」？',
+  },
+}

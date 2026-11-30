@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, List } from '@element-plus/icons-vue'
 import { api, extractApiError, type ContestRow, type LanguageRow } from '@/api/client'
+import { formatDateTime } from '@/i18n/datetime'
+
+const { t } = useI18n()
 
 const loading = ref(false)
 const items = ref<ContestRow[]>([])
@@ -119,8 +123,8 @@ async function handleSave() {
           allowed_language_ids: allowedLangs,
         },
       })
-      if (error) throw new Error(extractApiError(error, '创建失败'))
-      ElMessage.success('比赛已创建')
+      if (error) throw new Error(extractApiError(error, 'adminContests.messages.createFailed'))
+      ElMessage.success(t('adminContests.messages.created'))
     } else {
       const passwordField = form.clear_password
         ? ''
@@ -143,13 +147,13 @@ async function handleSave() {
           allowed_language_ids: allowedLangs,
         },
       })
-      if (error) throw new Error(extractApiError(error, '更新失败'))
-      ElMessage.success('比赛已更新')
+      if (error) throw new Error(extractApiError(error, 'adminContests.messages.updateFailed'))
+      ElMessage.success(t('adminContests.messages.updated'))
     }
     dialogVisible.value = false
     await fetchList()
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
     saving.value = false
   }
@@ -190,12 +194,12 @@ async function saveProblems() {
       params: { path: { id: probsContestId.value } },
       body: { problems: payload },
     })
-    if (error) throw new Error(extractApiError(error, '保存赛题失败'))
-    ElMessage.success('赛题编排已保存')
+    if (error) throw new Error(extractApiError(error, 'adminContests.messages.saveProblemsFailed'))
+    ElMessage.success(t('adminContests.messages.problemsSaved'))
     probsDialogVisible.value = false
     await fetchList()
   } catch (e: unknown) {
-    ElMessage.error(e instanceof Error ? e.message : '保存失败')
+    ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
     savingProbs.value = false
   }
@@ -203,15 +207,19 @@ async function saveProblems() {
 
 async function handleDelete(row: ContestRow) {
   try {
-    await ElMessageBox.confirm(`确认删除比赛 #${row.id} ${row.title}？`, '删除确认', { type: 'warning' })
+    await ElMessageBox.confirm(
+      t('adminContests.deleteConfirm.message', { id: row.id, title: row.title }),
+      t('adminContests.deleteConfirm.title'),
+      { type: 'warning' },
+    )
     const { error } = await api.DELETE('/api/v1/admin/contests/{id}', {
       params: { path: { id: row.id } },
     })
-    if (error) throw new Error(extractApiError(error, '删除失败'))
-    ElMessage.success('已删除')
+    if (error) throw new Error(extractApiError(error, 'common.hints.deleteFailed'))
+    ElMessage.success(t('adminContests.messages.deleted'))
     await fetchList()
   } catch (e: unknown) {
-    if (e !== 'cancel') ElMessage.error(e instanceof Error ? e.message : '删除失败')
+    if (e !== 'cancel') ElMessage.error(e instanceof Error ? e.message : t('common.hints.deleteFailed'))
   }
 }
 
@@ -226,10 +234,10 @@ onMounted(async () => {
   <div>
     <div class="top-bar">
       <div>
-        <h1 class="title">比赛管理</h1>
-        <p class="sub">管理员管理全量比赛，教师仅管理自己创建的比赛及赛题编排</p>
+        <h1 class="title">{{ t('adminContests.title') }}</h1>
+        <p class="sub">{{ t('adminContests.subtitle') }}</p>
       </div>
-      <el-button type="primary" :icon="Plus" @click="openCreate">新建比赛</el-button>
+      <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('adminContests.create') }}</el-button>
     </div>
 
     <div class="surface-card table-card">
@@ -237,31 +245,31 @@ onMounted(async () => {
         <el-table-column prop="id" label="#" width="75">
           <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
         </el-table-column>
-        <el-table-column prop="title" label="标题" min-width="200">
+        <el-table-column prop="title" :label="t('common.fields.title')" min-width="200">
           <template #default="{ row }">
             <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
               <span>{{ row.title }}</span>
-              <el-tag v-if="row.has_password" type="danger" size="small" effect="plain">密码</el-tag>
-              <el-tag v-if="row.freeze_minutes > 0" type="warning" size="small" effect="plain">封榜 {{ row.freeze_minutes }}m</el-tag>
-              <el-tag v-if="row.hide_other_submissions" type="info" size="small" effect="plain">防窥</el-tag>
+              <el-tag v-if="row.has_password" type="danger" size="small" effect="plain">{{ t('common.fields.password') }}</el-tag>
+              <el-tag v-if="row.freeze_minutes > 0" type="warning" size="small" effect="plain">{{ t('adminContests.tags.freeze', { minutes: row.freeze_minutes }) }}</el-tag>
+              <el-tag v-if="row.hide_other_submissions" type="info" size="small" effect="plain">{{ t('adminContests.tags.hideOthers') }}</el-tag>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="赛制" width="80">
+        <el-table-column :label="t('adminContests.table.scoring')" width="80">
           <template #default="{ row }"><el-tag size="small">{{ row.scoring_rule.toUpperCase() }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="时间" width="290">
+        <el-table-column :label="t('common.fields.time')" width="290">
           <template #default="{ row }">
             <span class="tabular-nums" style="font-size: 12.5px">
-              {{ new Date(row.start_at).toLocaleString() }} ~ {{ new Date(row.end_at).toLocaleString() }}
+              {{ formatDateTime(row.start_at) }} ~ {{ formatDateTime(row.end_at) }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="problem_count" label="题数" width="70" align="center" />
-        <el-table-column label="操作" width="250" align="right">
+        <el-table-column prop="problem_count" :label="t('adminContests.table.problemCount')" width="70" align="center" />
+        <el-table-column :label="t('common.fields.actions')" width="250" align="right">
           <template #default="{ row }">
-            <el-button size="small" :icon="List" @click="openProblemsDialog(row)">编排赛题</el-button>
-            <el-button size="small" :icon="Edit" @click="openEdit(row)">编辑</el-button>
+            <el-button size="small" :icon="List" @click="openProblemsDialog(row)">{{ t('adminContests.actions.assignProblems') }}</el-button>
+            <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
             <el-button size="small" type="danger" plain :icon="Delete" @click="handleDelete(row)" />
           </template>
         </el-table-column>
@@ -271,79 +279,89 @@ onMounted(async () => {
       </div>
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editingId ? `编辑比赛 #${editingId}` : '新建比赛'" width="660px">
+    <el-dialog
+      v-model="dialogVisible"
+      :title="editingId ? t('adminContests.dialog.editTitle', { id: editingId }) : t('adminContests.dialog.createTitle')"
+      width="660px"
+    >
       <el-form label-position="top">
-        <el-form-item label="标题"><el-input v-model="form.title" /></el-form-item>
+        <el-form-item :label="t('common.fields.title')"><el-input v-model="form.title" /></el-form-item>
         <div class="grid-2">
-          <el-form-item label="开始时间">
+          <el-form-item :label="t('common.fields.startAt')">
             <input v-model="form.start_at" type="datetime-local" class="native-dt" />
           </el-form-item>
-          <el-form-item label="结束时间">
+          <el-form-item :label="t('common.fields.endAt')">
             <input v-model="form.end_at" type="datetime-local" class="native-dt" />
           </el-form-item>
         </div>
         <div class="grid-2">
-          <el-form-item label="计分规则">
+          <el-form-item :label="t('adminContests.dialog.scoringRule')">
             <el-radio-group v-model="form.scoring_rule">
               <el-radio-button value="acm">ACM</el-radio-button>
               <el-radio-button value="oi">OI</el-radio-button>
             </el-radio-group>
           </el-form-item>
-          <el-form-item label="考试与可见开关">
+          <el-form-item :label="t('adminContests.dialog.examVisibility')">
             <div style="display: flex; gap: 16px; flex-wrap: wrap">
-              <el-checkbox v-model="form.is_visible">公开列表可见</el-checkbox>
-              <el-checkbox v-model="form.hide_other_submissions">赛中隐藏他人提交</el-checkbox>
+              <el-checkbox v-model="form.is_visible">{{ t('adminContests.dialog.isPublic') }}</el-checkbox>
+              <el-checkbox v-model="form.hide_other_submissions">{{ t('adminContests.dialog.hideOtherSubmissions') }}</el-checkbox>
             </div>
           </el-form-item>
         </div>
         <div class="grid-2">
-          <el-form-item :label="form.has_password ? '参赛密码（已设密码，留空则保持不变）' : '参赛密码（留空则无需密码）'">
+          <el-form-item
+            :label="form.has_password ? t('adminContests.dialog.passwordExisting') : t('adminContests.dialog.passwordNew')"
+          >
             <el-input
               v-model="form.password"
               type="password"
               show-password
               :disabled="form.clear_password"
-              placeholder="可选：设置私有比赛密码"
+              :placeholder="t('adminContests.dialog.passwordPlaceholder')"
             />
             <el-checkbox v-if="editingId && form.has_password" v-model="form.clear_password" style="margin-top: 4px">
-              清除现有密码，转为公开比赛
+              {{ t('adminContests.dialog.clearPassword') }}
             </el-checkbox>
           </el-form-item>
-          <el-form-item label="赛末封榜时长（分钟，0 表示不封榜）">
+          <el-form-item :label="t('adminContests.dialog.freezeMinutes')">
             <el-input-number v-model="form.freeze_minutes" :min="0" :max="10080" style="width: 100%" />
           </el-form-item>
         </div>
-        <el-form-item label="限制允许语言（留空表示不限制）">
+        <el-form-item :label="t('adminContests.dialog.allowedLanguages')">
           <el-select
             v-model="form.allowed_language_ids"
             multiple
             clearable
-            placeholder="默认允许全部已启用语言"
+            :placeholder="t('adminContests.dialog.allowedLanguagesPlaceholder')"
             style="width: 100%"
           >
             <el-option v-for="lang in languages" :key="lang.id" :label="lang.name" :value="lang.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="比赛说明 (Markdown)">
+        <el-form-item :label="t('adminContests.dialog.descriptionMd')">
           <el-input v-model="form.description_md" type="textarea" :rows="4" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="handleSave">保存</el-button>
+        <el-button @click="dialogVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="handleSave">{{ t('common.actions.save') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="probsDialogVisible" :title="`编排比赛 #${probsContestId} 题目`" width="540px">
+    <el-dialog
+      v-model="probsDialogVisible"
+      :title="t('adminContests.problemsDialog.title', { id: probsContestId })"
+      width="540px"
+    >
       <div v-for="(item, idx) in assignedProblems" :key="idx" class="prob-assign-row">
         <el-input v-model="item.label" placeholder="A" style="width: 80px" />
         <el-input-number v-model="item.problem_id" :min="1" style="flex: 1" />
-        <el-button type="danger" text @click="assignedProblems.splice(idx, 1)">移除</el-button>
+        <el-button type="danger" text @click="assignedProblems.splice(idx, 1)">{{ t('common.actions.remove') }}</el-button>
       </div>
-      <el-button plain size="small" :icon="Plus" @click="addProblemRow">添加题目</el-button>
+      <el-button plain size="small" :icon="Plus" @click="addProblemRow">{{ t('adminContests.problemsDialog.addProblem') }}</el-button>
       <template #footer>
-        <el-button @click="probsDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingProbs" @click="saveProblems">保存编排</el-button>
+        <el-button @click="probsDialogVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="savingProbs" @click="saveProblems">{{ t('adminContests.problemsDialog.save') }}</el-button>
       </template>
     </el-dialog>
   </div>

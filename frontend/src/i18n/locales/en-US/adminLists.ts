@@ -1,0 +1,60 @@
+export default {
+  title: 'Problem List Management',
+  subtitle: {
+    admin: 'Maintain the official featured problem lists and course lists recommended on the problem set home page',
+    teacher: 'Create and arrange the course problem lists that belong to you',
+  },
+  actions: {
+    create: 'New Problem List',
+    arrange: 'Arrange Problems',
+  },
+  table: {
+    kind: 'Type',
+    featured: 'Featured on Home',
+    featuredTag: 'Featured',
+    problemCount: 'Problems',
+    sortOrder: 'Order',
+  },
+  kind: {
+    official: 'Official List',
+    course: 'Course List',
+  },
+  visibility: {
+    public: 'Public',
+    unlisted: 'Unlisted (link only)',
+    private: 'Private (only me)',
+  },
+  form: {
+    title: 'Problem List Title',
+    slug: 'Slug (optional, for idempotent script references)',
+    slugPlaceholder: 'e.g. beginner-essentials',
+    kind: 'Problem List Type',
+    visibility: 'Visibility',
+    description: 'Description',
+    coverTheme: 'Card Theme Color',
+    sortOrder: 'Sort Weight',
+    featured: 'Show in the "Featured Lists" card section on the problem set home page',
+  },
+  theme: {
+    blue: 'Tech Blue',
+    emerald: 'Emerald Green',
+    purple: 'Aurora Purple',
+    amber: 'Amber Orange',
+    rose: 'Rose Red',
+    cyan: 'Sky Cyan',
+  },
+  dialog: {
+    create: 'New Problem List',
+    edit: 'Edit Problem List',
+  },
+  messages: {
+    titleRequired: 'Please enter a problem list title',
+    created: 'Problem list created',
+    updated: 'Problem list updated',
+    createFailed: 'Failed to create',
+    updateFailed: 'Failed to update',
+    deleted: 'Deleted',
+    deleteTitle: 'Delete Confirmation',
+    deleteConfirm: 'Delete problem list "{title}"?',
+  },
+}
