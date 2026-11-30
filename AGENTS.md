@@ -9,8 +9,8 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.1.0`（已发布：题库分类体系、统一题单与收藏夹、LeetCode 风格题库、批量打标与 `user_problem_status` 状态聚合）。
-  - **下一迭代**：待在 `docs/releases/v3.2.0/` 规划。
+  - **当前代码基线**：`v3.1.1`（已发布：全站中英文多语言（i18n）底座、语言注册表与 26 个命名空间语言包、Element Plus 与错误码本地化；继承 `v3.1.0` 题库分类、统一题单与 `user_problem_status` 状态聚合）。
+  - **下一迭代**：待在 `docs/releases/v3.2.0/` 规划（候选：后端 `Accept-Language` 服务端文案本地化，见 `v3.1.1/DESIGN.md` 第 8.2 节）。
 
 ---
 
@@ -22,10 +22,11 @@
 2. **变更历史**：[`CHANGELOG.md`](CHANGELOG.md)
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
-5. **当前迭代需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.1.0/PRD.md`](docs/releases/v3.1.0/PRD.md)
-   - 技术设计：[`docs/releases/v3.1.0/DESIGN.md`](docs/releases/v3.1.0/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.1.0/TASKS.md`](docs/releases/v3.1.0/TASKS.md)
+5. **当前版本需求、技术设计与任务进度**：
+   - 需求文档：[`docs/releases/v3.1.1/PRD.md`](docs/releases/v3.1.1/PRD.md)
+   - 技术设计：[`docs/releases/v3.1.1/DESIGN.md`](docs/releases/v3.1.1/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.1.1/TASKS.md`](docs/releases/v3.1.1/TASKS.md)
+   - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
 
 ---
 
@@ -57,8 +58,9 @@ frontend/
 └── src/
     ├── api/client.ts                     # openapi-fetch 封装、CSRF 头自动注入、常用类型别名
     ├── api/schema.d.ts                   # ⚠️ 自动生成，禁止手动编辑！运行 scripts/export-openapi.sh 更新
-    ├── router/index.ts                   # 公开与 /admin 路由及角色守卫
-    ├── stores/{auth,theme}.ts            # Pinia 登录态与亮暗主题
+    ├── router/index.ts                   # 公开与 /admin 路由及角色守卫（meta.titleKey 驱动标题）
+    ├── i18n/                             # 语言注册表、26 个命名空间语言包、标题/日期工具、CONVENTIONS.md
+    ├── stores/{auth,theme,locale}.ts     # Pinia 登录态、亮暗主题与当前语言
     ├── styles/theme.css                  # CSS 变量（亮/暗双主题、verdict 配色、surface-card）
     ├── components/                       # MarkdownView、CodeEditor、ResultBadge、TestcaseGrid 等
     └── views/                            # 公开页（ProblemListView、ProblemDetailView...）与 views/admin/
@@ -92,6 +94,10 @@ scripts/
    - 修改提交创建（`create_submission`）、判题完成（`finish_submission`）或管理员重判（`rejudge_by_scope`）逻辑时，必须确保 `problems.submission_count / accepted_count` 与 `user_problem_status`（v3.1.0+）在事务内同步一致，特别注意重判导致 AC 降级为 WA 时的重算。
 7. **亮/暗双主题与样式一致性**：
    - 前端新增页面与组件必须复用 `frontend/src/styles/theme.css` 中的 CSS 变量（`--bg-surface`、`--border-default`、`--text-primary`、`--text-secondary` 等），禁止写死纯白/纯黑背景导致暗黑模式破损。
+8. **国际化（i18n）红线（v3.1.1+）**：
+   - 所有面向用户的文案（模板文本、表头、按钮、`placeholder`、`title`、`ElMessage`/`ElMessageBox`、校验提示等）必须通过 `useI18n()` 的 `t()` 获取，**禁止硬编码中文或英文**；技术性例外仅限 `frontend/src/i18n/CONVENTIONS.md` 第 5 节清单。
+   - 新增文案必须同时写入 `zh-CN` 与 `en-US` 同名命名空间；`en-US` 由 `MessageSchema` 在 `pnpm typecheck` 阶段强制校验键结构。
+   - 新增语言只允许「复制语言包目录 + 在 `i18n/registry.ts` 登记一条 + 在 `i18n/index.ts` 注册」，**不得改动业务组件**；后端返回的 `ErrorBody.code` 由 `errors.codes.*` 映射本地化。
 
 ---
 
