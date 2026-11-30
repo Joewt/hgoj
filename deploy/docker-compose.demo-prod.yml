@@ -1,0 +1,137 @@
+# HGOJ v3 Demo isolated stack (coexists safely with production /opt/hgoj)
+#
+# Deployed automatically by .github/workflows/deploy-demo.yml on push to `demo` branch.
+# Exposes API only on 127.0.0.1:8081; external ingress demo-api.hgoj.ac is handled by
+# the standalone hgoj-demo-tunnel (cloudflared) systemd service on the host.
+name: hgoj-demo
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-ghcr.io/joewt/hgoj-mirror/postgres:18-alpine}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hgoj_demo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-hgoj_demo}
+      TZ: Asia/Shanghai
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=30
+      - -c
+      - timezone=Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql
+    shm_size: 128mb
+    mem_limit: 320m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hgoj_demo} -d ${POSTGRES_DB:-hgoj_demo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [demo_backend]
+
+  redis:
+    image: ${REDIS_IMAGE:-ghcr.io/joewt/hgoj-mirror/redis:7-alpine}
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "48mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 96m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [demo_backend]
+
+  api:
+    image: ${HGOJ_API_IMAGE:-ghcr.io/joewt/hgoj-api}:${HGOJ_IMAGE_TAG:-demo}
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-hgoj_demo}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-hgoj_demo}
+      REDIS_URL: redis://redis:6379
+      BIND_ADDR: 0.0.0.0:8080
+      PROBLEMS_DATA_DIR: /data/problems
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      JUDGE_BOOTSTRAP_TOKEN: ${JUDGE_BOOTSTRAP_TOKEN:?JUDGE_BOOTSTRAP_TOKEN is required}
+      JUDGE_SIM_ENABLE: ${JUDGE_SIM_ENABLE:-true}
+      JUDGE_SIM_THRESHOLD: ${JUDGE_SIM_THRESHOLD:-75}
+      INIT_ADMIN_USERNAME: ${INIT_ADMIN_USERNAME:-admin}
+      INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:-demo-admin@hgoj.ac}
+      INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:-}
+      RUST_LOG: ${RUST_LOG:-info,hgoj_api=info}
+    volumes:
+      - problem_data:/data/problems
+    ports:
+      - "${API_BIND:-127.0.0.1:8081}:8080"
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/api/v1/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 20
+    networks: [demo_backend]
+
+  judge:
+    image: ${HGOJ_JUDGE_IMAGE:-ghcr.io/joewt/hgoj-judge}:${HGOJ_IMAGE_TAG:-demo}
+    restart: unless-stopped
+    logging: *default-logging
+    init: true
+    depends_on:
+      api:
+        condition: service_healthy
+    cap_add:
+      - SYS_PTRACE
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      JUDGE_HUB_URL: ws://api:8080/api/v1/internal/judge/ws
+      JUDGE_TOKEN: ${JUDGE_BOOTSTRAP_TOKEN:?JUDGE_BOOTSTRAP_TOKEN is required}
+      JUDGE_WORKER_ID: ${JUDGE_WORKER_ID:-demo-judge-1}
+      JUDGE_WORK_DIR: /data/judge
+      JUDGE_CACHE_DIR: /data/judge-cache
+      JUDGE_CACHE_MAX_BYTES: ${JUDGE_CACHE_MAX_BYTES:-536870912}
+      JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-1}
+      JUDGE_USE_CHROOT: ${JUDGE_USE_CHROOT:-false}
+      JUDGE_USE_PTRACE: ${JUDGE_USE_PTRACE:-true}
+      JUDGE_USE_SECCOMP: ${JUDGE_USE_SECCOMP:-true}
+      JUDGE_USE_LANDLOCK: ${JUDGE_USE_LANDLOCK:-true}
+      JUDGE_MAX_TOTAL_TIME_MS: ${JUDGE_MAX_TOTAL_TIME_MS:-15000}
+      RUST_LOG: ${RUST_LOG_JUDGE:-info,hgoj_judge=info,hgoj_sandbox=info}
+    volumes:
+      - judge_data:/data/judge
+      - judge_cache:/data/judge-cache
+    pids_limit: 512
+    mem_limit: 640m
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f hgoj-judge >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      retries: 10
+    networks: [demo_backend]
+
+networks:
+  demo_backend:
+
+volumes:
+  pgdata:
+  problem_data:
+  judge_data:
+  judge_cache:

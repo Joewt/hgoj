@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Executed on the target server by .github/workflows/deploy-demo.yml
+# Stdin receives GHCR_TOKEN (for pulling private mirror images via ghcr.nju.edu.cn).
+# Usage: bash /opt/hgoj-demo/deploy-demo-remote.sh <ghcr_user> <image_tag> <skip_seed>
+set -euo pipefail
+
+GHCR_USER="${1:?ghcr_user required}"
+IMAGE_TAG="${2:?image_tag required}"
+SKIP_SEED="${3:-0}"
+GHCR_MIRROR="${GHCR_MIRROR:-ghcr.nju.edu.cn}"
+GHCR_OWNER="${GHCR_OWNER:-joewt}"
+
+read -r GHCR_TOKEN || true
+
+cd /opt/hgoj-demo
+
+if [ ! -f .env ]; then
+  echo "ERROR: /opt/hgoj-demo/.env not found. Please bootstrap demo .env first." >&2
+  exit 1
+fi
+
+if [ -n "${GHCR_TOKEN:-}" ]; then
+  printf '%s' "$GHCR_TOKEN" | docker login "$GHCR_MIRROR" -u "$GHCR_USER" --password-stdin
+  trap 'docker logout "$GHCR_MIRROR" >/dev/null 2>&1 || true' EXIT
+fi
+
+pull_and_tag() {
+  local src="$1" dst="$2"
+  echo "==> Pulling $src"
+  docker pull "$src"
+  docker tag "$src" "$dst"
+}
+
+pull_and_tag "$GHCR_MIRROR/$GHCR_OWNER/hgoj-api:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-api:$IMAGE_TAG"
+pull_and_tag "$GHCR_MIRROR/$GHCR_OWNER/hgoj-judge:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-judge:$IMAGE_TAG"
+pull_and_tag "$GHCR_MIRROR/$GHCR_OWNER/hgoj-mirror/postgres:18-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/postgres:18-alpine"
+pull_and_tag "$GHCR_MIRROR/$GHCR_OWNER/hgoj-mirror/redis:7-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/redis:7-alpine"
+
+# Update HGOJ_IMAGE_TAG in .env
+if grep -q '^HGOJ_IMAGE_TAG=' .env; then
+  sed -i "s|^HGOJ_IMAGE_TAG=.*|HGOJ_IMAGE_TAG=${IMAGE_TAG}|" .env
+else
+  printf '\nHGOJ_IMAGE_TAG=%s\n' "$IMAGE_TAG" >> .env
+fi
+
+echo "==> Starting hgoj-demo stack (tag=$IMAGE_TAG)..."
+docker compose -p hgoj-demo -f docker-compose.demo-prod.yml --env-file .env up -d --remove-orphans
+
+echo "==> Waiting for http://127.0.0.1:8081/api/v1/health ..."
+for i in $(seq 1 40); do
+  if curl -sf http://127.0.0.1:8081/api/v1/health | grep -q '"status":"ok"'; then
+    echo "    hgoj-demo API is healthy!"
+    break
+  fi
+  if [ "$i" -eq 40 ]; then
+    echo "ERROR: hgoj-demo API failed to become healthy." >&2
+    docker compose -p hgoj-demo -f docker-compose.demo-prod.yml ps
+    docker logs --tail 60 hgoj-demo-api-1 || true
+    exit 1
+  fi
+  sleep 2
+done
+
+# Seed classic problem bank once when demo database has 0 problems
+if [ "$SKIP_SEED" != "1" ] && [ -f /opt/hgoj-demo/seed-problem-bank.py ]; then
+  PROB_TOTAL=$(curl -sf http://127.0.0.1:8081/api/v1/problems | python3 -c 'import sys,json; print(json.load(sys.stdin).get("total", 0))')
+  if [ "$PROB_TOTAL" = "0" ]; then
+    echo "==> Demo DB is empty (0 problems); seeding 33 classic problems..."
+    sed -i 's/^COOKIE_SECURE=.*/COOKIE_SECURE=false/' .env
+    docker compose -p hgoj-demo -f docker-compose.demo-prod.yml --env-file .env up -d api
+    for i in $(seq 1 30); do
+      curl -sf http://127.0.0.1:8081/api/v1/health | grep -q '"status":"ok"' && break
+      sleep 1
+    done
+
+    docker exec -i hgoj-demo-postgres-1 psql -U hgoj_demo -d hgoj_demo <<'SQL'
+INSERT INTO settings (key, value) VALUES ('site.captcha_enabled', 'false'::jsonb)
+ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb;
+SQL
+
+    (
+      set -a
+      # shellcheck disable=SC1091
+      . /opt/hgoj-demo/.env
+      set +a
+      API_URL="http://127.0.0.1:8081" \
+      ADMIN_USER="${INIT_ADMIN_USERNAME:-admin}" \
+      ADMIN_PASS="${INIT_ADMIN_PASSWORD:-}" \
+      python3 /opt/hgoj-demo/seed-problem-bank.py
+    ) || echo "WARN: seed-problem-bank.py returned non-zero; restoring secure settings anyway"
+
+    docker exec -i hgoj-demo-postgres-1 psql -U hgoj_demo -d hgoj_demo <<'SQL'
+INSERT INTO settings (key, value) VALUES ('site.captcha_enabled', 'true'::jsonb)
+ON CONFLICT (key) DO UPDATE SET value = 'true'::jsonb;
+SQL
+    sed -i 's/^COOKIE_SECURE=.*/COOKIE_SECURE=true/' .env
+    docker compose -p hgoj-demo -f docker-compose.demo-prod.yml --env-file .env up -d api
+    for i in $(seq 1 30); do
+      curl -sf http://127.0.0.1:8081/api/v1/health | grep -q '"status":"ok"' && break
+      sleep 1
+    done
+    echo "==> Seeding completed and COOKIE_SECURE=true restored!"
+  else
+    echo "==> Demo DB already has $PROB_TOTAL problems; skipping seed."
+  fi
+fi
+
+# Clean up old dangling images to preserve disk space
+docker image prune -f >/dev/null 2>&1 || true
+
+docker compose -p hgoj-demo -f docker-compose.demo-prod.yml --env-file .env ps

@@ -21,18 +21,10 @@ export default {
 
     const upstreamRaw = env.API_UPSTREAM?.trim() ?? ''
     if (!upstreamRaw) {
-      console.log(
-        JSON.stringify({
-          level: 'warn',
-          event: 'api_upstream_unconfigured',
-          method: request.method,
-          path: incomingUrl.pathname,
-        }),
-      )
       return jsonError(
         503,
         'backend_unconfigured',
-        '后端服务暂未连接（请在 Cloudflare 环境变量中设置 API_UPSTREAM）',
+        '后端服务暂未连接（请检查 API_UPSTREAM 配置）',
       )
     }
 
@@ -47,7 +39,7 @@ export default {
           upstream: upstreamRaw,
         }),
       )
-      return jsonError(500, 'invalid_upstream_config', 'API_UPSTREAM 环境变量不是合法的 URL')
+      return jsonError(500, 'invalid_upstream_config', 'API_UPSTREAM 不是合法的 URL')
     }
 
     // 边缘侧校验同源 Origin，再改写为上游 Origin 以通过 hgoj-api 的 verify_csrf(Origin == Host)
@@ -58,6 +50,8 @@ export default {
 
     const targetUrl = new URL(incomingUrl.pathname + incomingUrl.search, upstreamBase)
     const headers = new Headers(request.headers)
+    // 移除入站 Host（避免同 Zone 下回环路由至前端域名），交由 fetch 根据 targetUrl 自动设置 Host: api.hgoj.ac
+    headers.delete('host')
     if (reqOrigin) {
       headers.set('Origin', upstreamBase.origin)
     }
@@ -82,18 +76,41 @@ export default {
     }
 
     try {
-      return await fetch(targetUrl.toString(), init)
+      const resp = await fetch(targetUrl.toString(), init)
+      // 当后端源站尚未部署或 DNS 尚未解析时（Cloudflare 520-530 HTML 错误页），统一转为前端可识别的 JSON 错误
+      if (resp.status >= 520 && resp.status <= 530) {
+        console.error(
+          JSON.stringify({
+            level: 'warn',
+            event: 'upstream_origin_unreachable',
+            status: resp.status,
+            upstream: upstreamBase.origin,
+            path: incomingUrl.pathname,
+          }),
+        )
+        return jsonError(
+          503,
+          'backend_unavailable',
+          `后端服务 (${upstreamBase.host}) 尚未部署或暂不可达`,
+        )
+      }
+      return resp
     } catch (err) {
       console.error(
         JSON.stringify({
           level: 'error',
           event: 'upstream_fetch_failed',
           method,
+          upstream: upstreamBase.origin,
           path: incomingUrl.pathname,
           error: err instanceof Error ? err.message : String(err),
         }),
       )
-      return jsonError(502, 'bad_gateway', '无法连接后端服务，请检查 API_UPSTREAM 是否可达')
+      return jsonError(
+        503,
+        'backend_unavailable',
+        `后端服务 (${upstreamBase.host}) 尚未部署或暂不可达`,
+      )
     }
   },
 }

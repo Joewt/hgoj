@@ -1,0 +1,195 @@
+name: Deploy Demo (demo.hgoj.ac)
+
+on:
+  push:
+    branches: [demo]
+  workflow_dispatch:
+    inputs:
+      skip_seed:
+        description: '跳过首次空库种子题库初始化'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  NAMESPACE: joewt
+  DEMO_DOMAIN: demo.hgoj.ac
+  DEMO_API_UPSTREAM: https://demo-api.hgoj.ac
+  DEMO_WORKER_NAME: hgoj-web-demo
+
+jobs:
+  frontend:
+    name: Build & Deploy Demo Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & build demo Cloudflare bundle
+        working-directory: frontend
+        env:
+          CLOUDFLARE_WORKER_NAME: ${{ env.DEMO_WORKER_NAME }}
+          CLOUDFLARE_CUSTOM_DOMAIN: ${{ env.DEMO_DOMAIN }}
+          API_UPSTREAM: ${{ env.DEMO_API_UPSTREAM }}
+          VITE_SITE_BEIAN: ${{ vars.VITE_SITE_BEIAN || '' }}
+        run: pnpm run cf:build
+
+      - name: Deploy demo Worker to Cloudflare
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            unset CLOUDFLARE_ACCOUNT_ID
+          fi
+          pnpm exec cf deploy --prebuilt --force --message "Demo CI ${GITHUB_SHA::7}"
+
+  backend-images:
+    name: Build & Push Demo Backend Images
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: api
+            dockerfile: deploy/Dockerfile.backend
+          - component: judge
+            dockerfile: deploy/Dockerfile.judge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push hgoj-${{ matrix.component }} (demo)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/hgoj-${{ matrix.component }}:demo
+            ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/hgoj-${{ matrix.component }}:demo-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.NAMESPACE }}/hgoj-${{ matrix.component }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.NAMESPACE }}/hgoj-${{ matrix.component }}:buildcache,mode=max
+
+  deploy-backend:
+    name: Deploy Demo Backend via Cloudflare Tunnel SSH
+    runs-on: ubuntu-latest
+    needs: [backend-images]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cloudflared client for Tunnel SSH
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+            -o /usr/local/bin/cloudflared
+          chmod +x /usr/local/bin/cloudflared
+          cloudflared --version
+
+      - name: Configure SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.DEMO_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/demo_deploy
+          chmod 600 ~/.ssh/demo_deploy
+
+      - name: Sync compose & scripts and deploy /opt/hgoj-demo
+        env:
+          SSH_HOST: ${{ secrets.DEMO_SSH_HOST }}
+          SSH_USER: ${{ secrets.DEMO_SSH_USER }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: demo-${{ github.sha }}
+          SKIP_SEED: ${{ inputs.skip_seed == true && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          SSH_PROXY="cloudflared access ssh --hostname ${SSH_HOST}"
+
+          scp -i ~/.ssh/demo_deploy \
+            -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null \
+            -o ConnectTimeout=25 \
+            -o "ProxyCommand=${SSH_PROXY}" \
+            deploy/docker-compose.demo-prod.yml \
+            deploy/deploy-demo-remote.sh \
+            scripts/seed-problem-bank.py \
+            "${SSH_USER}@${SSH_HOST}:/opt/hgoj-demo/"
+
+          printf '%s\n' "$GHCR_TOKEN" | ssh -i ~/.ssh/demo_deploy \
+            -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null \
+            -o ConnectTimeout=25 \
+            -o "ProxyCommand=${SSH_PROXY}" \
+            "${SSH_USER}@${SSH_HOST}" \
+            "bash /opt/hgoj-demo/deploy-demo-remote.sh '$GHCR_USER' '$IMAGE_TAG' '$SKIP_SEED'"
+
+  verify:
+    name: End-to-End Smoke Verification
+    runs-on: ubuntu-latest
+    needs: [frontend, deploy-backend]
+    steps:
+      - name: Verify https://demo.hgoj.ac frontend & backend health
+        run: |
+          set -euo pipefail
+          UA="Mozilla/5.0 (compatible; HGOJ-CI-Smoke/1.0)"
+          for i in $(seq 1 20); do
+            STATUS=$(curl -sS -o /tmp/health.json -w '%{http_code}' -A "$UA" "https://${DEMO_DOMAIN}/api/v1/health" || echo "000")
+            if [ "$STATUS" = "200" ] && grep -q '"status":"ok"' /tmp/health.json; then
+              echo "Health OK: $(cat /tmp/health.json)"
+              break
+            fi
+            echo "Attempt $i: status=$STATUS body=$(cat /tmp/health.json 2>/dev/null || true)"
+            if [ "$i" -eq 20 ]; then
+              echo "::error::https://${DEMO_DOMAIN}/api/v1/health did not become healthy"
+              exit 1
+            fi
+            sleep 3
+          done
+
+          HOME_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -A "$UA" "https://${DEMO_DOMAIN}/")
+          echo "Frontend / status: $HOME_STATUS"
+          test "$HOME_STATUS" = "200"
+
+          SPA_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -A "$UA" "https://${DEMO_DOMAIN}/problems")
+          echo "Frontend /problems SPA status: $SPA_STATUS"
+          test "$SPA_STATUS" = "200"
+
+          curl -sS -A "$UA" "https://${DEMO_DOMAIN}/api/v1/problems" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("Problems total:", d.get("total"))'

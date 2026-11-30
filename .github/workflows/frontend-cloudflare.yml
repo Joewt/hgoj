@@ -1,0 +1,89 @@
+name: Deploy Frontend to Cloudflare
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-cloudflare.yml'
+  pull_request:
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-cloudflare.yml'
+  workflow_dispatch:
+    inputs:
+      api_upstream:
+        description: '可选：临时覆盖后端 API 地址（留空则使用仓库变量 vars.API_UPSTREAM）'
+        required: false
+        type: string
+      force:
+        description: '强制覆盖远端控制台手动变更 (--force)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-cloudflare-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  deploy-frontend:
+    name: Build & Deploy HGOJ Web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck & build Cloudflare bundle
+        working-directory: frontend
+        env:
+          API_UPSTREAM: ${{ inputs.api_upstream || vars.API_UPSTREAM || '' }}
+          CLOUDFLARE_CUSTOM_DOMAIN: ${{ vars.CLOUDFLARE_CUSTOM_DOMAIN || '' }}
+          VITE_SITE_BEIAN: ${{ vars.VITE_SITE_BEIAN || '' }}
+        run: pnpm run cf:build
+
+      - name: Dry-run check on Pull Request
+        if: github.event_name == 'pull_request'
+        working-directory: frontend
+        run: pnpm exec cf deploy --prebuilt --dry-run
+
+      - name: Deploy to Cloudflare Workers
+        if: github.event_name != 'pull_request'
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          FORCE_DEPLOY: ${{ inputs.force == true && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::未配置 secrets.CLOUDFLARE_API_TOKEN，请在 GitHub 仓库 Settings -> Secrets and variables -> Actions 中添加。"
+            exit 1
+          fi
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            unset CLOUDFLARE_ACCOUNT_ID
+          fi
+          args=(--prebuilt --message "GitHub Actions ${GITHUB_SHA::7}")
+          if [ "$FORCE_DEPLOY" = "true" ]; then
+            args+=(--force)
+          fi
+          pnpm exec cf deploy "${args[@]}"
