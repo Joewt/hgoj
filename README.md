@@ -9,7 +9,8 @@
 - **v1（`v1.0` / `v1.1`）**：早期基于 Go（Beego）+ MySQL + C 判题核心（HUSTOJ）的版本。
 - **v2（`v2` / `v2.0.0`）**：Go 版本架构升级与功能迭代（保留于历史 `v2` 分支与标签）。
 - **v3.0.0**：全面采用 Rust + PostgreSQL 18 + Redis + Vue 3 重构的新一代版本，内置原生 Linux 沙箱判题引擎、WebSocket 判题控制面与后台集群监控。
-- **v3.1.0（当前版本）**：题库分类体系（分区 / 4 级难度 / 两层算法标签）、统一题单与个人收藏夹、LeetCode 风格题库与后台批量打标。
+- **v3.1.2（当前版本）**：PATCH 修复「退出登录」未国际化，新增 `pnpm i18n:check` 键覆盖率检查并接入 CI。[v3.1.1](docs/releases/v3.1.1/PRD.md) 提供全站中英文 i18n 底座（语言注册表、26 个命名空间语言包、Element Plus 与错误码本地化、内置题库分区/算法标签英文展示）。
+- **v3.1.0**：题库分类体系（分区 / 4 级难度 / 两层算法标签）、统一题单与个人收藏夹、LeetCode 风格题库与后台批量打标。
 
 > 完整变更日志见 [CHANGELOG.md](CHANGELOG.md)，各版本需求文档（PRD）、技术设计与发布说明见 [版本管理目录（docs/releases/）](docs/releases/README.md)。
 
@@ -22,7 +23,8 @@
 - **参考与一致性对比** (`oracle/`): 旧版 HUSTOJ C 判题核心，仅用于测试环境差分验证
 - **设计文档与版本档案** (`docs/`):
   - [AI 协作开发指南（AGENTS.md）](AGENTS.md)
-  - [版本管理规范与发布索引](docs/releases/README.md)（含 [v3.0.0](docs/releases/v3.0.0/PRD.md) 与 [v3.1.0](docs/releases/v3.1.0/PRD.md)）
+  - [版本管理规范与发布索引](docs/releases/README.md)（含 [v3.1.1](docs/releases/v3.1.1/PRD.md)、[v3.1.0](docs/releases/v3.1.0/PRD.md) 与 [v3.0.0](docs/releases/v3.0.0/PRD.md)）
+  - [国际化开发约定（i18n）](frontend/src/i18n/CONVENTIONS.md)
   - [变更日志 (CHANGELOG)](CHANGELOG.md)
   - [v3 设计规范（API / RBAC / UI）](docs/v3-spec-api-rbac-ui.md)
   - [Greenfield 架构方案](docs/greenfield-rust-postgres-vue-plan.md)

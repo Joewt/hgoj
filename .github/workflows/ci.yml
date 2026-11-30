@@ -56,6 +56,9 @@ jobs:
         run: |
           pnpm run gen:api
           git diff --exit-code src/api/schema.d.ts
+      - name: Check i18n key coverage
+        working-directory: frontend
+        run: pnpm run i18n:check
       - name: Typecheck and build
         working-directory: frontend
         run: pnpm run build

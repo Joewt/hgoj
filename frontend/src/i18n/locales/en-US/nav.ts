@@ -5,6 +5,7 @@ export default {
   contests: 'Contests',
   status: 'Status',
   login: 'Sign in',
+  logout: 'Sign out',
   register: 'Sign up',
   profile: 'Profile',
   userProfile: 'User profile',

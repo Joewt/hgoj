@@ -88,8 +88,11 @@ pnpm build
 | `cargo check --workspace` | ✅ 通过（3.1.1） |
 | 中文残留扫描（页面模板/脚本） | ✅ 仅剩 `AdminTaxonomyView` 的 8 个写入数据库的标签大类字典值 |
 | 本地中英文巡检（公开端 + 管理端，无头 Chrome + 真实后端） | ✅ 通过（切换即时生效、刷新保持、无 `[intlify]` 缺失键告警） |
-| `Deploy Demo` GitHub Actions | 待填 |
-| `https://demo.hgoj.ac` 线上验证 | 待填 |
+| `https://demo.hgoj.ac` 实测（英文） | ✅ `Home / Problems / Lists / Contests / Status`、`All Problems / Problem Set / Getting Started / Contest Archive`、`Simulation / Enumeration`、`Introductory / Easy / Medium / Hard / Unrated` |
+| `Deploy Demo` GitHub Actions | ✅ 成功（run `46359972018`：前端 Worker、后端镜像、SSH 部署、端到端冒烟全部通过） |
+| `https://demo.hgoj.ac` 线上验证 | ✅ 通过（中英即时切换、标题/`lang` 同步、题库分区/标签/难度、榜单、提交状态；管理端已在本地全栈环境验证） |
+
+> 说明：演示站开启图形验证码，自动化环境无法完成管理员登录，因此**管理后台双语**在本地 Compose 全栈环境（真实 PostgreSQL/Redis/API）完成逐页验收；线上公开端已完成全流程实测。
 
 ---
 

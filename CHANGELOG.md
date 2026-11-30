@@ -11,6 +11,18 @@
 
 ---
 
+## [3.1.2] - 2026-11-30
+
+> 缺陷修复版本：需求与技术方案沿用 [`v3.1.1`](docs/releases/v3.1.1/PRD.md)，按 PATCH 规范仅记录于本变更日志。
+
+### Fixed
+- **用户菜单「退出登录」显示为 `nav.logout`**：`nav` 命名空间缺失 `logout` 键导致未翻译文案直接透出；已补齐 `zh-CN`（退出登录）与 `en-US`（Sign out）。
+
+### Added
+- **i18n 键覆盖率检查**：新增 `frontend/scripts/check-i18n-keys.mjs`（`pnpm i18n:check`），静态扫描 `t()` / `$t()` / `labelKey` / `keypath` / `extractApiError` 使用的键并与 `zh-CN` 语言包比对；已接入 CI `frontend-and-contract`，防止同类「键名直接显示在页面上」的问题再次流入发布。
+
+---
+
 ## [3.1.1] - 2026-11-30
 
 > 需求文档：[`docs/releases/v3.1.1/PRD.md`](docs/releases/v3.1.1/PRD.md) ｜ 技术设计：[`docs/releases/v3.1.1/DESIGN.md`](docs/releases/v3.1.1/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.1.1/RELEASE_NOTES.md`](docs/releases/v3.1.1/RELEASE_NOTES.md)

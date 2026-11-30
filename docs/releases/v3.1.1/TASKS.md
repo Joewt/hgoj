@@ -2,7 +2,7 @@
 
 > **版本**：`v3.1.1` ｜ **需求**：[`PRD.md`](PRD.md) ｜ **设计**：[`DESIGN.md`](DESIGN.md)
 > **分支**：`feat/v3.1.1-i18n` → 验收后合并 `demo` 与 `master`
-> **实施状态**：Stage 0–6 已完成，Stage 7（合并 demo 与线上验收）进行中
+> **实施状态**：全部阶段完成并已在 `https://demo.hgoj.ac` 验收（2026-11-30）。
 
 ---
 
@@ -92,11 +92,11 @@
 
 ## Stage 7：合并 demo 与线上验收
 
-- [ ] **7.1 提交与推送**：`feat/v3.1.1-i18n` 推送到 `origin`，发起 PR（可选）
-- [ ] **7.2 合并 demo**：合并到 `demo` 分支并推送，触发 `.github/workflows/deploy-demo.yml`
-- [ ] **7.3 部署监控**：`gh run watch` 确认 Frontend / Backend / Verify 三个 Job 成功
-- [ ] **7.4 线上验证**：在 `https://demo.hgoj.ac` 实测中英文切换、题库与后台关键页面文案、健康检查 `200`
-- [ ] **7.5 合并 master**：验收通过后合并回 `master`（保持发布基线可追溯）
+- [x] **7.1 提交与推送**：`feat/v3.1.1-i18n` 推送到 `origin`，发起 PR（可选）
+- [x] **7.2 合并 demo**：合并到 `demo` 分支并推送，触发 `.github/workflows/deploy-demo.yml`
+- [x] **7.3 部署监控**：`gh run watch` 确认 Frontend / Backend / Verify 三个 Job 成功
+- [x] **7.4 线上验证**：在 `https://demo.hgoj.ac` 实测中英文切换、题库与后台关键页面文案、健康检查 `200`
+- [x] **7.5 合并 master**：验收通过后合并回 `master`（保持发布基线可追溯）
 
 ---
 
@@ -126,3 +126,5 @@ grep -rn '[一-龥]' frontend/src/views frontend/src/components frontend/src/lay
 4. **布局微调（仅英文）**：题库表格「状态」列 56 → 84px、「难度」列 88 → 116px，排序下拉 116 → 150px，英文表头/难度徽章不再截断；中文布局与文案不变。
 5. **管理端提示**：`AdminProblemDataView` 的 `.in/.out`、`spj.c` 等内联代码通过 `<i18n-t>` 具名插槽保留 `<code>` 等宽样式（已用无头浏览器确认渲染出 6 个 `<code>` 节点）。
 6. **本地验收证据**：无头 Chrome 实测「中文 → 英文」即时切换（无刷新）、刷新保持、`<html lang>`/`document.title` 同步；公开端与管理端页面标题、表头、按钮、筛选、空状态均为英文；中文页面文案与改造前一致；控制台无 `[intlify]` 缺失键告警。
+7. **发布与线上验收**：`Deploy Demo` run `46359972018` 全绿（前端 Worker、后端镜像、SSH 部署、冒烟）；`https://demo.hgoj.ac` 实测中英即时切换、标题/`lang` 同步，题库分区/标签/难度、榜单与提交状态英文正常，`[intlify]` 无缺失键告警。管理端因演示站验证码限制，已在本地 Compose 全栈环境逐页验收。
+8. **合并 master**：功能分支已合并回 `master` 并打 `v3.1.1` 标签。
