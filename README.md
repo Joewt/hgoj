@@ -2,6 +2,8 @@
 
 湖南工学院在线判题系统（HGOJ）第三代版本，基于 Rust + PostgreSQL 18 + Vue 3 全面绿色重构。
 
+- **在线演示**：https://demo.hgoj.ac
+
 ## 版本说明与版本管理
 
 - **v1（`v1.0` / `v1.1`）**：早期基于 Go（Beego）+ MySQL + C 判题核心（HUSTOJ）的版本。
