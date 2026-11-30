@@ -5,6 +5,7 @@ export default {
   contests: '比赛',
   status: '提交状态',
   login: '登录',
+  logout: '退出登录',
   register: '注册',
   profile: '个人中心',
   userProfile: '用户主页',

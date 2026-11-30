@@ -79,6 +79,9 @@ import { formatDate, formatDateTime, formatNumber, formatRelativeTime } from '@/
 # 类型检查（并行开发时只关注自己负责文件的报错）
 cd frontend && pnpm exec vue-tsc --noEmit
 
+# 键覆盖率检查（CI 门禁，缺失键会让页面直接显示键名）
+cd frontend && pnpm run i18n:check
+
 # 扫描指定文件中残留的中文（人工确认均为注释或例外清单内容）
 python3 -c "import re,sys
 for f in sys.argv[1:]:
