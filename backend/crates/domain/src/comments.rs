@@ -585,6 +585,45 @@ pub fn compute_content_hash(src: &str) -> String {
     hex::encode(hasher.finalize())
 }
 
+/// Outcome of screening a short single-field profile text (e.g. user bio) against the sensitive word library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProfileTextScreen {
+    /// Text is acceptable; contains the (possibly masked) text to persist.
+    Accept(String),
+    /// Text hits a `block` or `review` rule. Profile fields have no moderation queue, so both are rejected.
+    Reject,
+}
+
+/// Screen a short profile text (bio / signature) with the same anti-bypass normalization as comments.
+/// `mask` rules are replaced with `***`; `block` / `review` rules reject the text.
+pub fn screen_profile_text(raw: &str, words: &[SensitiveWordRule]) -> ProfileTextScreen {
+    let trimmed = raw.trim();
+    let std_view = MappedView::from_source(trimmed, false);
+    let stripped_view = MappedView::from_source(trimmed, true);
+    let mut mask_spans: Vec<(usize, usize)> = Vec::new();
+
+    for rule in words {
+        if rule.normalized.is_empty() {
+            continue;
+        }
+        let spans = if is_ascii_only_word(&rule.normalized) {
+            find_ascii_word_matches(&std_view, &rule.normalized)
+        } else {
+            find_substring_matches(&stripped_view, &rule.normalized)
+        };
+        if spans.is_empty() {
+            continue;
+        }
+        match rule.action {
+            SensitiveWordAction::Block | SensitiveWordAction::Review => {
+                return ProfileTextScreen::Reject
+            }
+            SensitiveWordAction::Mask => mask_spans.extend(spans),
+        }
+    }
+    ProfileTextScreen::Accept(apply_mask_spans(trimmed, mask_spans))
+}
+
 /// Pure, deterministic content-safety evaluation for a comment submission or edit.
 pub fn evaluate_comment_content(
     raw_content: &str,
@@ -716,6 +755,31 @@ mod tests {
             normalized: normalize_sensitive_word(word),
             action,
         }
+    }
+
+    #[test]
+    fn profile_text_screen_masks_and_rejects() {
+        let rules = vec![
+            rule("赌博", SensitiveWordAction::Block),
+            rule("代写", SensitiveWordAction::Review),
+            rule("垃圾", SensitiveWordAction::Mask),
+        ];
+        assert_eq!(
+            screen_profile_text("  热爱算法 · 拒绝垃*圾代码  ", &rules),
+            ProfileTextScreen::Accept("热爱算法 · 拒绝***代码".to_string())
+        );
+        assert_eq!(
+            screen_profile_text("承接代\u{200B}写", &rules),
+            ProfileTextScreen::Reject
+        );
+        assert_eq!(
+            screen_profile_text("赌 博", &rules),
+            ProfileTextScreen::Reject
+        );
+        assert_eq!(
+            screen_profile_text("ACM 校队", &rules),
+            ProfileTextScreen::Accept("ACM 校队".to_string())
+        );
     }
 
     #[test]

@@ -5,7 +5,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
-import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 
 const { t } = useI18n()
@@ -64,7 +63,7 @@ async function handleSubmit() {
     })
     ElMessage.success(t('auth.login.success'))
     if (res.user?.must_change_password) {
-      router.push('/change-password')
+      router.push('/profile/security')
     } else {
       const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/problems'
       router.push(redirect)
@@ -85,7 +84,6 @@ onMounted(async () => {
 
 <template>
   <div class="auth-wrap">
-    <div class="auth-locale"><LocaleSwitcher /></div>
     <div class="surface-card auth-card">
       <h1>{{ t('auth.login.title', { site: auth.site.name }) }}</h1>
       <p class="sub">{{ t('auth.login.subtitle') }}</p>
@@ -156,12 +154,6 @@ onMounted(async () => {
   align-items: center;
   justify-content: center;
   padding: 24px;
-}
-
-.auth-locale {
-  position: absolute;
-  top: 18px;
-  right: 20px;
 }
 
 .auth-card {

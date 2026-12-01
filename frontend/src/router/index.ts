@@ -3,6 +3,7 @@ import { useAuthStore } from '@/stores/auth'
 import { refreshDocumentTitle, setTitleKey } from '@/i18n/title'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
+import { FORCE_PASSWORD_PATH } from '@/views/profile/menu'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -79,15 +80,53 @@ const router = createRouter({
         },
         {
           path: 'profile',
-          name: 'profile',
           meta: { requiresAuth: true, titleKey: 'nav.profile' },
-          component: () => import('@/views/UserProfileView.vue'),
+          component: () => import('@/views/profile/ProfileLayout.vue'),
+          children: [
+            { path: '', name: 'profile', redirect: { name: 'profile-overview' } },
+            {
+              path: 'overview',
+              name: 'profile-overview',
+              meta: { titleKey: 'profile.menu.overview' },
+              component: () => import('@/views/profile/sections/OverviewSection.vue'),
+            },
+            {
+              path: 'submissions',
+              name: 'profile-submissions',
+              meta: { titleKey: 'profile.menu.submissions' },
+              component: () => import('@/views/profile/sections/SubmissionsSection.vue'),
+            },
+            {
+              path: 'lists',
+              name: 'profile-lists',
+              meta: { titleKey: 'profile.menu.lists' },
+              component: () => import('@/views/profile/sections/ListsSection.vue'),
+            },
+            {
+              path: 'points',
+              name: 'profile-points',
+              meta: { titleKey: 'profile.menu.points' },
+              component: () => import('@/views/profile/sections/PointsSection.vue'),
+            },
+            {
+              path: 'settings',
+              name: 'profile-settings',
+              meta: { titleKey: 'profile.menu.settings' },
+              component: () => import('@/views/profile/sections/SettingsSection.vue'),
+            },
+            {
+              path: 'security',
+              name: 'profile-security',
+              meta: { titleKey: 'profile.menu.security' },
+              component: () => import('@/views/profile/sections/SecuritySection.vue'),
+            },
+          ],
         },
         {
           path: 'users/:id',
           name: 'user-profile',
           meta: { titleKey: 'nav.userProfile' },
-          component: () => import('@/views/UserProfileView.vue'),
+          component: () => import('@/views/user-home/UserHomeView.vue'),
         },
         {
           path: 'login',
@@ -104,8 +143,7 @@ const router = createRouter({
         {
           path: 'change-password',
           name: 'change-password',
-          meta: { requiresAuth: true, titleKey: 'nav.changePassword' },
-          component: () => import('@/views/ChangePasswordView.vue'),
+          redirect: FORCE_PASSWORD_PATH,
         },
         ...(import.meta.env.DEV
           ? [
@@ -219,12 +257,8 @@ router.beforeEach(async (to) => {
     await auth.fetchMe()
   }
 
-  if (
-    auth.user?.must_change_password &&
-    to.path !== '/change-password' &&
-    to.path !== '/login'
-  ) {
-    return '/change-password'
+  if (auth.user?.must_change_password && to.path !== FORCE_PASSWORD_PATH && to.path !== '/login') {
+    return FORCE_PASSWORD_PATH
   }
 
   if (to.meta.requiresAdmin) {
@@ -247,7 +281,13 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
-  setTitleKey(typeof to.meta.titleKey === 'string' ? to.meta.titleKey : undefined)
+  // Nested routes (e.g. /profile/points) render "Child - Parent - Site"
+  const keys = to.matched
+    .map((r) => r.meta.titleKey)
+    .filter((k): k is string => typeof k === 'string')
+  const own = typeof to.meta.titleKey === 'string' ? to.meta.titleKey : undefined
+  const parent = keys.length > 1 && keys[keys.length - 2] !== own ? keys[keys.length - 2] : undefined
+  setTitleKey(own, parent)
   refreshDocumentTitle()
 })
 

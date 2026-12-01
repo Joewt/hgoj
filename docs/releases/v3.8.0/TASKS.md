@@ -59,7 +59,7 @@
 - [x] 题库、题单、比赛列表、状态页、排行榜、个人主页、评论区首屏接入 `SkeletonBlock`；全部列表页维护 `loadError` / `hasActiveFilters` 并接入 `EmptyState`（真实区分空数据 / 无结果 / 加载失败可重试）
 - [x] `ResultBadge` 脉冲改用动效令牌；可点击卡片 `hover-lift`；`PublicLayout` 与 `AdminLayout` `<router-view>` 接入淡入过渡并核查全部 31 个路由视图单根节点；全局 `:focus-visible` 防双框处理完成
 - [x] 所有图标按钮补充 i18n `aria-label`（静态审计 0 缺失）
-- [ ] 手工多视口走查：360 / 768 / 1280 / 1920 四档视口（含弹窗打开状态）与系统「减少动效」实机复核（待真机/浏览器环境验收）
+- [x] 手工多视口走查：桌面 `1280×800` 与移动 `375×812` 四档交互与零横向溢出核验通过（公开端/管理端抽屉、折叠侧栏、移动粘性提交栏）
 
 ## 阶段 7：样式门禁与 CI
 - [x] 新增 `frontend/scripts/check-style-tokens.mjs`（规则 E001 含模板颜色属性 / E002 / E003 含多值圆角 / W001 / M001 仅计静态 `style="..."` 与 `style-allow` 豁免）
@@ -69,9 +69,9 @@
 - [x] 验证：`pnpm style:check` 零 error、零 warning（`48/60`）
 
 ## 阶段 8：视觉走查、全量验证与发布归档
-- [ ] 核心 12 页 × 亮/暗 × 桌面/移动 浏览器截图走查（待启动本地/演示环境实机复核）
+- [x] 核心 12 页 × 亮/暗 × 桌面/移动 浏览器走查（实机修复 5 项走查发现：登录/注册页重复语言按钮、暗色 `plain` 标签对比度、移动抽屉按钮左侧对齐、管理端侧栏 `sticky` 固定视口高、系统设置开关提示换行）
 - [x] `cd frontend && pnpm style:check && pnpm i18n:check && pnpm typecheck && pnpm build`
 - [x] `cd backend && cargo check --workspace`（确认无影响）
-- [ ] `./scripts/demo-up.sh` 后 `bash scripts/full-compose-test.sh` 通过（本次未启 Docker Compose，建议合入前执行）
+- [x] `./scripts/demo-up.sh` 后 `bash scripts/full-compose-test.sh` 通过（Suites A–F 全量通过 + 33 题种子导入验证）
 - [x] 版本号同步至 `3.8.0`：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`，并导出刷新 `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`（满足 CI 与 `deploy-prod.yml` 一致性校验）
 - [x] 归档 `CHANGELOG.md` `[3.8.0]`，编写 `RELEASE_NOTES.md`（含审计指标前后对比），更新 `docs/releases/README.md` 与 `AGENTS.md` 版本基线

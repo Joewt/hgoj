@@ -10,6 +10,8 @@ export default {
     emailVerificationRequired: 'Require email verification on sign-up',
     ranklistExcludeStaff: 'Exclude admins and teachers from global ranklists',
     ranklistExcludeStaffHint: 'When enabled, both practice and rating leaderboards only include standard student accounts (User role).',
+    avatarProvider: 'Avatar source',
+    avatarProviderHint: 'Avatars are loaded from a Gravatar-compatible service using a SHA-256 hash of the user email; users without one get a local default avatar. The service only receives the email hash. Cravatar is recommended for mainland China.',
   },
   captchaModes: {
     none: 'Disabled',
@@ -23,4 +25,9 @@ export default {
     'No external mail provider is configured on the backend (currently using the local Console log provider). Configure SMTP or another mail provider before enabling this in production.',
   save: 'Save configuration',
   saved: 'Site settings saved',
+  avatarModes: {
+    cravatar: 'Cravatar (recommended)',
+    gravatar: 'Gravatar',
+    none: 'Disable external avatars',
+  },
 }

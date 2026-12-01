@@ -1748,6 +1748,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_user_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{id}/rating-history": {
         parameters: {
             query?: never;
@@ -1897,6 +1913,11 @@ export interface components {
             site: components["schemas"]["SiteSettings"];
             user?: null | components["schemas"]["UserInfo"];
         };
+        /**
+         * @description Gravatar-compatible avatar service used to resolve `avatar_url` from the account email.
+         * @enum {string}
+         */
+        AvatarProvider: "none" | "cravatar" | "gravatar";
         BackfillPointsResponse: {
             affected_users: number;
             awarded_entries: number;
@@ -3312,6 +3333,9 @@ export interface components {
         PublicUserProfile: {
             /** Format: int64 */
             accepted_submissions: number;
+            /** @description Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`. */
+            avatar_url?: string | null;
+            bio?: string | null;
             /** Format: date-time */
             created_at: string;
             /** Format: int32 */
@@ -3321,6 +3345,8 @@ export interface components {
             growth_level: components["schemas"]["GrowthLevelInfo"];
             /** Format: int64 */
             id: number;
+            /** @description Top languages by accepted submissions (max 5). */
+            language_stats: components["schemas"]["UserLanguageStat"][];
             /** Format: int32 */
             lifetime_points: number;
             /** Format: int32 */
@@ -3328,6 +3354,8 @@ export interface components {
             nickname: string;
             /** Format: int32 */
             points_balance?: number | null;
+            /** @description Solved / attempted / total visible problems grouped by difficulty (v3.9.0 home page ring). */
+            problem_stats: components["schemas"]["ProblemStatsResponse"];
             /** Format: int32 */
             rated_contest_count: number;
             /** Format: int32 */
@@ -3568,6 +3596,7 @@ export interface components {
             locked: boolean;
         };
         SiteSettings: {
+            avatar_provider?: components["schemas"]["AvatarProvider"];
             captcha_enabled: boolean;
             captcha_provider?: components["schemas"]["CaptchaProvider"];
             email_verification_required: boolean;
@@ -3819,6 +3848,8 @@ export interface components {
             title?: string | null;
         };
         UpdateProfileRequest: {
+            /** @description Personal bio (<= 160 chars). Omit to keep unchanged; empty string clears it. */
+            bio?: string | null;
             nickname: string;
             school?: string | null;
         };
@@ -3828,6 +3859,7 @@ export interface components {
             is_enabled?: boolean | null;
         };
         UpdateSiteSettingsRequest: {
+            avatar_provider?: null | components["schemas"]["AvatarProvider"];
             captcha_enabled?: boolean | null;
             captcha_provider?: null | components["schemas"]["CaptchaProvider"];
             email_verification_required?: boolean | null;
@@ -3848,7 +3880,42 @@ export interface components {
             is_starred?: boolean;
             remark?: string;
         };
+        UserActivityDayItem: {
+            /** Format: int64 */
+            accepted: number;
+            /** Format: date */
+            date: string;
+            /** Format: int64 */
+            submissions: number;
+        };
+        UserActivityResponse: {
+            /** Format: int32 */
+            active_days: number;
+            /** @description Years selectable in the UI (registration year ..= current year, descending). */
+            available_years: number[];
+            /** Format: int32 */
+            current_streak: number;
+            /** @description Non-zero days only, ascending. */
+            days: components["schemas"]["UserActivityDayItem"][];
+            /** Format: int32 */
+            max_streak: number;
+            /**
+             * Format: date
+             * @description Inclusive local end date of the range.
+             */
+            range_end: string;
+            /**
+             * Format: date
+             * @description Inclusive local start date of the range.
+             */
+            range_start: string;
+            /** Format: int64 */
+            total_submissions: number;
+        };
         UserInfo: {
+            /** @description Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`. */
+            avatar_url?: string | null;
+            bio?: string | null;
             email: string;
             email_verified: boolean;
             /** Format: int64 */
@@ -3862,6 +3929,16 @@ export interface components {
             role: components["schemas"]["UserRole"];
             school?: string | null;
             username: string;
+        };
+        UserLanguageStat: {
+            /**
+             * Format: int64
+             * @description Number of accepted submissions in this language (visible problems only for non-admin viewers).
+             */
+            accepted: number;
+            /** Format: int32 */
+            language_id: number;
+            name: string;
         };
         UserRatingHistoryItem: {
             /** Format: date-time */
@@ -6975,6 +7052,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicUserProfile"];
+                };
+            };
+        };
+    };
+    get_user_activity: {
+        parameters: {
+            query?: {
+                /** @description Calendar year (e.g. 2026). Omit for the trailing 365 days ending today. */
+                year?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserActivityResponse"];
                 };
             };
         };

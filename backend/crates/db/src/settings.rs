@@ -1,5 +1,5 @@
 use crate::models::{LanguageRow, SiteSettings};
-use hgoj_domain::CaptchaProvider;
+use hgoj_domain::{AvatarProvider, CaptchaProvider};
 use sqlx::PgPool;
 
 pub async fn list_languages(
@@ -112,6 +112,11 @@ pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Erro
                     cfg.ranklist_exclude_staff = b;
                 }
             }
+            "site.avatar_provider" => {
+                if let Some(p) = v.as_str().and_then(AvatarProvider::parse) {
+                    cfg.avatar_provider = p;
+                }
+            }
             _ => {}
         }
     }
@@ -129,7 +134,20 @@ pub async fn update_site_settings(
     captcha_provider: Option<CaptchaProvider>,
     email_verification_required: Option<bool>,
     ranklist_exclude_staff: Option<bool>,
+    avatar_provider: Option<AvatarProvider>,
 ) -> Result<SiteSettings, sqlx::Error> {
+    if let Some(p) = avatar_provider {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.avatar_provider', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(p.as_str()))
+        .execute(pool)
+        .await?;
+    }
     if let Some(n) = name {
         sqlx::query(
             r#"

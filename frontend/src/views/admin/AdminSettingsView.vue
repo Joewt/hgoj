@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { api, extractApiError, type CaptchaProvider } from '@/api/client'
+import { api, extractApiError, type AvatarProvider, type CaptchaProvider } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
@@ -18,12 +18,14 @@ const form = reactive<{
   captcha_provider: CaptchaProvider
   email_verification_required: boolean
   ranklist_exclude_staff: boolean
+  avatar_provider: AvatarProvider
 }>({
   name: 'HGOJ',
   registration_enabled: true,
   captcha_provider: 'image',
   email_verification_required: false,
   ranklist_exclude_staff: false,
+  avatar_provider: 'cravatar',
 })
 
 function applySettings(data: {
@@ -35,12 +37,14 @@ function applySettings(data: {
   email_verification_required: boolean
   mail_configured?: boolean
   ranklist_exclude_staff?: boolean
+  avatar_provider?: AvatarProvider
 }) {
   form.name = data.name
   form.registration_enabled = data.registration_enabled
   form.captcha_provider = data.captcha_provider ?? (data.captcha_enabled ? 'image' : 'none')
   form.email_verification_required = Boolean(data.email_verification_required)
   form.ranklist_exclude_staff = Boolean(data.ranklist_exclude_staff)
+  form.avatar_provider = data.avatar_provider ?? 'cravatar'
   mailConfigured.value = Boolean(data.mail_configured)
   turnstileConfigured.value = Boolean(data.turnstile_configured)
 }
@@ -67,6 +71,7 @@ async function handleSave() {
         captcha_provider: form.captcha_provider,
         email_verification_required: form.email_verification_required,
         ranklist_exclude_staff: form.ranklist_exclude_staff,
+        avatar_provider: form.avatar_provider,
       },
     })
     if (error || !data) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
@@ -142,6 +147,14 @@ async function handleSave() {
           <el-switch v-model="form.ranklist_exclude_staff" />
           <div class="field-hint">{{ t('adminSettings.fields.ranklistExcludeStaffHint') }}</div>
         </el-form-item>
+        <el-form-item :label="t('adminSettings.fields.avatarProvider')">
+          <el-radio-group v-model="form.avatar_provider">
+            <el-radio-button value="cravatar">{{ t('adminSettings.avatarModes.cravatar') }}</el-radio-button>
+            <el-radio-button value="gravatar">{{ t('adminSettings.avatarModes.gravatar') }}</el-radio-button>
+            <el-radio-button value="none">{{ t('adminSettings.avatarModes.none') }}</el-radio-button>
+          </el-radio-group>
+          <div class="field-hint">{{ t('adminSettings.fields.avatarProviderHint') }}</div>
+        </el-form-item>
         <el-button type="primary" native-type="submit" :loading="saving">{{ t('adminSettings.save') }}</el-button>
       </el-form>
     </div>
@@ -152,6 +165,6 @@ async function handleSave() {
 .title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
 .sub { margin: 4px 0 18px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .panel { padding: 20px; max-width: 600px; }
-.field-hint { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.5; }
+.field-hint { width: 100%; margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.5; }
 .setting-alert { margin-bottom: 16px; }
 </style>

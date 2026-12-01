@@ -9,6 +9,7 @@ pub mod plagiarism;
 pub mod points;
 pub mod problem_lists;
 pub mod problems;
+pub mod profile;
 pub mod ranklist;
 pub mod sessions;
 pub mod settings;

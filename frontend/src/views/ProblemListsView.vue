@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Plus, StarFilled, Collection, Lock, Unlock } from '@element-plus/icons-vue'
 import {
@@ -18,9 +18,13 @@ import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 
-const activeTab = ref<'official' | 'course' | 'personal'>('official')
+const initialTab = route.query.tab
+const activeTab = ref<'official' | 'course' | 'personal'>(
+  initialTab === 'course' || initialTab === 'personal' ? initialTab : 'official',
+)
 const loading = ref(false)
 const loadedOnce = ref(false)
 const loadError = ref(false)

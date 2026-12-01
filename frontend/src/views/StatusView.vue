@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { Refresh } from '@element-plus/icons-vue'
 import { api, type JudgeResult, type LanguageRow, type SubmissionSummary } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
@@ -14,6 +14,7 @@ import { useResponsiveColumns } from '@/composables/useResponsiveColumns'
 
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const loading = ref(false)
 const loadedOnce = ref(false)
 const loadError = ref(false)
@@ -24,7 +25,7 @@ const page = ref(1)
 const pageSize = ref(20)
 
 const filterProblemId = ref<number | null>(null)
-const filterUsername = ref('')
+const filterUsername = ref(typeof route.query.username === 'string' ? route.query.username : '')
 const filterResult = ref<JudgeResult | ''>('')
 const filterLangId = ref<number | ''>('')
 

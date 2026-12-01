@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HGOJ v3.9.0 个人主页 / 个人中心 交互 Demo</title>
+<style>
+/* ===== 设计令牌：摘自 frontend/src/styles/tokens.css（亮 / 暗） ===== */
+:root {
+  --bg-canvas:#f8fafc; --bg-surface:#ffffff; --bg-subtle:#f1f5f9; --bg-hover:#f1f5f9; --bg-active:#e2e8f0;
+  --bg-nav:rgba(255,255,255,.85); --border-default:#e2e8f0; --border-strong:#cbd5e1;
+  --text-primary:#0f172a; --text-secondary:#64748b; --text-tertiary:#94a3b8; --text-on-brand:#fff;
+  --brand-primary:#2563eb; --brand-hover:#1d4ed8; --focus-ring:0 0 0 3px rgba(37,99,235,.35);
+  --accent-blue-bg:rgba(37,99,235,.1);
+  --verdict-ac:#16a34a; --verdict-ac-bg:rgba(22,163,74,.12); --verdict-wa:#dc2626; --verdict-wa-bg:rgba(220,38,38,.12);
+  --verdict-tle:#d97706; --verdict-tle-bg:rgba(217,119,6,.12); --verdict-ce:#ca8a04; --verdict-ce-bg:rgba(202,138,4,.12);
+  --diff-unrated:#64748b; --diff-intro:#0284c7; --diff-easy:#16a34a; --diff-medium:#d97706; --diff-hard:#dc2626;
+  --diff-intro-bg:rgba(2,132,199,.12); --diff-easy-bg:rgba(22,163,74,.12); --diff-medium-bg:rgba(217,119,6,.12); --diff-hard-bg:rgba(220,38,38,.12);
+  --rating-newbie:#64748b; --rating-pupil:#16a34a; --rating-specialist:#0891b2; --rating-expert:#2563eb; --rating-cm:#9333ea; --rating-master:#ea580c; --rating-gm:#dc2626;
+  --points-coin:#b45309; --points-coin-bg:rgba(245,158,11,.16);
+  --level-4:#9333ea;
+  /* v3.9.0 新增候选令牌：热力图 5 级 */
+  --heat-0:#ebedf0; --heat-1:#bbf7d0; --heat-2:#4ade80; --heat-3:#16a34a; --heat-4:#166534;
+  --font-sans:'Inter',-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans SC',sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  --fs-2xs:11px; --fs-xs:12px; --fs-sm:13px; --fs-base:14px; --fs-md:15px; --fs-lg:16px; --fs-xl:18px; --fs-2xl:20px; --fs-3xl:24px; --fs-4xl:28px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:24px; --space-8:32px;
+  --radius-xs:4px; --radius-sm:6px; --radius-md:8px; --radius-lg:10px; --radius-xl:14px; --radius-pill:999px;
+  --shadow-xs:0 1px 2px rgba(15,23,42,.05); --shadow-md:0 4px 12px rgba(15,23,42,.08);
+  --duration-fast:120ms; --ease-standard:cubic-bezier(.2,0,0,1);
+  --nav-height:56px; --content-max-width:1240px;
+  /* v3.9.0 新增候选令牌 */
+  --profile-aside-width:296px; --center-aside-width:240px;
+}
+html.dark {
+  --bg-canvas:#0b0f19; --bg-surface:#111827; --bg-subtle:#1e293b; --bg-hover:#1a2333; --bg-active:#243042;
+  --bg-nav:rgba(17,24,39,.85); --border-default:#273244; --border-strong:#334155;
+  --text-primary:#f1f5f9; --text-secondary:#94a3b8; --text-tertiary:#64748b;
+  --brand-primary:#3b82f6; --brand-hover:#60a5fa; --accent-blue-bg:rgba(96,165,250,.14);
+  --verdict-ac:#4ade80; --verdict-ac-bg:rgba(74,222,128,.15); --verdict-wa:#f87171; --verdict-wa-bg:rgba(248,113,113,.15);
+  --verdict-tle:#fbbf24; --verdict-tle-bg:rgba(251,191,36,.15); --verdict-ce:#facc15; --verdict-ce-bg:rgba(250,204,21,.15);
+  --diff-intro:#38bdf8; --diff-easy:#4ade80; --diff-medium:#fbbf24; --diff-hard:#f87171;
+  --diff-intro-bg:rgba(56,189,248,.16); --diff-easy-bg:rgba(74,222,128,.16); --diff-medium-bg:rgba(251,191,36,.16); --diff-hard-bg:rgba(248,113,113,.16);
+  --points-coin:#fbbf24; --points-coin-bg:rgba(251,191,36,.16);
+  --level-4:#c084fc;
+  --heat-0:#1e293b; --heat-1:#14532d; --heat-2:#15803d; --heat-3:#22c55e; --heat-4:#86efac;
+  --shadow-md:0 4px 12px rgba(0,0,0,.4);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin:0; font-family:var(--font-sans); font-size:var(--fs-base); color:var(--text-primary); background:var(--bg-canvas); line-height:1.5; }
+a { color:var(--brand-primary); text-decoration:none; }
+a:hover { text-decoration:underline; }
+button { font:inherit; }
+.mono { font-family:var(--font-mono); }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color:var(--text-secondary); }
+.tiny { font-size:var(--fs-xs); }
+
+/* ===== Demo 控制条（非产品 UI） ===== */
+.demo-bar { position:sticky; top:0; z-index:200; display:flex; flex-wrap:wrap; gap:var(--space-3); align-items:center; padding:var(--space-2) var(--space-4); background:#0f172a; color:#e2e8f0; font-size:var(--fs-sm); }
+.demo-bar strong { color:#fff; margin-right:var(--space-2); }
+.demo-bar .grp { display:inline-flex; background:#1e293b; border-radius:var(--radius-md); padding:2px; }
+.demo-bar .grp button { border:0; background:transparent; color:#cbd5e1; padding:4px 10px; border-radius:var(--radius-sm); cursor:pointer; }
+.demo-bar .grp button.on { background:#2563eb; color:#fff; }
+.demo-bar .hint { color:#94a3b8; margin-left:auto; }
+
+/* ===== 视口模拟（容器查询驱动响应式） ===== */
+.viewport { container-type:inline-size; margin:0 auto; min-height:calc(100vh - 44px); background:var(--bg-canvas); transition:max-width var(--duration-fast); }
+.viewport.mobile { max-width:390px; border-left:1px solid var(--border-strong); border-right:1px solid var(--border-strong); }
+
+/* ===== 顶栏（PublicLayout 简化） ===== */
+.topnav { position:sticky; top:44px; z-index:100; height:var(--nav-height); display:flex; align-items:center; gap:var(--space-5); padding:0 var(--space-5); background:var(--bg-nav); backdrop-filter:blur(8px); border-bottom:1px solid var(--border-default); }
+.logo { font-weight:800; font-size:var(--fs-xl); color:var(--text-primary); letter-spacing:.5px; }
+.logo span { color:var(--brand-primary); }
+.topnav .links { display:flex; gap:var(--space-4); color:var(--text-secondary); font-size:var(--fs-sm); }
+.topnav .me { margin-left:auto; display:flex; align-items:center; gap:var(--space-2); position:relative; cursor:pointer; }
+.dropdown { position:absolute; right:0; top:44px; width:200px; background:var(--bg-surface); border:1px solid var(--border-default); border-radius:var(--radius-md); box-shadow:var(--shadow-md); padding:var(--space-1); display:none; }
+.me:hover .dropdown, .me:focus-within .dropdown { display:block; }
+.dropdown .who { padding:var(--space-2) var(--space-3); border-bottom:1px solid var(--border-default); margin-bottom:var(--space-1); }
+.dropdown a { display:block; padding:6px var(--space-3); border-radius:var(--radius-sm); color:var(--text-primary); font-size:var(--fs-sm); }
+.dropdown a:hover { background:var(--bg-hover); text-decoration:none; }
+.dropdown hr { border:0; border-top:1px solid var(--border-default); margin:var(--space-1) 0; }
+@container (max-width: 767.98px) { .topnav .links { display:none; } }
+
+.page { max-width:var(--content-max-width); margin:0 auto; padding:var(--space-6) var(--space-5) var(--space-8); }
+
+/* ===== 通用组件 ===== */
+.card { background:var(--bg-surface); border:1px solid var(--border-default); border-radius:var(--radius-lg); }
+.card-pad { padding:var(--space-5); }
+.card-title { display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); margin:0 0 var(--space-4); font-size:var(--fs-lg); font-weight:700; }
+.card-title small { font-size:var(--fs-sm); font-weight:400; color:var(--text-secondary); }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:6px; height:32px; padding:0 var(--space-4); border-radius:var(--radius-md); border:1px solid var(--border-strong); background:var(--bg-surface); color:var(--text-primary); cursor:pointer; font-size:var(--fs-sm); font-weight:500; }
+.btn:hover { background:var(--bg-hover); text-decoration:none; }
+.btn.primary { background:var(--brand-primary); border-color:var(--brand-primary); color:var(--text-on-brand); }
+.btn.primary:hover { background:var(--brand-hover); }
+.btn.block { width:100%; }
+.tag { display:inline-flex; align-items:center; gap:4px; padding:1px 8px; border-radius:var(--radius-pill); font-size:var(--fs-xs); font-weight:600; white-space:nowrap; }
+.tag.ac { color:var(--verdict-ac); background:var(--verdict-ac-bg); }
+.tag.wa { color:var(--verdict-wa); background:var(--verdict-wa-bg); }
+.tag.tle { color:var(--verdict-tle); background:var(--verdict-tle-bg); }
+.tag.ce { color:var(--verdict-ce); background:var(--verdict-ce-bg); }
+.tag.info { color:var(--text-secondary); background:var(--bg-subtle); }
+.tag.brand { color:var(--brand-primary); background:var(--accent-blue-bg); }
+.tag.coin { color:var(--points-coin); background:var(--points-coin-bg); }
+.d-intro { color:var(--diff-intro); background:var(--diff-intro-bg); }
+.d-easy { color:var(--diff-easy); background:var(--diff-easy-bg); }
+.d-medium { color:var(--diff-medium); background:var(--diff-medium-bg); }
+.d-hard { color:var(--diff-hard); background:var(--diff-hard-bg); }
+.lv-badge { color:var(--level-4); background:color-mix(in srgb, var(--level-4) 14%, transparent); }
+.rt-badge { font-weight:700; }
+.progress { height:8px; border-radius:var(--radius-pill); background:var(--bg-subtle); overflow:hidden; }
+.progress > i { display:block; height:100%; border-radius:inherit; background:var(--brand-primary); }
+table.tbl { width:100%; border-collapse:collapse; font-size:var(--fs-sm); }
+.tbl th { text-align:left; font-weight:600; color:var(--text-secondary); padding:var(--space-2) var(--space-3); border-bottom:1px solid var(--border-default); white-space:nowrap; }
+.tbl td { padding:var(--space-2) var(--space-3); border-bottom:1px solid var(--border-default); white-space:nowrap; }
+.tbl tr:hover td { background:var(--bg-hover); }
+.scroll-x { overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
+.input, select.input { height:32px; padding:0 var(--space-3); border:1px solid var(--border-strong); border-radius:var(--radius-md); background:var(--bg-surface); color:var(--text-primary); font-size:var(--fs-sm); }
+.input:focus { outline:none; box-shadow:var(--focus-ring); border-color:var(--brand-primary); }
+textarea.input { height:auto; padding:var(--space-2) var(--space-3); resize:vertical; font-family:inherit; }
+.field { display:flex; flex-direction:column; gap:6px; margin-bottom:var(--space-4); }
+.field label { font-size:var(--fs-sm); font-weight:600; }
+.field .help { font-size:var(--fs-xs); color:var(--text-secondary); }
+.banner { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-4); border-radius:var(--radius-md); background:var(--accent-blue-bg); color:var(--text-primary); font-size:var(--fs-sm); margin-bottom:var(--space-4); }
+.banner.warn { background:var(--verdict-tle-bg); }
+.banner .btn { margin-left:auto; }
+
+/* ===== 头像 ===== */
+.avatar { position:relative; border-radius:50%; overflow:hidden; flex:none; display:inline-flex; align-items:center; justify-content:center; color:#fff; font-weight:700; user-select:none; border:1px solid var(--border-default); background:var(--bg-subtle); }
+.avatar img { width:100%; height:100%; object-fit:cover; display:block; }
+.avatar svg { width:100%; height:100%; display:block; }
+
+/* ===================================================================
+   A. 公开主页 /users/:id（GitHub 左栏身份 + LeetCode 右侧数据）
+   =================================================================== */
+.home { display:grid; grid-template-columns:var(--profile-aside-width) minmax(0,1fr); gap:var(--space-8); align-items:start; }
+.home-aside { position:sticky; top:calc(44px + var(--nav-height) + var(--space-6)); }
+.home-aside .avatar-xl { width:100%; height:auto; aspect-ratio:1; max-width:260px; font-size:96px; box-shadow:var(--shadow-xs); }
+.home-aside .idblock { margin-top:var(--space-4); }
+.home-aside h1 { margin:0; font-size:var(--fs-3xl); font-weight:700; line-height:1.25; }
+.home-aside .uname { font-size:var(--fs-xl); color:var(--text-secondary); font-weight:300; }
+.home-aside .bio { margin:var(--space-3) 0; font-size:var(--fs-md); }
+.home-aside .badges { display:flex; flex-wrap:wrap; gap:6px; margin:var(--space-3) 0; }
+.home-aside .meta { list-style:none; margin:var(--space-4) 0 0; padding:0; display:flex; flex-direction:column; gap:6px; font-size:var(--fs-sm); color:var(--text-secondary); }
+.home-aside .meta li { display:flex; align-items:center; gap:var(--space-2); }
+.home-aside .meta svg { width:16px; height:16px; flex:none; opacity:.8; }
+.home-aside .meta b { color:var(--text-primary); font-weight:600; }
+.aside-sec { border-top:1px solid var(--border-default); margin-top:var(--space-5); padding-top:var(--space-4); }
+.aside-sec h3 { margin:0 0 var(--space-3); font-size:var(--fs-base); font-weight:600; }
+.lang-row { display:flex; justify-content:space-between; font-size:var(--fs-sm); margin-bottom:6px; }
+.lang-bar i { display:block; height:100%; }
+.lang-bar { display:flex; height:8px; border-radius:var(--radius-pill); overflow:hidden; margin-bottom:var(--space-3); }
+
+.tabs { display:flex; gap:var(--space-1); border-bottom:1px solid var(--border-default); margin-bottom:var(--space-5); overflow-x:auto; scrollbar-width:none; }
+.tabs button { flex:none; border:0; background:transparent; color:var(--text-secondary); padding:var(--space-3) var(--space-3); font-size:var(--fs-base); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px; display:inline-flex; align-items:center; gap:6px; }
+.tabs button:hover { color:var(--text-primary); }
+.tabs button.on { color:var(--text-primary); font-weight:600; border-bottom-color:var(--brand-primary); }
+.tabs .count { background:var(--bg-subtle); border-radius:var(--radius-pill); padding:0 7px; font-size:var(--fs-xs); color:var(--text-secondary); }
+
+.ov-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:var(--space-4); margin-bottom:var(--space-4); }
+.solve-card { display:flex; gap:var(--space-5); align-items:center; }
+.ring { position:relative; width:128px; height:128px; flex:none; }
+.ring .center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.ring .center b { font-size:var(--fs-4xl); line-height:1; }
+.ring .center span { font-size:var(--fs-xs); color:var(--text-secondary); margin-top:4px; }
+.diff-rows { flex:1; display:flex; flex-direction:column; gap:var(--space-2); min-width:0; }
+.diff-row { padding:6px var(--space-3); border-radius:var(--radius-md); background:var(--bg-subtle); display:flex; align-items:center; justify-content:space-between; font-size:var(--fs-sm); }
+.diff-row b { font-weight:700; }
+.kpis { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); }
+.kpi { padding:var(--space-3) var(--space-4); border-radius:var(--radius-md); background:var(--bg-subtle); }
+.kpi .k { font-size:var(--fs-xs); color:var(--text-secondary); }
+.kpi .v { font-size:var(--fs-2xl); font-weight:700; margin-top:2px; }
+.kpi .v small { font-size:var(--fs-xs); font-weight:400; color:var(--text-secondary); margin-left:4px; }
+
+.heat-wrap { overflow-x:auto; padding-bottom:var(--space-1); }
+.heat { display:grid; grid-template-columns:28px repeat(53, 11px); grid-template-rows:16px repeat(7, 11px); gap:3px; width:max-content; font-size:10px; color:var(--text-secondary); }
+.heat .mlabel { grid-row:1; white-space:nowrap; }
+.heat .wlabel { grid-column:1; line-height:11px; }
+.heat .c { width:11px; height:11px; border-radius:2px; background:var(--heat-0); outline:1px solid rgba(27,31,36,.06); outline-offset:-1px; }
+.heat .c[data-l="1"] { background:var(--heat-1); } .heat .c[data-l="2"] { background:var(--heat-2); }
+.heat .c[data-l="3"] { background:var(--heat-3); } .heat .c[data-l="4"] { background:var(--heat-4); }
+.heat .c:hover { outline:1px solid var(--text-primary); }
+.heat-foot { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-3); margin-top:var(--space-3); font-size:var(--fs-xs); color:var(--text-secondary); }
+.heat-foot .legend { display:inline-flex; align-items:center; gap:3px; }
+.heat-foot .legend i { width:11px; height:11px; border-radius:2px; display:inline-block; }
+.streaks { display:flex; gap:var(--space-5); }
+.streaks b { color:var(--text-primary); font-size:var(--fs-sm); }
+.year-pills { display:flex; gap:4px; }
+.year-pills button { border:0; padding:2px 10px; border-radius:var(--radius-sm); background:transparent; color:var(--text-secondary); cursor:pointer; font-size:var(--fs-xs); }
+.year-pills button.on { background:var(--brand-primary); color:#fff; }
+
+.rating-head { display:flex; gap:var(--space-6); align-items:flex-end; flex-wrap:wrap; margin-bottom:var(--space-3); }
+.rating-head .big { font-size:var(--fs-4xl); font-weight:800; line-height:1; }
+.chart svg { width:100%; height:auto; display:block; }
+.recent-list { list-style:none; margin:0; padding:0; }
+.recent-list li { display:flex; align-items:center; gap:var(--space-3); padding:10px var(--space-2); border-radius:var(--radius-md); }
+.recent-list li:nth-child(odd) { background:var(--bg-subtle); }
+.recent-list .t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500; color:var(--text-primary); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { padding:3px 10px; border-radius:var(--radius-sm); font-size:var(--fs-sm); font-weight:600; font-family:var(--font-mono); }
+.toolbar { display:flex; gap:var(--space-2); flex-wrap:wrap; align-items:center; margin-bottom:var(--space-4); }
+.seg { display:inline-flex; background:var(--bg-subtle); padding:2px; border-radius:var(--radius-md); }
+.seg button { border:0; background:transparent; padding:4px 10px; border-radius:var(--radius-sm); cursor:pointer; color:var(--text-secondary); font-size:var(--fs-sm); }
+.seg button.on { background:var(--bg-surface); color:var(--text-primary); box-shadow:var(--shadow-xs); font-weight:600; }
+
+@container (max-width: 1023.98px) {
+  .home { --profile-aside-width:240px; gap:var(--space-5); }
+  .ov-grid { grid-template-columns:minmax(0,1fr); }
+}
+@container (max-width: 767.98px) {
+  .page { padding:var(--space-4) var(--space-3) var(--space-8); }
+  .home { grid-template-columns:minmax(0,1fr); gap:var(--space-4); }
+  .home-aside { position:static; display:grid; grid-template-columns:72px 1fr; column-gap:var(--space-4); align-items:center; }
+  .home-aside .avatar-xl { width:72px; font-size:30px; }
+  .home-aside .idblock { margin-top:0; }
+  .home-aside h1 { font-size:var(--fs-2xl); }
+  .home-aside .uname { font-size:var(--fs-base); }
+  .home-aside > .rest { grid-column:1 / -1; }
+  .home-aside .meta { flex-direction:row; flex-wrap:wrap; gap:6px var(--space-4); }
+  .aside-sec { display:none; }
+  .solve-card { flex-direction:column; align-items:stretch; }
+  .ring { align-self:center; }
+  .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* ===================================================================
+   B. 个人中心 /profile/*（GitHub Settings 风格：左菜单 + 右功能区）
+   =================================================================== */
+.center-head { display:flex; align-items:center; gap:var(--space-3); margin-bottom:var(--space-6); }
+.center-head h2 { margin:0; font-size:var(--fs-2xl); }
+.center-head .sub { font-size:var(--fs-sm); color:var(--text-secondary); }
+.center-head .btn { margin-left:auto; }
+.center { display:grid; grid-template-columns:var(--center-aside-width) minmax(0,1fr); gap:var(--space-6); align-items:start; }
+.center-nav { position:sticky; top:calc(44px + var(--nav-height) + var(--space-6)); }
+.center-nav .grp-title { font-size:var(--fs-xs); font-weight:600; color:var(--text-tertiary); padding:var(--space-4) var(--space-3) var(--space-2); letter-spacing:.5px; }
+.center-nav .grp-title:first-child { padding-top:0; }
+.center-nav ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
+.center-nav a { position:relative; display:flex; align-items:center; gap:var(--space-2); padding:6px var(--space-3); border-radius:var(--radius-md); color:var(--text-primary); font-size:var(--fs-sm); transition:background var(--duration-fast) var(--ease-standard); }
+.center-nav a svg { width:16px; height:16px; color:var(--text-secondary); flex:none; }
+.center-nav a:hover { background:var(--bg-hover); text-decoration:none; }
+.center-nav a[aria-current="page"] { background:var(--bg-active); font-weight:600; }
+.center-nav a[aria-current="page"]::before { content:''; position:absolute; left:-8px; top:6px; bottom:6px; width:4px; border-radius:var(--radius-pill); background:var(--brand-primary); }
+.center-nav a .ext { margin-left:auto; color:var(--text-tertiary); font-size:var(--fs-xs); }
+.center-main > section > h3.sec-title { margin:0; padding-bottom:var(--space-3); border-bottom:1px solid var(--border-default); margin-bottom:var(--space-5); font-size:var(--fs-2xl); font-weight:600; display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); }
+.dash-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--space-3); margin-bottom:var(--space-4); }
+.dash-kpi { padding:var(--space-4); }
+.dash-kpi .k { font-size:var(--fs-xs); color:var(--text-secondary); display:flex; align-items:center; gap:6px; }
+.dash-kpi .v { font-size:var(--fs-3xl); font-weight:700; margin:4px 0 6px; }
+.dash-kpi .v small { font-size:var(--fs-sm); color:var(--text-secondary); font-weight:400; }
+.two-col { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:var(--space-4); margin-bottom:var(--space-4); }
+.cap-item { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2) 0; font-size:var(--fs-sm); border-bottom:1px dashed var(--border-default); }
+.cap-item:last-child { border-bottom:0; }
+.cap-item .tag { margin-left:auto; }
+.todo-item { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-2) 0; border-bottom:1px solid var(--border-default); font-size:var(--fs-sm); }
+.todo-item:last-child { border-bottom:0; }
+.todo-item .t { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.list-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:var(--space-4); }
+.list-card { padding:var(--space-4); display:flex; flex-direction:column; gap:var(--space-2); }
+.list-card h4 { margin:0; font-size:var(--fs-md); }
+.avatar-edit { display:flex; flex-direction:column; gap:var(--space-3); align-items:flex-start; }
+.form-grid { display:grid; grid-template-columns:minmax(0,1fr) 220px; gap:var(--space-8); }
+.desc { display:grid; grid-template-columns:120px 1fr; border:1px solid var(--border-default); border-radius:var(--radius-md); overflow:hidden; font-size:var(--fs-sm); }
+.desc > div { padding:var(--space-2) var(--space-3); border-bottom:1px solid var(--border-default); }
+.desc > div:nth-child(odd) { background:var(--bg-subtle); color:var(--text-secondary); }
+.desc > div:nth-last-child(-n+2) { border-bottom:0; }
+.sec-block { margin-bottom:var(--space-8); }
+.sec-block h4 { margin:0 0 var(--space-3); font-size:var(--fs-lg); }
+.pager { display:flex; justify-content:flex-end; gap:4px; margin-top:var(--space-3); }
+.pager button { min-width:28px; height:28px; border:0; border-radius:var(--radius-sm); background:var(--bg-subtle); color:var(--text-primary); cursor:pointer; font-size:var(--fs-xs); }
+.pager button.on { background:var(--brand-primary); color:#fff; }
+.pos { color:var(--verdict-ac); font-weight:700; } .neg { color:var(--verdict-wa); font-weight:700; }
+
+@container (max-width: 1023.98px) {
+  .center { --center-aside-width:200px; gap:var(--space-5); }
+  .dash-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .two-col { grid-template-columns:minmax(0,1fr); }
+  .form-grid { grid-template-columns:minmax(0,1fr); gap:var(--space-4); }
+  .form-grid .avatar-col { order:-1; }
+}
+@container (max-width: 767.98px) {
+  .center-head { margin-bottom:var(--space-3); }
+  .center-head .btn { display:none; }
+  .center { grid-template-columns:minmax(0,1fr); gap:var(--space-4); }
+  .center-nav { position:sticky; top:calc(44px + var(--nav-height)); z-index:5; background:var(--bg-canvas); margin:0 calc(-1 * var(--space-3)); padding:0 var(--space-3); border-bottom:1px solid var(--border-default); }
+  .center-nav .grp-title { display:none; }
+  .center-nav .navlist { display:flex; overflow-x:auto; scrollbar-width:none; mask-image:linear-gradient(to right,#000 85%,transparent); }
+  .center-nav .navlist:has(li:last-child a[aria-current]) { mask-image:none; }
+  .hide-sm { display:none; }
+  .center-nav ul { flex-direction:row; flex:none; gap:0; }
+  .center-nav a { white-space:nowrap; border-radius:0; padding:var(--space-3); border-bottom:2px solid transparent; }
+  .center-nav a svg, .center-nav a .ext { display:none; }
+  .center-nav a[aria-current="page"] { background:transparent; border-bottom-color:var(--brand-primary); }
+  .center-nav a[aria-current="page"]::before { display:none; }
+  .center-main > section > h3.sec-title { font-size:var(--fs-xl); }
+  .dash-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dash-kpi .v { font-size:var(--fs-2xl); }
+  .avatar-edit { flex-direction:row; align-items:center; }
+  .avatar-edit .avatar { width:72px !important; height:72px !important; }
+}
+
+.annot.collapsed { width:auto; padding:6px 12px; cursor:pointer; }
+.annot.collapsed ul { display:none; }
+.annot { position:fixed; right:16px; bottom:16px; width:300px; max-height:46vh; overflow:auto; background:#0f172a; color:#e2e8f0; border-radius:var(--radius-lg); padding:var(--space-3) var(--space-4); font-size:var(--fs-xs); box-shadow:0 12px 32px rgba(0,0,0,.3); z-index:300; }
+.annot h5 { margin:0 0 6px; font-size:var(--fs-sm); color:#fff; display:flex; justify-content:space-between; }
+.annot h5 button { background:none; border:0; color:#94a3b8; cursor:pointer; }
+.annot ul { margin:0; padding-left:16px; }
+.annot li { margin-bottom:4px; }
+.annot code { color:#93c5fd; }
+</style>
+</head>
+<body>
+
+<div class="demo-bar" role="toolbar" aria-label="Demo 控制">
+  <strong>HGOJ v3.9.0 Demo</strong>
+  <span class="grp" id="ctl-view">
+    <button data-v="other">他人主页 /users/2048</button>
+    <button data-v="self">我的主页 /users/1024</button>
+    <button data-v="center">个人中心 /profile</button>
+  </span>
+  <span class="grp" id="ctl-theme"><button data-v="light">亮</button><button data-v="dark">暗</button></span>
+  <span class="grp" id="ctl-vp"><button data-v="desktop">桌面</button><button data-v="mobile">手机 390px</button></span>
+  <span class="grp" id="ctl-av"><button data-v="email">邮箱头像</button><button data-v="default">默认头像</button></span>
+  <span class="hint">假数据 · 纯静态演示 · 颜色/字号均取自 tokens.css</span>
+</div>
+
+<div class="viewport" id="vp">
+  <header class="topnav">
+    <span class="logo">HG<span>OJ</span></span>
+    <nav class="links"><span>首页</span><span>题库</span><span>题单</span><span>比赛</span><span>状态</span><span>排行</span></nav>
+    <div class="me" tabindex="0" aria-haspopup="menu">
+      <span id="nav-avatar"></span>
+      <span class="tiny muted">▾</span>
+      <div class="dropdown" role="menu">
+        <div class="who"><div style="font-weight:600" id="dd-name"></div><div class="tiny muted">@zhangsan</div></div><!-- style-allow: demo -->
+        <a href="#" data-go="self">我的主页</a>
+        <a href="#" data-go="center" data-sec="overview">个人中心</a>
+        <a href="#" data-go="center" data-sec="lists">我的题单</a>
+        <hr />
+        <a href="#" data-go="center" data-sec="settings">设置</a>
+        <a href="#" data-go="center" data-sec="security">修改密码</a>
+        <a href="#">退出登录</a>
+      </div>
+    </div>
+  </header>
+  <main class="page" id="app"></main>
+</div>
+
+<aside class="annot collapsed" id="annot" onclick="if(this.classList.contains('collapsed')){this.classList.remove('collapsed');renderNotes();}"></aside>
+
+<script>
+/* ======================= 假数据 ======================= */
+const ME = { id:1024, nickname:'张三', username:'zhangsan', email:'zhangsan@hnit.edu.cn', school:'湖南工学院', role:'学生', joined:'2025-09-01',
+  bio:'ACM 校队 · 图论 / DP 爱好者 · 今年目标 Rating 1900', rating:1683, maxRating:1752, rated:12, solvedRank:37, ratingRank:21,
+  lifetime:836, balance:412, level:{ lv:4, name:'精英', min:500, next:1200 }, accepted:398, total:1127,
+  solved:{ intro:[48,60], easy:[71,120], medium:[33,96], hard:[4,40] } };
+const OTHER = { id:2048, nickname:'Lin_Yu', username:'linyu', email:'linyu@example.com', school:'湖南工学院 · 计算机学院', role:'学生', joined:'2024-03-12',
+  bio:'', rating:2014, maxRating:2088, rated:23, solvedRank:6, ratingRank:3,
+  lifetime:2410, level:{ lv:5, name:'大师' }, accepted:802, total:1904,
+  solved:{ intro:[60,60], easy:[112,120], medium:[71,96], hard:[19,40] } };
+
+function rng(seed){ return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function heatData(seed, year){
+  const r = rng(seed + year), days = [], end = year === 0 ? new Date(2026,11,1) : new Date(year,11,31);
+  const start = new Date(end); start.setDate(start.getDate() - 364 - start.getDay());
+  for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const wk = d.getDay(), m = d.getMonth();
+    const base = (m === 6 || m === 7) ? .25 : (m === 1 ? .15 : .55);
+    const active = r() < base + (wk === 6 || wk === 0 ? .1 : 0);
+    days.push({ date:new Date(d), n: active ? Math.ceil(r() * r() * 18) : 0 });
+  }
+  return days;
+}
+const RATING_HIST = [[1500,'新生赛'],[1532,'周赛 #1'],[1488,'周赛 #2'],[1561,'校赛预选'],[1609,'周赛 #4'],[1590,'周赛 #5'],[1655,'双周赛 #3'],[1702,'省赛模拟一'],[1752,'周赛 #8'],[1690,'省赛模拟二'],[1671,'周赛 #10'],[1683,'周赛 #11']];
+const RATING_HIST_O = [1500,1620,1700,1680,1790,1850,1820,1910,1960,2088,2040,2014,1990,2014].map((v,i)=>[v,'比赛 #'+(i+1)]);
+const PROBS = [['1001','A+B Problem','intro'],['1043','最短路计数','medium'],['1102','区间 DP 合并石子','medium'],['1067','二分答案：跳石头','easy'],['1150','网络流：最大流模板','hard'],['1012','高精度加法','easy'],['1088','树上倍增 LCA','medium'],['1031','背包问题 II','easy']];
+const SUBS = [['#58213','1043 最短路计数','AC','C++17','12 分钟前','ac'],['#58199','1043 最短路计数','WA','C++17','25 分钟前','wa'],['#58120','1102 区间 DP 合并石子','AC','C++17','2 小时前','ac'],['#57988','1150 网络流：最大流模板','TLE','C++17','昨天 22:14','tle'],['#57940','1150 网络流：最大流模板','CE','Python 3','昨天 21:50','ce'],['#57702','1067 二分答案：跳石头','AC','Java 17','11-29 19:03','ac'],['#57611','1088 树上倍增 LCA','AC','C++17','11-28 15:40','ac']];
+const LEDGER = [['每日首 AC','+5','+5','412','—','今天 10:12'],['题目首 AC','+12','+12','407','P1043','今天 10:12'],['题目首 AC','+12','+12','395','P1102','今天 08:01'],['比赛参与','+20','+20','383','C312','11-30 21:00'],['管理员消费','-50','0','363','—','11-28 09:20'],['查重追回','-12','-12','413','P1067','11-27 14:11']];
+
+/* ======================= 状态 ======================= */
+const S = { view:'other', tab:'overview', sec:'overview', theme:'light', vp:'desktop', av:'email', year:0, page:1, solvedFilter:'all', q:'' };
+
+/* ======================= 头像 ======================= */
+const PALETTE = ['#2563eb','#16a34a','#9333ea','#ea580c','#0891b2','#dc2626','#ca8a04','#db2777'];
+function hash(s){ let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+/** 默认头像：GitHub 风格 5×5 对称 identicon（纯前端根据 username 生成，不依赖网络） */
+function identicon(seed){
+  const h = hash(seed), color = PALETTE[h % PALETTE.length]; let cells = '';
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
+    if ((h >> (y * 3 + x)) & 1) { cells += `<rect x="${x+0.5}" y="${y+0.5}" width="1" height="1"/>`; if (x < 2) cells += `<rect x="${4-x+0.5}" y="${y+0.5}" width="1" height="1"/>`; }
+  }
+  return `<svg viewBox="0 0 6 6" aria-hidden="true"><rect width="6" height="6" fill="#f0f0f0"/><g fill="${color}">${cells}</g></svg>`;
+}
+/** 邮箱头像：模拟后端返回的 avatar_url（Cravatar/Gravatar 兼容，d=404），加载失败回落 identicon */
+function photo(u){
+  // 演示用：模拟「用户在 Cravatar 设置过头像」——用渐变 + 首字母代表真实照片
+  const c1 = PALETTE[hash(u.username) % 8], c2 = PALETTE[(hash(u.username) + 3) % 8];
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="g${u.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g${u.id})"/><circle cx="50" cy="40" r="17" fill="rgba(255,255,255,.85)"/><path d="M18 92c4-20 18-30 32-30s28 10 32 30z" fill="rgba(255,255,255,.85)"/></svg>`;
+}
+function avatar(u, size, cls=''){
+  const inner = S.av === 'email' ? photo(u) : identicon(u.username);
+  const st = size ? ` style="width:${size}px;height:${size}px"` : ''; // style-allow: size prop
+  return `<span class="avatar ${cls}"${st} role="img" aria-label="${u.nickname} 的头像">${inner}</span>`; // style-allow: size prop
+}
+
+/* ======================= 小组件 ======================= */
+const ICON = {
+  school:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1 0 5l8 4 6.5-3.25V11H16V5L8 1Zm-5 6.6V11c0 1.1 2.2 2.5 5 2.5s5-1.4 5-2.5V7.6L8 10 3 7.6Z"/></svg>',
+  user:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm-5 6c0-2.8 2.2-4.5 5-4.5s5 1.7 5 4.5H3Z"/></svg>',
+  cal:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 0h1.5v2h5V0H12v2h2.5v13h-13V2H4V0ZM3 6v7.5h10V6H3Z"/></svg>',
+  trophy:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 1h10v2h2.5v2.5A3.5 3.5 0 0 1 12.6 9 4.5 4.5 0 0 1 9 11.4V13h3v2H4v-2h3v-1.6A4.5 4.5 0 0 1 3.4 9 3.5 3.5 0 0 1 .5 5.5V3H3V1Zm0 3.5H2v1a2 2 0 0 0 1.2 1.8A5 5 0 0 1 3 6.5v-2Zm10 0v2c0 .3 0 .6-.1.8A2 2 0 0 0 14 5.5v-1h-1Z"/></svg>',
+  chart:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 14h14v1.5H1V14Zm1-3 4-4 3 3 5-5 1 1-6 6-3-3-3 3-1-1Z"/></svg>',
+  home:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1 1 7h2v8h4v-5h2v5h4V7h2L8 1Z"/></svg>',
+  code:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="m5.5 4 1 1-3 3 3 3-1 1-4-4 4-4Zm5 0 4 4-4 4-1-1 3-3-3-3 1-1Z"/></svg>',
+  list:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 2h2v2H1V2Zm4 0h10v2H5V2ZM1 7h2v2H1V7Zm4 0h10v2H5V7Zm-4 5h2v2H1v-2Zm4 0h10v2H5v-2Z"/></svg>',
+  coin:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 1 1 0 14A7 7 0 0 1 8 1Zm-.8 3v1.1C5.9 5.4 5.2 6.2 5.2 7.2c0 2.3 4 1.6 4 3 0 .5-.5.8-1.2.8-.8 0-1.4-.4-1.6-1l-1.3.5c.3.9 1.1 1.5 2.1 1.7V13h1.5v-.9c1.3-.3 2-1.1 2-2.1 0-2.4-4-1.7-4-3 0-.4.4-.7 1.1-.7.6 0 1.1.3 1.3.8l1.3-.5c-.3-.8-1-1.3-1.8-1.5V4H7.2Z"/></svg>',
+  gear:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M7 0h2l.4 2.1 1.4.6 1.8-1.2 1.4 1.4-1.2 1.8.6 1.4L16 7v2l-2.1.4-.6 1.4 1.2 1.8-1.4 1.4-1.8-1.2-1.4.6L9 16H7l-.4-2.1-1.4-.6-1.8 1.2L2 13.1l1.2-1.8-.6-1.4L0 9V7l2.1-.4.6-1.4L1.5 3.4 3 2l1.8 1.2 1.4-.6L7 0Zm1 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>',
+  lock:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 6V4.5a4 4 0 0 1 8 0V6h1.5v9.5h-11V6H4Zm1.5 0h5V4.5a2.5 2.5 0 0 0-5 0V6Z"/></svg>',
+  dash:'<svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h6v8H1V1Zm8 0h6v5H9V1ZM1 11h6v4H1v-4Zm8-3h6v7H9V8Z"/></svg>',
+};
+function ratingColor(r){ return r>=2400?'var(--rating-gm)':r>=2100?'var(--rating-master)':r>=1900?'var(--rating-cm)':r>=1600?'var(--rating-expert)':r>=1400?'var(--rating-specialist)':r>=1200?'var(--rating-pupil)':'var(--rating-newbie)'; }
+function ratingTitle(r){ return r>=2400?'特级大师':r>=2100?'大师':r>=1900?'候选大师':r>=1600?'专家':r>=1400?'精英':r>=1200?'学徒':'新手'; }
+function badges(u){
+  return `<span class="tag lv-badge">Lv.${u.level.lv} ${u.level.name}</span>
+          <span class="tag rt-badge" style="color:${ratingColor(u.rating)};background:color-mix(in srgb, ${ratingColor(u.rating)} 12%, transparent)">${u.rating} · ${ratingTitle(u.rating)}</span>`; // style-allow: data-driven rating color
+}
+
+function ring(u){
+  const order = [['intro','入门'],['easy','简单'],['medium','中等'],['hard','困难']];
+  const total = order.reduce((a,[k])=>a+u.solved[k][1],0), solved = order.reduce((a,[k])=>a+u.solved[k][0],0);
+  const C = 2*Math.PI*54; let off = 0, segs = '';
+  for (const [k] of order) { const len = u.solved[k][0]/total*C; segs += `<circle cx="64" cy="64" r="54" fill="none" stroke="var(--diff-${k})" stroke-width="10" stroke-dasharray="${Math.max(len-2,0)} ${C}" stroke-dashoffset="${-off}" transform="rotate(-90 64 64)" stroke-linecap="round"/>`; off += len; }
+  const rows = order.map(([k,n])=>`<div class="diff-row"><span class="tag d-${k}">${n}</span><span class="num"><b>${u.solved[k][0]}</b><span class="muted"> / ${u.solved[k][1]}</span></span></div>`).join('');
+  return `<div class="solve-card">
+    <div class="ring"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" fill="none" stroke="var(--bg-subtle)" stroke-width="10"/>${segs}</svg>
+      <div class="center"><b class="num">${solved}</b><span>已解决 / ${total}</span></div></div>
+    <div class="diff-rows">${rows}</div></div>`;
+}
+
+function heatmap(u){
+  const days = heatData(u.id, S.year);
+  const lvl = n => n===0?0:n<=2?1:n<=5?2:n<=9?3:4;
+  let cells = '', months = '', lastM = -1;
+  days.forEach((d,i) => {
+    const col = Math.floor(i/7) + 2, row = d.date.getDay() + 2;
+    cells += `<i class="c" data-l="${lvl(d.n)}" style="grid-column:${col};grid-row:${row}" title="${d.date.getFullYear()}-${d.date.getMonth()+1}-${d.date.getDate()}：${d.n} 次提交"></i>`; // style-allow: grid position
+    if (d.date.getDay()===0 && d.date.getMonth()!==lastM && d.date.getDate() <= 7) { lastM = d.date.getMonth(); months += `<span class="mlabel" style="grid-column:${col} / span 4">${lastM+1}月</span>`; } // style-allow: grid position
+  });
+  const wl = ['','一','','三','','五',''].map((w,i)=>`<span class="wlabel" style="grid-row:${i+2}">${w}</span>`).join(''); // style-allow: grid position
+  const total = days.reduce((a,d)=>a+d.n,0), active = days.filter(d=>d.n).length;
+  let best = 0, cur = 0; for (const d of days) { cur = d.n ? cur+1 : 0; best = Math.max(best,cur); }
+  let now = 0; for (let i=days.length-1;i>=0 && days[i].n;i--) now++;
+  const years = [[0,'过去一年'],[2026,'2026'],[2025,'2025']].map(([y,l])=>`<button class="${S.year===y?'on':''}" data-year="${y}">${l}</button>`).join('');
+  return `<div class="card card-pad">
+    <div class="card-title"><span>${S.year===0?'过去一年':S.year+' 年'}共提交 <span class="num">${total.toLocaleString()}</span> 次</span><span class="year-pills">${years}</span></div>
+    <div class="heat-wrap"><div class="heat">${months}${wl}${cells}</div></div>
+    <div class="heat-foot">
+      <span class="streaks"><span>活跃天数 <b class="num">${active}</b></span><span>最长连续 <b class="num">${best}</b> 天</span><span>当前连续 <b class="num">${now}</b> 天</span></span>
+      <span class="legend">少 ${[0,1,2,3,4].map(l=>`<i style="background:var(--heat-${l})"></i>`).join('')} 多</span>
+    </div></div>`; // style-allow: legend swatches
+}
+
+function ratingChart(hist, h=180){
+  const W = 640, H = h, pad = 28, vals = hist.map(x=>x[0]);
+  const lo = Math.floor((Math.min(...vals)-80)/100)*100, hi = Math.ceil((Math.max(...vals)+80)/100)*100;
+  const x = i => pad + i*(W-pad-8)/(hist.length-1), y = v => H-20 - (v-lo)/(hi-lo)*(H-36);
+  const bands = [[0,1200,'newbie'],[1200,1400,'pupil'],[1400,1600,'specialist'],[1600,1900,'expert'],[1900,2100,'cm'],[2100,2400,'master'],[2400,4000,'gm']]
+    .filter(([a,b])=>b>lo && a<hi).map(([a,b,k])=>`<rect x="${pad}" width="${W-pad-8}" y="${y(Math.min(b,hi))}" height="${y(Math.max(a,lo))-y(Math.min(b,hi))}" fill="var(--rating-${k})" opacity=".09"/>`).join('');
+  const grid = []; for (let v=lo; v<=hi; v+=100) if (v%200===0) grid.push(`<text x="${pad-4}" y="${y(v)+3}" text-anchor="end" font-size="9" fill="var(--text-tertiary)">${v}</text>`);
+  const pts = hist.map((p,i)=>`${x(i)},${y(p[0])}`).join(' ');
+  const dots = hist.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p[0])}" r="3.5" fill="var(--bg-surface)" stroke="${ratingColor(p[0])}" stroke-width="2"><title>${p[1]}：${p[0]}</title></circle>`).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}">${bands}${grid.join('')}<polyline points="${pts}" fill="none" stroke="var(--brand-primary)" stroke-width="2"/>${dots}</svg></div>`;
+}
+
+/* ======================= A. 公开主页 ======================= */
+function renderHome(u, isSelf){
+  const hist = isSelf ? RATING_HIST : RATING_HIST_O;
+  const solvedCount = Object.values(u.solved).reduce((a,[s])=>a+s,0);
+  const tabs = [['overview','概览',null],['rating','竞赛 Rating',u.rated],['solved','已解题目',solvedCount]]
+    .map(([k,l,c])=>`<button class="${S.tab===k?'on':''}" data-tab="${k}" role="tab" aria-selected="${S.tab===k}">${l}${c!=null?` <span class="count num">${c}</span>`:''}</button>`).join('');
+
+  let body = '';
+  if (S.tab === 'overview') {
+    body = `
+      <div class="ov-grid">
+        <div class="card card-pad"><div class="card-title">解题进度 <small>全站第 <b class="num">${u.solvedRank}</b> 名</small></div>${ring(u)}</div>
+        <div class="card card-pad"><div class="card-title">提交统计</div>
+          <div class="kpis">
+            <div class="kpi"><div class="k">通过提交</div><div class="v num">${u.accepted}</div></div>
+            <div class="kpi"><div class="k">总提交</div><div class="v num">${u.total}</div></div>
+            <div class="kpi"><div class="k">通过率</div><div class="v num">${(u.accepted/u.total*100).toFixed(1)}<small>%</small></div></div>
+            <div class="kpi"><div class="k">成长值</div><div class="v num">${u.lifetime}<small>Lv.${u.level.lv}</small></div></div>
+          </div></div>
+      </div>
+      ${heatmap(u)}
+      <div class="ov-grid" style="margin-top:var(--space-4)"><!-- style-allow: demo spacing -->
+        <div class="card card-pad"><div class="card-title">竞赛 Rating <a href="#" data-tab="rating" class="tiny">查看全部 →</a></div>
+          <div class="rating-head"><div><div class="tiny muted">当前</div><div class="big num" style="color:${ratingColor(u.rating)}">${u.rating}</div></div><!-- style-allow: data-driven -->
+          <div><div class="tiny muted">最高</div><div class="num" style="font-weight:700;color:${ratingColor(u.maxRating)}">${u.maxRating}</div></div><!-- style-allow: data-driven -->
+          <div><div class="tiny muted">参赛</div><div class="num" style="font-weight:700">${u.rated} 场</div></div></div><!-- style-allow: demo -->
+          ${ratingChart(hist.slice(-8), 150)}</div>
+        <div class="card card-pad"><div class="card-title">最近通过 <a href="#" data-tab="solved" class="tiny">查看全部 →</a></div>
+          <ul class="recent-list">${PROBS.slice(0,6).map((p,i)=>`<li><span class="mono muted tiny">${p[0]}</span><a class="t" href="#">${p[1]}</a><span class="tag d-${p[2]}">${{intro:'入门',easy:'简单',medium:'中等',hard:'困难'}[p[2]]}</span><span class="tiny muted">${['12 分钟前','2 小时前','2 天前','3 天前','上周','上周'][i]}</span></li>`).join('')}</ul></div>
+      </div>`;
+  } else if (S.tab === 'rating') {
+    body = `<div class="card card-pad"><div class="card-title">Rating 走势 <small>当前 <b style="color:${ratingColor(u.rating)}">${u.rating}</b> · 最高 ${u.maxRating} · 全站第 ${u.ratingRank} 名</small></div>${ratingChart(hist, 240)}</div><!-- style-allow: data-driven -->
+      <div class="card" style="margin-top:var(--space-4)"><div class="scroll-x"><table class="tbl"><thead><tr><th>比赛</th><th>排名</th><th>Rating 变化</th><th>时间</th></tr></thead><tbody>
+      ${hist.slice().reverse().map((h,i,a)=>{ const prev = a[i+1]?a[i+1][0]:1500, d = h[0]-prev; return `<tr><td><a href="#">${h[1]}</a></td><td class="mono">#${(h[0]*7)%97+1}</td><td class="num">${prev} → <b style="color:${ratingColor(h[0])}">${h[0]}</b> <span class="${d>=0?'pos':'neg'}">(${d>=0?'+':''}${d})</span></td><td class="tiny muted">2026-${String(11-Math.floor(i/2)).padStart(2,'0')}-${String(28-i*2).padStart(2,'0')}</td></tr>`; }).join('')}
+      </tbody></table></div></div>`; // style-allow: demo
+  } else {
+    const all = []; const keys = ['intro','easy','medium','hard']; let id = 1000;
+    for (const k of keys) for (let i=0;i<u.solved[k][0];i++) all.push([id + Math.floor(rng(hash(k)+i)()*400), k]);
+    const list = all.filter(([p,k])=>(S.solvedFilter==='all'||S.solvedFilter===k) && String(p).includes(S.q)).sort((a,b)=>a[0]-b[0]);
+    body = `<div class="card card-pad">
+      <div class="toolbar"><input class="input" placeholder="按题号搜索" value="${S.q}" id="solved-q" />
+        <span class="seg">${[['all','全部'],['intro','入门'],['easy','简单'],['medium','中等'],['hard','困难']].map(([k,l])=>`<button class="${S.solvedFilter===k?'on':''}" data-sf="${k}">${l}</button>`).join('')}</span>
+        <span class="tiny muted" style="margin-left:auto">共 ${list.length} 题 · 按题号升序</span></div><!-- style-allow: demo -->
+      <div class="chips">${list.map(([p,k])=>`<a href="#" class="chip d-${k}">${p}</a>`).join('')}</div></div>`;
+  }
+
+  return `
+    ${isSelf ? `<div class="banner">${ICON.user.replace('<svg','<svg width="16" height="16"')}<span>这是你的公开主页，其他人看到的就是这个样子。积分余额、提交详情等私密信息仅在个人中心可见。</span><a class="btn" href="#" data-go="center" data-sec="overview">进入个人中心</a></div>` : ''}
+    <div class="home">
+      <aside class="home-aside" aria-label="用户信息">
+        ${avatar(u, 0, 'avatar-xl')}
+        <div class="idblock"><h1>${u.nickname}</h1><div class="uname">@${u.username}</div></div>
+        <div class="rest">
+          ${u.bio ? `<p class="bio">${u.bio}</p>` : ''}
+          ${isSelf ? `<a class="btn block" href="#" data-go="center" data-sec="settings">编辑资料</a>` : ''}
+          <div class="badges">${badges(u)}</div>
+          <ul class="meta">
+            <li>${ICON.school}<span>${u.school}</span></li>
+            <li>${ICON.user}<span>${u.role}</span></li>
+            <li>${ICON.trophy}<span>解题全站 <b>#${u.solvedRank}</b> · Rating 全站 <b>#${u.ratingRank}</b></span></li>
+            <li>${ICON.cal}<span>${u.joined} 加入</span></li>
+          </ul>
+          <div class="aside-sec"><h3>常用语言</h3>
+            <div class="lang-bar"><i style="width:72%;background:var(--accent-blue, #2563eb)"></i><i style="width:18%;background:var(--diff-medium)"></i><i style="width:10%;background:var(--diff-easy)"></i></div><!-- style-allow: data-driven ratio -->
+            <div class="lang-row"><span>C++17</span><span class="muted num">72%</span></div>
+            <div class="lang-row"><span>Python 3</span><span class="muted num">18%</span></div>
+            <div class="lang-row"><span>Java 17</span><span class="muted num">10%</span></div>
+          </div>
+        </div>
+      </aside>
+      <section>
+        <nav class="tabs" role="tablist">${tabs}</nav>
+        ${body}
+      </section>
+    </div>`;
+}
+
+/* ======================= B. 个人中心 ======================= */
+const MENU = [
+  ['我的', [['overview','概览','dash'],['submissions','我的提交','code'],['lists','我的题单','list'],['points','积分与成长','coin']]],
+  ['设置', [['settings','基本资料','gear'],['security','账号安全','lock']]],
+  ['', [['__home','我的公开主页','home']]],
+];
+function renderCenter(){
+  const u = ME;
+  const nav = MENU.map(([g,items])=>`${g?`<div class="grp-title">${g}</div>`:'<div class="grp-title"></div>'}<ul>${items.map(([k,l,ic])=>
+    k==='__home' ? `<li><a href="#" data-go="self">${ICON[ic]}${l}<span class="ext">↗</span></a></li>`
+                 : `<li><a href="#" data-sec="${k}" ${S.sec===k?'aria-current="page"':''}>${ICON[ic]}${l}</a></li>`).join('')}</ul>`).join('');
+
+  const pct = Math.round((u.lifetime-u.level.min)/(u.level.next-u.level.min)*100);
+  const SEC = {
+    overview: () => `
+      <h3 class="sec-title"><span>下午好，${u.nickname} 👋</span><span class="tiny muted" style="font-weight:400">2026-12-01 周二</span></h3><!-- style-allow: demo -->
+      <div class="dash-kpis">
+        <div class="card dash-kpi"><div class="k">${ICON.coin.replace('<svg','<svg width="14" height="14"')} 可用积分</div><div class="v num" style="color:var(--points-coin)">${u.balance}</div><a class="tiny" href="#" data-sec="points">查看流水 →</a></div><!-- style-allow: demo -->
+        <div class="card dash-kpi"><div class="k">成长值</div><div class="v num">${u.lifetime} <small>Lv.${u.level.lv} ${u.level.name}</small></div><div class="progress"><i style="width:${pct}%"></i></div></div><!-- style-allow: data-driven -->
+        <div class="card dash-kpi"><div class="k">今日练习积分</div><div class="v num">29 <small>/ 50</small></div><div class="progress"><i style="width:58%;background:var(--verdict-ac)"></i></div></div><!-- style-allow: data-driven -->
+        <div class="card dash-kpi"><div class="k">连续打卡</div><div class="v num">7 <small>天</small></div><span class="tag ac">今日首 AC 奖励已领取</span></div>
+      </div>
+      <div class="two-col">
+        <div class="card card-pad"><div class="card-title">待攻克 <small>尝试过但未通过</small></div>
+          ${[['1150','网络流：最大流模板','hard','TLE ×3'],['1121','状压 DP：旅行商','hard','WA ×2'],['1094','线段树区间修改','medium','WA ×1'],['1076','拓扑排序计数','medium','RE ×1']].map(p=>`<div class="todo-item"><span class="mono muted tiny">${p[0]}</span><a class="t" href="#">${p[1]}</a><span class="tag d-${p[2]}">${p[2]==='hard'?'困难':'中等'}</span><span class="tiny muted">${p[3]}</span></div>`).join('')}</div>
+        <div class="card card-pad"><div class="card-title">成长权益 <small>消费积分不掉级</small></div>
+          <div class="cap-item">✅ 社区评论 / 提问<span class="tag ac">已解锁</span></div>
+          <div class="cap-item">🔒 发布题解（即将上线）<span class="tag info">需 1000 成长值</span></div>
+          <div class="cap-item">🔒 发起悬赏求助（即将上线）<span class="tag info">需 1200 成长值</span></div>
+          <div class="tiny muted" style="margin-top:var(--space-3)">距离 Lv.5 大师还差 <b class="num">${u.level.next-u.lifetime}</b> 成长值</div></div><!-- style-allow: demo -->
+      </div>
+      <div class="card card-pad"><div class="card-title">最近提交 <a class="tiny" href="#" data-sec="submissions">全部提交 →</a></div>
+        <div class="scroll-x"><table class="tbl"><tbody>${SUBS.slice(0,4).map(s=>`<tr><td class="mono tiny"><a href="#">${s[0]}</a></td><td><a href="#">${s[1]}</a></td><td><span class="tag ${s[5]}">${s[2]}</span></td><td class="tiny muted hide-sm">${s[3]}</td><td class="tiny muted">${s[4]}</td></tr>`).join('')}</tbody></table></div></div>`,
+    submissions: () => `
+      <h3 class="sec-title"><span>我的提交</span><a class="btn" href="#">在状态页查看</a></h3>
+      <div class="toolbar"><input class="input" placeholder="题号 / 标题" /><select class="input"><option>全部结果</option><option>AC</option><option>WA</option><option>TLE</option></select><select class="input"><option>全部语言</option><option>C++17</option></select></div>
+      <div class="card"><div class="scroll-x"><table class="tbl"><thead><tr><th>提交</th><th>题目</th><th>结果</th><th>语言</th><th>时间 / 内存</th><th>提交时间</th></tr></thead><tbody>
+        ${SUBS.map((s,i)=>`<tr><td class="mono tiny"><a href="#">${s[0]}</a></td><td><a href="#">${s[1]}</a></td><td><span class="tag ${s[5]}">${s[2]}</span></td><td class="tiny">${s[3]}</td><td class="tiny muted num">${s[5]==='ce'?'—':`${[31,15,120,1000,0,88,47][i]} ms / ${[2.1,2.1,8.4,64,0,12,4.4][i]} MB`}</td><td class="tiny muted">${s[4]}</td></tr>`).join('')}
+      </tbody></table></div></div>
+      <div class="pager">${[1,2,3,'…',24].map(p=>`<button class="${p===1?'on':''}">${p}</button>`).join('')}</div>`,
+    lists: () => `
+      <h3 class="sec-title"><span>我的题单</span><span><a class="btn" href="#">管理题单</a> <a class="btn primary" href="#">+ 新建题单</a></span></h3>
+      <div class="list-cards">
+        ${[['⭐ 我的收藏','收藏夹 · 私有',42,31],['省赛冲刺 · 图论专题','公开 · 18 人收藏',25,14],['DP 入门 50 题','私有',50,47],['寒假刷题计划','私有',30,3]].map(l=>`<div class="card list-card"><h4>${l[0]}</h4><span class="tiny muted">${l[1]}</span><div class="progress"><i style="width:${Math.round(l[3]/l[2]*100)}%;background:var(--verdict-ac)"></i></div><span class="tiny muted num">已完成 ${l[3]} / ${l[2]}</span></div>`).join('')}
+      </div>`, // style-allow: data-driven
+    points: () => `
+      <h3 class="sec-title"><span>积分与成长</span><span><span class="tag coin">可用积分 ${u.balance}</span> <span class="tag brand">成长值 ${u.lifetime}</span></span></h3>
+      <div class="two-col">
+        <div class="card card-pad"><div class="card-title"><span class="tag lv-badge">Lv.4 精英</span><small>距离下一级还差 ${u.level.next-u.lifetime}</small></div><div class="progress"><i style="width:${pct}%"></i></div></div><!-- style-allow: data-driven -->
+        <div class="card card-pad"><div class="card-title">今日练习 <small class="num">29 / 50</small></div><div class="progress"><i style="width:58%;background:var(--verdict-ac)"></i></div></div><!-- style-allow: data-driven -->
+      </div>
+      <div class="card"><div class="card-pad" style="padding-bottom:0"><div class="card-title">积分明细流水</div></div><!-- style-allow: demo -->
+        <div class="scroll-x"><table class="tbl"><thead><tr><th>原因</th><th>可用积分</th><th>成长值</th><th>余额</th><th>关联</th><th>时间</th></tr></thead><tbody>
+        ${LEDGER.map(l=>`<tr><td><span class="tag ${l[1].startsWith('-')?'wa':'ac'}">${l[0]}</span></td><td class="num ${l[1].startsWith('-')?'neg':'pos'}">${l[1]}</td><td class="num ${l[2].startsWith('-')?'neg':l[2]==='0'?'':'pos'}">${l[2]}</td><td class="num">${l[3]}</td><td class="mono tiny"><a href="#">${l[4]}</a></td><td class="tiny muted">${l[5]}</td></tr>`).join('')}
+        </tbody></table></div></div>
+      <div class="pager">${[1,2,3].map(p=>`<button class="${p===S.page?'on':''}" data-page="${p}">${p}</button>`).join('')}</div>`,
+    settings: () => `
+      <h3 class="sec-title"><span>基本资料</span></h3>
+      <div class="form-grid sec-block">
+        <div>
+          <div class="field"><label>昵称</label><input class="input" value="${u.nickname}" /><span class="help">显示在主页、排行榜与评论区。</span></div>
+          <div class="field"><label>个性签名</label><textarea class="input" rows="3" maxlength="160">${u.bio}</textarea><span class="help">最多 160 字，显示在公开主页头像下方。</span></div>
+          <div class="field"><label>学校 / 单位</label><input class="input" value="${u.school}" /></div>
+          <button class="btn primary">保存资料</button>
+        </div>
+        <div class="avatar-col"><div class="field"><label>头像</label>
+          <div class="avatar-edit">${avatar(u, 160)}<div class="help">
+            ${S.av==='email'
+              ? '头像根据账号邮箱从 <a href="#">Cravatar</a>（Gravatar 兼容）自动获取。<br/>前往 Cravatar 更换后约 10 分钟生效。'
+              : '当前邮箱未在 <a href="#">Cravatar / Gravatar</a> 设置头像，已使用系统默认头像。<br/>使用账号邮箱在 Cravatar 注册并上传即可。'}</div></div></div></div>
+      </div>
+      <div class="sec-block"><h4>账号信息</h4>
+        <div class="desc">
+          <div>用户名</div><div class="mono">zhangsan</div>
+          <div>邮箱</div><div>zhang***@hnit.edu.cn <span class="tag ac">已验证</span></div>
+          <div>角色</div><div>学生</div>
+          <div>注册时间</div><div>2025-09-01 14:22</div>
+        </div></div>`,
+    security: () => `
+      <h3 class="sec-title"><span>账号安全</span></h3>
+      <div class="sec-block" style="max-width:420px"><h4>修改密码</h4><!-- style-allow: demo -->
+        <div class="field"><label>当前密码</label><input class="input" type="password" /></div>
+        <div class="field"><label>新密码</label><input class="input" type="password" /><span class="help">至少 8 位，建议包含字母与数字。</span></div>
+        <div class="field"><label>确认新密码</label><input class="input" type="password" /></div>
+        <button class="btn primary">更新密码</button></div>
+      <div class="sec-block"><h4>邮箱</h4>
+        <div class="desc"><div>绑定邮箱</div><div>zhang***@hnit.edu.cn <span class="tag ac">已验证</span> <span class="tiny muted">（换绑邮箱将在后续版本提供）</span></div></div></div>`,
+  };
+  return `
+    <div class="center-head">${avatar(u, 40)}<div><h2>${u.nickname} <span class="muted" style="font-weight:400;font-size:var(--fs-lg)">(@${u.username})</span></h2><div class="sub">个人中心</div></div><!-- style-allow: demo -->
+      <a class="btn" href="#" data-go="self">查看我的公开主页</a></div>
+    <div class="center">
+      <nav class="center-nav" aria-label="个人中心导航"><div class="navlist">${nav}</div></nav>
+      <div class="center-main"><section>${SEC[S.sec]()}</section></div>
+    </div>`;
+}
+
+/* ======================= 注释面板 ======================= */
+const NOTES = {
+  other: ['<b>参考 GitHub</b>：左栏大头像 + 昵称/@用户名 + 签名 + 元信息；右栏 Tab。','<b>参考 LeetCode/洛谷</b>：难度环形进度、提交热力图、最近通过。','<b>参考 Codeforces</b>：Rating 曲线按段位着色背景。','他人视角不显示积分余额、提交详情入口。','手机：头像缩为 72px 与昵称并排，Tab 横向滚动。'],
+  self: ['本人访问自己主页 = 他人看到的样子（GitHub 同款），顶部提示条 + 「编辑资料」按钮。','私密数据（积分余额、待攻克、流水）全部收纳在个人中心。'],
+  center: ['<b>参考 GitHub Settings</b>：左侧分组菜单 + 右侧功能区，标题下分隔线。','每个菜单项独立路由 <code>/profile/{section}</code>。','手机：左菜单变为吸顶横向 Tab。','头像来源：后端返回 <code>avatar_url</code>（Cravatar/Gravatar，<code>d=404</code>），失败回落 identicon。'],
+};
+function renderNotes(){
+  const n = NOTES[S.view];
+  document.getElementById('annot').innerHTML = `<h5><span>💡 设计说明</span><button onclick="event.stopPropagation();const n=this.closest('.annot');n.classList.toggle('collapsed');this.textContent=n.classList.contains('collapsed')?'展开':'收起'">${document.getElementById('annot').classList.contains('collapsed')?'展开':'收起'}</button></h5><ul>${n.map(x=>`<li>${x}</li>`).join('')}</ul>`;
+}
+
+/* ======================= 渲染 & 事件 ======================= */
+function render(){
+  document.documentElement.classList.toggle('dark', S.theme==='dark');
+  document.getElementById('vp').classList.toggle('mobile', S.vp==='mobile');
+  for (const [id,key] of [['ctl-view','view'],['ctl-theme','theme'],['ctl-vp','vp'],['ctl-av','av']])
+    document.querySelectorAll(`#${id} button`).forEach(b=>b.classList.toggle('on', b.dataset.v===S[key]));
+  document.getElementById('nav-avatar').innerHTML = avatar(ME, 28);
+  document.getElementById('dd-name').textContent = ME.nickname;
+  const app = document.getElementById('app');
+  app.innerHTML = S.view==='center' ? renderCenter() : renderHome(S.view==='self'?ME:OTHER, S.view==='self');
+  const cur = app.querySelector('.center-nav a[aria-current]'); if (cur && S.vp==='mobile') cur.scrollIntoView({ inline:'center', block:'nearest' });
+  const q = document.getElementById('solved-q'); if (q) q.oninput = e => { S.q = e.target.value; render(); const n = document.getElementById('solved-q'); n.focus(); n.setSelectionRange(S.q.length,S.q.length); };
+  renderNotes();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-v]');
+  if (b && b.closest('.demo-bar')) { const key = { 'ctl-view':'view','ctl-theme':'theme','ctl-vp':'vp','ctl-av':'av' }[b.parentElement.id]; S[key] = b.dataset.v; if (key==='view') { S.tab='overview'; S.sec='overview'; } render(); return; }
+  const a = e.target.closest('[data-go],[data-sec],[data-tab],[data-year],[data-sf],[data-page]');
+  if (!a) return; e.preventDefault();
+  if (a.dataset.go) { S.view = a.dataset.go; S.tab = 'overview'; }
+  if (a.dataset.sec) { S.view = 'center'; S.sec = a.dataset.sec; }
+  if (a.dataset.tab) S.tab = a.dataset.tab;
+  if (a.dataset.year != null) S.year = Number(a.dataset.year);
+  if (a.dataset.sf) S.solvedFilter = a.dataset.sf;
+  if (a.dataset.page) S.page = Number(a.dataset.page);
+  render(); if (a.dataset.go || a.dataset.sec) window.scrollTo({ top:0 });
+});
+render();
+</script>
+</body>
+</html>

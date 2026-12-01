@@ -10,6 +10,8 @@ export default {
     emailVerificationRequired: '注册需验证邮箱',
     ranklistExcludeStaff: '全站排行榜排除管理员与教师',
     ranklistExcludeStaffHint: '开启后，全站刷题榜与竞赛 Rating 榜仅统计普通学生用户（User 角色）。',
+    avatarProvider: '用户头像来源',
+    avatarProviderHint: '根据用户邮箱哈希（SHA-256）从 Gravatar 兼容服务加载头像，未设置时显示本地默认图案头像；外部服务只会收到邮箱哈希。国内访问建议使用 Cravatar。',
   },
   captchaModes: {
     none: '不启用',
@@ -23,4 +25,9 @@ export default {
     '当前后端尚未配置外部发信通道（仅启用本地日志 Console 通道）。在生产环境开启注册邮箱验证前，请先配置 SMTP 或阿里云邮件推送等发信通道。',
   save: '保存配置',
   saved: '站点设置已保存',
+  avatarModes: {
+    cravatar: 'Cravatar（推荐）',
+    gravatar: 'Gravatar',
+    none: '关闭外部头像',
+  },
 }

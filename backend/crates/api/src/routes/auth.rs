@@ -51,6 +51,18 @@ pub struct UserInfo {
     pub must_change_password: bool,
     pub points_balance: i32,
     pub lifetime_points: i32,
+    /// Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`.
+    pub avatar_url: Option<String>,
+    pub bio: Option<String>,
+}
+
+impl UserInfo {
+    /// Build user info with `avatar_url` resolved from the site avatar provider.
+    pub fn with_site(u: &UserRow, site: &SiteSettings) -> Self {
+        let mut info = Self::from(u);
+        info.avatar_url = hgoj_domain::avatar_url(site.avatar_provider, &u.email);
+        info
+    }
 }
 
 impl From<&UserRow> for UserInfo {
@@ -66,6 +78,8 @@ impl From<&UserRow> for UserInfo {
             must_change_password: u.must_change_password,
             points_balance: u.points_balance,
             lifetime_points: u.lifetime_points,
+            avatar_url: None,
+            bio: u.bio.clone(),
         }
     }
 }
@@ -192,7 +206,7 @@ pub async fn auth_me(State(state): State<AppState>, headers: HeaderMap) -> ApiRe
     let site = load_site_settings(&state).await?;
 
     let body = AuthMeResponse {
-        user: user.as_ref().map(UserInfo::from),
+        user: user.as_ref().map(|u| UserInfo::with_site(u, &site)),
         csrf_token: session.csrf_token.clone(),
         site,
     };
@@ -555,7 +569,7 @@ pub async fn register(
 
     let new_session = rotate_session_for_user(&state.pool, Some(&session.id), user.id).await?;
     let body = AuthMeResponse {
-        user: Some(UserInfo::from(&user)),
+        user: Some(UserInfo::with_site(&user, &site)),
         csrf_token: new_session.csrf_token.clone(),
         site,
     };
@@ -634,7 +648,7 @@ pub async fn login(
     let new_session = rotate_session_for_user(&state.pool, Some(&session.id), user.id).await?;
 
     let body = AuthMeResponse {
-        user: Some(UserInfo::from(&user)),
+        user: Some(UserInfo::with_site(&user, &site)),
         csrf_token: new_session.csrf_token.clone(),
         site,
     };
@@ -698,7 +712,7 @@ pub async fn change_password(
     updated_user.must_change_password = false;
 
     let body = AuthMeResponse {
-        user: Some(UserInfo::from(&updated_user)),
+        user: Some(UserInfo::with_site(&updated_user, &site)),
         csrf_token: new_session.csrf_token.clone(),
         site,
     };

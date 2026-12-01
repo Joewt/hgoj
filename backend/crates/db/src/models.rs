@@ -24,6 +24,7 @@ pub struct UserRow {
     pub lifetime_points: i32,
     pub comment_muted_until: Option<DateTime<Utc>>,
     pub comment_mute_reason: String,
+    pub bio: Option<String>,
     pub created_at: DateTime<Utc>,
     pub last_login_at: Option<DateTime<Utc>>,
 }
@@ -232,6 +233,8 @@ pub struct SiteSettings {
     pub mail_configured: bool,
     #[serde(default)]
     pub ranklist_exclude_staff: bool,
+    #[serde(default)]
+    pub avatar_provider: hgoj_domain::AvatarProvider,
 }
 
 impl Default for SiteSettings {
@@ -246,6 +249,7 @@ impl Default for SiteSettings {
             email_verification_required: false,
             mail_configured: false,
             ranklist_exclude_staff: false,
+            avatar_provider: hgoj_domain::AvatarProvider::Cravatar,
         }
     }
 }

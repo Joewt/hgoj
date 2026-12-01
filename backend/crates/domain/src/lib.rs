@@ -4,6 +4,7 @@ pub mod error;
 pub mod judge_protocol;
 pub mod language;
 pub mod points;
+pub mod profile;
 pub mod rating;
 pub mod scoreboard;
 pub mod sim;
@@ -11,9 +12,10 @@ pub mod types;
 
 pub use comments::{
     compute_content_hash, count_external_urls, evaluate_comment_content, is_ascii_only_word,
-    normalize_sensitive_word, strip_markdown_code_fences, CommentConfig, CommentModerationMode,
-    CommentReportReason, CommentReportStatus, CommentSort, CommentStatus, CommentTargetType,
-    ModerationAction, ModerationOutcome, SensitiveWordAction, SensitiveWordRule,
+    normalize_sensitive_word, screen_profile_text, strip_markdown_code_fences, CommentConfig,
+    CommentModerationMode, CommentReportReason, CommentReportStatus, CommentSort, CommentStatus,
+    CommentTargetType, ModerationAction, ModerationOutcome, ProfileTextScreen, SensitiveWordAction,
+    SensitiveWordRule,
 };
 pub use contest_rules::{
     is_valid_hex_color, ContestRuleConfig, ContestVisibilityState, MedalKind, MedalMode,
@@ -30,6 +32,7 @@ pub use points::{
     business_day_window_utc, evaluate_capabilities, growth_level_for, GrowthLevelInfo, PointReason,
     PointsCapabilities, PointsConfig,
 };
+pub use profile::{activity_streaks, avatar_url, AvatarProvider, BIO_MAX_CHARS};
 pub use rating::{
     calculate_contest_ratings, RatingParticipantInput, RatingParticipantOutput,
     DEFAULT_INITIAL_RATING,

@@ -2,11 +2,12 @@
 import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Setting, User, SwitchButton, Lock, Menu } from '@element-plus/icons-vue'
+import { Setting, User, SwitchButton, Lock, Menu, House, Collection, Tools } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -27,10 +28,16 @@ async function handleCommand(cmd: string) {
   if (cmd === 'logout') {
     await auth.logout()
     router.push('/')
+  } else if (cmd === 'home' && auth.user) {
+    router.push(`/users/${auth.user.id}`)
   } else if (cmd === 'profile') {
-    router.push('/profile')
+    router.push('/profile/overview')
+  } else if (cmd === 'lists') {
+    router.push('/profile/lists')
+  } else if (cmd === 'settings') {
+    router.push('/profile/settings')
   } else if (cmd === 'password') {
-    router.push('/change-password')
+    router.push('/profile/security')
   } else if (cmd === 'admin') {
     router.push(auth.isAdmin ? '/admin/problems' : '/admin/contests')
   }
@@ -88,7 +95,12 @@ async function handleCommand(cmd: string) {
           <template v-if="auth.isLoggedIn && auth.user">
             <el-dropdown @command="handleCommand">
               <span class="user-trigger" tabindex="0">
-                <el-icon><User /></el-icon>
+                <UserAvatar
+                  :url="auth.user.avatar_url"
+                  :username="auth.user.username"
+                  :name="auth.user.nickname"
+                  size="xs"
+                />
                 <span class="user-name truncate">{{ auth.user.nickname }}</span>
               </span>
               <template #dropdown>
@@ -104,13 +116,22 @@ async function handleCommand(cmd: string) {
                       </div>
                     </div>
                   </el-dropdown-item>
-                  <el-dropdown-item command="profile" :icon="User" divided>
+                  <el-dropdown-item command="home" :icon="House" divided>
+                    {{ t('nav.myHome') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="profile" :icon="User">
                     {{ t('nav.profile') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="lists" :icon="Collection">
+                    {{ t('nav.myLists') }}
                   </el-dropdown-item>
                   <el-dropdown-item v-if="auth.isTeacherOrAdmin" command="admin" :icon="Setting">
                     {{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}
                   </el-dropdown-item>
-                  <el-dropdown-item command="password" :icon="Lock" divided>
+                  <el-dropdown-item command="settings" :icon="Tools" divided>
+                    {{ t('nav.settings') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="password" :icon="Lock">
                     {{ t('nav.changePassword') }}
                   </el-dropdown-item>
                   <el-dropdown-item command="logout" :icon="SwitchButton">
@@ -180,6 +201,12 @@ async function handleCommand(cmd: string) {
 
         <div v-if="auth.isLoggedIn && auth.user" class="drawer-section stack-2">
           <div class="drawer-user-info">
+            <UserAvatar
+              :url="auth.user.avatar_url"
+              :username="auth.user.username"
+              :name="auth.user.nickname"
+              size="md"
+            />
             <strong>{{ auth.user.nickname }}</strong>
             <span class="text-xs text-secondary">@{{ auth.user.username }}</span>
             <div class="dropdown-points-row">
@@ -189,6 +216,9 @@ async function handleCommand(cmd: string) {
               </span>
             </div>
           </div>
+          <el-button class="w-full" plain @click="handleCommand('home')">
+            {{ t('nav.myHome') }}
+          </el-button>
           <el-button class="w-full" plain @click="handleCommand('profile')">
             {{ t('nav.profile') }}
           </el-button>
@@ -403,6 +433,10 @@ async function handleCommand(cmd: string) {
 .drawer-section {
   padding-top: var(--space-3);
   border-top: 1px solid var(--border-default);
+}
+
+.drawer-section :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .drawer-prefs {

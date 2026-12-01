@@ -110,6 +110,16 @@
   --level-5: #ea580c;
   --level-6: #dc2626;
 
+  /* ---- Data Viz: Activity Heatmap (Light, v3.9.0) ---- */
+  --heat-0: #ebedf0;
+  --heat-1: #bbf7d0;
+  --heat-2: #4ade80;
+  --heat-3: #16a34a;
+  --heat-4: #166534;
+  --heat-outline: rgba(15, 23, 42, 0.06);
+  --heat-cell-size: 11px;
+  --heat-cell-gap: 3px;
+
   /* ---- Typography ---- */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -179,6 +189,8 @@
   --sidebar-width: 224px;
   --sidebar-width-collapsed: 64px;
   --content-max-width: 1240px;
+  --profile-aside-width: 296px;
+  --center-aside-width: 240px;
 }
 
 html.dark {
@@ -286,6 +298,14 @@ html.dark {
   --level-4: #c084fc;
   --level-5: #fb923c;
   --level-6: #f87171;
+
+  /* ---- Data Viz: Activity Heatmap (Dark, v3.9.0) ---- */
+  --heat-0: #1e293b;
+  --heat-1: #14532d;
+  --heat-2: #15803d;
+  --heat-3: #22c55e;
+  --heat-4: #86efac;
+  --heat-outline: rgba(255, 255, 255, 0.04);
 
   /* ---- Elevation / Shadows (Dark) ---- */
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
