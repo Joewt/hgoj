@@ -73,7 +73,10 @@ impl EmailOtpStore {
         }
         map.insert(
             key,
-            ("1".to_string(), now + Duration::from_secs(OTP_COOLDOWN_SECS)),
+            (
+                "1".to_string(),
+                now + Duration::from_secs(OTP_COOLDOWN_SECS),
+            ),
         );
         true
     }
@@ -113,7 +116,10 @@ impl EmailOtpStore {
         }
 
         let mut map = self.fallback.lock().unwrap();
-        map.insert(key, (json, Instant::now() + Duration::from_secs(OTP_TTL_SECS)));
+        map.insert(
+            key,
+            (json, Instant::now() + Duration::from_secs(OTP_TTL_SECS)),
+        );
         code
     }
 
@@ -131,7 +137,10 @@ impl EmailOtpStore {
             return Err(OtpVerifyError::InvalidCode);
         }
 
-        let (raw, remaining_ttl) = self.get_raw_with_ttl(&key).await.ok_or(OtpVerifyError::ExpiredOrMissing)?;
+        let (raw, remaining_ttl) = self
+            .get_raw_with_ttl(&key)
+            .await
+            .ok_or(OtpVerifyError::ExpiredOrMissing)?;
         let mut stored: StoredOtp =
             serde_json::from_str(&raw).map_err(|_| OtpVerifyError::ExpiredOrMissing)?;
 
@@ -151,7 +160,8 @@ impl EmailOtpStore {
 
         stored.attempts_left -= 1;
         let updated_json = serde_json::to_string(&stored).expect("StoredOtp serialization");
-        self.set_raw(&key, &updated_json, remaining_ttl.max(1)).await;
+        self.set_raw(&key, &updated_json, remaining_ttl.max(1))
+            .await;
         Err(OtpVerifyError::InvalidCode)
     }
 
@@ -184,7 +194,10 @@ impl EmailOtpStore {
         let mut map = self.fallback.lock().unwrap();
         map.insert(
             key.to_string(),
-            (val.to_string(), Instant::now() + Duration::from_secs(ttl_secs)),
+            (
+                val.to_string(),
+                Instant::now() + Duration::from_secs(ttl_secs),
+            ),
         );
     }
 
@@ -221,7 +234,9 @@ mod tests {
     #[tokio::test]
     async fn test_otp_issue_verify_and_consume() {
         let store = EmailOtpStore::new(None);
-        let code = store.issue_code(EmailPurpose::Register, "Alice@QQ.com").await;
+        let code = store
+            .issue_code(EmailPurpose::Register, "Alice@QQ.com")
+            .await;
         assert_eq!(code.len(), 6);
 
         // Wrong code decrements attempts
@@ -252,10 +267,24 @@ mod tests {
     #[tokio::test]
     async fn test_otp_max_attempts_lockout_and_cooldown() {
         let store = EmailOtpStore::new(None);
-        assert!(store.acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac").await);
-        assert!(!store.acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac").await);
-        store.clear_cooldown(EmailPurpose::Register, "u@hgoj.ac").await;
-        assert!(store.acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac").await);
+        assert!(
+            store
+                .acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac")
+                .await
+        );
+        assert!(
+            !store
+                .acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac")
+                .await
+        );
+        store
+            .clear_cooldown(EmailPurpose::Register, "u@hgoj.ac")
+            .await;
+        assert!(
+            store
+                .acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac")
+                .await
+        );
 
         let code = store.issue_code(EmailPurpose::Register, "u@hgoj.ac").await;
         let wrong = if code == "111111" { "222222" } else { "111111" };

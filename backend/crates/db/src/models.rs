@@ -208,6 +208,12 @@ pub struct SiteSettings {
     pub name: String,
     pub registration_enabled: bool,
     pub captcha_enabled: bool,
+    #[serde(default)]
+    pub captcha_provider: hgoj_domain::CaptchaProvider,
+    #[serde(default)]
+    pub turnstile_configured: bool,
+    #[serde(default)]
+    pub turnstile_site_key: Option<String>,
     pub email_verification_required: bool,
     #[serde(default)]
     pub mail_configured: bool,
@@ -219,6 +225,9 @@ impl Default for SiteSettings {
             name: "HGOJ".to_string(),
             registration_enabled: true,
             captcha_enabled: true,
+            captcha_provider: hgoj_domain::CaptchaProvider::Image,
+            turnstile_configured: false,
+            turnstile_site_key: None,
             email_verification_required: false,
             mail_configured: false,
         }

@@ -25,5 +25,8 @@ export default {
     email_code_expired: 'The email verification code has expired or reached the attempt limit. Please request a new one.',
     email_code_rate_limited: 'Verification codes are being requested too frequently. Please try again later.',
     mail_send_failed: 'The email delivery service is temporarily unavailable. Please try again later.',
+    turnstile_invalid: 'Human verification failed or expired. Please try again.',
+    turnstile_unavailable: 'Human verification service is temporarily unavailable. Please try again later.',
+    turnstile_not_configured: 'Cloudflare Turnstile credentials are not configured on the backend.',
   },
 }

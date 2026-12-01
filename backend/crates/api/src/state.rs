@@ -3,6 +3,7 @@ use crate::mail::otp::EmailOtpStore;
 use crate::mail::router::EmailRouter;
 use crate::redis_bus::RedisBus;
 use crate::security::RateLimiter;
+use crate::turnstile::TurnstileVerifier;
 use sqlx::PgPool;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -17,6 +18,7 @@ pub struct AppState {
     pub rate_limiter: Arc<RateLimiter>,
     pub mailer: Arc<EmailRouter>,
     pub email_otp: Arc<EmailOtpStore>,
+    pub turnstile: Arc<TurnstileVerifier>,
 }
 
 impl AppState {
@@ -30,6 +32,7 @@ impl AppState {
         sim_enabled: bool,
         sim_threshold: i16,
         mailer: Arc<EmailRouter>,
+        turnstile: Arc<TurnstileVerifier>,
     ) -> Self {
         let rate_limiter = Arc::new(RateLimiter::new(Some(redis.clone())));
         let email_otp = Arc::new(EmailOtpStore::new(Some(redis.clone())));
@@ -49,6 +52,7 @@ impl AppState {
             rate_limiter,
             mailer,
             email_otp,
+            turnstile,
         }
     }
 

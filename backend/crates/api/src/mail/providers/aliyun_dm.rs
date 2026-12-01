@@ -213,10 +213,11 @@ impl EmailProvider for AliyunDirectMailProvider {
             let text = resp.text().await.unwrap_or_default();
 
             if status.is_success() {
-                let parsed: AliyunOkResponse = serde_json::from_str(&text).unwrap_or(AliyunOkResponse {
-                    env_id: None,
-                    request_id: None,
-                });
+                let parsed: AliyunOkResponse =
+                    serde_json::from_str(&text).unwrap_or(AliyunOkResponse {
+                        env_id: None,
+                        request_id: None,
+                    });
                 let message_id = parsed.env_id.or(parsed.request_id);
                 return Ok(SendReceipt {
                     provider_id: self.settings.id.clone(),
@@ -239,7 +240,13 @@ impl EmailProvider for AliyunDirectMailProvider {
                 .and_then(|e| e.request_id.as_deref())
                 .unwrap_or("-");
 
-            let summary = format!("HTTP {} [{}] {} (req={})", status.as_u16(), code, detail, req_id);
+            let summary = format!(
+                "HTTP {} [{}] {} (req={})",
+                status.as_u16(),
+                code,
+                detail,
+                req_id
+            );
             if is_transient_aliyun_error(status.as_u16(), code) {
                 Err(MailError::Transient {
                     provider: self.settings.id.clone(),
@@ -388,7 +395,13 @@ mod tests {
         assert!(is_transient_aliyun_error(500, "InternalError"));
         assert!(is_transient_aliyun_error(429, "Throttling"));
         assert!(is_transient_aliyun_error(400, "InvalidQuota.Exceed"));
-        assert!(!is_transient_aliyun_error(400, "InvalidReceiverName.Malformed"));
-        assert!(!is_transient_aliyun_error(404, "InvalidMailAddress.NotFound"));
+        assert!(!is_transient_aliyun_error(
+            400,
+            "InvalidReceiverName.Malformed"
+        ));
+        assert!(!is_transient_aliyun_error(
+            404,
+            "InvalidMailAddress.NotFound"
+        ));
     }
 }

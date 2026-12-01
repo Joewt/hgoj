@@ -200,7 +200,10 @@ mod tests {
         fn kind(&self) -> &'static str {
             self.kind
         }
-        fn send<'a>(&'a self, _msg: &'a EmailMessage) -> BoxFuture<'a, Result<SendReceipt, MailError>> {
+        fn send<'a>(
+            &'a self,
+            _msg: &'a EmailMessage,
+        ) -> BoxFuture<'a, Result<SendReceipt, MailError>> {
             Box::pin(async move {
                 self.calls.fetch_add(1, Ordering::SeqCst);
                 match self.mode {

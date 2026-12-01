@@ -1,12 +1,22 @@
 export default {
   title: 'Site settings',
-  subtitle: 'Configure the site name, open registration, image captcha and email verification',
+  subtitle: 'Configure the site name, open registration, human verification mode and email verification',
   fields: {
     siteName: 'Site name',
     registrationEnabled: 'Allow users to register on their own',
-    captchaEnabled: 'Enable image captcha for sign-in / sign-up',
+    captchaProvider: 'Human verification for sign-in / sign-up',
+    captchaProviderHint:
+      'Mutually exclusive: disabled, image captcha, or Cloudflare Turnstile. When enabled, it protects sign-in, sign-up, and sending email verification codes.',
     emailVerificationRequired: 'Require email verification on sign-up',
   },
+  captchaModes: {
+    none: 'Disabled',
+    image: 'Image captcha',
+    turnstile: 'Cloudflare Turnstile',
+  },
+  turnstileNotConfiguredWarning:
+    'Cloudflare Turnstile environment variables (TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, plus TURNSTILE_ALLOWED_HOSTNAMES in production) are not configured on the backend yet. Configure them before enabling Turnstile.',
+  turnstileConfiguredHint: 'Turnstile credentials are configured on the backend and ready to enable.',
   mailNotConfiguredWarning:
     'No external mail provider is configured on the backend (currently using the local Console log provider). Configure SMTP or another mail provider before enabling this in production.',
   save: 'Save configuration',

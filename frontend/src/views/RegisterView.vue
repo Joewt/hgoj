@@ -7,6 +7,7 @@ import { api, extractApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useLocaleStore } from '@/stores/locale'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
+import TurnstileWidget from '@/components/TurnstileWidget.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -19,6 +20,7 @@ const cooldown = ref(0)
 let cooldownTimer: ReturnType<typeof setInterval> | null = null
 
 const captchaImg = ref('')
+const turnstileRef = ref<InstanceType<typeof TurnstileWidget> | null>(null)
 const form = reactive({
   username: '',
   email: '',
@@ -27,10 +29,17 @@ const form = reactive({
   password: '',
   captcha_id: '',
   captcha_code: '',
+  turnstile_token: '',
   email_code: '',
 })
 
 const needEmailVerification = computed(() => Boolean(auth.site.email_verification_required))
+const isImageCaptcha = computed(() => auth.captchaProvider === 'image')
+const isTurnstile = computed(() => auth.captchaProvider === 'turnstile')
+const turnstileSiteKey = computed(() => auth.site.turnstile_site_key ?? '')
+const sendCodeDisabled = computed(
+  () => cooldown.value > 0 || (isTurnstile.value && !form.turnstile_token),
+)
 
 function startCooldown(seconds: number) {
   cooldown.value = seconds
@@ -49,12 +58,21 @@ function startCooldown(seconds: number) {
 }
 
 async function refreshCaptcha() {
-  if (!auth.site.captcha_enabled) return
+  if (!isImageCaptcha.value) return
   const { data } = await api.POST('/api/v1/auth/captcha')
   if (data) {
     form.captcha_id = data.captcha_id
     captchaImg.value = `data:image/png;base64,${data.png_base64}`
     form.captcha_code = ''
+  }
+}
+
+async function resetHumanVerification() {
+  if (isImageCaptcha.value) {
+    await refreshCaptcha()
+  } else if (isTurnstile.value) {
+    form.turnstile_token = ''
+    turnstileRef.value?.reset()
   }
 }
 
@@ -64,8 +82,12 @@ async function handleSendEmailCode() {
     ElMessage.warning(t('auth.register.emailRequiredFirst'))
     return
   }
-  if (auth.site.captcha_enabled && !form.captcha_code.trim()) {
+  if (isImageCaptcha.value && !form.captcha_code.trim()) {
     ElMessage.warning(t('auth.register.captchaRequiredFirst'))
+    return
+  }
+  if (isTurnstile.value && !form.turnstile_token) {
+    ElMessage.warning(t('auth.register.turnstileRequiredFirst'))
     return
   }
 
@@ -75,8 +97,9 @@ async function handleSendEmailCode() {
       body: {
         email,
         purpose: 'register',
-        captcha_id: auth.site.captcha_enabled ? form.captcha_id : undefined,
-        captcha_code: auth.site.captcha_enabled ? form.captcha_code : undefined,
+        captcha_id: isImageCaptcha.value ? form.captcha_id : undefined,
+        captcha_code: isImageCaptcha.value ? form.captcha_code : undefined,
+        turnstile_token: isTurnstile.value ? form.turnstile_token : undefined,
         locale: localeStore.locale,
       },
     })
@@ -85,10 +108,10 @@ async function handleSendEmailCode() {
     }
     ElMessage.success(t('auth.register.emailCodeSent'))
     startCooldown(data.cooldown_seconds || 60)
-    await refreshCaptcha()
+    await resetHumanVerification()
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('auth.register.emailCodeSendFailed'))
-    await refreshCaptcha()
+    await resetHumanVerification()
   } finally {
     sendingCode.value = false
   }
@@ -97,6 +120,10 @@ async function handleSendEmailCode() {
 async function handleSubmit() {
   if (needEmailVerification.value && !form.email_code.trim()) {
     ElMessage.warning(t('auth.register.emailCodeRequired'))
+    return
+  }
+  if (!needEmailVerification.value && isTurnstile.value && !form.turnstile_token) {
+    ElMessage.warning(t('auth.turnstile.required'))
     return
   }
   loading.value = true
@@ -108,9 +135,11 @@ async function handleSubmit() {
       school: form.school || undefined,
       password: form.password,
       captcha_id:
-        auth.site.captcha_enabled && !needEmailVerification.value ? form.captcha_id : undefined,
+        isImageCaptcha.value && !needEmailVerification.value ? form.captcha_id : undefined,
       captcha_code:
-        auth.site.captcha_enabled && !needEmailVerification.value ? form.captcha_code : undefined,
+        isImageCaptcha.value && !needEmailVerification.value ? form.captcha_code : undefined,
+      turnstile_token:
+        isTurnstile.value && !needEmailVerification.value ? form.turnstile_token : undefined,
       email_code: needEmailVerification.value ? form.email_code.trim() : undefined,
     })
     ElMessage.success(t('auth.register.success'))
@@ -118,7 +147,7 @@ async function handleSubmit() {
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('auth.register.failed'))
     if (!needEmailVerification.value) {
-      await refreshCaptcha()
+      await resetHumanVerification()
     }
   } finally {
     loading.value = false
@@ -155,7 +184,7 @@ onBeforeUnmount(() => {
         </el-form-item>
 
         <template v-if="needEmailVerification">
-          <el-form-item v-if="auth.site.captcha_enabled" :label="t('auth.register.captcha')">
+          <el-form-item v-if="isImageCaptcha" :label="t('auth.register.captcha')">
             <div class="captcha-row">
               <el-input v-model="form.captcha_code" :placeholder="t('auth.register.captchaPlaceholder')" />
               <img
@@ -170,6 +199,24 @@ onBeforeUnmount(() => {
             <div class="field-hint">{{ t('auth.register.captchaBeforeEmailHint') }}</div>
           </el-form-item>
 
+          <el-form-item v-else-if="isTurnstile" :label="t('auth.turnstile.label')">
+            <TurnstileWidget
+              v-if="turnstileSiteKey"
+              ref="turnstileRef"
+              v-model="form.turnstile_token"
+              :site-key="turnstileSiteKey"
+              action="email_code"
+            />
+            <el-alert
+              v-else
+              :title="t('auth.turnstile.notConfigured')"
+              type="warning"
+              :closable="false"
+              show-icon
+            />
+            <div class="field-hint">{{ t('auth.register.turnstileBeforeEmailHint') }}</div>
+          </el-form-item>
+
           <el-form-item :label="t('auth.register.emailCode')">
             <div class="email-code-row">
               <el-input
@@ -179,7 +226,7 @@ onBeforeUnmount(() => {
               />
               <el-button
                 :loading="sendingCode"
-                :disabled="cooldown > 0"
+                :disabled="sendCodeDisabled"
                 @click="handleSendEmailCode"
               >
                 {{
@@ -204,22 +251,38 @@ onBeforeUnmount(() => {
           <el-input v-model="form.password" type="password" show-password :placeholder="t('auth.register.passwordPlaceholder')" />
         </el-form-item>
 
-        <el-form-item
-          v-if="auth.site.captcha_enabled && !needEmailVerification"
-          :label="t('auth.register.captcha')"
-        >
-          <div class="captcha-row">
-            <el-input v-model="form.captcha_code" :placeholder="t('auth.register.captchaPlaceholder')" />
-            <img
-              v-if="captchaImg"
-              :src="captchaImg"
-              alt="captcha"
-              class="captcha-img"
-              :title="t('auth.login.captchaRefresh')"
-              @click="refreshCaptcha"
+        <template v-if="!needEmailVerification">
+          <el-form-item v-if="isImageCaptcha" :label="t('auth.register.captcha')">
+            <div class="captcha-row">
+              <el-input v-model="form.captcha_code" :placeholder="t('auth.register.captchaPlaceholder')" />
+              <img
+                v-if="captchaImg"
+                :src="captchaImg"
+                alt="captcha"
+                class="captcha-img"
+                :title="t('auth.login.captchaRefresh')"
+                @click="refreshCaptcha"
+              />
+            </div>
+          </el-form-item>
+
+          <el-form-item v-else-if="isTurnstile" :label="t('auth.turnstile.label')">
+            <TurnstileWidget
+              v-if="turnstileSiteKey"
+              ref="turnstileRef"
+              v-model="form.turnstile_token"
+              :site-key="turnstileSiteKey"
+              action="register"
             />
-          </div>
-        </el-form-item>
+            <el-alert
+              v-else
+              :title="t('auth.turnstile.notConfigured')"
+              type="warning"
+              :closable="false"
+              show-icon
+            />
+          </el-form-item>
+        </template>
 
         <el-button type="primary" native-type="submit" :loading="loading" style="width: 100%; margin-top: 6px">
           {{ t('auth.register.submit') }}

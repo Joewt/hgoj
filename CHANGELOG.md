@@ -13,6 +13,29 @@
 
 ---
 
+## [3.4.0] - 2026-12-01
+
+> 需求文档：[`docs/releases/v3.4.0/PRD.md`](docs/releases/v3.4.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.4.0/DESIGN.md`](docs/releases/v3.4.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.4.0/RELEASE_NOTES.md`](docs/releases/v3.4.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移（`0007_human_verification.sql`）**：在 `settings` 表幂等写入互斥人机验证策略键 `site.captcha_provider`（依据存量 `site.captcha_enabled` 推导初始值 `"none"` / `"image"`），并保持与既有 SQL 切换脚本的双向兼容。
+- **Cloudflare Turnstile 服务端校验模块（`backend/crates/api/src/turnstile.rs`）**：
+  - 通过环境变量加载 `TURNSTILE_SITE_KEY`、`TURNSTILE_SECRET_KEY`（回退 `TURNSTILE_SECRET`）、`TURNSTILE_ALLOWED_HOSTNAMES`（回退 `TURNSTILE_HOSTNAMES`）与可选 `TURNSTILE_VERIFY_URL`，密钥在 `Debug` 与日志中脱敏且永不入库/不出站。
+  - 调用 Cloudflare Siteverify API（10s 超时，Fail-Closed），严格校验 `success === true`、接口专属 `action`（`login` / `register` / `email_code`）与可选前端 `hostname` 白名单，配套本地 Mock HTTP 单元测试。
+- **互斥人机验证策略与认证闭环**：
+  - 新增 `CaptchaProvider` 领域枚举（`none` | `image` | `turnstile`），扩展 `SiteSettings`（`captcha_provider`、`turnstile_configured`、`turnstile_site_key`）与 `PATCH /api/v1/admin/settings`（后端未配置密钥时拒绝切换为 `turnstile` 并返回 `400 turnstile_not_configured`）。
+  - `POST /api/v1/auth/login`、`POST /api/v1/auth/register`、`POST /api/v1/auth/email-code` 均新增 `turnstile_token` 并接入统一 `verify_human_verification()` 校验；启用任一种人机验证时发送邮箱验证码必须先通过对应验证。
+- **前端 Turnstile 组件、页面改造与双语支持**：
+  - 新增按需懒加载组件 `frontend/src/components/TurnstileWidget.vue`，显式渲染、自动跟随 HGOJ 亮/暗双主题与中英文切换，支持错误重试与一次性 token 自动重置。
+  - 升级 `LoginView.vue`、`RegisterView.vue`（开启邮箱验证且启用 Turnstile 时未通过验证前禁用发送邮箱验证码按钮）与 `AdminSettingsView.vue`（升级为「不启用 / 图形验证码 / Cloudflare Turnstile」三选一互斥单选组及未配置告警），同步 `zh-CN` / `en-US` 语言包及 3 个新错误码映射。
+  - 更新 `deploy/docker-compose.{yml,prod.yml,demo-prod.yml}` 与 `deploy/.env.prod.example` 透传 `TURNSTILE_*` 环境变量。
+
+### Changed
+- **生产发版冒烟检查适配 Cloudflare WAF 托管质询**：`.github/workflows/deploy-prod.yml` 的 `verify` 步骤在探测 `/` 与 `/problems` 页面路由时，除 HTTP `200` 外将 `403` 且包含 `cf-mitigated: challenge` 响应头识别为预期防护状态。
+- **版本号同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 版本号同步至 `3.4.0`。
+
+---
+
 ## [3.3.0] - 2026-12-01
 
 > 需求文档：[`docs/releases/v3.3.0/PRD.md`](docs/releases/v3.3.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.3.0/DESIGN.md`](docs/releases/v3.3.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.3.0/RELEASE_NOTES.md`](docs/releases/v3.3.0/RELEASE_NOTES.md)

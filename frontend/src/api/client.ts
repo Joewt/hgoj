@@ -3,6 +3,7 @@ import type { paths, components } from './schema'
 import { i18n } from '@/i18n'
 
 export type Schemas = components['schemas']
+export type CaptchaProvider = Schemas['CaptchaProvider']
 export type JudgeResult = Schemas['JudgeResult']
 export type SubmissionStatus = Schemas['SubmissionStatus']
 export type UserInfo = Schemas['UserInfo']

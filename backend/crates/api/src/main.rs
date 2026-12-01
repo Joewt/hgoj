@@ -70,7 +70,13 @@ async fn main() -> Result<()> {
     }
 
     let mail_config = hgoj_api::mail::config::MailConfig::from_env()?;
-    let mailer = std::sync::Arc::new(hgoj_api::mail::router::EmailRouter::from_config(&mail_config)?);
+    let mailer = std::sync::Arc::new(hgoj_api::mail::router::EmailRouter::from_config(
+        &mail_config,
+    )?);
+    let turnstile_config = hgoj_api::turnstile::TurnstileConfig::from_env();
+    let turnstile = std::sync::Arc::new(hgoj_api::turnstile::TurnstileVerifier::from_config(
+        turnstile_config,
+    )?);
 
     let redis = RedisBus::connect(redis_url).await;
     let state = AppState::new(
@@ -82,6 +88,7 @@ async fn main() -> Result<()> {
         sim_enabled,
         sim_threshold,
         mailer,
+        turnstile,
     );
     state.spawn_background_services();
 
