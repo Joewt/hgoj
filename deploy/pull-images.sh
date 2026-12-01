@@ -4,10 +4,10 @@
 # 在中国大陆服务器上不可达，但 ghcr.nju.edu.cn 可以代理并缓存镜像层。
 #
 # 前置：docker login ghcr.nju.edu.cn -u <github-user> --password-stdin
-# 用法：./deploy/pull-images.sh [tag]
+# 用法：./deploy/pull-images.sh <version-tag>   # 例如 ./deploy/pull-images.sh v3.2.1
 set -euo pipefail
 
-TAG="${1:-latest}"
+TAG="${1:?version tag required (e.g. v3.2.1)}"
 MIRROR="${GHCR_MIRROR:-ghcr.nju.edu.cn}"
 OWNER="${GHCR_OWNER:-joewt}"
 
