@@ -49,6 +49,15 @@ pub async fn exists_by_email(pool: &PgPool, email: &str) -> Result<bool, sqlx::E
     Ok(exists)
 }
 
+pub async fn exists_by_username(pool: &PgPool, username: &str) -> Result<bool, sqlx::Error> {
+    let (exists,): (bool,) =
+        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM users WHERE username = $1::citext)")
+            .bind(username)
+            .fetch_one(pool)
+            .await?;
+    Ok(exists)
+}
+
 pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<UserRow>, sqlx::Error> {
     sqlx::query_as::<_, UserRow>(
         r#"

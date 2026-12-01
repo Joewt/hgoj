@@ -122,14 +122,16 @@ impl AliyunDirectMailProvider {
             }
         }
 
+        // Alibaba Cloud DirectMail rejects TagName unless the exact tag was pre-created in console,
+        // so only send TagName when explicitly configured on the provider.
         if let Some(tag) = self
             .settings
             .tag_name
             .as_deref()
-            .or(msg.tag.as_deref())
-            .filter(|t| !t.trim().is_empty())
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
         {
-            pairs.push(("TagName", tag.trim().to_string()));
+            pairs.push(("TagName", tag.to_string()));
         }
 
         pairs

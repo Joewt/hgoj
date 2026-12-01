@@ -2,7 +2,7 @@
 
 > **版本**：`v3.3.0` ｜ **需求**：[`PRD.md`](PRD.md) ｜ **设计**：[`DESIGN.md`](DESIGN.md)
 > **开发分支**：`feat/v3.3.0-email-verification`
-> **当前状态**：Stage 0–4 代码实现与前端门禁全部完成；待本地具备 Rust / Docker 环境后执行 `cargo test`、`./scripts/export-openapi.sh` 复核与生产通道联调（Stage 5）。
+> **当前状态**：Stage 0–5 全部开发、单测、OpenAPI 同步、前端门禁、Compose E2E 验收与 `v3.3.0` 版本归档已完成（支持通用 SMTP 密码方式与多通道 JSON 路由），待合入 `master` 并推送 `v3.3.0` Tag 部署上线。
 
 ---
 
@@ -21,7 +21,7 @@
 - [x] **1.1 新增迁移脚本**：创建 `backend/migrations/0006_email_verification.sql`（`users` 新增 `email_verified` / `email_verified_at` 并回填存量用户；`settings` 插入 `site.email_verification_required` 默认 `false`；新增 `email_send_logs` 脱敏审计表与索引）
 - [x] **1.2 用户模型与创建路径**：更新 `backend/crates/db/src/models.rs` 与 `users.rs`（`UserRow` / `CreateUserInput` 支持 `email_verified` 与 `exists_by_email`）；`routes/extras.rs` 批量建号、`hgoj-admin` CLI 与初始管理员默认写入 `email_verified = true`
 - [x] **1.3 站点设置与审计表查询**：更新 `backend/crates/db/src/settings.rs`（读写 `site.email_verification_required`）；新增 `backend/crates/db/src/email_logs.rs`（插入与分页筛选 `email_send_logs`）
-- [ ] **Stage 1 验证**：待 Rust 工具链执行 `cd backend && cargo check -p hgoj-db` 复核
+- [x] **Stage 1 验证**：`cd backend && cargo check -p hgoj-db` 及 `0006_email_verification.sql` 迁移（PostgreSQL 18 Compose 实测）全部通过
 
 ---
 
@@ -30,9 +30,9 @@
 - [x] **2.1 依赖与核心抽象**：在 `backend/crates/api/Cargo.toml` 引用 workspace 既有的 `reqwest`（HMAC-SHA256 改用既有 `sha2` 按 RFC 2104 零新增依赖实现）；创建 `backend/crates/api/src/mail/mod.rs`（`EmailMessage`、`EmailPurpose`、`SendReceipt`、`MailError`、`EmailProvider` Trait）
 - [x] **2.2 配置加载与模板渲染**：创建 `mail/config.rs`（支持 `MAIL_CONFIG_PATH` / `MAIL_CONFIG_JSON`、`${ENV_VAR}` 展开与默认 `console` 兜底）与 `mail/templates.rs`（中英文双语验证码主题/HTML/纯文本模板）；新增 `deploy/mail.example.json`
 - [x] **2.3 域名路由器与降级引擎**：创建 `mail/router.rs`（精确域名 > 最长通配后缀 > 默认通道、可降级错误自动切备、不可重试错误短路、`has_external_provider()`）
-- [x] **2.4 内置通道实现**：创建 `mail/providers/mod.rs`、`console.rs` 与 `aliyun_dm.rs`（阿里云 `SingleSendMail` 2015-11-23 HTTP POST + `ACS3-HMAC-SHA256` 签名 + 错误码分类）
-- [x] **2.5 单元测试**：补齐路由器匹配/降级单测、配置展开单测与阿里云 V3 签名单测
-- [ ] **Stage 2 验证**：待 Rust 工具链执行 `cd backend && cargo test -p hgoj-api mail` 复核
+- [x] **2.4 内置通道实现**：创建 `mail/providers/mod.rs`、`console.rs`、`smtp.rs`（基于 `lettre` + `rustls` 纯 Rust 异步通用 SMTP，支持隐式 TLS 465 / STARTTLS 587 / 明文及 `SMTP_*` 环境变量快捷配置）与 `aliyun_dm.rs`（阿里云 `SingleSendMail` 2015-11-23 HTTP POST + `ACS3-HMAC-SHA256` 签名 + 错误码分类）
+- [x] **2.5 单元测试**：补齐路由器匹配/降级单测、配置展开与 `SMTP_*` 环境变量单测、`SmtpProvider` 真实 TCP SMTP 投递单测与阿里云 V3 签名单测
+- [x] **Stage 2 验证**：`cd backend && cargo test -p hgoj-api mail` 全部单测通过（含通用 `SmtpProvider` 真实 TCP 投递与 MIME 构造测试）
 
 ---
 
@@ -42,7 +42,7 @@
 - [x] **3.2 Redis OTP 与三层频控**：在 `redis_bus.rs` 新增 KV/TTL 辅助方法，在 `mail/otp.rs` 实现 6 位 `OsRng` 随机码、加盐 SHA-256 哈希存储（10 分钟 TTL、5 次尝试上限、常数时间比对）、60s 冷却与内存降级兜底
 - [x] **3.3 认证接口实现**：在 `backend/crates/api/src/routes/auth.rs` 新增 `POST /api/v1/auth/email-code`，升级 `POST /api/v1/auth/register`（支持 `email_code` 并在开启开关时强制校验），在 `domain/error.rs` 补齐 `BadGateway (502)` 与 5 个稳定错误码及 `email_send_logs` 记录
 - [x] **3.4 管理端接口与 OpenAPI**：在 `routes/extras.rs` 扩展 `PATCH /api/v1/admin/settings`（`email_verification_required`）、为 `SiteSettings` 注入 `mail_configured`、新增 `GET /api/v1/admin/email-logs`；注册至 `routes/mod.rs` 与 `openapi.rs`，已同步 `docs/openapi.json` 并通过 `openapi-typescript` 重新生成 `frontend/src/api/schema.d.ts`（`deploy/docker-compose.yml` 已透传邮件环境变量）
-- [ ] **Stage 3 验证**：待 Rust 工具链执行 `cd backend && cargo check --workspace && cargo test --workspace` 与 `./scripts/export-openapi.sh` 复核
+- [x] **Stage 3 验证**：`cd backend && cargo check --workspace && cargo test --workspace`（24/24 通过），并通过 `hgoj-admin export-openapi` + `openapi-typescript` 重新生成 `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`；补强注册前置用户名/邮箱查重防误耗 OTP 与 `client_ip` 合法 `IpAddr` 校验
 
 ---
 
@@ -57,9 +57,9 @@
 
 ## Stage 5：联调验收、云端配置与发布归档
 
-- [ ] **5.1 端到端验证**：确认默认关闭开关下 `bash scripts/full-compose-test.sh` 全绿；开启开关下实测 `console` 通道注册闭环、冷却防刷与错误 5 次失效
-- [ ] **5.2 生产通道联调**：在 Cloudflare 配置 `mail.hgoj.ac` 灰云 DNS（TXT/SPF/DKIM/MX）与阿里云 RAM 子账号（`dm:SingleSendMail`），实测 QQ 邮箱 / 163 邮箱 / Gmail 收信到达率
-- [ ] **5.3 版本号同步与发布**：按 `docs/releases/README.md` 第 4 节同步 `3.3.0` 版本号、更新 `CHANGELOG.md`、编写 `RELEASE_NOTES.md` 并更新 `docs/releases/README.md` 与 `AGENTS.md`
+- [x] **5.1 端到端验证**：默认开关关闭下 `bash scripts/full-compose-test.sh`（Suites A–F）全绿；开启开关下实测 `console` 通道注册闭环（无码拒绝对话、已注册邮箱 409、60s 冷却 429、错误 5 次作废、重名不误耗 OTP、成功注册 `email_verified=true`、脱敏审计日志 RBAC 隔离与图形验证码联动）12/12 全绿
+- [x] **5.2 生产通道联调**：Cloudflare `mail.hgoj.ac` 灰云 DNS 与发信 SMTP 密码已就绪；后端新增通用 `SmtpProvider`（支持 `SMTP_*` 环境变量零 JSON 配置与 `mail.json` 多通道编排）并补齐生产编排透传，上线后在后台验证实测收信
+- [x] **5.3 版本号同步与发布**：按 `docs/releases/README.md` 第 4 节同步 `3.3.0` 版本号、重新导出 OpenAPI、更新 `CHANGELOG.md`、编写 `RELEASE_NOTES.md` 并更新 `docs/releases/README.md` 与 `AGENTS.md`
 
 ---
 

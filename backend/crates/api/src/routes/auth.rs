@@ -23,8 +23,8 @@ use hgoj_db::sessions::{
 };
 use hgoj_db::settings::{get_site_settings, list_languages};
 use hgoj_db::users::{
-    create_user, exists_by_email, find_by_login, touch_last_login, update_password,
-    CreateUserInput,
+    create_user, exists_by_email, exists_by_username, find_by_login, touch_last_login,
+    update_password, CreateUserInput,
 };
 use hgoj_domain::{AppError, UserRole};
 use rand::RngCore;
@@ -352,7 +352,8 @@ pub async fn send_email_code(
     );
 
     let masked = mask_email(email);
-    let ip_opt = (!ip.is_empty() && ip != "unknown").then_some(ip.as_str());
+    let parsed_ip = ip.parse::<std::net::IpAddr>().ok().map(|addr| addr.to_string());
+    let ip_opt = parsed_ip.as_deref();
 
     match state.mailer.send(&message).await {
         Ok(receipt) => {
@@ -470,6 +471,17 @@ pub async fn register(
         return Err(AppError::validation("昵称不能为空且不超过 64 字符", None).into());
     }
     validate_password_strength(&req.password)?;
+
+    if exists_by_username(&state.pool, username).await? {
+        return Err(AppError::conflict("用户名已被占用").into());
+    }
+    if exists_by_email(&state.pool, email).await? {
+        return Err(AppError::Conflict {
+            code: "email_already_registered",
+            message: "该邮箱已被注册".into(),
+        }
+        .into());
+    }
 
     let email_verified = if site.email_verification_required {
         let code = req

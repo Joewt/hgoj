@@ -85,6 +85,7 @@ async function handleSendEmailCode() {
     }
     ElMessage.success(t('auth.register.emailCodeSent'))
     startCooldown(data.cooldown_seconds || 60)
+    await refreshCaptcha()
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('auth.register.emailCodeSendFailed'))
     await refreshCaptcha()

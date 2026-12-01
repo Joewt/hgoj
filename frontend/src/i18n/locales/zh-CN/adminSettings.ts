@@ -8,7 +8,7 @@ export default {
     emailVerificationRequired: '注册需验证邮箱',
   },
   mailNotConfiguredWarning:
-    '当前后端尚未配置外部发信通道（仅启用本地日志 Console 通道）。在生产环境开启注册邮箱验证前，请先配置阿里云邮件推送等发信通道。',
+    '当前后端尚未配置外部发信通道（仅启用本地日志 Console 通道）。在生产环境开启注册邮箱验证前，请先配置 SMTP 或阿里云邮件推送等发信通道。',
   save: '保存配置',
   saved: '站点设置已保存',
 }

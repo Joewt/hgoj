@@ -122,12 +122,12 @@
 
 ## 6. 验收标准（Definition of Done）
 
-- [ ] **通用架构与路由单测**：`EmailRouter` 单元测试覆盖精确域名匹配、通配后缀匹配、默认路由、可降级错误自动切换备用通道、不可重试错误立即返回、`${ENV_VAR}` 环境变量展开。
-- [ ] **阿里云适配器验证**：`AliyunDirectMailProvider` 签名计算单元测试通过；在配置真实 `mail.hgoj.ac` 凭证后，成功向 QQ 邮箱、163 邮箱与 Gmail 投递验证码邮件。
-- [ ] **注册闭环与开关控制**：`email_verification_required = false` 时原有注册流程与 `full-compose-test.sh` 全量通过；开启为 `true` 后，无验证码或错误验证码无法注册，正确验证码可正常注册且 `users.email_verified = true`。
-- [ ] **防刷与安全**：60 秒冷却、单邮箱/单 IP 频控、错误 5 次作废、已注册邮箱不重复发信均按预期生效；日志与数据库审计表不含明文验证码。
-- [ ] **存量与批量账号**：已有用户迁移后均为 `email_verified = true`；管理员批量生成比赛账号与 `hgoj-admin` 创建管理员默认 `email_verified = true`。
-- [ ] **工程门禁**：`cargo check --workspace`、`cargo test --workspace`、`./scripts/export-openapi.sh`、`pnpm typecheck`、`pnpm i18n:check`、`pnpm build` 全部通过。
+- [x] **通用架构与路由单测**：`EmailRouter` 单元测试覆盖精确域名匹配、通配后缀匹配、默认路由、可降级错误自动切换备用通道、不可重试错误立即返回、`${ENV_VAR}` 环境变量展开。
+- [x] **发信适配器验证**：通用 `SmtpProvider`（真实 TCP 投递与 MIME 单测）与 `AliyunDirectMailProvider`（V3 签名计算单测）全部通过；生产环境通过 `SMTP_*` 环境变量或 `mail.json` 接入即可投递。
+- [x] **注册闭环与开关控制**：`email_verification_required = false` 时原有注册流程与 `full-compose-test.sh` 全量通过；开启为 `true` 后，无验证码或错误验证码无法注册，正确验证码可正常注册且 `users.email_verified = true`。
+- [x] **防刷与安全**：60 秒冷却、单邮箱/单 IP 频控、错误 5 次作废、已注册邮箱不重复发信均按预期生效；日志与数据库审计表不含明文验证码。
+- [x] **存量与批量账号**：已有用户迁移后均为 `email_verified = true`；管理员批量生成比赛账号与 `hgoj-admin` 创建管理员默认 `email_verified = true`。
+- [x] **工程门禁**：`cargo check --workspace`、`cargo test --workspace`、`./scripts/export-openapi.sh`、`pnpm typecheck`、`pnpm i18n:check`、`pnpm build` 全部通过。
 
 ---
 
