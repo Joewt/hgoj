@@ -1,6 +1,6 @@
 {
   "name": "hgoj-frontend",
-  "version": "3.4.0",
+  "version": "3.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,6 +8,7 @@
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",
     "i18n:check": "node scripts/check-i18n-keys.mjs",
+    "style:check": "node scripts/check-style-tokens.mjs",
     "preview": "vite preview",
     "gen:api": "openapi-typescript ../docs/openapi.json -o src/api/schema.d.ts",
     "cf:dev": "CF_BUILD=1 cf dev",

@@ -40,10 +40,10 @@ const localeStore = useLocaleStore()
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--border-default);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   cursor: pointer;
   transition: color 0.15s, background 0.15s;

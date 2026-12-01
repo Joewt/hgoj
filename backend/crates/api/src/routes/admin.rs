@@ -762,6 +762,10 @@ pub async fn admin_rejudge(
 
     let count = rejudge_by_scope(&state.pool, &req.scope, req.id).await?;
     if count > 0 {
+        if req.scope == "contest" {
+            state.redis.invalidate_scoreboard(req.id).await;
+        }
+        state.redis.invalidate_ranklists().await;
         state
             .redis
             .publish_dispatch(hgoj_domain::DispatchHint {

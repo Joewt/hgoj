@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.4.0"
+    "version": "3.8.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -145,6 +145,450 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_comments_route",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/CommentStatus"
+                }
+              ]
+            }
+          },
+          {
+            "name": "has_open_reports",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "target_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/CommentTargetType"
+                }
+              ]
+            }
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "author_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "client_ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminCommentItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/batch-delete": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_batch_delete_comments_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminBatchDeleteCommentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchDeleteCommentsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/config": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_comment_config",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentConfig"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_update_comment_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommentConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/mutes": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_muted_users",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MutedUserItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_mute_user",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuteUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/mutes/{user_id}/unmute": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_unmute_user",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/sensitive-words": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_sensitive_words",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SensitiveWordRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_add_sensitive_words",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchAddSensitiveWordsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchAddSensitiveWordsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/sensitive-words/{id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_delete_sensitive_word",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Sensitive word ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_update_sensitive_word",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Sensitive word ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSensitiveWordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SensitiveWordRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/{id}/moderate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_moderate_comment_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminModerateCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": ""
           }
         }
       }
@@ -300,6 +744,190 @@
         }
       }
     },
+    "/api/v1/admin/contests/{id}/calculate-rating": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_calculate_contest_rating",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalculateRatingResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/contests/{id}/grant-points": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_grant_contest_points",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrantContestPointsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/contests/{id}/participants": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_contest_participants",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ContestParticipantRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/contests/{id}/participants/{user_id}": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_upsert_contest_participant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertContestParticipantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContestParticipantRow"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_delete_contest_participant",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/admin/contests/{id}/problems": {
       "put": {
         "tags": [
@@ -338,6 +966,70 @@
                   "items": {
                     "$ref": "#/components/schemas/ContestProblemRow"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/contests/{id}/refreeze": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_refreeze_contest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContestRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/contests/{id}/unfreeze": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_unfreeze_contest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContestRow"
                 }
               }
             }
@@ -763,6 +1455,248 @@
                   "items": {
                     "$ref": "#/components/schemas/PlagiarismMatchRow"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/points/adjust": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_adjust_points",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminAdjustPointsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPointLedgerItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/points/backfill": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_backfill_points",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackfillPointsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/points/clawback/contest": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_clawback_contest_points",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClawbackContestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClawbackPointsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/points/clawback/problem": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_clawback_problem_points",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClawbackProblemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClawbackPointsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/points/config": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_points_config",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsConfig"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_update_points_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointsConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/points/ledger": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_point_ledger",
+        "parameters": [
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/PointReason"
+                }
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminPointLedgerItem"
                 }
               }
             }
@@ -1960,6 +2894,379 @@
         }
       }
     },
+    "/api/v1/comments": {
+      "get": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "list_comments",
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CommentTargetType"
+            }
+          },
+          {
+            "name": "target_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/CommentSort"
+                }
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "post_comment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/target-lock": {
+      "patch": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "set_comment_target_lock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTargetLockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetTargetLockResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}": {
+      "delete": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "delete_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "patch_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/like": {
+      "post": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "like_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToggleLikeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/pin": {
+      "post": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "pin_comment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinCommentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/replies": {
+      "get": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "get_comment_replies",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Root comment ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_CommentItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/{id}/report": {
+      "post": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "report_comment_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportCommentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCommentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contests": {
       "get": {
         "tags": [
@@ -2177,6 +3484,54 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Filter by username, nickname, or school.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "school",
+            "in": "query",
+            "description": "Filter by exact school name (case-insensitive).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "official_only",
+            "in": "query",
+            "description": "Hide starred / unofficial contestants.",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "description": "Manager-only perspective switch: \"live\" (default for managers) or \"frozen\" (preview public frozen view).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -2209,6 +3564,54 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Filter by username, nickname, or school.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "school",
+            "in": "query",
+            "description": "Filter by exact school name (case-insensitive).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "official_only",
+            "in": "query",
+            "description": "Hide starred / unofficial contestants.",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "description": "Manager-only perspective switch: \"live\" (default for managers) or \"frozen\" (preview public frozen view).",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -2232,6 +3635,30 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "problem_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
               "format": "int64"
             }
           },
@@ -2310,6 +3737,87 @@
                   "items": {
                     "$ref": "#/components/schemas/LanguageRow"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/points/ledger": {
+      "get": {
+        "tags": [
+          "Points"
+        ],
+        "operationId": "get_my_point_ledger",
+        "parameters": [
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/PointReason"
+                }
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_PointLedgerItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/points/me": {
+      "get": {
+        "tags": [
+          "Points"
+        ],
+        "operationId": "get_my_points_summary",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyPointsSummaryResponse"
                 }
               }
             }
@@ -3092,6 +4600,172 @@
         }
       }
     },
+    "/api/v1/ranklist/practice": {
+      "get": {
+        "tags": [
+          "Ranklist"
+        ],
+        "operationId": "get_practice_ranklist",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/PracticeRankScope"
+                }
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/components/schemas/PracticeRankSort"
+                }
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "school",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PracticeRanklistResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ranklist/rating": {
+      "get": {
+        "tags": [
+          "Ranklist"
+        ],
+        "operationId": "get_rating_ranklist",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "school",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RatingRanklistResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/runs": {
       "post": {
         "tags": [
@@ -3617,6 +5291,41 @@
           }
         }
       }
+    },
+    "/api/v1/users/{id}/rating-history": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "get_public_user_rating_history",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserRatingHistoryItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3632,6 +5341,304 @@
             "items": {
               "$ref": "#/components/schemas/ProblemListItemInput"
             }
+          }
+        }
+      },
+      "AdminAdjustMode": {
+        "type": "string",
+        "enum": [
+          "grant",
+          "spend",
+          "penalty"
+        ]
+      },
+      "AdminAdjustPointsRequest": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "mode",
+          "amount",
+          "note"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AdminAdjustMode"
+          },
+          "note": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminBatchDeleteCommentsRequest": {
+        "type": "object",
+        "properties": {
+          "author_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "client_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comment_ids": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminCommentItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "author_id",
+          "author_username",
+          "author_nickname",
+          "author_role",
+          "content_md",
+          "contains_spoiler",
+          "is_pinned",
+          "status",
+          "like_count",
+          "reply_count",
+          "report_count",
+          "open_report_count",
+          "client_ip",
+          "matched_rules",
+          "moderation_reason",
+          "created_at",
+          "open_reports"
+        ],
+        "properties": {
+          "author_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "author_nickname": {
+            "type": "string"
+          },
+          "author_role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "author_username": {
+            "type": "string"
+          },
+          "client_ip": {
+            "type": "string"
+          },
+          "contains_spoiler": {
+            "type": "boolean"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_pinned": {
+            "type": "boolean"
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "matched_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "moderated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "moderation_reason": {
+            "type": "string"
+          },
+          "open_report_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "open_reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentReportItem"
+            }
+          },
+          "reply_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "report_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "root_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentStatus"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/CommentTargetType"
+          }
+        }
+      },
+      "AdminModerateCommentRequest": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ModerateCommentAction"
+          },
+          "mute_hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "penalty_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "permanent_mute": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminPointLedgerItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "username",
+          "nickname",
+          "delta_balance",
+          "delta_lifetime",
+          "balance_after",
+          "lifetime_after",
+          "reason",
+          "note",
+          "created_at"
+        ],
+        "properties": {
+          "balance_after": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delta_balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "delta_lifetime": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lifetime_after": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "operator_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "operator_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PointReason"
+          },
+          "ref_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "ref_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
           }
         }
       },
@@ -3785,6 +5792,74 @@
           }
         }
       },
+      "BackfillPointsResponse": {
+        "type": "object",
+        "required": [
+          "affected_users",
+          "awarded_entries",
+          "total_points_granted"
+        ],
+        "properties": {
+          "affected_users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "awarded_entries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_points_granted": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "BatchAddSensitiveWordsRequest": {
+        "type": "object",
+        "required": [
+          "words",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SensitiveWordAction"
+          },
+          "category": {
+            "type": "string"
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One word per item (or newline-separated handled on frontend)."
+          }
+        }
+      },
+      "BatchAddSensitiveWordsResponse": {
+        "type": "object",
+        "required": [
+          "upserted_count"
+        ],
+        "properties": {
+          "upserted_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "BatchDeleteCommentsResponse": {
+        "type": "object",
+        "required": [
+          "deleted_count"
+        ],
+        "properties": {
+          "deleted_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "BatchGenerateUsersRequest": {
         "type": "object",
         "required": [
@@ -3914,6 +5989,33 @@
           }
         }
       },
+      "CalculateRatingResponse": {
+        "type": "object",
+        "required": [
+          "contest_id",
+          "affected_users",
+          "recalculated_contests",
+          "calculated_at"
+        ],
+        "properties": {
+          "affected_users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contest_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recalculated_contests": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "CaptchaProvider": {
         "type": "string",
         "enum": [
@@ -3952,6 +6054,86 @@
           }
         }
       },
+      "ClawbackContestRequest": {
+        "type": "object",
+        "required": [
+          "contest_id",
+          "user_id"
+        ],
+        "properties": {
+          "contest_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "extra_penalty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ClawbackPointsResponse": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "clawed_balance",
+          "clawed_lifetime",
+          "balance_after",
+          "lifetime_after"
+        ],
+        "properties": {
+          "balance_after": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clawed_balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "clawed_lifetime": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lifetime_after": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ClawbackProblemRequest": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "problem_id"
+        ],
+        "properties": {
+          "extra_penalty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ClusterRollingMetrics": {
         "type": "object",
         "required": [
@@ -3984,6 +6166,407 @@
           }
         }
       },
+      "CommentAuthorView": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "nickname",
+          "role",
+          "lifetime_points",
+          "solved_problem"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "solved_problem": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "CommentConfig": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "moderation_mode",
+          "min_length",
+          "max_length",
+          "max_lines",
+          "max_links",
+          "cooldown_seconds",
+          "rate_limit_10m_user",
+          "rate_limit_daily_user",
+          "rate_limit_10m_ip",
+          "daily_report_limit",
+          "edit_window_minutes",
+          "review_external_links",
+          "auto_hide_report_threshold",
+          "lock_during_active_contest"
+        ],
+        "properties": {
+          "auto_hide_report_threshold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cooldown_seconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daily_report_limit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "edit_window_minutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "lock_during_active_contest": {
+            "type": "boolean"
+          },
+          "max_length": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_lines": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_links": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_length": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moderation_mode": {
+            "$ref": "#/components/schemas/CommentModerationMode"
+          },
+          "rate_limit_10m_ip": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rate_limit_10m_user": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rate_limit_daily_user": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "review_external_links": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CommentItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "author",
+          "content_md",
+          "contains_spoiler",
+          "is_pinned",
+          "status",
+          "like_count",
+          "reply_count",
+          "liked_by_me",
+          "can_edit",
+          "can_delete",
+          "created_at",
+          "replies"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/CommentAuthorView"
+          },
+          "can_delete": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "contains_spoiler": {
+            "type": "boolean"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_pinned": {
+            "type": "boolean"
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liked_by_me": {
+            "type": "boolean"
+          },
+          "parent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentItem"
+            }
+          },
+          "reply_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reply_to_nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_to_user_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "root_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentStatus"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/CommentTargetType"
+          }
+        }
+      },
+      "CommentListResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "enabled",
+          "moderation_mode",
+          "target_locked",
+          "can_comment",
+          "can_manage",
+          "min_points_required",
+          "user_lifetime_points"
+        ],
+        "properties": {
+          "can_comment": {
+            "type": "boolean"
+          },
+          "can_manage": {
+            "type": "boolean"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentItem"
+            }
+          },
+          "lock_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "min_points_required": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moderation_mode": {
+            "$ref": "#/components/schemas/CommentModerationMode"
+          },
+          "mute_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mute_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_locked": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CommentModerationMode": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "pre_moderate",
+          "readonly"
+        ]
+      },
+      "CommentReportItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "comment_id",
+          "reporter_id",
+          "reporter_username",
+          "reporter_nickname",
+          "reason",
+          "detail",
+          "status",
+          "handled_note",
+          "created_at"
+        ],
+        "properties": {
+          "comment_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "handled_note": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CommentReportReason"
+          },
+          "reporter_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reporter_nickname": {
+            "type": "string"
+          },
+          "reporter_username": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentReportStatus"
+          }
+        }
+      },
+      "CommentReportReason": {
+        "type": "string",
+        "enum": [
+          "spam",
+          "abuse",
+          "illegal",
+          "spoiler",
+          "off_topic",
+          "other"
+        ]
+      },
+      "CommentReportStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "resolved",
+          "dismissed"
+        ]
+      },
+      "CommentSort": {
+        "type": "string",
+        "enum": [
+          "hot",
+          "newest",
+          "oldest"
+        ]
+      },
+      "CommentStatus": {
+        "type": "string",
+        "enum": [
+          "published",
+          "pending_review",
+          "hidden_by_reports",
+          "deleted_by_author",
+          "deleted_by_admin"
+        ]
+      },
+      "CommentTargetType": {
+        "type": "string",
+        "enum": [
+          "problem",
+          "contest"
+        ]
+      },
       "ContestDetailResponse": {
         "type": "object",
         "required": [
@@ -4008,6 +6591,54 @@
           }
         }
       },
+      "ContestParticipantRow": {
+        "type": "object",
+        "required": [
+          "contest_id",
+          "user_id",
+          "username",
+          "nickname",
+          "is_starred",
+          "is_disqualified",
+          "remark",
+          "updated_at"
+        ],
+        "properties": {
+          "contest_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_disqualified": {
+            "type": "boolean"
+          },
+          "is_starred": {
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "school": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "ContestProblemAssignment": {
         "type": "object",
         "required": [
@@ -4016,6 +6647,12 @@
           "ordinal"
         ],
         "properties": {
+          "balloon_color": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "label": {
             "type": "string"
           },
@@ -4026,6 +6663,10 @@
           "problem_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -4056,6 +6697,7 @@
           "problem_id",
           "label",
           "ordinal",
+          "score",
           "title",
           "time_limit_ms",
           "memory_limit_kb",
@@ -4067,6 +6709,12 @@
           "accepted_count": {
             "type": "integer",
             "format": "int64"
+          },
+          "balloon_color": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "contest_id": {
             "type": "integer",
@@ -4090,6 +6738,10 @@
             "type": "integer",
             "format": "int64"
           },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
           "submission_count": {
             "type": "integer",
             "format": "int64"
@@ -4112,9 +6764,11 @@
           "start_at",
           "end_at",
           "scoring_rule",
+          "rule_config",
           "is_public",
           "has_password",
           "freeze_minutes",
+          "is_rated",
           "hide_other_submissions",
           "is_visible",
           "problem_count",
@@ -4172,12 +6826,32 @@
           "is_public": {
             "type": "boolean"
           },
+          "is_rated": {
+            "type": "boolean"
+          },
           "is_visible": {
             "type": "boolean"
+          },
+          "points_granted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "problem_count": {
             "type": "integer",
             "format": "int64"
+          },
+          "rating_calculated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "rule_config": {
+            "$ref": "#/components/schemas/ContestRuleConfig"
           },
           "scoring_rule": {
             "$ref": "#/components/schemas/ScoringRule"
@@ -4188,6 +6862,106 @@
           },
           "title": {
             "type": "string"
+          },
+          "unfrozen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ContestRuleConfig": {
+        "type": "object",
+        "required": [
+          "penalty_per_wrong_sec",
+          "penalty_mode",
+          "time_precision",
+          "ignored_penalty_results",
+          "tie_breaker",
+          "show_zero_solved",
+          "exclude_managers_from_rank",
+          "starred_can_first_blood",
+          "oi_score_strategy",
+          "oi_hide_feedback_during_contest",
+          "freeze_after_end",
+          "show_frozen_pending",
+          "medal_mode",
+          "medal_gold",
+          "medal_silver",
+          "medal_bronze",
+          "medal_require_solved",
+          "show_balloon",
+          "show_school"
+        ],
+        "properties": {
+          "exclude_managers_from_rank": {
+            "type": "boolean"
+          },
+          "freeze_after_end": {
+            "type": "boolean"
+          },
+          "ignored_penalty_results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JudgeResult"
+            }
+          },
+          "medal_bronze": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "medal_gold": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "medal_mode": {
+            "$ref": "#/components/schemas/MedalMode"
+          },
+          "medal_require_solved": {
+            "type": "boolean"
+          },
+          "medal_silver": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "oi_hide_feedback_during_contest": {
+            "type": "boolean"
+          },
+          "oi_score_strategy": {
+            "$ref": "#/components/schemas/OiScoreStrategy"
+          },
+          "penalty_mode": {
+            "$ref": "#/components/schemas/PenaltyMode"
+          },
+          "penalty_per_wrong_sec": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "show_balloon": {
+            "type": "boolean"
+          },
+          "show_frozen_pending": {
+            "type": "boolean"
+          },
+          "show_school": {
+            "type": "boolean"
+          },
+          "show_zero_solved": {
+            "type": "boolean"
+          },
+          "starred_can_first_blood": {
+            "type": "boolean"
+          },
+          "tie_breaker": {
+            "$ref": "#/components/schemas/TieBreaker"
+          },
+          "time_precision": {
+            "$ref": "#/components/schemas/TimePrecision"
           }
         }
       },
@@ -4209,6 +6983,36 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "CreateCommentRequest": {
+        "type": "object",
+        "required": [
+          "target_type",
+          "target_id",
+          "content_md"
+        ],
+        "properties": {
+          "contains_spoiler": {
+            "type": "boolean"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "parent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/CommentTargetType"
           }
         }
       },
@@ -4247,6 +7051,9 @@
           "is_public": {
             "type": "boolean"
           },
+          "is_rated": {
+            "type": "boolean"
+          },
           "is_visible": {
             "type": "boolean"
           },
@@ -4254,6 +7061,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "rule_config": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContestRuleConfig"
+              }
             ]
           },
           "scoring_rule": {
@@ -4766,6 +7583,20 @@
           }
         }
       },
+      "EditCommentRequest": {
+        "type": "object",
+        "required": [
+          "content_md"
+        ],
+        "properties": {
+          "contains_spoiler": {
+            "type": "boolean"
+          },
+          "content_md": {
+            "type": "string"
+          }
+        }
+      },
       "EmailPurpose": {
         "type": "string",
         "enum": [
@@ -4918,6 +7749,62 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "GrantContestPointsResponse": {
+        "type": "object",
+        "required": [
+          "contest_id",
+          "rewarded_users",
+          "total_points_granted",
+          "granted_at"
+        ],
+        "properties": {
+          "contest_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "granted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "rewarded_users": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total_points_granted": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "GrowthLevelInfo": {
+        "type": "object",
+        "required": [
+          "level",
+          "code",
+          "min_points"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "level": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "min_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "next_level_points": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -5372,6 +8259,419 @@
           }
         }
       },
+      "MedalCutoffs": {
+        "type": "object",
+        "required": [
+          "gold",
+          "silver",
+          "bronze"
+        ],
+        "properties": {
+          "bronze": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "gold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "silver": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MedalKind": {
+        "type": "string",
+        "enum": [
+          "gold",
+          "silver",
+          "bronze"
+        ]
+      },
+      "MedalMode": {
+        "type": "string",
+        "description": "Medal cutoff calculation mode (inspired by HUSTOJ).",
+        "enum": [
+          "none",
+          "ratio",
+          "count"
+        ]
+      },
+      "ModerateCommentAction": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "delete",
+          "dismiss_reports"
+        ]
+      },
+      "MuteUserRequest": {
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Duration in hours (ignored when `permanent = true`)."
+          },
+          "permanent": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MutedUserItem": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "nickname",
+          "role",
+          "comment_muted_until",
+          "comment_mute_reason"
+        ],
+        "properties": {
+          "comment_mute_reason": {
+            "type": "string"
+          },
+          "comment_muted_until": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "MyPointsSummaryResponse": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "points_balance",
+          "lifetime_points",
+          "growth_level",
+          "today_practice_earned",
+          "daily_practice_cap",
+          "daily_bonus_claimed",
+          "daily_first_ac_bonus",
+          "capabilities"
+        ],
+        "properties": {
+          "capabilities": {
+            "$ref": "#/components/schemas/PointsCapabilities"
+          },
+          "daily_bonus_claimed": {
+            "type": "boolean"
+          },
+          "daily_first_ac_bonus": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daily_practice_cap": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "growth_level": {
+            "$ref": "#/components/schemas/GrowthLevelInfo"
+          },
+          "lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points_balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "today_practice_earned": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OiScoreStrategy": {
+        "type": "string",
+        "description": "Score aggregation strategy for OI / IOI contests.",
+        "enum": [
+          "best",
+          "last"
+        ]
+      },
+      "PaginatedResponse_AdminCommentItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "target_type",
+                "target_id",
+                "author_id",
+                "author_username",
+                "author_nickname",
+                "author_role",
+                "content_md",
+                "contains_spoiler",
+                "is_pinned",
+                "status",
+                "like_count",
+                "reply_count",
+                "report_count",
+                "open_report_count",
+                "client_ip",
+                "matched_rules",
+                "moderation_reason",
+                "created_at",
+                "open_reports"
+              ],
+              "properties": {
+                "author_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "author_nickname": {
+                  "type": "string"
+                },
+                "author_role": {
+                  "$ref": "#/components/schemas/UserRole"
+                },
+                "author_username": {
+                  "type": "string"
+                },
+                "client_ip": {
+                  "type": "string"
+                },
+                "contains_spoiler": {
+                  "type": "boolean"
+                },
+                "content_md": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "is_pinned": {
+                  "type": "boolean"
+                },
+                "like_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "matched_rules": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "moderated_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "moderation_reason": {
+                  "type": "string"
+                },
+                "open_report_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "open_reports": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommentReportItem"
+                  }
+                },
+                "reply_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "report_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "root_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/CommentStatus"
+                },
+                "target_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "target_type": {
+                  "$ref": "#/components/schemas/CommentTargetType"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_AdminPointLedgerItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "user_id",
+                "username",
+                "nickname",
+                "delta_balance",
+                "delta_lifetime",
+                "balance_after",
+                "lifetime_after",
+                "reason",
+                "note",
+                "created_at"
+              ],
+              "properties": {
+                "balance_after": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "delta_balance": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "delta_lifetime": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "lifetime_after": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "nickname": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "operator_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "operator_username": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reason": {
+                  "$ref": "#/components/schemas/PointReason"
+                },
+                "ref_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "ref_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "user_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "username": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "PaginatedResponse_AdminUserItem": {
         "type": "object",
         "required": [
@@ -5528,6 +8828,141 @@
           }
         }
       },
+      "PaginatedResponse_CommentItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "target_type",
+                "target_id",
+                "author",
+                "content_md",
+                "contains_spoiler",
+                "is_pinned",
+                "status",
+                "like_count",
+                "reply_count",
+                "liked_by_me",
+                "can_edit",
+                "can_delete",
+                "created_at",
+                "replies"
+              ],
+              "properties": {
+                "author": {
+                  "$ref": "#/components/schemas/CommentAuthorView"
+                },
+                "can_delete": {
+                  "type": "boolean"
+                },
+                "can_edit": {
+                  "type": "boolean"
+                },
+                "contains_spoiler": {
+                  "type": "boolean"
+                },
+                "content_md": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "edited_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "is_pinned": {
+                  "type": "boolean"
+                },
+                "like_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "liked_by_me": {
+                  "type": "boolean"
+                },
+                "parent_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "replies": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommentItem"
+                  }
+                },
+                "reply_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "reply_to_nickname": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reply_to_user_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "root_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/CommentStatus"
+                },
+                "target_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "target_type": {
+                  "$ref": "#/components/schemas/CommentTargetType"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "PaginatedResponse_ContestRow": {
         "type": "object",
         "required": [
@@ -5548,9 +8983,11 @@
                 "start_at",
                 "end_at",
                 "scoring_rule",
+                "rule_config",
                 "is_public",
                 "has_password",
                 "freeze_minutes",
+                "is_rated",
                 "hide_other_submissions",
                 "is_visible",
                 "problem_count",
@@ -5608,12 +9045,32 @@
                 "is_public": {
                   "type": "boolean"
                 },
+                "is_rated": {
+                  "type": "boolean"
+                },
                 "is_visible": {
                   "type": "boolean"
+                },
+                "points_granted_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
                 },
                 "problem_count": {
                   "type": "integer",
                   "format": "int64"
+                },
+                "rating_calculated_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "rule_config": {
+                  "$ref": "#/components/schemas/ContestRuleConfig"
                 },
                 "scoring_rule": {
                   "$ref": "#/components/schemas/ScoringRule"
@@ -5624,6 +9081,13 @@
                 },
                 "title": {
                   "type": "string"
+                },
+                "unfrozen_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
                 }
               }
             }
@@ -5709,6 +9173,95 @@
                 },
                 "status": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_PointLedgerItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "user_id",
+                "delta_balance",
+                "delta_lifetime",
+                "balance_after",
+                "lifetime_after",
+                "reason",
+                "note",
+                "created_at"
+              ],
+              "properties": {
+                "balance_after": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "delta_balance": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "delta_lifetime": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "lifetime_after": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "note": {
+                  "type": "string"
+                },
+                "reason": {
+                  "$ref": "#/components/schemas/PointReason"
+                },
+                "ref_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "ref_type": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "user_id": {
+                  "type": "integer",
+                  "format": "int64"
                 }
               }
             }
@@ -5889,6 +9442,9 @@
                   "type": "integer",
                   "format": "int64"
                 },
+                "is_masked": {
+                  "type": "boolean"
+                },
                 "judged_at": {
                   "type": [
                     "string",
@@ -5978,6 +9534,37 @@
           }
         }
       },
+      "PenaltyMode": {
+        "type": "string",
+        "description": "How time penalty is computed across solved problems.",
+        "enum": [
+          "cumulative",
+          "max_ac_plus_penalty",
+          "none"
+        ]
+      },
+      "PinCommentRequest": {
+        "type": "object",
+        "required": [
+          "pinned"
+        ],
+        "properties": {
+          "pinned": {
+            "type": "boolean"
+          }
+        }
+      },
+      "PinCommentResponse": {
+        "type": "object",
+        "required": [
+          "is_pinned"
+        ],
+        "properties": {
+          "is_pinned": {
+            "type": "boolean"
+          }
+        }
+      },
       "PlagiarismMatchRow": {
         "type": "object",
         "required": [
@@ -6040,6 +9627,364 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "PointLedgerItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "delta_balance",
+          "delta_lifetime",
+          "balance_after",
+          "lifetime_after",
+          "reason",
+          "note",
+          "created_at"
+        ],
+        "properties": {
+          "balance_after": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "delta_balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "delta_lifetime": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lifetime_after": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/PointReason"
+          },
+          "ref_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "ref_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PointReason": {
+        "type": "string",
+        "description": "Append-only ledger reason taxonomy (extensible for future community/bounty/shop flows).",
+        "enum": [
+          "problem_first_ac",
+          "daily_first_ac",
+          "contest_participation",
+          "contest_medal",
+          "historical_backfill",
+          "admin_grant",
+          "admin_spend",
+          "admin_penalty",
+          "plagiarism_clawback",
+          "contest_dq_clawback"
+        ]
+      },
+      "PointsCapabilities": {
+        "type": "object",
+        "required": [
+          "can_comment",
+          "can_post_solution",
+          "can_create_bounty",
+          "comment_min_points",
+          "solution_min_points",
+          "bounty_min_points"
+        ],
+        "properties": {
+          "bounty_min_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "can_comment": {
+            "type": "boolean"
+          },
+          "can_create_bounty": {
+            "type": "boolean"
+          },
+          "can_post_solution": {
+            "type": "boolean"
+          },
+          "comment_min_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "solution_min_points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PointsConfig": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "first_ac_unrated",
+          "first_ac_intro",
+          "first_ac_easy",
+          "first_ac_medium",
+          "first_ac_hard",
+          "daily_first_ac_bonus",
+          "daily_practice_cap",
+          "contest_participation_bonus",
+          "contest_gold_bonus",
+          "contest_silver_bonus",
+          "contest_bronze_bonus",
+          "comment_min_lifetime_points",
+          "solution_min_lifetime_points",
+          "bounty_min_lifetime_points"
+        ],
+        "properties": {
+          "bounty_min_lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comment_min_lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contest_bronze_bonus": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contest_gold_bonus": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contest_participation_bonus": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contest_silver_bonus": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daily_first_ac_bonus": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "daily_practice_cap": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "first_ac_easy": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first_ac_hard": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first_ac_intro": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first_ac_medium": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first_ac_unrated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "solution_min_lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PracticeRankScope": {
+        "type": "string",
+        "enum": [
+          "all",
+          "day",
+          "week",
+          "month",
+          "year"
+        ]
+      },
+      "PracticeRankSort": {
+        "type": "string",
+        "enum": [
+          "solved",
+          "weighted"
+        ]
+      },
+      "PracticeRanklistItem": {
+        "type": "object",
+        "required": [
+          "rank",
+          "user_id",
+          "username",
+          "nickname",
+          "rating",
+          "rated_contest_count",
+          "lifetime_points",
+          "solved_count",
+          "weighted_score",
+          "intro_count",
+          "easy_count",
+          "medium_count",
+          "hard_count",
+          "submission_count",
+          "accepted_submissions"
+        ],
+        "properties": {
+          "accepted_submissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "easy_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hard_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "intro_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_ac_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "medium_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rated_contest_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "school": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "submission_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          },
+          "weighted_score": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PracticeRanklistResponse": {
+        "type": "object",
+        "required": [
+          "scope",
+          "sort",
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "schools"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PracticeRanklistItem"
+            }
+          },
+          "my_row": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PracticeRanklistItem"
+              }
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scope": {
+            "$ref": "#/components/schemas/PracticeRankScope"
+          },
+          "sort": {
+            "$ref": "#/components/schemas/PracticeRankSort"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -6650,6 +10595,11 @@
           "username",
           "nickname",
           "role",
+          "rating",
+          "max_rating",
+          "rated_contest_count",
+          "lifetime_points",
+          "growth_level",
           "created_at",
           "total_submissions",
           "accepted_submissions",
@@ -6664,12 +10614,52 @@
             "type": "string",
             "format": "date-time"
           },
+          "global_rating_rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "global_solved_rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "growth_level": {
+            "$ref": "#/components/schemas/GrowthLevelInfo"
+          },
           "id": {
             "type": "integer",
             "format": "int64"
           },
+          "lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_rating": {
+            "type": "integer",
+            "format": "int32"
+          },
           "nickname": {
             "type": "string"
+          },
+          "points_balance": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "rated_contest_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32"
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
@@ -6730,6 +10720,110 @@
         ],
         "properties": {
           "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RatingRanklistItem": {
+        "type": "object",
+        "required": [
+          "rank",
+          "user_id",
+          "username",
+          "nickname",
+          "rating",
+          "max_rating",
+          "rated_contest_count",
+          "lifetime_points"
+        ],
+        "properties": {
+          "last_delta": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rated_contest_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "school": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "RatingRanklistResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "schools"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RatingRanklistItem"
+            }
+          },
+          "my_row": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RatingRanklistItem"
+              }
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "total": {
             "type": "integer",
             "format": "int64"
           }
@@ -6832,6 +10926,36 @@
           }
         }
       },
+      "ReportCommentRequest": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CommentReportReason"
+          }
+        }
+      },
+      "ReportCommentResponse": {
+        "type": "object",
+        "required": [
+          "report_id",
+          "auto_hidden"
+        ],
+        "properties": {
+          "auto_hidden": {
+            "type": "boolean"
+          },
+          "report_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ResetPasswordResponse": {
         "type": "object",
         "required": [
@@ -6908,7 +11032,10 @@
           "problem_id",
           "solved",
           "first_blood",
-          "wrong_attempts"
+          "wrong_attempts",
+          "pending_attempts",
+          "attempt_count",
+          "max_score"
         ],
         "properties": {
           "ac_time_min": {
@@ -6918,11 +11045,30 @@
             ],
             "format": "int64"
           },
+          "ac_time_sec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "attempt_count": {
+            "type": "integer",
+            "format": "int32"
+          },
           "first_blood": {
             "type": "boolean"
           },
           "label": {
             "type": "string"
+          },
+          "max_score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending_attempts": {
+            "type": "integer",
+            "format": "int32"
           },
           "problem_id": {
             "type": "integer",
@@ -6944,23 +11090,115 @@
           }
         }
       },
+      "ScoreboardProblemStat": {
+        "type": "object",
+        "required": [
+          "problem_id",
+          "label",
+          "ac_count",
+          "attempted_count",
+          "submission_count",
+          "pending_count"
+        ],
+        "properties": {
+          "ac_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attempted_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "first_blood_time_sec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "first_blood_user_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "label": {
+            "type": "string"
+          },
+          "pending_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "submission_count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ScoreboardResponse": {
         "type": "object",
         "required": [
           "contest_id",
           "scoring_rule",
+          "rule_config",
           "is_frozen",
+          "scoreboard_hidden",
+          "is_manager_live_view",
           "server_time",
+          "total_official_count",
           "problems",
-          "rows"
+          "problem_stats",
+          "rows",
+          "schools"
         ],
         "properties": {
           "contest_id": {
             "type": "integer",
             "format": "int64"
           },
+          "freeze_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "is_frozen": {
             "type": "boolean"
+          },
+          "is_manager_live_view": {
+            "type": "boolean"
+          },
+          "medal_cutoffs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MedalCutoffs"
+              }
+            ]
+          },
+          "my_row": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ScoreboardRow"
+              }
+            ]
+          },
+          "problem_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreboardProblemStat"
+            }
           },
           "problems": {
             "type": "array",
@@ -6974,11 +11212,34 @@
               "$ref": "#/components/schemas/ScoreboardRow"
             }
           },
+          "rule_config": {
+            "$ref": "#/components/schemas/ContestRuleConfig"
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "scoreboard_hidden": {
+            "type": "boolean"
+          },
           "scoring_rule": {
             "$ref": "#/components/schemas/ScoringRule"
           },
           "server_time": {
             "type": "string",
+            "format": "date-time"
+          },
+          "total_official_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unfrozen_at": {
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           }
         }
@@ -6992,14 +11253,44 @@
           "nickname",
           "solved_count",
           "penalty_min",
+          "penalty_sec",
           "total_score",
+          "is_starred",
+          "is_disqualified",
           "problems"
         ],
         "properties": {
+          "finish_time_sec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "is_disqualified": {
+            "type": "boolean"
+          },
+          "is_starred": {
+            "type": "boolean"
+          },
+          "medal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MedalKind"
+              }
+            ]
+          },
           "nickname": {
             "type": "string"
           },
           "penalty_min": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "penalty_sec": {
             "type": "integer",
             "format": "int64"
           },
@@ -7011,7 +11302,14 @@
           },
           "rank": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "1-based competition rank for official contestants (ties share rank); 0 for starred / DQ."
+          },
+          "remark": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "school": {
             "type": [
@@ -7040,7 +11338,8 @@
         "type": "string",
         "enum": [
           "acm",
-          "oi"
+          "oi",
+          "leetcode"
         ]
       },
       "SendEmailCodeRequest": {
@@ -7100,6 +11399,51 @@
           }
         }
       },
+      "SensitiveWordAction": {
+        "type": "string",
+        "enum": [
+          "block",
+          "review",
+          "mask"
+        ]
+      },
+      "SensitiveWordRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "word",
+          "normalized",
+          "action",
+          "category",
+          "is_enabled",
+          "created_at"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SensitiveWordAction"
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_enabled": {
+            "type": "boolean"
+          },
+          "normalized": {
+            "type": "string"
+          },
+          "word": {
+            "type": "string"
+          }
+        }
+      },
       "SetContestProblemsRequest": {
         "type": "object",
         "required": [
@@ -7111,6 +11455,37 @@
             "items": {
               "$ref": "#/components/schemas/ContestProblemAssignment"
             }
+          }
+        }
+      },
+      "SetTargetLockRequest": {
+        "type": "object",
+        "required": [
+          "target_type",
+          "target_id",
+          "locked"
+        ],
+        "properties": {
+          "locked": {
+            "type": "boolean"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/CommentTargetType"
+          }
+        }
+      },
+      "SetTargetLockResponse": {
+        "type": "object",
+        "required": [
+          "locked"
+        ],
+        "properties": {
+          "locked": {
+            "type": "boolean"
           }
         }
       },
@@ -7137,6 +11512,9 @@
           },
           "name": {
             "type": "string"
+          },
+          "ranklist_exclude_staff": {
+            "type": "boolean"
           },
           "registration_enabled": {
             "type": "boolean"
@@ -7253,6 +11631,9 @@
           "id": {
             "type": "integer",
             "format": "int64"
+          },
+          "is_masked": {
+            "type": "boolean"
           },
           "judge_detail": {
             "type": "array",
@@ -7511,6 +11892,9 @@
             "type": "integer",
             "format": "int64"
           },
+          "is_masked": {
+            "type": "boolean"
+          },
           "judged_at": {
             "type": [
               "string",
@@ -7714,6 +12098,38 @@
           }
         }
       },
+      "TieBreaker": {
+        "type": "string",
+        "description": "Tie-breaking rule when primary and secondary metrics are identical.",
+        "enum": [
+          "standard",
+          "last_ac_time"
+        ]
+      },
+      "TimePrecision": {
+        "type": "string",
+        "description": "Time granularity used when computing and displaying solve/penalty time.",
+        "enum": [
+          "minute",
+          "second"
+        ]
+      },
+      "ToggleLikeResponse": {
+        "type": "object",
+        "required": [
+          "liked",
+          "like_count"
+        ],
+        "properties": {
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liked": {
+            "type": "boolean"
+          }
+        }
+      },
       "UpdateAnnouncementRequest": {
         "type": "object",
         "properties": {
@@ -7788,6 +12204,12 @@
               "null"
             ]
           },
+          "is_rated": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "is_visible": {
             "type": [
               "boolean",
@@ -7800,6 +12222,16 @@
               "null"
             ],
             "description": "Provide non-empty string to set/change password, empty string \"\" to clear password"
+          },
+          "rule_config": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ContestRuleConfig"
+              }
+            ]
           },
           "scoring_rule": {
             "oneOf": [
@@ -8052,6 +12484,33 @@
           }
         }
       },
+      "UpdateSensitiveWordRequest": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SensitiveWordAction"
+              }
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
       "UpdateSiteSettingsRequest": {
         "type": "object",
         "properties": {
@@ -8080,6 +12539,12 @@
           "name": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "ranklist_exclude_staff": {
+            "type": [
+              "boolean",
               "null"
             ]
           },
@@ -8127,6 +12592,20 @@
           }
         }
       },
+      "UpsertContestParticipantRequest": {
+        "type": "object",
+        "properties": {
+          "is_disqualified": {
+            "type": "boolean"
+          },
+          "is_starred": {
+            "type": "boolean"
+          },
+          "remark": {
+            "type": "string"
+          }
+        }
+      },
       "UserInfo": {
         "type": "object",
         "required": [
@@ -8136,7 +12615,9 @@
           "email_verified",
           "nickname",
           "role",
-          "must_change_password"
+          "must_change_password",
+          "points_balance",
+          "lifetime_points"
         ],
         "properties": {
           "email": {
@@ -8149,11 +12630,19 @@
             "type": "integer",
             "format": "int64"
           },
+          "lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
           "must_change_password": {
             "type": "boolean"
           },
           "nickname": {
             "type": "string"
+          },
+          "points_balance": {
+            "type": "integer",
+            "format": "int32"
           },
           "role": {
             "$ref": "#/components/schemas/UserRole"
@@ -8166,6 +12655,47 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "UserRatingHistoryItem": {
+        "type": "object",
+        "required": [
+          "contest_id",
+          "contest_title",
+          "rank",
+          "old_rating",
+          "new_rating",
+          "delta",
+          "calculated_at"
+        ],
+        "properties": {
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "contest_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contest_title": {
+            "type": "string"
+          },
+          "delta": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "new_rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "old_rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rank": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

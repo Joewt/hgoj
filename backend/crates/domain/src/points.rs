@@ -1,0 +1,325 @@
+use crate::{AppError, UserRole};
+use chrono::{DateTime, FixedOffset, TimeZone, Utc};
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+
+/// Append-only ledger reason taxonomy (extensible for future community/bounty/shop flows).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]
+#[sqlx(type_name = "point_reason", rename_all = "snake_case")]
+#[serde(rename_all = "snake_case")]
+pub enum PointReason {
+    ProblemFirstAc,
+    DailyFirstAc,
+    ContestParticipation,
+    ContestMedal,
+    HistoricalBackfill,
+    AdminGrant,
+    AdminSpend,
+    AdminPenalty,
+    PlagiarismClawback,
+    ContestDqClawback,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct PointsConfig {
+    pub enabled: bool,
+    pub first_ac_unrated: i32,
+    pub first_ac_intro: i32,
+    pub first_ac_easy: i32,
+    pub first_ac_medium: i32,
+    pub first_ac_hard: i32,
+    pub daily_first_ac_bonus: i32,
+    pub daily_practice_cap: i32,
+    pub contest_participation_bonus: i32,
+    pub contest_gold_bonus: i32,
+    pub contest_silver_bonus: i32,
+    pub contest_bronze_bonus: i32,
+    // Reserved community capability gates for v3.7.0 (pure lifetime_points thresholds)
+    pub comment_min_lifetime_points: i32,
+    pub solution_min_lifetime_points: i32,
+    pub bounty_min_lifetime_points: i32,
+}
+
+impl Default for PointsConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            first_ac_unrated: 2,
+            first_ac_intro: 2,
+            first_ac_easy: 5,
+            first_ac_medium: 10,
+            first_ac_hard: 20,
+            daily_first_ac_bonus: 5,
+            daily_practice_cap: 60,
+            contest_participation_bonus: 15,
+            contest_gold_bonus: 50,
+            contest_silver_bonus: 30,
+            contest_bronze_bonus: 15,
+            comment_min_lifetime_points: 10,
+            solution_min_lifetime_points: 50,
+            bounty_min_lifetime_points: 100,
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct PartialPointsConfig {
+    enabled: Option<bool>,
+    first_ac_unrated: Option<i32>,
+    first_ac_intro: Option<i32>,
+    first_ac_easy: Option<i32>,
+    first_ac_medium: Option<i32>,
+    first_ac_hard: Option<i32>,
+    daily_first_ac_bonus: Option<i32>,
+    daily_practice_cap: Option<i32>,
+    contest_participation_bonus: Option<i32>,
+    contest_gold_bonus: Option<i32>,
+    contest_silver_bonus: Option<i32>,
+    contest_bronze_bonus: Option<i32>,
+    comment_min_lifetime_points: Option<i32>,
+    solution_min_lifetime_points: Option<i32>,
+    bounty_min_lifetime_points: Option<i32>,
+}
+
+impl PointsConfig {
+    pub fn from_json_with_defaults(raw: &serde_json::Value) -> Self {
+        let mut cfg = Self::default();
+        if let Ok(p) = serde_json::from_value::<PartialPointsConfig>(raw.clone()) {
+            if let Some(v) = p.enabled {
+                cfg.enabled = v;
+            }
+            if let Some(v) = p.first_ac_unrated {
+                cfg.first_ac_unrated = v;
+            }
+            if let Some(v) = p.first_ac_intro {
+                cfg.first_ac_intro = v;
+            }
+            if let Some(v) = p.first_ac_easy {
+                cfg.first_ac_easy = v;
+            }
+            if let Some(v) = p.first_ac_medium {
+                cfg.first_ac_medium = v;
+            }
+            if let Some(v) = p.first_ac_hard {
+                cfg.first_ac_hard = v;
+            }
+            if let Some(v) = p.daily_first_ac_bonus {
+                cfg.daily_first_ac_bonus = v;
+            }
+            if let Some(v) = p.daily_practice_cap {
+                cfg.daily_practice_cap = v;
+            }
+            if let Some(v) = p.contest_participation_bonus {
+                cfg.contest_participation_bonus = v;
+            }
+            if let Some(v) = p.contest_gold_bonus {
+                cfg.contest_gold_bonus = v;
+            }
+            if let Some(v) = p.contest_silver_bonus {
+                cfg.contest_silver_bonus = v;
+            }
+            if let Some(v) = p.contest_bronze_bonus {
+                cfg.contest_bronze_bonus = v;
+            }
+            if let Some(v) = p.comment_min_lifetime_points {
+                cfg.comment_min_lifetime_points = v;
+            }
+            if let Some(v) = p.solution_min_lifetime_points {
+                cfg.solution_min_lifetime_points = v;
+            }
+            if let Some(v) = p.bounty_min_lifetime_points {
+                cfg.bounty_min_lifetime_points = v;
+            }
+        }
+        cfg
+    }
+
+    pub fn points_for_difficulty(&self, difficulty: i16) -> i32 {
+        match difficulty {
+            0 => self.first_ac_unrated,
+            1..=149 => self.first_ac_intro,
+            150..=249 => self.first_ac_easy,
+            250..=349 => self.first_ac_medium,
+            _ => self.first_ac_hard,
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), AppError> {
+        let bounded_1k = [
+            self.first_ac_unrated,
+            self.first_ac_intro,
+            self.first_ac_easy,
+            self.first_ac_medium,
+            self.first_ac_hard,
+            self.daily_first_ac_bonus,
+            self.contest_participation_bonus,
+            self.contest_gold_bonus,
+            self.contest_silver_bonus,
+            self.contest_bronze_bonus,
+        ];
+        if bounded_1k.iter().any(|&v| !(0..=1000).contains(&v)) {
+            return Err(AppError::validation(
+                "单项奖励积分须在 0 到 1000 之间",
+                None,
+            ));
+        }
+        if !(0..=10_000).contains(&self.daily_practice_cap) {
+            return Err(AppError::validation(
+                "每日刷题积分上限须在 0 到 10000 之间",
+                None,
+            ));
+        }
+        let gates = [
+            self.comment_min_lifetime_points,
+            self.solution_min_lifetime_points,
+            self.bounty_min_lifetime_points,
+        ];
+        if gates.iter().any(|&v| !(0..=100_000).contains(&v)) {
+            return Err(AppError::validation(
+                "社区成长值门槛须在 0 到 100000 之间",
+                None,
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct GrowthLevelInfo {
+    pub level: u8,
+    pub code: String,
+    pub min_points: i32,
+    pub next_level_points: Option<i32>,
+}
+
+/// 7-tier growth level derived strictly from `lifetime_points` (spending balance never demotes level).
+pub fn growth_level_for(lifetime_points: i32) -> GrowthLevelInfo {
+    let pts = lifetime_points.max(0);
+    let (level, code, min_points, next_level_points) = match pts {
+        0..=9 => (0, "novice", 0, Some(10)),
+        10..=49 => (1, "apprentice", 10, Some(50)),
+        50..=199 => (2, "solver", 50, Some(200)),
+        200..=499 => (3, "specialist", 200, Some(500)),
+        500..=1199 => (4, "veteran", 500, Some(1200)),
+        1200..=2999 => (5, "master", 1200, Some(3000)),
+        _ => (6, "legend", 3000, None),
+    };
+    GrowthLevelInfo {
+        level,
+        code: code.to_string(),
+        min_points,
+        next_level_points,
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct PointsCapabilities {
+    pub can_comment: bool,
+    pub can_post_solution: bool,
+    pub can_create_bounty: bool,
+    pub comment_min_points: i32,
+    pub solution_min_points: i32,
+    pub bounty_min_points: i32,
+}
+
+/// Evaluate capability gates (reusable directly by future v3.7.0 discussion/solution/bounty routes).
+pub fn evaluate_capabilities(
+    cfg: &PointsConfig,
+    lifetime_points: i32,
+    role: UserRole,
+) -> PointsCapabilities {
+    let staff = role.is_teacher_or_admin();
+    let pts = lifetime_points.max(0);
+    PointsCapabilities {
+        can_comment: staff || pts >= cfg.comment_min_lifetime_points,
+        can_post_solution: staff || pts >= cfg.solution_min_lifetime_points,
+        can_create_bounty: staff || pts >= cfg.bounty_min_lifetime_points,
+        comment_min_points: cfg.comment_min_lifetime_points,
+        solution_min_points: cfg.solution_min_lifetime_points,
+        bounty_min_points: cfg.bounty_min_lifetime_points,
+    }
+}
+
+/// Compute UTC+8 (Asia/Shanghai) business day label `YYYY-MM-DD` and day-start timestamp in UTC.
+pub fn business_day_window_utc(now: DateTime<Utc>) -> (String, DateTime<Utc>) {
+    let tz = FixedOffset::east_opt(8 * 3600).expect("valid UTC+8 offset");
+    let local = now.with_timezone(&tz);
+    let date = local.date_naive();
+    let date_label = date.format("%Y-%m-%d").to_string();
+    let midnight_local = tz
+        .from_local_datetime(&date.and_hms_opt(0, 0, 0).expect("midnight"))
+        .single()
+        .expect("fixed offset has no DST ambiguity");
+    (date_label, midnight_local.with_timezone(&Utc))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn growth_levels_cover_all_tiers() {
+        assert_eq!(growth_level_for(-5).level, 0);
+        assert_eq!(growth_level_for(0).code, "novice");
+        assert_eq!(growth_level_for(9).level, 0);
+        assert_eq!(growth_level_for(10).level, 1);
+        assert_eq!(growth_level_for(50).level, 2);
+        assert_eq!(growth_level_for(200).level, 3);
+        assert_eq!(growth_level_for(500).level, 4);
+        assert_eq!(growth_level_for(1200).level, 5);
+        assert_eq!(growth_level_for(3000).level, 6);
+        assert_eq!(growth_level_for(9999).next_level_points, None);
+    }
+
+    #[test]
+    fn capability_gates_and_staff_bypass() {
+        let cfg = PointsConfig::default();
+        let u0 = evaluate_capabilities(&cfg, 5, UserRole::User);
+        assert!(!u0.can_comment);
+        assert!(!u0.can_post_solution);
+        assert!(!u0.can_create_bounty);
+
+        let u1 = evaluate_capabilities(&cfg, 10, UserRole::User);
+        assert!(u1.can_comment);
+        assert!(!u1.can_post_solution);
+
+        let u2 = evaluate_capabilities(&cfg, 100, UserRole::User);
+        assert!(u2.can_comment && u2.can_post_solution && u2.can_create_bounty);
+
+        let teacher = evaluate_capabilities(&cfg, 0, UserRole::Teacher);
+        assert!(teacher.can_comment && teacher.can_post_solution && teacher.can_create_bounty);
+    }
+
+    #[test]
+    fn config_overlay_and_validation() {
+        let cfg = PointsConfig::from_json_with_defaults(&serde_json::json!({
+            "daily_practice_cap": 100,
+            "first_ac_hard": 25
+        }));
+        assert_eq!(cfg.daily_practice_cap, 100);
+        assert_eq!(cfg.first_ac_hard, 25);
+        assert_eq!(cfg.points_for_difficulty(0), 2);
+        assert_eq!(cfg.points_for_difficulty(200), 5);
+        assert_eq!(cfg.points_for_difficulty(400), 25);
+        assert!(cfg.validate().is_ok());
+
+        let mut bad = cfg.clone();
+        bad.first_ac_easy = -1;
+        assert!(bad.validate().is_err());
+
+        let mut bad_cap = cfg;
+        bad_cap.daily_practice_cap = 20_000;
+        assert!(bad_cap.validate().is_err());
+    }
+
+    #[test]
+    fn utc8_business_day_boundary() {
+        // 2026-12-01T16:30:00Z == 2026-12-02T00:30:00+08:00
+        let ts = DateTime::parse_from_rfc3339("2026-12-01T16:30:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let (label, start_utc) = business_day_window_utc(ts);
+        assert_eq!(label, "2026-12-02");
+        assert_eq!(start_utc.to_rfc3339(), "2026-12-01T16:00:00+00:00");
+    }
+}

@@ -3,6 +3,7 @@ export default {
   problems: '题库',
   lists: '题单',
   contests: '比赛',
+  ranklist: '排行榜',
   status: '提交状态',
   login: '登录',
   logout: '退出登录',
@@ -18,6 +19,10 @@ export default {
   submissionDetail: '提交详情',
   backToSite: '返回前台',
   theme: {
+    label: '切换主题',
+    light: '亮色模式',
+    dark: '暗色模式',
+    system: '跟随系统',
     toLight: '切换亮色模式',
     toDark: '切换暗色模式',
   },

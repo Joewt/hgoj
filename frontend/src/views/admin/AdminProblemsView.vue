@@ -392,60 +392,61 @@ onMounted(async () => {
     </div>
 
     <div class="surface-card table-card">
+      <div class="scroll-x">
       <el-table
-        v-loading="loading"
-        :data="items"
-        style="width: 100%"
-        @selection-change="onSelectionChange"
-      >
-        <el-table-column type="selection" width="44" />
-        <el-table-column prop="id" label="#" width="72">
-          <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
-        </el-table-column>
-        <el-table-column prop="title" :label="t('adminProblems.table.titleAndTags')" min-width="240">
-          <template #default="{ row }">
-            <div class="admin-title-cell">
-              <span class="admin-title-text">{{ row.title }}</span>
-              <div v-if="row.tags && row.tags.length > 0" class="admin-tag-row">
-                <span v-for="tag in row.tags.slice(0, 4)" :key="tag.id" class="mini-tag">
-                  {{ tag.name }}
-                </span>
-                <span v-if="row.tags.length > 4" class="mini-tag">+{{ row.tags.length - 4 }}</span>
+          v-loading="loading"
+          :data="items" class="w-full"
+          @selection-change="onSelectionChange"
+        >
+          <el-table-column type="selection" width="44" />
+          <el-table-column prop="id" label="#" width="72">
+            <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
+          </el-table-column>
+          <el-table-column prop="title" :label="t('adminProblems.table.titleAndTags')" min-width="240">
+            <template #default="{ row }">
+              <div class="admin-title-cell">
+                <span class="admin-title-text">{{ row.title }}</span>
+                <div v-if="row.tags && row.tags.length > 0" class="admin-tag-row">
+                  <span v-for="tag in row.tags.slice(0, 4)" :key="tag.id" class="mini-tag">
+                    {{ tag.name }}
+                  </span>
+                  <span v-if="row.tags.length > 4" class="mini-tag">+{{ row.tags.length - 4 }}</span>
+                </div>
               </div>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.bank')" width="110">
-          <template #default="{ row }">
-            <span class="meta-text">{{ row.bank?.name ?? t('adminProblems.table.unassignedBank') }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.difficulty')" width="88" align="center">
-          <template #default="{ row }">
-            <DifficultyBadge :difficulty="row.difficulty" compact />
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminProblems.visibility.label')" width="82">
-          <template #default="{ row }">
-            <el-tag :type="row.is_visible ? 'success' : 'info'" size="small">
-              {{ row.is_visible ? t('adminProblems.visibility.public') : t('adminProblems.visibility.hidden') }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminProblems.table.testCases')" width="76" align="center">
-          <template #default="{ row }"><span class="tabular-nums">{{ row.test_case_count }}</span></template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.actions')" width="290" align="right">
-          <template #default="{ row }">
-            <el-button size="small" :icon="FolderOpened" @click="router.push(`/admin/problems/${row.id}/data`)">
-              {{ t('adminProblems.actions.data') }}
-            </el-button>
-            <el-button size="small" :icon="Download" @click="exportFps(row.id)">FPS</el-button>
-            <el-button size="small" :icon="Edit" @click="openEdit(row.id)">{{ t('common.actions.edit') }}</el-button>
-            <el-button size="small" type="danger" plain :icon="Delete" @click="handleDelete(row)" />
-          </template>
-        </el-table-column>
-      </el-table>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.bank')" width="110">
+            <template #default="{ row }">
+              <span class="meta-text">{{ row.bank?.name ?? t('adminProblems.table.unassignedBank') }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.difficulty')" width="88" align="center">
+            <template #default="{ row }">
+              <DifficultyBadge :difficulty="row.difficulty" compact />
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminProblems.visibility.label')" width="82">
+            <template #default="{ row }">
+              <el-tag :type="row.is_visible ? 'success' : 'info'" size="small">
+                {{ row.is_visible ? t('adminProblems.visibility.public') : t('adminProblems.visibility.hidden') }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminProblems.table.testCases')" width="76" align="center">
+            <template #default="{ row }"><span class="tabular-nums">{{ row.test_case_count }}</span></template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.actions')" width="290" align="right">
+            <template #default="{ row }">
+              <el-button size="small" :icon="FolderOpened" @click="router.push(`/admin/problems/${row.id}/data`)">
+                {{ t('adminProblems.actions.data') }}
+              </el-button>
+              <el-button size="small" :icon="Download" @click="exportFps(row.id)">FPS</el-button>
+              <el-button size="small" :icon="Edit" @click="openEdit(row.id)">{{ t('common.actions.edit') }}</el-button>
+              <el-button size="small" type="danger" plain :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="handleDelete(row)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
 
       <div class="pager">
         <el-pagination
@@ -471,12 +472,12 @@ onMounted(async () => {
 
         <div class="grid-3">
           <el-form-item :label="t('adminProblems.form.bank')">
-            <el-select v-model="form.bank_id" clearable :placeholder="t('adminProblems.form.bankPlaceholder')" style="width: 100%">
+            <el-select v-model="form.bank_id" clearable :placeholder="t('adminProblems.form.bankPlaceholder')" class="w-full">
               <el-option v-for="b in banks" :key="b.id" :label="b.name" :value="b.id" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('adminProblems.form.difficulty')">
-            <el-select v-model="form.difficulty" style="width: 100%">
+            <el-select v-model="form.difficulty" class="w-full">
               <el-option
                 v-for="d in DIFFICULTY_OPTIONS"
                 :key="d.value"
@@ -498,8 +499,7 @@ onMounted(async () => {
             v-model="form.tag_ids"
             multiple
             filterable
-            :placeholder="t('adminProblems.form.tagsPlaceholder')"
-            style="width: 100%"
+            :placeholder="t('adminProblems.form.tagsPlaceholder')" class="w-full"
           >
             <el-option-group v-for="g in tagGroups" :key="g.group" :label="g.group">
               <el-option v-for="tag in g.list" :key="tag.id" :label="tag.name" :value="tag.id" />
@@ -509,10 +509,10 @@ onMounted(async () => {
 
         <div class="grid-2">
           <el-form-item :label="t('adminProblems.form.timeLimit')">
-            <el-input-number v-model="form.time_limit_ms" :min="100" :max="300000" :step="500" style="width: 100%" />
+            <el-input-number v-model="form.time_limit_ms" :min="100" :max="300000" :step="500" class="w-full" />
           </el-form-item>
           <el-form-item :label="t('adminProblems.form.memoryLimit')">
-            <el-input-number v-model="form.memory_limit_kb" :min="1024" :max="1048576" :step="65536" style="width: 100%" />
+            <el-input-number v-model="form.memory_limit_kb" :min="1024" :max="1048576" :step="65536" class="w-full" />
           </el-form-item>
         </div>
 
@@ -631,8 +631,8 @@ onMounted(async () => {
   margin-bottom: 14px;
   flex-wrap: wrap;
 }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .actions { display: flex; gap: 8px; }
 .filter-bar {
   padding: 12px 14px;
@@ -649,7 +649,7 @@ onMounted(async () => {
   gap: 10px;
 }
 .batch-hint {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--brand-primary);
 }
@@ -658,14 +658,14 @@ onMounted(async () => {
 .admin-title-text { font-weight: 500; }
 .admin-tag-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .mini-tag {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-subtle);
   color: var(--text-secondary);
   border: 1px solid var(--border-default);
 }
-.meta-text { font-size: 13px; color: var(--text-secondary); }
+.meta-text { font-size: var(--fs-sm); color: var(--text-secondary); }
 .pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }

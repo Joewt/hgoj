@@ -260,7 +260,7 @@ onMounted(fetchDetail)
         <el-button text :icon="Back" @click="router.push('/lists')">{{ t('lists.detail.back') }}</el-button>
       </div>
 
-      <div class="surface-card hero-card" :class="`theme-${detail.list.cover_theme}`">
+      <div class="surface-card hero-card" :class="`accent-${detail.list.cover_theme || 'blue'}`">
         <div class="hero-main">
           <div>
             <div class="hero-badges">
@@ -325,8 +325,7 @@ onMounted(fetchDetail)
       <div v-for="(sec, sIdx) in groupedSections" :key="sIdx" class="surface-card section-card">
         <div v-if="sec.title" class="section-header">{{ sec.title }}</div>
         <el-table
-          :data="sec.items"
-          style="width: 100%"
+          :data="sec.items" class="w-full"
           row-class-name="clickable-row"
           @row-click="(row: ProblemListItem) => router.push(`/problems/${row.problem_id}`)"
         >
@@ -381,9 +380,9 @@ onMounted(fetchDetail)
 
           <el-table-column v-if="canManage" :label="t('lists.detail.manage')" width="136" align="right">
             <template #default="{ row }">
-              <el-button size="small" text :icon="Top" :title="t('common.actions.moveUp')" @click="moveItem(row.problem_id, -1, $event)" />
-              <el-button size="small" text :icon="Bottom" :title="t('common.actions.moveDown')" @click="moveItem(row.problem_id, 1, $event)" />
-              <el-button size="small" text type="danger" :icon="Delete" :title="t('common.actions.remove')" @click="removeItem(row.problem_id, $event)" />
+              <el-button size="small" text :icon="Top" :title="t('common.actions.moveUp')" :aria-label="t('common.actions.moveUp')" @click="moveItem(row.problem_id, -1, $event)" />
+              <el-button size="small" text :icon="Bottom" :title="t('common.actions.moveDown')" :aria-label="t('common.actions.moveDown')" @click="moveItem(row.problem_id, 1, $event)" />
+              <el-button size="small" text type="danger" :icon="Delete" :title="t('common.actions.remove')" :aria-label="t('common.actions.remove')" @click="removeItem(row.problem_id, $event)" />
             </template>
           </el-table-column>
         </el-table>
@@ -400,7 +399,7 @@ onMounted(fetchDetail)
           <el-input v-model="editForm.description" type="textarea" :rows="3" />
         </el-form-item>
         <el-form-item :label="t('lists.form.visibility')">
-          <el-select v-model="editForm.visibility" style="width: 100%">
+          <el-select v-model="editForm.visibility" class="w-full">
             <el-option :label="t('lists.visibility.public')" value="public" />
             <el-option :label="t('lists.visibility.unlisted')" value="unlisted" />
             <el-option :label="t('lists.visibility.private')" value="private" />
@@ -469,17 +468,10 @@ onMounted(fetchDetail)
 }
 
 .hero-card {
-  padding: 20px 22px;
-  margin-bottom: 16px;
-  border-top-width: 4px;
+  padding: var(--space-5);
+  margin-bottom: var(--space-4);
+  border-top: 4px solid var(--accent, var(--accent-blue));
 }
-
-.hero-card.theme-blue { border-top-color: #2563eb; }
-.hero-card.theme-emerald { border-top-color: #16a34a; }
-.hero-card.theme-purple { border-top-color: #7c3aed; }
-.hero-card.theme-amber { border-top-color: #d97706; }
-.hero-card.theme-rose { border-top-color: #e11d48; }
-.hero-card.theme-cyan { border-top-color: #0284c7; }
 
 .hero-main {
   display: flex;
@@ -497,13 +489,13 @@ onMounted(fetchDetail)
 
 .hero-title {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--fs-3xl);
   font-weight: 800;
 }
 
 .hero-desc {
   margin: 6px 0 0;
-  font-size: 14px;
+  font-size: var(--fs-base);
   color: var(--text-secondary);
 }
 
@@ -519,21 +511,21 @@ onMounted(fetchDetail)
 .progress-text {
   display: flex;
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   margin-bottom: 6px;
 }
 
 .progress-track {
   height: 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--bg-subtle);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--verdict-ac);
   transition: width 0.3s;
 }
@@ -545,7 +537,7 @@ onMounted(fetchDetail)
 
 .section-header {
   padding: 12px 16px;
-  font-size: 14px;
+  font-size: var(--fs-base);
   font-weight: 700;
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border-default);
@@ -579,7 +571,7 @@ onMounted(fetchDetail)
 }
 
 .item-note {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
@@ -590,16 +582,16 @@ onMounted(fetchDetail)
 }
 
 .mini-tag {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-subtle);
   color: var(--text-secondary);
   border: 1px solid var(--border-default);
 }
 
 .meta-text {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 

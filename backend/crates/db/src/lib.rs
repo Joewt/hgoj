@@ -1,12 +1,15 @@
 pub mod announcements;
+pub mod comments;
 pub mod contests;
 pub mod custom_runs;
 pub mod email_logs;
 pub mod judges;
 pub mod models;
 pub mod plagiarism;
+pub mod points;
 pub mod problem_lists;
 pub mod problems;
+pub mod ranklist;
 pub mod sessions;
 pub mod settings;
 pub mod submissions;

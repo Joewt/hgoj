@@ -1,6 +1,6 @@
 export default {
   title: '比赛',
-  subtitle: '支持 ACM 实时罚时榜与 OI 部分分赛制',
+  subtitle: '支持 ACM / ICPC、LeetCode 积分计时与 OI / IOI 多赛制实时榜单',
   table: {
     name: '比赛名称',
     duration: '时长',

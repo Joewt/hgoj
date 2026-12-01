@@ -1,5 +1,6 @@
 import type { MessageSchema } from '../zh-CN'
 import common from './common'
+import ui from './ui'
 import nav from './nav'
 import auth from './auth'
 import catalog from './catalog'
@@ -9,9 +10,12 @@ import problemDetail from './problemDetail'
 import lists from './lists'
 import contests from './contests'
 import contestDetail from './contestDetail'
+import ranklist from './ranklist'
 import status from './status'
 import submission from './submission'
 import profile from './profile'
+import points from './points'
+import comments from './comments'
 import errors from './errors'
 import admin from './admin'
 import adminProblems from './adminProblems'
@@ -24,11 +28,14 @@ import adminJudges from './adminJudges'
 import adminPlagiarism from './adminPlagiarism'
 import adminRejudge from './adminRejudge'
 import adminSettings from './adminSettings'
+import adminPoints from './adminPoints'
+import adminComments from './adminComments'
 import adminLanguages from './adminLanguages'
 import adminProblemData from './adminProblemData'
 
 export const messages: MessageSchema = {
   common,
+  ui,
   nav,
   auth,
   catalog,
@@ -38,9 +45,12 @@ export const messages: MessageSchema = {
   lists,
   contests,
   contestDetail,
+  ranklist,
   status,
   submission,
   profile,
+  points,
+  comments,
   errors,
   admin,
   adminProblems,
@@ -53,6 +63,8 @@ export const messages: MessageSchema = {
   adminPlagiarism,
   adminRejudge,
   adminSettings,
+  adminPoints,
+  adminComments,
   adminLanguages,
   adminProblemData,
 }

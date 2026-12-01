@@ -15,6 +15,17 @@ export default {
   },
   actions: {
     compare: 'Compare Side by Side',
+    clawback: 'Clawback Points',
+  },
+  clawback: {
+    title: 'Clawback Points for Plagiarism (P{problemId})',
+    targetUser: 'Target User',
+    extraPenalty: 'Extra Penalty (optional)',
+    note: 'Reason Note',
+    notePlaceholder: 'e.g. SIM similarity {pct}%, confirmed plagiarism',
+    confirm: 'Confirm Clawback',
+    success: 'Clawed back {balance} balance and {lifetime} EXP',
+    failed: 'Failed to clawback points',
   },
   compare: {
     title: 'Code Comparison',

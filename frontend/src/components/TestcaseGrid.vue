@@ -37,7 +37,7 @@ function formatMem(kb: number): string {
 .tc-card {
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -52,7 +52,7 @@ function formatMem(kb: number): string {
 }
 
 .tc-name {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--text-primary);
 }
@@ -60,7 +60,7 @@ function formatMem(kb: number): string {
 .tc-metrics {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 </style>

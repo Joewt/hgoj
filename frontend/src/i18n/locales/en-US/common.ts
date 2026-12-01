@@ -119,6 +119,7 @@ export default {
     queued: 'Queued',
     judging: 'Judging',
     pending: 'Pending',
+    masked: 'Hidden',
   },
   verdictShort: {
     accepted: 'AC',
@@ -133,6 +134,7 @@ export default {
     queued: 'PD',
     judging: 'RJ',
     pending: 'PD',
+    masked: '?',
   },
   difficulty: {
     unrated: 'Unrated',

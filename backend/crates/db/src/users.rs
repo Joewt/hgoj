@@ -26,7 +26,7 @@ pub async fn create_user(
         RETURNING
             id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, created_at, last_login_at
         "#,
     )
     .bind(input.username)
@@ -64,7 +64,7 @@ pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<UserRow>, sqlx:
         SELECT
             id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, created_at, last_login_at
         FROM users
         WHERE id = $1
         "#,
@@ -83,7 +83,7 @@ pub async fn find_by_login(
         SELECT
             id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, created_at, last_login_at
         FROM users
         WHERE username = $1::citext OR email = $1::citext
         LIMIT 1
@@ -152,7 +152,7 @@ pub async fn list_users(
         SELECT
             id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, created_at, last_login_at
         FROM users
         WHERE ($1::text IS NULL OR username::text ILIKE $1 OR email::text ILIKE $1 OR nickname ILIKE $1)
           AND ($2::user_role IS NULL OR role = $2)
@@ -186,7 +186,7 @@ pub async fn update_user_admin(
         RETURNING
             id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, created_at, last_login_at
         "#,
     )
     .bind(id)
@@ -210,7 +210,7 @@ pub async fn update_user_profile(
         RETURNING
             id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, created_at, last_login_at
         "#,
     )
     .bind(id)

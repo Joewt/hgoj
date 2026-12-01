@@ -1,146 +1,47 @@
-:root {
-  --bg-canvas: #f8fafc;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f1f5f9;
-  --bg-nav: rgba(255, 255, 255, 0.85);
-  --border-default: #e2e8f0;
-  --text-primary: #0f172a;
-  --text-secondary: #64748b;
-  --brand-primary: #2563eb;
-  --brand-hover: #1d4ed8;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  --verdict-ac: #16a34a;
-  --verdict-ac-bg: rgba(22, 163, 74, 0.12);
-  --verdict-wa: #dc2626;
-  --verdict-wa-bg: rgba(220, 38, 38, 0.12);
-  --verdict-tle: #d97706;
-  --verdict-tle-bg: rgba(217, 119, 6, 0.12);
-  --verdict-mle: #7c3aed;
-  --verdict-mle-bg: rgba(124, 58, 237, 0.12);
-  --verdict-re: #e11d48;
-  --verdict-re-bg: rgba(225, 29, 72, 0.12);
-  --verdict-ce: #ca8a04;
-  --verdict-ce-bg: rgba(202, 138, 4, 0.12);
-  --verdict-pe: #0284c7;
-  --verdict-pe-bg: rgba(2, 132, 199, 0.12);
-  --verdict-ole: #ea580c;
-  --verdict-ole-bg: rgba(234, 88, 12, 0.12);
-  --verdict-pending: #475569;
-  --verdict-pending-bg: rgba(71, 85, 105, 0.12);
-
-  --diff-unrated: #64748b;
-  --diff-unrated-bg: rgba(100, 116, 139, 0.12);
-  --diff-intro: #0284c7;
-  --diff-intro-bg: rgba(2, 132, 199, 0.12);
-  --diff-easy: #16a34a;
-  --diff-easy-bg: rgba(22, 163, 74, 0.12);
-  --diff-medium: #d97706;
-  --diff-medium-bg: rgba(217, 119, 6, 0.12);
-  --diff-hard: #dc2626;
-  --diff-hard-bg: rgba(220, 38, 38, 0.12);
-}
-
-html.dark {
-  --bg-canvas: #0b0f19;
-  --bg-surface: #111827;
-  --bg-subtle: #1e293b;
-  --bg-nav: rgba(17, 24, 39, 0.85);
-  --border-default: #1f2937;
-  --text-primary: #f1f5f9;
-  --text-secondary: #94a3b8;
-  --brand-primary: #3b82f6;
-  --brand-hover: #60a5fa;
-
-  --verdict-ac: #4ade80;
-  --verdict-ac-bg: rgba(74, 222, 128, 0.15);
-  --verdict-wa: #f87171;
-  --verdict-wa-bg: rgba(248, 113, 113, 0.15);
-  --verdict-tle: #fbbf24;
-  --verdict-tle-bg: rgba(251, 191, 36, 0.15);
-  --verdict-mle: #a78bfa;
-  --verdict-mle-bg: rgba(167, 139, 250, 0.15);
-  --verdict-re: #fb7185;
-  --verdict-re-bg: rgba(251, 113, 133, 0.15);
-  --verdict-ce: #facc15;
-  --verdict-ce-bg: rgba(250, 204, 21, 0.15);
-  --verdict-pe: #38bdf8;
-  --verdict-pe-bg: rgba(56, 189, 248, 0.15);
-  --verdict-ole: #fb923c;
-  --verdict-ole-bg: rgba(251, 146, 60, 0.15);
-  --verdict-pending: #94a3b8;
-  --verdict-pending-bg: rgba(148, 163, 184, 0.15);
-
-  --diff-unrated: #94a3b8;
-  --diff-unrated-bg: rgba(148, 163, 184, 0.16);
-  --diff-intro: #38bdf8;
-  --diff-intro-bg: rgba(56, 189, 248, 0.16);
-  --diff-easy: #4ade80;
-  --diff-easy-bg: rgba(74, 222, 128, 0.16);
-  --diff-medium: #fbbf24;
-  --diff-medium-bg: rgba(251, 191, 36, 0.16);
-  --diff-hard: #f87171;
-  --diff-hard-bg: rgba(248, 113, 113, 0.16);
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-.mono {
-  font-family: var(--font-mono);
-}
+@import './tokens.css';
+@import './element.css';
+@import './base.css';
+@import './utilities.css';
 
 .surface-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 
 .page-container {
-  max-width: 1240px;
+  max-width: var(--content-max-width);
   margin: 0 auto;
-  padding: 24px 20px;
+  padding: var(--space-6) var(--space-5);
+}
+
+@media (max-width: 767.98px) {
+  .page-container {
+    padding: var(--space-4) var(--space-3);
+  }
 }
 
 .markdown-body {
-  line-height: 1.75;
+  line-height: var(--lh-relaxed);
   color: var(--text-primary);
-  font-size: 14.5px;
+  font-size: var(--fs-md);
 }
 
 .markdown-body pre {
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
-  border-radius: 8px;
-  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .markdown-body code {
   font-family: var(--font-mono);
   background: var(--bg-subtle);
-  padding: 1px 5px;
-  border-radius: 4px;
+  padding: 1px var(--space-1);
+  border-radius: var(--radius-xs);
   font-size: 0.9em;
 }
 

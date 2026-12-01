@@ -2,11 +2,21 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Edit, Delete, List, Top, Bottom } from '@element-plus/icons-vue'
-import { api, extractApiError, type ContestRow, type LanguageRow } from '@/api/client'
+import { Plus, Edit, Delete, List, Top, Bottom, User, Trophy, Coin } from '@element-plus/icons-vue'
+import {
+  api,
+  extractApiError,
+  type ContestRow,
+  type ContestRuleConfig,
+  type LanguageRow,
+  type ScoringRule,
+} from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
 import { useAuthStore } from '@/stores/auth'
 import ProblemSelector, { type ProblemOption } from '@/components/selectors/ProblemSelector.vue'
+import ContestRuleEditor from '@/components/contest/ContestRuleEditor.vue'
+import ContestParticipantsDialog from '@/components/contest/ContestParticipantsDialog.vue'
+import { DEFAULT_BALLOON_PALETTE, defaultRuleConfigFor } from '@/constants/contestPresets'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -21,27 +31,52 @@ const pageSize = ref(20)
 const dialogVisible = ref(false)
 const editingId = ref<number | null>(null)
 const saving = ref(false)
-const form = reactive({
+const form = reactive<{
+  title: string
+  description_md: string
+  start_at: string
+  end_at: string
+  scoring_rule: ScoringRule
+  rule_config: ContestRuleConfig
+  is_public: boolean
+  is_visible: boolean
+  is_rated: boolean
+  password: string
+  clear_password: boolean
+  has_password: boolean
+  freeze_minutes: number
+  hide_other_submissions: boolean
+  allowed_language_ids: number[]
+}>({
   title: '',
   description_md: '',
   start_at: '',
   end_at: '',
-  scoring_rule: 'acm' as 'acm' | 'oi',
+  scoring_rule: 'acm',
+  rule_config: defaultRuleConfigFor('acm'),
   is_public: true,
   is_visible: true,
+  is_rated: false,
   password: '',
   clear_password: false,
   has_password: false,
   freeze_minutes: 0,
   hide_other_submissions: false,
-  allowed_language_ids: [] as number[],
+  allowed_language_ids: [],
 })
 
 const probsDialogVisible = ref(false)
 const probsContestId = ref<number | null>(null)
 const savingProbs = ref(false)
-const assignedProblems = ref<{ problem_id: number | null; label: string; ordinal: number }[]>([])
+const assignedProblems = ref<
+  { problem_id: number | null; label: string; ordinal: number; score: number; balloon_color: string }[]
+>([])
 const initialProblemOptions = ref<ProblemOption[]>([])
+
+const participantsDialogVisible = ref(false)
+const participantsContestId = ref<number | null>(null)
+const calculatingRatingId = ref<number | null>(null)
+const grantingPointsId = ref<number | null>(null)
 
 async function fetchList() {
   loading.value = true
@@ -73,9 +108,11 @@ function openCreate() {
     description_md: '',
     start_at: toLocalInput(now.toISOString()),
     end_at: toLocalInput(end.toISOString()),
-    scoring_rule: 'acm',
+    scoring_rule: 'acm' as ScoringRule,
+    rule_config: defaultRuleConfigFor('acm'),
     is_public: true,
     is_visible: true,
+    is_rated: false,
     password: '',
     clear_password: false,
     has_password: false,
@@ -94,8 +131,13 @@ function openEdit(row: ContestRow) {
     start_at: toLocalInput(row.start_at),
     end_at: toLocalInput(row.end_at),
     scoring_rule: row.scoring_rule,
+    rule_config: {
+      ...row.rule_config,
+      ignored_penalty_results: [...row.rule_config.ignored_penalty_results],
+    },
     is_public: row.is_public,
     is_visible: row.is_visible,
+    is_rated: row.is_rated,
     password: '',
     clear_password: false,
     has_password: row.has_password,
@@ -119,8 +161,10 @@ async function handleSave() {
           start_at: new Date(form.start_at).toISOString(),
           end_at: new Date(form.end_at).toISOString(),
           scoring_rule: form.scoring_rule,
+          rule_config: form.rule_config,
           is_public: form.is_public,
           is_visible: form.is_visible,
+          is_rated: auth.isAdmin ? form.is_rated : false,
           password: form.password.trim() || null,
           freeze_minutes: form.freeze_minutes,
           hide_other_submissions: form.hide_other_submissions,
@@ -143,8 +187,10 @@ async function handleSave() {
           start_at: new Date(form.start_at).toISOString(),
           end_at: new Date(form.end_at).toISOString(),
           scoring_rule: form.scoring_rule,
+          rule_config: form.rule_config,
           is_public: form.is_public,
           is_visible: form.is_visible,
+          is_rated: auth.isAdmin ? form.is_rated : undefined,
           password: passwordField,
           freeze_minutes: form.freeze_minutes,
           hide_other_submissions: form.hide_other_submissions,
@@ -177,6 +223,8 @@ async function openProblemsDialog(row: ContestRow) {
     problem_id: p.problem_id,
     label: p.label,
     ordinal: idx + 1,
+    score: p.score ?? 100,
+    balloon_color: p.balloon_color ?? '',
   }))
   probsDialogVisible.value = true
 }
@@ -188,6 +236,21 @@ function addProblemRow() {
     problem_id: null,
     label: nextChar,
     ordinal: idx + 1,
+    score: 100,
+    balloon_color: DEFAULT_BALLOON_PALETTE[idx % DEFAULT_BALLOON_PALETTE.length],
+  })
+}
+
+function fillLeetcodeScores() {
+  const weights = [3, 4, 5, 6, 7, 8]
+  assignedProblems.value.forEach((p, idx) => {
+    p.score = weights[Math.min(idx, weights.length - 1)]
+  })
+}
+
+function fillClassicBalloons() {
+  assignedProblems.value.forEach((p, idx) => {
+    p.balloon_color = DEFAULT_BALLOON_PALETTE[idx % DEFAULT_BALLOON_PALETTE.length]
   })
 }
 
@@ -239,6 +302,10 @@ async function saveProblems() {
       problem_id: Number(p.problem_id),
       label: p.label.trim().toUpperCase(),
       ordinal: idx + 1,
+      score: Math.max(0, Math.min(10000, Math.round(Number(p.score) || 0))),
+      balloon_color: p.balloon_color && /^#[0-9a-fA-F]{6}$/.test(p.balloon_color.trim())
+        ? p.balloon_color.trim()
+        : null,
     }))
     const { error } = await api.PUT('/api/v1/admin/contests/{id}/problems', {
       params: { path: { id: probsContestId.value } },
@@ -252,6 +319,71 @@ async function saveProblems() {
     ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
     savingProbs.value = false
+  }
+}
+
+function openParticipantsDialog(row: ContestRow) {
+  participantsContestId.value = row.id
+  participantsDialogVisible.value = true
+}
+
+async function handleCalculateRating(row: ContestRow) {
+  try {
+    await ElMessageBox.confirm(
+      t('adminContests.rating.confirmMessage', { id: row.id, title: row.title }),
+      t('adminContests.rating.confirmTitle'),
+      { type: 'warning' },
+    )
+    calculatingRatingId.value = row.id
+    const { data, error } = await api.POST('/api/v1/admin/contests/{id}/calculate-rating', {
+      params: { path: { id: row.id } },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'adminContests.rating.failed'))
+    }
+    ElMessage.success(
+      t('adminContests.rating.success', {
+        users: data.affected_users,
+        contests: data.recalculated_contests,
+      }),
+    )
+    await fetchList()
+  } catch (e: unknown) {
+    if (e !== 'cancel') {
+      ElMessage.error(e instanceof Error ? e.message : t('adminContests.rating.failed'))
+    }
+  } finally {
+    calculatingRatingId.value = null
+  }
+}
+
+async function handleGrantPoints(row: ContestRow) {
+  try {
+    await ElMessageBox.confirm(
+      t('adminContests.pointsGrant.confirmMessage', { id: row.id, title: row.title }),
+      t('adminContests.pointsGrant.confirmTitle'),
+      { type: 'warning' },
+    )
+    grantingPointsId.value = row.id
+    const { data, error } = await api.POST('/api/v1/admin/contests/{id}/grant-points', {
+      params: { path: { id: row.id } },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'adminContests.pointsGrant.failed'))
+    }
+    ElMessage.success(
+      t('adminContests.pointsGrant.success', {
+        users: data.rewarded_users,
+        points: data.total_points_granted,
+      }),
+    )
+    await fetchList()
+  } catch (e: unknown) {
+    if (e !== 'cancel') {
+      ElMessage.error(e instanceof Error ? e.message : t('adminContests.pointsGrant.failed'))
+    }
+  } finally {
+    grantingPointsId.value = null
   }
 }
 
@@ -273,6 +405,11 @@ async function handleDelete(row: ContestRow) {
   }
 }
 
+function scoringTagLabel(rule: ScoringRule): string {
+  if (rule === 'leetcode') return 'LeetCode'
+  return rule.toUpperCase()
+}
+
 watch(page, fetchList)
 onMounted(async () => {
   const [, langRes] = await Promise.all([fetchList(), api.GET('/api/v1/languages')])
@@ -291,39 +428,67 @@ onMounted(async () => {
     </div>
 
     <div class="surface-card table-card">
-      <el-table v-loading="loading" :data="items" style="width: 100%">
-        <el-table-column prop="id" label="#" width="75">
-          <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
-        </el-table-column>
-        <el-table-column prop="title" :label="t('common.fields.title')" min-width="200">
-          <template #default="{ row }">
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
-              <span>{{ row.title }}</span>
-              <el-tag v-if="row.has_password" type="danger" size="small" effect="plain">{{ t('common.fields.password') }}</el-tag>
-              <el-tag v-if="row.freeze_minutes > 0" type="warning" size="small" effect="plain">{{ t('adminContests.tags.freeze', { minutes: row.freeze_minutes }) }}</el-tag>
-              <el-tag v-if="row.hide_other_submissions" type="info" size="small" effect="plain">{{ t('adminContests.tags.hideOthers') }}</el-tag>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminContests.table.scoring')" width="80">
-          <template #default="{ row }"><el-tag size="small">{{ row.scoring_rule.toUpperCase() }}</el-tag></template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.time')" width="290">
-          <template #default="{ row }">
-            <span class="tabular-nums" style="font-size: 12.5px">
-              {{ formatDateTime(row.start_at) }} ~ {{ formatDateTime(row.end_at) }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="problem_count" :label="t('adminContests.table.problemCount')" width="70" align="center" />
-        <el-table-column :label="t('common.fields.actions')" width="250" align="right">
-          <template #default="{ row }">
-            <el-button size="small" :icon="List" @click="openProblemsDialog(row)">{{ t('adminContests.actions.assignProblems') }}</el-button>
-            <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
-            <el-button size="small" type="danger" plain :icon="Delete" @click="handleDelete(row)" />
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="scroll-x">
+      <el-table v-loading="loading" :data="items" class="w-full">
+          <el-table-column prop="id" label="#" width="70">
+            <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
+          </el-table-column>
+          <el-table-column prop="title" :label="t('common.fields.title')" min-width="220">
+            <template #default="{ row }">
+              <div class="cluster">
+                <span>{{ row.title }}</span>
+                <el-tag v-if="row.is_rated" type="success" size="small" effect="plain">Rated</el-tag>
+                <el-tag v-if="row.has_password" type="danger" size="small" effect="plain">{{ t('common.fields.password') }}</el-tag>
+                <el-tag v-if="row.freeze_minutes > 0" type="warning" size="small" effect="plain">{{ t('adminContests.tags.freeze', { minutes: row.freeze_minutes }) }}</el-tag>
+                <el-tag v-if="row.hide_other_submissions" type="info" size="small" effect="plain">{{ t('adminContests.tags.hideOthers') }}</el-tag>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminContests.table.scoring')" width="96">
+            <template #default="{ row }">
+              <el-tag size="small">{{ scoringTagLabel(row.scoring_rule) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.time')" width="280">
+            <template #default="{ row }">
+              <span class="tabular-nums text-xs">
+                {{ formatDateTime(row.start_at) }} ~ {{ formatDateTime(row.end_at) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="problem_count" :label="t('adminContests.table.problemCount')" width="68" align="center" />
+          <el-table-column :label="t('common.fields.actions')" width="460" align="right">
+            <template #default="{ row }">
+              <el-button size="small" :icon="List" @click="openProblemsDialog(row)">{{ t('adminContests.actions.assignProblems') }}</el-button>
+              <el-button size="small" :icon="User" @click="openParticipantsDialog(row)">{{ t('adminContests.actions.participants') }}</el-button>
+              <el-button
+                v-if="auth.isAdmin && row.is_rated"
+                size="small"
+                type="warning"
+                plain
+                :icon="Trophy"
+                :loading="calculatingRatingId === row.id"
+                @click="handleCalculateRating(row)"
+              >
+                {{ row.rating_calculated_at ? t('adminContests.actions.recalcRating') : t('adminContests.actions.calcRating') }}
+              </el-button>
+              <el-button
+                v-if="auth.isAdmin"
+                size="small"
+                type="success"
+                plain
+                :icon="Coin"
+                :loading="grantingPointsId === row.id"
+                @click="handleGrantPoints(row)"
+              >
+                {{ row.points_granted_at ? t('adminContests.actions.grantedPoints') : t('adminContests.actions.grantPoints') }}
+              </el-button>
+              <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
+              <el-button size="small" type="danger" plain :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="handleDelete(row)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
       <div class="pager">
         <el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" layout="total, prev, pager, next" background />
       </div>
@@ -332,7 +497,7 @@ onMounted(async () => {
     <el-dialog
       v-model="dialogVisible"
       :title="editingId ? t('adminContests.dialog.editTitle', { id: editingId }) : t('adminContests.dialog.createTitle')"
-      width="660px"
+      width="740px"
     >
       <el-form label-position="top">
         <el-form-item :label="t('common.fields.title')"><el-input v-model="form.title" /></el-form-item>
@@ -344,21 +509,23 @@ onMounted(async () => {
             <input v-model="form.end_at" type="datetime-local" class="native-dt" />
           </el-form-item>
         </div>
+
+        <ContestRuleEditor
+          v-model:scoring-rule="form.scoring_rule"
+          v-model:rule-config="form.rule_config"
+          v-model:freeze-minutes="form.freeze_minutes"
+          v-model:hide-other-submissions="form.hide_other_submissions"
+          v-model:is-rated="form.is_rated"
+          :can-toggle-rated="auth.isAdmin"
+        />
+
         <div class="grid-2">
-          <el-form-item :label="t('adminContests.dialog.scoringRule')">
-            <el-radio-group v-model="form.scoring_rule">
-              <el-radio-button value="acm">ACM</el-radio-button>
-              <el-radio-button value="oi">OI</el-radio-button>
-            </el-radio-group>
-          </el-form-item>
           <el-form-item :label="t('adminContests.dialog.examVisibility')">
             <div style="display: flex; gap: 16px; flex-wrap: wrap">
               <el-checkbox v-model="form.is_visible">{{ t('adminContests.dialog.isPublic') }}</el-checkbox>
               <el-checkbox v-model="form.hide_other_submissions">{{ t('adminContests.dialog.hideOtherSubmissions') }}</el-checkbox>
             </div>
           </el-form-item>
-        </div>
-        <div class="grid-2">
           <el-form-item
             :label="form.has_password ? t('adminContests.dialog.passwordExisting') : t('adminContests.dialog.passwordNew')"
           >
@@ -373,17 +540,14 @@ onMounted(async () => {
               {{ t('adminContests.dialog.clearPassword') }}
             </el-checkbox>
           </el-form-item>
-          <el-form-item :label="t('adminContests.dialog.freezeMinutes')">
-            <el-input-number v-model="form.freeze_minutes" :min="0" :max="10080" style="width: 100%" />
-          </el-form-item>
         </div>
+
         <el-form-item :label="t('adminContests.dialog.allowedLanguages')">
           <el-select
             v-model="form.allowed_language_ids"
             multiple
             clearable
-            :placeholder="t('adminContests.dialog.allowedLanguagesPlaceholder')"
-            style="width: 100%"
+            :placeholder="t('adminContests.dialog.allowedLanguagesPlaceholder')" class="w-full"
           >
             <el-option v-for="lang in languages" :key="lang.id" :label="lang.name" :value="lang.id" />
           </el-select>
@@ -401,13 +565,21 @@ onMounted(async () => {
     <el-dialog
       v-model="probsDialogVisible"
       :title="t('adminContests.problemsDialog.title', { id: probsContestId })"
-      width="680px"
+      width="780px"
     >
+      <div class="prob-tools">
+        <el-button size="small" plain @click="fillLeetcodeScores">
+          {{ t('adminContests.problemsDialog.fillLeetcodeScores') }}
+        </el-button>
+        <el-button size="small" plain @click="fillClassicBalloons">
+          {{ t('adminContests.problemsDialog.fillBalloons') }}
+        </el-button>
+      </div>
       <p v-if="assignedProblems.length === 0" class="probs-empty">
         {{ t('adminContests.problemsDialog.emptyHint') }}
       </p>
       <div v-for="(item, idx) in assignedProblems" :key="idx" class="prob-assign-row">
-        <el-input v-model="item.label" maxlength="3" placeholder="A" style="width: 72px; flex-shrink: 0" />
+        <el-input v-model="item.label" maxlength="3" placeholder="A" style="width: 68px; flex-shrink: 0" />
         <div style="flex: 1; min-width: 0">
           <ProblemSelector
             v-model="item.problem_id"
@@ -416,13 +588,28 @@ onMounted(async () => {
             :initial-options="initialProblemOptions"
           />
         </div>
+        <el-input-number
+          v-model="item.score"
+          :min="0"
+          :max="10000"
+          :controls="false"
+          size="small"
+          :title="t('adminContests.problemsDialog.scoreLabel')"
+          style="width: 72px; flex-shrink: 0"
+        />
+        <input
+          v-model="item.balloon_color"
+          type="color"
+          class="color-picker"
+          :title="t('adminContests.problemsDialog.balloonColor')"
+        />
         <div class="prob-row-actions">
           <el-button
             size="small"
             text
             :icon="Top"
             :disabled="idx === 0"
-            :title="t('common.actions.moveUp')"
+            :title="t('common.actions.moveUp')" :aria-label="t('common.actions.moveUp')"
             @click="moveProblemRow(idx, -1)"
           />
           <el-button
@@ -430,7 +617,7 @@ onMounted(async () => {
             text
             :icon="Bottom"
             :disabled="idx === assignedProblems.length - 1"
-            :title="t('common.actions.moveDown')"
+            :title="t('common.actions.moveDown')" :aria-label="t('common.actions.moveDown')"
             @click="moveProblemRow(idx, 1)"
           />
           <el-button type="danger" size="small" text @click="assignedProblems.splice(idx, 1)">
@@ -444,13 +631,18 @@ onMounted(async () => {
         <el-button type="primary" :loading="savingProbs" @click="saveProblems">{{ t('adminContests.problemsDialog.save') }}</el-button>
       </template>
     </el-dialog>
+
+    <ContestParticipantsDialog
+      v-model="participantsDialogVisible"
+      :contest-id="participantsContestId"
+    />
   </div>
 </template>
 
 <style scoped>
 .top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
 .pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -458,12 +650,23 @@ onMounted(async () => {
   width: 100%;
   height: 32px;
   padding: 0 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
   color: var(--text-primary);
 }
-.prob-assign-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.prob-tools { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.prob-assign-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .prob-row-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-.probs-empty { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
+.probs-empty { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text-secondary); }
+.color-picker {
+  width: 30px;
+  height: 28px;
+  padding: 2px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  cursor: pointer;
+  flex-shrink: 0;
+}
 </style>

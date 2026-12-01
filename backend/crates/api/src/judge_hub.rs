@@ -1131,6 +1131,23 @@ impl JudgeHub {
                             })
                             .await;
 
+                        if is_ac {
+                            if let Err(e) = hgoj_db::points::award_submission_ac_points(
+                                &self.inner.pool,
+                                &meta,
+                                submission_id,
+                            )
+                            .await
+                            {
+                                warn!(
+                                    submission_id,
+                                    user_id = meta.user_id,
+                                    error = %e,
+                                    "Failed to award AC points (isolated from judge pipeline)"
+                                );
+                            }
+                        }
+
                         if is_ac && self.inner.sim_enabled {
                             let _ = self.inner.sim_tx.try_send(SimTask {
                                 submission_id,

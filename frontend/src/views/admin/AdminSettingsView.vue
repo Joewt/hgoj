@@ -17,11 +17,13 @@ const form = reactive<{
   registration_enabled: boolean
   captcha_provider: CaptchaProvider
   email_verification_required: boolean
+  ranklist_exclude_staff: boolean
 }>({
   name: 'HGOJ',
   registration_enabled: true,
   captcha_provider: 'image',
   email_verification_required: false,
+  ranklist_exclude_staff: false,
 })
 
 function applySettings(data: {
@@ -32,11 +34,13 @@ function applySettings(data: {
   turnstile_configured?: boolean
   email_verification_required: boolean
   mail_configured?: boolean
+  ranklist_exclude_staff?: boolean
 }) {
   form.name = data.name
   form.registration_enabled = data.registration_enabled
   form.captcha_provider = data.captcha_provider ?? (data.captcha_enabled ? 'image' : 'none')
   form.email_verification_required = Boolean(data.email_verification_required)
+  form.ranklist_exclude_staff = Boolean(data.ranklist_exclude_staff)
   mailConfigured.value = Boolean(data.mail_configured)
   turnstileConfigured.value = Boolean(data.turnstile_configured)
 }
@@ -62,6 +66,7 @@ async function handleSave() {
         registration_enabled: form.registration_enabled,
         captcha_provider: form.captcha_provider,
         email_verification_required: form.email_verification_required,
+        ranklist_exclude_staff: form.ranklist_exclude_staff,
       },
     })
     if (error || !data) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
@@ -133,6 +138,10 @@ async function handleSave() {
           show-icon
           class="setting-alert"
         />
+        <el-form-item :label="t('adminSettings.fields.ranklistExcludeStaff')">
+          <el-switch v-model="form.ranklist_exclude_staff" />
+          <div class="field-hint">{{ t('adminSettings.fields.ranklistExcludeStaffHint') }}</div>
+        </el-form-item>
         <el-button type="primary" native-type="submit" :loading="saving">{{ t('adminSettings.save') }}</el-button>
       </el-form>
     </div>
@@ -140,9 +149,9 @@ async function handleSave() {
 </template>
 
 <style scoped>
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 18px; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 18px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .panel { padding: 20px; max-width: 600px; }
-.field-hint { margin-top: 6px; font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+.field-hint { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.5; }
 .setting-alert { margin-bottom: 16px; }
 </style>

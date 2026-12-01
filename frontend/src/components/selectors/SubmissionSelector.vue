@@ -129,8 +129,7 @@ watch(
     :clearable="clearable"
     :disabled="disabled"
     :size="size"
-    :placeholder="placeholder ?? t('common.selector.submissionPlaceholder')"
-    style="width: 100%"
+    :placeholder="placeholder ?? t('common.selector.submissionPlaceholder')" class="w-full"
     @visible-change="remote.handleVisibleChange"
   >
     <el-option
@@ -210,7 +209,7 @@ watch(
 }
 
 .selector-id {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   flex-shrink: 0;
 }
@@ -229,7 +228,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -242,12 +241,12 @@ watch(
   justify-content: space-between;
   gap: 8px;
   padding: 2px 4px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
 .selector-refine {
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 </style>

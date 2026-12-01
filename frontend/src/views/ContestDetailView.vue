@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { Refresh, Download, Lock } from '@element-plus/icons-vue'
+import { Refresh, Lock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import {
   api,
@@ -14,6 +14,9 @@ import {
 } from '@/api/client'
 import MarkdownView from '@/components/MarkdownView.vue'
 import ResultBadge from '@/components/ResultBadge.vue'
+import ContestScoreboardTable from '@/components/contest/ContestScoreboardTable.vue'
+import CommentSection from '@/components/comments/CommentSection.vue'
+import { getBalloonColor } from '@/constants/contestPresets'
 import { formatDateTime } from '@/i18n/datetime'
 
 const { t } = useI18n()
@@ -22,6 +25,7 @@ const router = useRouter()
 const contestId = computed(() => Number(route.params.id))
 
 const loading = ref(true)
+const boardLoading = ref(false)
 const activeTab = ref('problems')
 const contest = ref<ContestRow | null>(null)
 const hasAccess = ref(true)
@@ -34,6 +38,13 @@ const problems = ref<ContestProblemRow[]>([])
 const problemsBlocked = ref(false)
 const scoreboard = ref<ScoreboardResponse | null>(null)
 const submissions = ref<SubmissionSummary[]>([])
+
+const boardQuery = ref<{ q: string; school: string; officialOnly: boolean; view: 'live' | 'frozen' }>({
+  q: '',
+  school: '',
+  officialOnly: false,
+  view: 'live',
+})
 
 let ticker: number | null = null
 
@@ -72,11 +83,34 @@ const countdownText = computed(() => {
   return t('contestDetail.countdown.ended')
 })
 
-async function loadScoreboard() {
-  const { data } = await api.GET('/api/v1/contests/{id}/scoreboard', {
-    params: { path: { id: contestId.value } },
-  })
-  if (data) scoreboard.value = data
+const scoringLabel = computed(() => {
+  if (!contest.value) return ''
+  if (contest.value.scoring_rule === 'leetcode') return 'LeetCode'
+  return contest.value.scoring_rule.toUpperCase()
+})
+
+async function loadScoreboard(
+  params?: { q: string; school: string; officialOnly: boolean; view: 'live' | 'frozen' },
+) {
+  if (params) boardQuery.value = params
+  boardLoading.value = true
+  try {
+    const q = boardQuery.value
+    const { data } = await api.GET('/api/v1/contests/{id}/scoreboard', {
+      params: {
+        path: { id: contestId.value },
+        query: {
+          q: q.q || undefined,
+          school: q.school || undefined,
+          official_only: q.officialOnly || undefined,
+          view: canManage.value ? q.view : undefined,
+        },
+      },
+    })
+    if (data) scoreboard.value = data
+  } finally {
+    boardLoading.value = false
+  }
 }
 
 async function loadSubmissions() {
@@ -108,10 +142,6 @@ async function handleJoin() {
   } finally {
     joining.value = false
   }
-}
-
-function exportScoreboardCsv() {
-  window.open(`/api/v1/contests/${contestId.value}/scoreboard/export`, '_blank')
 }
 
 async function loadAll() {
@@ -168,9 +198,10 @@ onBeforeUnmount(() => {
       <div class="surface-card header-card">
         <div class="head-top">
           <div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <div class="cluster">
               <h1 class="contest-title">{{ contest.title }}</h1>
-              <el-tag size="small">{{ contest.scoring_rule.toUpperCase() }}</el-tag>
+              <el-tag size="small">{{ scoringLabel }}</el-tag>
+              <el-tag v-if="contest.is_rated" type="success" size="small" effect="plain">Rated</el-tag>
               <el-tag :type="phase === 'running' ? 'success' : phase === 'upcoming' ? 'warning' : 'info'" size="small">
                 {{ phase === 'running' ? t('contestDetail.status.running') : phase === 'upcoming' ? t('contestDetail.status.upcoming') : t('contestDetail.status.ended') }}
               </el-tag>
@@ -196,8 +227,8 @@ onBeforeUnmount(() => {
 
       <div v-if="!hasAccess" class="surface-card lock-card">
         <el-icon :size="36" color="var(--brand-primary)"><Lock /></el-icon>
-        <h2 style="margin: 12px 0 6px; font-size: 18px">{{ t('contestDetail.lock.title') }}</h2>
-        <p style="margin: 0 0 18px; font-size: 13.5px; color: var(--text-secondary)">
+        <h2 class="lock-title">{{ t('contestDetail.lock.title') }}</h2>
+        <p class="lock-desc">
           {{ t('contestDetail.lock.description') }}
         </p>
         <div class="lock-form">
@@ -218,17 +249,33 @@ onBeforeUnmount(() => {
             <div v-if="problemsBlocked" class="blocked-note">{{ t('contestDetail.problems.blocked') }}</div>
             <el-table
               v-else
-              :data="problems"
-              style="width: 100%"
+              :data="problems" class="w-full"
               row-class-name="clickable-row"
               @row-click="(row: ContestProblemRow) => router.push(`/contests/${contestId}/problems/${row.label}`)"
             >
-              <el-table-column prop="label" :label="t('contestDetail.problems.label')" width="80" align="center">
-                <template #default="{ row }">
-                  <span class="label-badge mono">{{ row.label }}</span>
+              <el-table-column prop="label" :label="t('contestDetail.problems.label')" width="92" align="center">
+                <template #default="{ row, $index }">
+                  <span class="label-wrap">
+                    <span
+                      v-if="contest.rule_config.show_balloon"
+                      class="balloon-dot"
+                      :style="{ backgroundColor: getBalloonColor($index, row.balloon_color) }"
+                    />
+                    <span class="label-badge mono">{{ row.label }}</span>
+                  </span>
                 </template>
               </el-table-column>
               <el-table-column prop="title" :label="t('common.fields.problem')" />
+              <el-table-column
+                v-if="contest.scoring_rule !== 'acm'"
+                :label="t('common.fields.score')"
+                width="90"
+                align="right"
+              >
+                <template #default="{ row }">
+                  <span class="mono tabular-nums">{{ row.score }}</span>
+                </template>
+              </el-table-column>
               <el-table-column :label="t('contestDetail.problems.acceptedSubmissions')" width="140" align="right">
                 <template #default="{ row }">
                   <span class="tabular-nums">{{ row.accepted_count }} / {{ row.submission_count }}</span>
@@ -238,67 +285,14 @@ onBeforeUnmount(() => {
           </el-tab-pane>
 
           <el-tab-pane :label="t('contestDetail.tabs.scoreboard')" name="scoreboard">
-            <div class="board-toolbar">
-              <el-tag v-if="scoreboard?.is_frozen" type="warning" effect="dark" size="small">
-                {{ t('contestDetail.scoreboard.frozen') }}
-              </el-tag>
-              <div style="display: flex; gap: 8px; margin-left: auto">
-                <el-button size="small" :icon="Download" @click="exportScoreboardCsv">{{ t('contestDetail.scoreboard.exportCsv') }}</el-button>
-                <el-button size="small" :icon="Refresh" @click="loadScoreboard">{{ t('contestDetail.scoreboard.refresh') }}</el-button>
-              </div>
-            </div>
-            <div v-if="scoreboard" class="board-scroll">
-              <table class="board-table tabular-nums">
-                <thead>
-                  <tr>
-                    <th>{{ t('contestDetail.scoreboard.rank') }}</th>
-                    <th class="left">{{ t('contestDetail.fields.contestant') }}</th>
-                    <th>{{ scoreboard.scoring_rule === 'acm' ? t('contestDetail.scoreboard.solved') : t('contestDetail.scoreboard.totalScore') }}</th>
-                    <th v-if="scoreboard.scoring_rule === 'acm'">{{ t('contestDetail.scoreboard.penalty') }}</th>
-                    <th v-for="p in scoreboard.problems" :key="p.label" class="mono">{{ p.label }}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="row in scoreboard.rows" :key="row.user_id">
-                    <td class="rank-cell">{{ row.rank }}</td>
-                    <td class="left">
-                      <router-link :to="`/users/${row.user_id}`" class="user-link">
-                        {{ row.nickname }}
-                      </router-link>
-                      <span class="sub-user">@{{ row.username }}</span>
-                    </td>
-                    <td class="bold-cell">
-                      {{ scoreboard.scoring_rule === 'acm' ? row.solved_count : row.total_score.toFixed(1) }}
-                    </td>
-                    <td v-if="scoreboard.scoring_rule === 'acm'">{{ row.penalty_min }}</td>
-                    <td
-                      v-for="cell in row.problems"
-                      :key="cell.label"
-                      :class="[
-                        'prob-cell',
-                        cell.first_blood ? 'fb' : cell.solved ? 'ac' : cell.wrong_attempts > 0 ? 'wa' : '',
-                      ]"
-                    >
-                      <template v-if="scoreboard.scoring_rule === 'acm'">
-                        <template v-if="cell.solved">
-                          <div class="ac-mark">+{{ cell.wrong_attempts > 0 ? cell.wrong_attempts : '' }}</div>
-                          <div class="ac-time">{{ cell.ac_time_min }}m</div>
-                        </template>
-                        <template v-else-if="cell.wrong_attempts > 0">
-                          -{{ cell.wrong_attempts }}
-                        </template>
-                      </template>
-                      <template v-else>
-                        {{ cell.score != null ? cell.score.toFixed(0) : '-' }}
-                      </template>
-                    </td>
-                  </tr>
-                  <tr v-if="scoreboard.rows.length === 0">
-                    <td :colspan="scoreboard.problems.length + 4" class="empty-row">{{ t('contestDetail.scoreboard.empty') }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <ContestScoreboardTable
+              :contest="contest"
+              :scoreboard="scoreboard"
+              :can-manage="canManage"
+              :loading="boardLoading"
+              @refresh="loadScoreboard"
+              @contest-updated="loadAll"
+            />
           </el-tab-pane>
 
           <el-tab-pane :label="t('contestDetail.tabs.submissions')" name="submissions">
@@ -306,8 +300,7 @@ onBeforeUnmount(() => {
               <el-button size="small" :icon="Refresh" @click="loadSubmissions">{{ t('common.actions.refresh') }}</el-button>
             </div>
             <el-table
-              :data="submissions"
-              style="width: 100%"
+              :data="submissions" class="w-full"
               row-class-name="clickable-row"
               @row-click="(row: SubmissionSummary) => router.push(`/submissions/${row.id}`)"
             >
@@ -318,7 +311,7 @@ onBeforeUnmount(() => {
               <el-table-column prop="problem_title" :label="t('common.fields.problem')" />
               <el-table-column :label="t('common.fields.result')" width="180">
                 <template #default="{ row }">
-                  <ResultBadge :status="row.status" :result="row.result" />
+                  <ResultBadge :status="row.status" :result="row.result" :masked="row.is_masked" />
                 </template>
               </el-table-column>
               <el-table-column prop="language_name" :label="t('common.fields.language')" width="100" />
@@ -326,6 +319,14 @@ onBeforeUnmount(() => {
                 <template #default="{ row }">{{ row.time_ms != null ? `${row.time_ms} ms` : '-' }}</template>
               </el-table-column>
             </el-table>
+          </el-tab-pane>
+
+          <el-tab-pane :label="t('contestDetail.tabs.discussion')" name="discussion">
+            <CommentSection
+              v-if="activeTab === 'discussion'"
+              target-type="contest"
+              :target-id="contestId"
+            />
           </el-tab-pane>
         </el-tabs>
       </div>
@@ -336,30 +337,19 @@ onBeforeUnmount(() => {
 <style scoped>
 .header-card { padding: 20px 22px; margin-bottom: 18px; }
 .head-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
-.contest-title { margin: 0; font-size: 21px; font-weight: 700; }
-.time-range { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); }
-.countdown { font-size: 16px; font-weight: 700; color: var(--brand-primary); padding: 6px 12px; border-radius: 8px; background: var(--bg-subtle); }
+.contest-title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.time-range { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.countdown { font-size: var(--fs-lg); font-weight: 700; color: var(--brand-primary); padding: 6px 12px; border-radius: var(--radius-md); background: var(--bg-subtle); }
 .desc-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-default); }
 .tabs-card { padding: 14px 20px 20px; }
-.blocked-note { padding: 36px 0; text-align: center; color: var(--text-secondary); font-size: 14px; }
-.label-badge { font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--bg-subtle); }
+.blocked-note { padding: 36px 0; text-align: center; color: var(--text-secondary); font-size: var(--fs-base); }
+.label-wrap { display: inline-flex; align-items: center; gap: 6px; }
+.balloon-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.label-badge { font-weight: 700; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--bg-subtle); }
 .board-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-.lock-card { padding: 48px 24px; text-align: center; }
+.lock-card { padding: var(--space-12) var(--space-6); text-align: center; }
+.lock-title { margin: var(--space-3) 0 var(--space-1); font-size: var(--fs-xl); }
+.lock-desc { margin: 0 0 var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); }
 .lock-form { display: flex; gap: 10px; max-width: 360px; margin: 0 auto; }
-.board-scroll { overflow-x: auto; }
-.board-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.board-table th, .board-table td { border: 1px solid var(--border-default); padding: 8px 10px; text-align: center; }
-.board-table th { background: var(--bg-subtle); font-weight: 600; }
-.board-table .left { text-align: left; }
-.rank-cell { font-weight: 700; width: 60px; }
-.bold-cell { font-weight: 700; }
-.user-link { color: var(--brand-primary); text-decoration: none; font-weight: 600; }
-.sub-user { margin-left: 6px; font-size: 12px; color: var(--text-secondary); }
-.prob-cell { min-width: 68px; }
-.prob-cell.ac { background: var(--verdict-ac-bg); color: var(--verdict-ac); font-weight: 700; }
-.prob-cell.fb { background: var(--verdict-ac); color: #fff; font-weight: 700; }
-.prob-cell.wa { background: var(--verdict-wa-bg); color: var(--verdict-wa); font-weight: 600; }
-.ac-time { font-size: 11px; font-weight: 500; opacity: 0.85; }
-.empty-row { padding: 24px; color: var(--text-secondary); }
 :deep(.clickable-row) { cursor: pointer; }
 </style>

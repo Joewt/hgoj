@@ -12,6 +12,9 @@ import {
   type ProblemListVisibility,
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -19,6 +22,8 @@ const auth = useAuthStore()
 
 const activeTab = ref<'official' | 'course' | 'personal'>('official')
 const loading = ref(false)
+const loadedOnce = ref(false)
+const loadError = ref(false)
 const lists = ref<ProblemListSummary[]>([])
 
 const createVisible = ref(false)
@@ -44,12 +49,14 @@ const allowedKinds = computed(() => {
 
 async function fetchLists() {
   loading.value = true
+  loadError.value = false
   try {
     if (activeTab.value === 'personal' && !auth.isLoggedIn) {
       lists.value = []
+      loadedOnce.value = true
       return
     }
-    const { data } = await api.GET('/api/v1/problem-lists', {
+    const { data, error } = await api.GET('/api/v1/problem-lists', {
       params: {
         query: {
           kind: activeTab.value,
@@ -57,7 +64,14 @@ async function fetchLists() {
         },
       },
     })
-    if (data) lists.value = data
+    if (error || !data) {
+      loadError.value = true
+      return
+    }
+    lists.value = data
+    loadedOnce.value = true
+  } catch {
+    loadError.value = true
   } finally {
     loading.value = false
   }
@@ -112,15 +126,13 @@ onMounted(fetchLists)
 
 <template>
   <div class="page-container">
-    <div class="header-row">
-      <div>
-        <h1 class="page-title">{{ t('lists.title') }}</h1>
-        <p class="page-subtitle">{{ t('lists.subtitle') }}</p>
-      </div>
-      <el-button v-if="canCreate" type="primary" :icon="Plus" @click="openCreate">
-        {{ t('lists.create') }}
-      </el-button>
-    </div>
+    <PageHeader :title="t('lists.title')" :subtitle="t('lists.subtitle')">
+      <template v-if="canCreate" #actions>
+        <el-button type="primary" :icon="Plus" @click="openCreate">
+          {{ t('lists.create') }}
+        </el-button>
+      </template>
+    </PageHeader>
 
     <div class="tabs-bar">
       <button
@@ -146,40 +158,49 @@ onMounted(fetchLists)
       </button>
     </div>
 
-    <div v-loading="loading" class="list-grid-wrap">
-      <div v-if="activeTab === 'personal' && !auth.isLoggedIn" class="surface-card empty-card">
-        <p>{{ t('lists.loginRequired') }}</p>
-        <el-button type="primary" @click="router.push('/login?redirect=/lists')">
-          {{ t('lists.goLogin') }}
-        </el-button>
+    <div class="list-grid-wrap">
+      <SkeletonBlock v-if="loading && !loadedOnce" preset="card" :rows="6" :loading="true" />
+
+      <div v-else-if="activeTab === 'personal' && !auth.isLoggedIn" class="surface-card">
+        <EmptyState variant="forbidden" :title="t('lists.loginRequired')" description="">
+          <template #actions>
+            <el-button type="primary" @click="router.push('/login?redirect=/lists')">
+              {{ t('lists.goLogin') }}
+            </el-button>
+          </template>
+        </EmptyState>
       </div>
 
-      <div v-else-if="lists.length === 0 && !loading" class="surface-card empty-card">
-        <p>{{ t('lists.empty') }}</p>
+      <div v-else-if="loadError && lists.length === 0" class="surface-card">
+        <EmptyState variant="error" @retry="fetchLists" />
       </div>
 
-      <div v-else class="cards-grid">
+      <div v-else-if="lists.length === 0 && !loading" class="surface-card">
+        <EmptyState :title="t('lists.empty')" description="" />
+      </div>
+
+      <div v-else v-loading="loading" class="cards-grid">
         <div
           v-for="item in lists"
           :key="item.id"
-          class="surface-card list-card"
-          :class="`theme-${item.cover_theme}`"
+          class="surface-card list-card hover-lift"
+          :class="`accent-${item.cover_theme || 'blue'}`"
           @click="router.push(`/lists/${item.id}`)"
         >
           <div class="card-head">
             <div class="card-title-row">
-              <el-icon v-if="item.is_default_favorite" color="#f59e0b"><StarFilled /></el-icon>
+              <el-icon v-if="item.is_default_favorite" color="var(--favorite)"><StarFilled /></el-icon>
               <el-icon v-else color="var(--brand-primary)"><Collection /></el-icon>
               <h3 class="card-title">{{ item.title }}</h3>
             </div>
             <el-tag v-if="item.visibility === 'private'" size="small" type="info" effect="plain">
-              <el-icon style="vertical-align: middle"><Lock /></el-icon> {{ t('lists.badges.private') }}
+              <el-icon class="tag-icon"><Lock /></el-icon> {{ t('lists.badges.private') }}
             </el-tag>
             <el-tag v-else-if="item.is_featured" size="small" type="primary" effect="plain">
               {{ t('lists.badges.featured') }}
             </el-tag>
             <el-tag v-else size="small" type="success" effect="plain">
-              <el-icon style="vertical-align: middle"><Unlock /></el-icon> {{ t('lists.visibility.public') }}
+              <el-icon class="tag-icon"><Unlock /></el-icon> {{ t('lists.visibility.public') }}
             </el-tag>
           </div>
 
@@ -221,7 +242,7 @@ onMounted(fetchLists)
           />
         </el-form-item>
         <el-form-item :label="t('lists.form.kind')">
-          <el-select v-model="form.kind" style="width: 100%">
+          <el-select v-model="form.kind" class="w-full">
             <el-option
               v-for="k in allowedKinds"
               :key="k.value"
@@ -235,14 +256,14 @@ onMounted(fetchLists)
         </el-form-item>
         <div class="grid-2">
           <el-form-item :label="t('lists.form.visibility')">
-            <el-select v-model="form.visibility" style="width: 100%">
+            <el-select v-model="form.visibility" class="w-full">
               <el-option :label="t('lists.visibility.public')" value="public" />
               <el-option :label="t('lists.visibility.unlisted')" value="unlisted" />
               <el-option :label="t('lists.visibility.private')" value="private" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('lists.form.coverTheme')">
-            <el-select v-model="form.cover_theme" style="width: 100%">
+            <el-select v-model="form.cover_theme" class="w-full">
               <el-option :label="t('lists.theme.blue')" value="blue" />
               <el-option :label="t('lists.theme.emerald')" value="emerald" />
               <el-option :label="t('lists.theme.purple')" value="purple" />
@@ -264,24 +285,8 @@ onMounted(fetchLists)
 </template>
 
 <style scoped>
-.header-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
-
-.page-title {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-}
-
-.page-subtitle {
-  margin: 4px 0 0;
-  font-size: 13.5px;
-  color: var(--text-secondary);
+.tag-icon {
+  vertical-align: middle;
 }
 
 .tabs-bar {
@@ -292,11 +297,11 @@ onMounted(fetchLists)
 
 .tab-pill {
   padding: 7px 16px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
   color: var(--text-secondary);
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -304,7 +309,7 @@ onMounted(fetchLists)
 .tab-pill.active {
   background: var(--brand-primary);
   border-color: var(--brand-primary);
-  color: #fff;
+  color: var(--text-on-brand);
 }
 
 .cards-grid {
@@ -314,50 +319,42 @@ onMounted(fetchLists)
 }
 
 .list-card {
-  padding: 16px;
+  padding: var(--space-4);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  border-top-width: 3px;
-  transition: transform 0.15s, border-color 0.15s;
+  gap: var(--space-3);
+  border-top: 3px solid var(--accent, var(--accent-blue));
 }
 
 .list-card:hover {
-  transform: translateY(-2px);
   border-color: var(--brand-primary);
+  border-top-color: var(--accent, var(--accent-blue));
 }
-
-.list-card.theme-blue { border-top-color: #2563eb; }
-.list-card.theme-emerald { border-top-color: #16a34a; }
-.list-card.theme-purple { border-top-color: #7c3aed; }
-.list-card.theme-amber { border-top-color: #d97706; }
-.list-card.theme-rose { border-top-color: #e11d48; }
-.list-card.theme-cyan { border-top-color: #0284c7; }
 
 .card-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .card-title-row {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .card-title {
   margin: 0;
-  font-size: 15.5px;
-  font-weight: 700;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
 }
 
 .card-desc {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
   line-height: 1.55;
   min-height: 40px;
@@ -366,21 +363,21 @@ onMounted(fetchLists)
 .meta-line {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   margin-bottom: 6px;
 }
 
 .bar-track {
   height: 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--bg-subtle);
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--brand-primary);
 }
 

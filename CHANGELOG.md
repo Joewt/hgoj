@@ -9,7 +9,97 @@
 
 ## [Unreleased]
 
-（暂无规划条目）
+### Planned
+- 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
+
+---
+
+## [3.8.0] - 2026-12-01
+
+> 需求文档：[`docs/releases/v3.8.0/PRD.md`](docs/releases/v3.8.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.8.0/DESIGN.md`](docs/releases/v3.8.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.8.0/RELEASE_NOTES.md`](docs/releases/v3.8.0/RELEASE_NOTES.md)
+
+### Added
+- **完整设计令牌与模块化样式体系（`frontend/src/styles/`）**：
+  - 新增 `tokens.css`（亮/暗颜色含暗色边框 `#273244`、`--text-on-brand`、`--favorite`、6 组 `--accent-*`、赛榜高亮色、`--fs-2xs..4xl`、`--fw-*`、`--lh-*`、`--space-0..12`、`--radius-xs..pill`、`--shadow-xs..lg`、`--duration-*` / `--ease-*`、`--z-*`、布局尺寸变量）、`element.css`（完整桥接 Element Plus `primary/success/warning/danger/info` 五组色阶与弹窗/抽屉移动端最大宽度兜底）、`base.css`（统一 `:focus-visible` 焦点环、EP 输入框防双重焦点框、`prefers-reduced-motion`、路由淡入过渡与滚动条）、`utilities.css`（`.tabular-nums` / `.scroll-x` / `.accent-*` / `.hover-lift` 等）及 `styles/README.md` 规范手册。
+- **三态主题与首屏防闪烁**：
+  - `index.html` 注入同步防白闪脚本与 `color-scheme` / `theme-color` meta；`stores/theme.ts` 升级为 `light / dark / system` 三态（首次访问默认 `system` 且实时响应系统配色切换），`initTheme` 前置至 `main.ts`；新增 `ThemeSwitcher.vue` 替换公开端与管理端旧主题按钮；`CodeEditor.vue` 暗色模式与卡片表面令牌无缝对齐，`TrendChart` / `RatingChart` 补齐移动端点击切换 tooltip。
+- **通用 UI 组件与响应式工具**：
+  - 新增 `components/ui/{PageHeader,SectionCard,EmptyState,SkeletonBlock,StatTile}.vue`、`constants/breakpoints.ts`、`composables/{useBreakpoint,useResponsiveColumns}.ts`，新增 `ui` 命名空间双语语言包（`zh-CN` / `en-US`）与 `nav.theme.*` 键，并在 `import.meta.env.DEV` 下提供 `/__ui` 组件走查画廊。
+- **前端样式静态门禁（`pnpm style:check`）**：
+  - 新增 `frontend/scripts/check-style-tokens.mjs`（检测硬编码色值 `E001`、裸 `font-size` `E002`、裸 `border-radius` `E003`、非标断点 `W001` 与静态内联样式数量 `M001 ≤ 60`，支持 `style-allow` 精准豁免），并在 `.github/workflows/ci.yml` 与 `AGENTS.md` 红线中强制生效。
+
+### Changed
+- **核心大文件模块化拆分**：
+  - 拆分 `ProblemListView.vue`（1605 行 → `views/problems/`，主文件 517 行）与 `ProblemDetailView.vue`（1282 行 → `views/problem-detail/` + `constants/codeTemplates.ts`，主文件 522 行）。
+- **全站令牌迁移、响应式与无障碍体验升级**：
+  - 全站 44+ Vue 组件完成颜色/字号/圆角/断点令牌化，静态内联样式由 207 处收敛至 48 处（`pnpm style:check` 0 errors / 0 warnings）；`cover_theme` 六色改用 `.accent-*`，收藏星标改用 `--favorite`。
+  - `PublicLayout` 新增 `< md` 汉堡按钮与抽屉导航；`AdminLayout` 支持桌面可折叠侧栏（持久化）与 `< lg` 抽屉；`ContestScoreboardTable` 原生表格实现 `position: sticky` 排名与选手列冻结防透字；`RanklistView` 冻结首两列；全站列表与后台表格统一接入 `.scroll-x` 与 `useResponsiveColumns`；题库/题单/比赛/状态/排行/个人主页/评论区接入 `SkeletonBlock` 与 `EmptyState`；`PublicLayout` / `AdminLayout` 启用 `<router-view>` 淡入过渡；全站图标按钮补齐 i18n `aria-label`。
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 版本号同步至 `3.8.0`（纯前端迭代，后端业务与 API 零变更）。
+
+---
+
+## [3.7.0] - 2026-12-01
+
+> 需求文档：[`docs/releases/v3.7.0/PRD.md`](docs/releases/v3.7.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.7.0/DESIGN.md`](docs/releases/v3.7.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.7.0/RELEASE_NOTES.md`](docs/releases/v3.7.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移（`0010_comments_moderation.sql`）**：新增 `comment_target_type`、`comment_status`、`comment_report_reason`、`comment_report_status`、`sensitive_word_action` 枚举；`users` 新增 `comment_muted_until` / `comment_mute_reason`、`problems` 与 `contests` 新增 `comments_locked`；创建多态评论表 `comments`、`comment_likes`、`comment_reports`、`sensitive_words` 及高频复合索引，并幂等写入 `site.comment_config`。
+- **抗绕过内容安全引擎（`hgoj-domain::comments`）**：实现零宽/控制字符剔除、全角转半角、原文字节映射、中文去噪拆字匹配 + 纯 ASCII 单词边界防代码误杀、无 ReDoS 线性敏感词检查（`block` / `review` / `mask`）、跳过 Markdown 代码块的外链与疑似联系方式启发式检测、SHA-256 防刷指纹及完整单元测试。
+- **后端评论、多维频控与审核治理接口（`hgoj-db` + `hgoj-api`）**：
+  - 新增公开与互动接口：`GET/POST /api/v1/comments`、`GET /api/v1/comments/{id}/replies`、`PATCH/DELETE /api/v1/comments/{id}`、`POST /api/v1/comments/{id}/{like,report,pin}`、`PATCH /api/v1/comments/target-lock`。
+  - 落地六层防刷与防泄题守卫：复用 `v3.6.0` 成长值门槛（发评/点赞零积分防刷）、Redis 多维频控（用户冷却/10 分钟/自然日 + 同 IP 10 分钟 + 每日举报上限）、指纹去重、隐藏题隔离、进行中比赛关联公开题自动锁评、赛前/赛中/未解榜比赛锁评、累计举报达阈值自动折叠 `hidden_by_reports`。
+  - 新增仅 Admin 可用的审核治理接口：`/api/v1/admin/comments/{config,batch-delete,sensitive-words,mutes}` 与 `/api/v1/admin/comments/{id}/moderate`（删评支持一键联动禁言与扣除 `v3.6.0` 积分/成长值）。
+- **前端评论体验与管理后台**：
+  - 升级 `MarkdownView.vue` 支持 `commentMode`（禁用外链图片、外链强制安全属性），新增通用 `CommentSection.vue`（两层楼中楼、热门/最新/最早排序、预览、剧透折叠、已 AC 角标、编辑/软删/举报/置顶/锁评）并集成至 `ProblemDetailView.vue` 与 `ContestDetailView.vue`。
+  - 后台新增 `/admin/comments`（`AdminCommentsView.vue`）四合一治理中心（审核与举报队列、全站检索与按 IP/用户批量清理、敏感词库批量导入与用户禁言、风控策略与一键 `auto/pre_moderate/readonly` 切换）；完整同步 `zh-CN` / `en-US` 双语语言包与错误码映射。
+
+### Changed
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 版本号同步至 `3.7.0`。
+
+---
+
+## [3.6.0] - 2026-12-01
+
+> 需求文档：[`docs/releases/v3.6.0/PRD.md`](docs/releases/v3.6.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.6.0/DESIGN.md`](docs/releases/v3.6.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.6.0/RELEASE_NOTES.md`](docs/releases/v3.6.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移（`0009_points_ledger.sql`）**：新增 `point_reason` 枚举、`users.{points_balance,lifetime_points}` 双轨字段（带 `>= 0` 检查约束）、`contests.points_granted_at` 与不可变幂等账本表 `point_ledger`（`idempotency_key UNIQUE` + 3 个查询索引）；幂等写入默认 `site.points_config`。
+- **领域层规则与权益引擎（`hgoj-domain`）**：新增 `points.rs`，提供 `PointReason`、`PointsConfig` 合并解析与参数校验、难度分级计分、7 级成长等级计算（Lv.0–Lv.6）、`PointsCapabilities` 未来社区门槛评估（教师/管理员豁免）与 `UTC+8` 自然日切分函数及单元测试。
+- **账本事务原语与自动发分/防刷闭环（`hgoj-db` + `hgoj-api`）**：
+  - `finish_submission` 在事务内原子判定 `newly_solved`，判题回调（`judge_hub.rs`）容错接入 `award_submission_ac_points`：支持公开题首 AC 分级发分、每日首 AC 打卡、`UTC+8` 每日刷题上限（单用户行锁防并发穿透）及传统 OI 赛中隐藏期静默防侧信道泄密。
+  - 新增用户积分接口（`GET /api/v1/points/me`、`GET /api/v1/points/ledger`）与仅 Admin 可用的管理接口（规则读写、全站流水检索、`grant/spend/penalty` 手动调账、SIM 查重题目追回、比赛 DQ 追回、历史首 AC 一次性幂等补发及比赛完赛/金银铜牌积分发放）。
+  - 扩展 `UserInfo` 与 `PublicUserProfile`（公开展示 `lifetime_points` 与 `growth_level`，`points_balance` 仅本人与 Admin 可见），排行榜列表新增 `lifetime_points`。
+- **前端积分中心、成长徽章与管理后台**：
+  - 新增 `GrowthLevelBadge.vue` 与亮/暗双主题 7 级成长色标及积分币色变量；个人主页新增成长等级徽章、双轨统计、升级与今日刷题上限进度条、未来社区权益解锁清单及分页流水表；顶部用户菜单展示成长等级与可用积分；全站排行榜行内轻量透出 `Lv.X` 徽章。
+  - 后台新增 `/admin/points`（规则与风控配置、历史首 AC 一键补发、全站流水审计与手动调账），并在「比赛管理」集成一键发放竞赛积分、「代码查重」行尾集成一键追回违规积分；完整同步 `zh-CN` / `en-US` 双语包与错误码本地化。
+
+### Changed
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 版本号同步至 `3.6.0`。
+
+---
+
+## [3.5.0] - 2026-12-01
+
+> 需求文档：[`docs/releases/v3.5.0/PRD.md`](docs/releases/v3.5.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.5.0/DESIGN.md`](docs/releases/v3.5.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.5.0/RELEASE_NOTES.md`](docs/releases/v3.5.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移（`0008_contest_ranking_rules.sql`）**：扩展 `scoring_rule` 新增 `leetcode`；`contests` 新增 `rule_config`、`unfrozen_at`、`is_rated`、`rating_calculated_at`；`contest_problems` 新增 `score` 与 `balloon_color`；新增 `contest_participants`（打星/DQ）与 `user_rating_history`；`users` 新增 `rating` / `max_rating` / `rated_contest_count` 与排名索引；幂等写入 `site.ranklist_exclude_staff`。
+- **领域层纯函数引擎（`hgoj-domain`）**：
+  - 新增 `contest_rules.rs`（`ContestRuleConfig` 强类型配置、校验、`ContestVisibilityState` 封榜与传统 OI 隐藏判定）。
+  - 新增 `scoreboard.rs`（无 IO 纯函数赛榜引擎，覆盖 ACM/LeetCode/OI `best` & `last`、封榜 `?`、一血、严格并列与末次 AC 破平局、打星/DQ、比例/定额金银铜牌与题目统计汇总）。
+  - 新增 `rating.rs`（无 IO 多人 Elo 期望排名 Rating 引擎，含并列中位与零和防膨胀校准）。
+- **后端 REST API、防泄密守卫与缓存**：
+  - 扩展 `GET /api/v1/contests/{id}/scoreboard` 与 `/scoreboard/export` 支持搜索/学校/仅看正式选手/管理员双视角预览、Redis 3 秒短缓存与升级版 UTF-8 BOM CSV。
+  - 新增管理接口：`POST /api/v1/admin/contests/{id}/{unfreeze,refreeze,calculate-rating}` 与 `GET/PUT/DELETE /api/v1/admin/contests/{id}/participants`（含单事务全时间轴 Rating 重算）。
+  - 新增全站全局排行榜接口：`GET /api/v1/ranklist/practice`（总榜/日/周/月/年 + 解题数/难度加权双排序，严格过滤隐藏题）、`GET /api/v1/ranklist/rating` 与 `GET /api/v1/users/{id}/rating-history`（Redis 15 秒短缓存），并扩展 `PublicUserProfile` 与 `SiteSettings.ranklist_exclude_staff`。
+  - 赛内提交、全站提交、提交详情与 SSE 推送全面接入封榜防旁路与传统 OI 赛中统一脱敏守卫（`is_masked`）。
+- **前端规则配置、专业赛榜、全站排行榜与个人主页**：
+  - 管理端新增 5 套一键规则预设模板与折叠式细项规则编辑器（`ContestRuleEditor.vue`）、赛题分值/气球色快捷编排、参赛者打星/DQ 管理弹窗（`ContestParticipantsDialog.vue`）、Rated 开关与一键结算 Rating 及站点设置员工排除开关。
+  - 公开端重构赛内排行榜（`ContestScoreboardTable.vue`、`ContestRuleSummaryBar.vue`、`ScoreboardCellDrawer.vue`），补齐我的排名置顶定位、搜索/学校/正式选手筛选、自动刷新、气球色标、奖牌徽章、封榜 `?`、汇总行与单元格下钻抽屉。
+  - 顶部导航新增全站「排行榜（`/ranklist`）」双 Tab 页面（`RanklistView.vue`），个人主页升级展示全站排名、7 级 Rating 段位徽章与轻量纯 SVG Rating 走势图（`RatingBadge.vue`、`RatingChart.vue`）；完整同步 `zh-CN` / `en-US` 双语包与亮/暗双主题 CSS 变量。
+
+### Changed
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 版本号同步至 `3.5.0`。
 
 ---
 

@@ -54,16 +54,15 @@ function langExtension(code: string) {
 }
 
 function themeExtension(dark: boolean) {
-  return dark
-    ? oneDark
-    : EditorView.theme({
-        '&': { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' },
-        '.cm-gutters': {
-          backgroundColor: 'var(--bg-subtle)',
-          color: 'var(--text-secondary)',
-          borderRight: '1px solid var(--border-default)',
-        },
-      })
+  const surfaceAlign = EditorView.theme({
+    '&': { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' },
+    '.cm-gutters': {
+      backgroundColor: 'var(--bg-subtle)',
+      color: 'var(--text-secondary)',
+      borderRight: '1px solid var(--border-default)',
+    },
+  })
+  return dark ? [oneDark, surfaceAlign] : surfaceAlign
 }
 
 function fontExtension(size: number) {

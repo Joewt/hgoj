@@ -10,6 +10,8 @@ export default {
     contests: 'Contests',
     plagiarism: 'Plagiarism',
     users: 'Users',
+    points: 'Points & Caps',
+    comments: 'Comments',
     announcements: 'Announcements',
     rejudge: 'Batch Rejudge',
     judges: 'Judge Cluster',

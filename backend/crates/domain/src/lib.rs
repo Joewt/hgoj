@@ -1,9 +1,24 @@
+pub mod comments;
+pub mod contest_rules;
 pub mod error;
 pub mod judge_protocol;
 pub mod language;
+pub mod points;
+pub mod rating;
+pub mod scoreboard;
 pub mod sim;
 pub mod types;
 
+pub use comments::{
+    compute_content_hash, count_external_urls, evaluate_comment_content, is_ascii_only_word,
+    normalize_sensitive_word, strip_markdown_code_fences, CommentConfig, CommentModerationMode,
+    CommentReportReason, CommentReportStatus, CommentSort, CommentStatus, CommentTargetType,
+    ModerationAction, ModerationOutcome, SensitiveWordAction, SensitiveWordRule,
+};
+pub use contest_rules::{
+    is_valid_hex_color, ContestRuleConfig, ContestVisibilityState, MedalKind, MedalMode,
+    OiScoreStrategy, PenaltyMode, TieBreaker, TimePrecision,
+};
 pub use error::{AppError, ErrorBody, ErrorEnvelope};
 pub use judge_protocol::{
     CustomRunDispatchPayload, CustomRunEvent, CustomRunOutcome, DispatchHint, HubToJudge,
@@ -11,6 +26,19 @@ pub use judge_protocol::{
     RunningJobSnapshot, SubmissionDispatchPayload, SubmissionJudgeOutcome,
 };
 pub use language::{LanguageSpec, MemoryMeasureMode};
+pub use points::{
+    business_day_window_utc, evaluate_capabilities, growth_level_for, GrowthLevelInfo, PointReason,
+    PointsCapabilities, PointsConfig,
+};
+pub use rating::{
+    calculate_contest_ratings, RatingParticipantInput, RatingParticipantOutput,
+    DEFAULT_INITIAL_RATING,
+};
+pub use scoreboard::{
+    compute_scoreboard_pure, MedalCutoffs, ScoreboardComputeOutput, ScoreboardComputeParams,
+    ScoreboardParticipantOverride, ScoreboardProblemCell, ScoreboardProblemMeta,
+    ScoreboardProblemStat, ScoreboardRow, ScoreboardSubmissionInput,
+};
 pub use sim::compute_similarity_pct;
 pub use types::{
     difficulty_code, parse_difficulty_token, CaptchaProvider, JudgeCaseDetail, JudgeNodeStatus,

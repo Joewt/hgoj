@@ -1,18 +1,29 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Moon, Sunny, Setting, User, SwitchButton, Lock } from '@element-plus/icons-vue'
+import { Setting, User, SwitchButton, Lock, Menu } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import { useThemeStore } from '@/stores/theme'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
+import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
+import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
 
 const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
-const theme = useThemeStore()
+
+const drawerOpen = ref(false)
+
+watch(
+  () => route.fullPath,
+  () => {
+    drawerOpen.value = false
+  },
+)
 
 async function handleCommand(cmd: string) {
+  drawerOpen.value = false
   if (cmd === 'logout') {
     await auth.logout()
     router.push('/')
@@ -32,10 +43,10 @@ async function handleCommand(cmd: string) {
       <div class="nav-inner">
         <div class="nav-left">
           <router-link to="/" class="brand">
-            <span class="brand-badge">HG</span>
-            <span class="brand-text">{{ auth.site.name }}</span>
+            <span class="brand-badge">{{ t('common.brandInitials') }}</span>
+            <span class="brand-text truncate">{{ auth.site.name }}</span>
           </router-link>
-          <nav class="nav-links">
+          <nav class="nav-links" aria-label="Primary">
             <router-link to="/" :class="{ active: route.path === '/' }">{{ t('nav.home') }}</router-link>
             <router-link to="/problems" :class="{ active: route.path.startsWith('/problems') }">
               {{ t('nav.problems') }}
@@ -46,35 +57,52 @@ async function handleCommand(cmd: string) {
             <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
               {{ t('nav.contests') }}
             </router-link>
-            <router-link to="/status" :class="{ active: route.path.startsWith('/status') || route.path.startsWith('/submissions') }">
+            <router-link to="/ranklist" :class="{ active: route.path.startsWith('/ranklist') }">
+              {{ t('nav.ranklist') }}
+            </router-link>
+            <router-link
+              to="/status"
+              :class="{ active: route.path.startsWith('/status') || route.path.startsWith('/submissions') }"
+            >
               {{ t('nav.status') }}
             </router-link>
           </nav>
         </div>
 
         <div class="nav-right">
-          <LocaleSwitcher />
-          <el-button circle text @click="theme.toggleTheme()" :title="theme.isDark ? t('nav.theme.toLight') : t('nav.theme.toDark')">
-            <el-icon><Sunny v-if="theme.isDark" /><Moon v-else /></el-icon>
-          </el-button>
-
-          <router-link v-if="auth.isTeacherOrAdmin" :to="auth.isAdmin ? '/admin/problems' : '/admin/contests'" class="admin-link">
-            <el-button size="small" plain>
-              <el-icon style="margin-right: 4px"><Setting /></el-icon>
-              {{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}
-            </el-button>
-          </router-link>
+          <div class="desktop-controls">
+            <LocaleSwitcher />
+            <ThemeSwitcher />
+            <router-link
+              v-if="auth.isTeacherOrAdmin"
+              :to="auth.isAdmin ? '/admin/problems' : '/admin/contests'"
+              class="admin-link"
+            >
+              <el-button size="small" plain>
+                <el-icon class="btn-icon"><Setting /></el-icon>
+                {{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}
+              </el-button>
+            </router-link>
+          </div>
 
           <template v-if="auth.isLoggedIn && auth.user">
             <el-dropdown @command="handleCommand">
-              <span class="user-trigger">
+              <span class="user-trigger" tabindex="0">
                 <el-icon><User /></el-icon>
-                <span>{{ auth.user.nickname }}</span>
+                <span class="user-name truncate">{{ auth.user.nickname }}</span>
               </span>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item disabled>
-                    {{ auth.user.username }} ({{ t(`common.role.${auth.user.role}`) }})
+                    <div class="dropdown-user-meta">
+                      <span>{{ auth.user.username }} ({{ t(`common.role.${auth.user.role}`) }})</span>
+                      <div class="dropdown-points-row">
+                        <GrowthLevelBadge :lifetime-points="auth.user.lifetime_points" compact />
+                        <span class="dropdown-coin tabular-nums">
+                          {{ auth.user.points_balance }} {{ t('points.balance') }}
+                        </span>
+                      </div>
+                    </div>
                   </el-dropdown-item>
                   <el-dropdown-item command="profile" :icon="User" divided>
                     {{ t('nav.profile') }}
@@ -92,20 +120,105 @@ async function handleCommand(cmd: string) {
               </template>
             </el-dropdown>
           </template>
-          <template v-else>
+          <div v-else class="desktop-auth">
             <router-link to="/login">
               <el-button size="small" text>{{ t('nav.login') }}</el-button>
             </router-link>
             <router-link v-if="auth.site.registration_enabled" to="/register">
               <el-button size="small" type="primary">{{ t('nav.register') }}</el-button>
             </router-link>
-          </template>
+          </div>
+
+          <el-button
+            class="mobile-menu-btn"
+            circle
+            text
+            :aria-label="t('ui.nav.openMenu')"
+            @click="drawerOpen = true"
+          >
+            <el-icon :size="18"><Menu /></el-icon>
+          </el-button>
         </div>
       </div>
     </header>
 
+    <el-drawer
+      v-model="drawerOpen"
+      direction="rtl"
+      size="min(80vw, 320px)"
+      :title="auth.site.name"
+    >
+      <div class="mobile-drawer-body">
+        <nav class="drawer-nav">
+          <router-link to="/" :class="{ active: route.path === '/' }">{{ t('nav.home') }}</router-link>
+          <router-link to="/problems" :class="{ active: route.path.startsWith('/problems') }">
+            {{ t('nav.problems') }}
+          </router-link>
+          <router-link to="/lists" :class="{ active: route.path.startsWith('/lists') }">
+            {{ t('nav.lists') }}
+          </router-link>
+          <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
+            {{ t('nav.contests') }}
+          </router-link>
+          <router-link to="/ranklist" :class="{ active: route.path.startsWith('/ranklist') }">
+            {{ t('nav.ranklist') }}
+          </router-link>
+          <router-link
+            to="/status"
+            :class="{ active: route.path.startsWith('/status') || route.path.startsWith('/submissions') }"
+          >
+            {{ t('nav.status') }}
+          </router-link>
+        </nav>
+
+        <div class="drawer-section">
+          <div class="drawer-prefs">
+            <LocaleSwitcher />
+            <ThemeSwitcher />
+          </div>
+        </div>
+
+        <div v-if="auth.isLoggedIn && auth.user" class="drawer-section stack-2">
+          <div class="drawer-user-info">
+            <strong>{{ auth.user.nickname }}</strong>
+            <span class="text-xs text-secondary">@{{ auth.user.username }}</span>
+            <div class="dropdown-points-row">
+              <GrowthLevelBadge :lifetime-points="auth.user.lifetime_points" compact />
+              <span class="dropdown-coin tabular-nums">
+                {{ auth.user.points_balance }} {{ t('points.balance') }}
+              </span>
+            </div>
+          </div>
+          <el-button class="w-full" plain @click="handleCommand('profile')">
+            {{ t('nav.profile') }}
+          </el-button>
+          <el-button v-if="auth.isTeacherOrAdmin" class="w-full" plain @click="handleCommand('admin')">
+            {{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}
+          </el-button>
+          <el-button class="w-full" plain @click="handleCommand('password')">
+            {{ t('nav.changePassword') }}
+          </el-button>
+          <el-button class="w-full" type="danger" plain @click="handleCommand('logout')">
+            {{ t('nav.logout') }}
+          </el-button>
+        </div>
+        <div v-else class="drawer-section cluster">
+          <router-link to="/login" class="flex-1">
+            <el-button class="w-full" plain>{{ t('nav.login') }}</el-button>
+          </router-link>
+          <router-link v-if="auth.site.registration_enabled" to="/register" class="flex-1">
+            <el-button class="w-full" type="primary">{{ t('nav.register') }}</el-button>
+          </router-link>
+        </div>
+      </div>
+    </el-drawer>
+
     <main class="main-body">
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <transition name="route-fade" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </router-view>
     </main>
   </div>
 </template>
@@ -120,8 +233,8 @@ async function handleCommand(cmd: string) {
 .top-nav {
   position: sticky;
   top: 0;
-  z-index: 50;
-  height: 56px;
+  z-index: var(--z-nav);
+  height: var(--nav-height);
   background: var(--bg-nav);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border-default);
@@ -131,26 +244,29 @@ async function handleCommand(cmd: string) {
   max-width: 1440px;
   height: 100%;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 var(--space-5);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .nav-left {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: var(--space-6);
+  min-width: 0;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2);
   text-decoration: none;
   color: var(--text-primary);
-  font-weight: 700;
-  font-size: 16px;
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-lg);
+  min-width: 0;
 }
 
 .brand-badge {
@@ -159,28 +275,30 @@ async function handleCommand(cmd: string) {
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 7px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
   background: var(--brand-primary);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 800;
+  color: var(--text-on-brand);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
   letter-spacing: 0.5px;
 }
 
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
 }
 
 .nav-links a {
   text-decoration: none;
   color: var(--text-secondary);
-  font-size: 14px;
-  font-weight: 500;
-  padding: 6px 12px;
-  border-radius: 7px;
-  transition: color 0.15s, background 0.15s;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  transition: color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
+  white-space: nowrap;
 }
 
 .nav-links a:hover,
@@ -192,30 +310,129 @@ async function handleCommand(cmd: string) {
 .nav-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.desktop-controls,
+.desktop-auth {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .admin-link {
   text-decoration: none;
 }
 
+.btn-icon {
+  margin-right: var(--space-1);
+}
+
 .user-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1);
   cursor: pointer;
-  padding: 5px 10px;
-  border-radius: 7px;
-  font-size: 13.5px;
-  font-weight: 500;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
   color: var(--text-primary);
+  max-width: 150px;
 }
 
 .user-trigger:hover {
   background: var(--bg-subtle);
 }
 
+.user-name {
+  min-width: 0;
+}
+
+.dropdown-user-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  line-height: var(--lh-tight);
+}
+
+.dropdown-points-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dropdown-coin {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--points-coin);
+}
+
+.mobile-menu-btn {
+  display: none;
+}
+
+.mobile-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.drawer-nav a {
+  text-decoration: none;
+  color: var(--text-secondary);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.drawer-nav a.active,
+.drawer-nav a:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.drawer-section {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-default);
+}
+
+.drawer-prefs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.drawer-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
 .main-body {
   flex: 1;
+}
+
+@media (max-width: 767.98px) {
+  .nav-inner {
+    padding: 0 var(--space-3);
+  }
+  .nav-links,
+  .desktop-controls,
+  .desktop-auth {
+    display: none;
+  }
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
 }
 </style>

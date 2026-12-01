@@ -21,13 +21,13 @@ const router = createRouter({
           path: 'problems',
           name: 'problems',
           meta: { titleKey: 'nav.problems' },
-          component: () => import('@/views/ProblemListView.vue'),
+          component: () => import('@/views/problems/ProblemListView.vue'),
         },
         {
           path: 'problems/:id',
           name: 'problem-detail',
           meta: { titleKey: 'nav.problemDetail' },
-          component: () => import('@/views/ProblemDetailView.vue'),
+          component: () => import('@/views/problem-detail/ProblemDetailView.vue'),
         },
         {
           path: 'lists',
@@ -57,7 +57,13 @@ const router = createRouter({
           path: 'contests/:contestId/problems/:label',
           name: 'contest-problem-detail',
           meta: { titleKey: 'nav.problemDetail' },
-          component: () => import('@/views/ProblemDetailView.vue'),
+          component: () => import('@/views/problem-detail/ProblemDetailView.vue'),
+        },
+        {
+          path: 'ranklist',
+          name: 'ranklist',
+          meta: { titleKey: 'nav.ranklist' },
+          component: () => import('@/views/RanklistView.vue'),
         },
         {
           path: 'status',
@@ -101,6 +107,15 @@ const router = createRouter({
           meta: { requiresAuth: true, titleKey: 'nav.changePassword' },
           component: () => import('@/views/ChangePasswordView.vue'),
         },
+        ...(import.meta.env.DEV
+          ? [
+              {
+                path: '__ui',
+                name: 'dev-ui-gallery',
+                component: () => import('@/views/UiGalleryView.vue'),
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -150,6 +165,18 @@ const router = createRouter({
           name: 'admin-users',
           meta: { requiresAdmin: true, titleKey: 'admin.menu.users' },
           component: () => import('@/views/admin/AdminUsersView.vue'),
+        },
+        {
+          path: 'points',
+          name: 'admin-points',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.points' },
+          component: () => import('@/views/admin/AdminPointsView.vue'),
+        },
+        {
+          path: 'comments',
+          name: 'admin-comments',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.comments' },
+          component: () => import('@/views/admin/AdminCommentsView.vue'),
         },
         {
           path: 'announcements',

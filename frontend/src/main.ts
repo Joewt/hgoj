@@ -12,6 +12,7 @@ import router from './router'
 import { i18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useLocaleStore } from '@/stores/locale'
+import { useThemeStore } from '@/stores/theme'
 import { configureApiClient } from '@/api/client'
 
 const app = createApp(App)
@@ -24,6 +25,7 @@ app.use(VueQueryPlugin)
 app.use(ElementPlus)
 
 const authStore = useAuthStore(pinia)
+useThemeStore(pinia).initTheme()
 useLocaleStore(pinia).initLocale()
 configureApiClient({
   getCsrfToken: () => authStore.csrfToken,

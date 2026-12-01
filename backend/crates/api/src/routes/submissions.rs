@@ -16,7 +16,8 @@ use hgoj_db::submissions::{
     list_submissions as db_list_submissions, CreateSubmissionInput, ListSubmissionsFilter,
 };
 use hgoj_domain::{
-    AppError, JudgeCaseDetail, JudgeResult, PaginatedResponse, SubmissionEvent, SubmissionStatus,
+    AppError, ContestRuleConfig, ContestVisibilityState, JudgeCaseDetail, JudgeResult,
+    PaginatedResponse, SubmissionEvent, SubmissionStatus,
 };
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
@@ -57,6 +58,8 @@ pub struct SubmissionSummary {
     pub memory_kb: Option<i32>,
     pub pass_rate: Option<f64>,
     pub code_length: i32,
+    #[serde(default)]
+    pub is_masked: bool,
     pub queued_at: DateTime<Utc>,
     pub judged_at: Option<DateTime<Utc>>,
 }
@@ -80,6 +83,8 @@ pub struct SubmissionDetail {
     pub pass_rate: Option<f64>,
     pub code_length: i32,
     pub can_view_source: bool,
+    #[serde(default)]
+    pub is_masked: bool,
     pub judge_detail: Vec<JudgeCaseDetail>,
     pub compile_output: Option<String>,
     pub runtime_output: Option<String>,
@@ -112,6 +117,19 @@ pub struct ListSubmissionsQuery {
     pub page_size: Option<i64>,
 }
 
+fn can_manage_submission_contest(
+    row: &SubmissionDetailRow,
+    viewer: Option<&hgoj_db::models::UserRow>,
+) -> bool {
+    let Some(u) = viewer else {
+        return false;
+    };
+    if u.role.is_admin() {
+        return true;
+    }
+    u.role == hgoj_domain::UserRole::Teacher && row.contest_created_by == Some(u.id)
+}
+
 fn can_view_privileged_details(
     row: &SubmissionDetailRow,
     viewer: Option<&hgoj_db::models::UserRow>,
@@ -126,6 +144,73 @@ fn can_view_privileged_details(
         return true;
     }
     false
+}
+
+/// Evaluate whether a contest submission's judge result/metrics must be masked due to
+/// active scoreboard freeze (non-owner) or traditional OI hidden feedback (all non-managers).
+pub fn submission_row_is_masked(
+    row: &SubmissionDetailRow,
+    viewer: Option<&hgoj_db::models::UserRow>,
+    now: DateTime<Utc>,
+) -> bool {
+    if row.contest_id.is_none() {
+        return false;
+    }
+    let viewer_is_manager = can_manage_submission_contest(row, viewer);
+    let viewer_is_owner = viewer.map(|u| u.id == row.user_id).unwrap_or(false);
+    let (Some(scoring_rule), Some(start_at), Some(end_at)) = (
+        row.contest_scoring_rule,
+        row.contest_start_at,
+        row.contest_end_at,
+    ) else {
+        return false;
+    };
+    let raw_cfg = row
+        .contest_rule_config
+        .as_ref()
+        .map(|j| &j.0)
+        .cloned()
+        .unwrap_or_else(|| serde_json::json!({}));
+    let cfg = ContestRuleConfig::from_json_with_defaults(scoring_rule, &raw_cfg);
+    let vis = ContestVisibilityState::evaluate(
+        scoring_rule,
+        &cfg,
+        start_at,
+        end_at,
+        row.contest_freeze_minutes.unwrap_or(0),
+        row.contest_unfrozen_at,
+        now,
+    );
+    vis.should_mask_submission(viewer_is_manager, viewer_is_owner, row.queued_at)
+}
+
+pub fn to_submission_summary(
+    r: SubmissionDetailRow,
+    viewer: Option<&hgoj_db::models::UserRow>,
+    now: DateTime<Utc>,
+) -> SubmissionSummary {
+    let masked = submission_row_is_masked(&r, viewer, now);
+    SubmissionSummary {
+        id: r.id,
+        user_id: r.user_id,
+        username: r.username,
+        nickname: r.nickname,
+        problem_id: r.problem_id,
+        problem_title: r.problem_title,
+        contest_id: r.contest_id,
+        language_id: r.language_id,
+        language_code: r.language_code,
+        language_name: r.language_name,
+        status: r.status,
+        result: if masked { None } else { r.result },
+        time_ms: if masked { None } else { r.time_ms },
+        memory_kb: if masked { None } else { r.memory_kb },
+        pass_rate: if masked { None } else { r.pass_rate },
+        code_length: r.code_length,
+        is_masked: masked,
+        queued_at: r.queued_at,
+        judged_at: r.judged_at,
+    }
 }
 
 #[utoipa::path(
@@ -296,28 +381,11 @@ pub async fn list_submissions(
     )
     .await?;
 
+    let now = Utc::now();
+    let viewer = ctx.user.as_ref();
     let items = rows
         .into_iter()
-        .map(|r| SubmissionSummary {
-            id: r.id,
-            user_id: r.user_id,
-            username: r.username,
-            nickname: r.nickname,
-            problem_id: r.problem_id,
-            problem_title: r.problem_title,
-            contest_id: r.contest_id,
-            language_id: r.language_id,
-            language_code: r.language_code,
-            language_name: r.language_name,
-            status: r.status,
-            result: r.result,
-            time_ms: r.time_ms,
-            memory_kb: r.memory_kb,
-            pass_rate: r.pass_rate,
-            code_length: r.code_length,
-            queued_at: r.queued_at,
-            judged_at: r.judged_at,
-        })
+        .map(|r| to_submission_summary(r, viewer, now))
         .collect();
 
     Ok(Json(PaginatedResponse {
@@ -349,6 +417,8 @@ pub async fn get_submission(
     if !row.problem_is_visible && !privileged {
         return Err(AppError::not_found("提交记录不存在").into());
     }
+    let masked = submission_row_is_masked(&row, ctx.user.as_ref(), Utc::now());
+    let show_judge_details = privileged && !masked;
 
     Ok(Json(SubmissionDetail {
         id: row.id,
@@ -362,20 +432,33 @@ pub async fn get_submission(
         language_code: row.language_code,
         language_name: row.language_name,
         status: row.status,
-        result: row.result,
-        time_ms: row.time_ms,
-        memory_kb: row.memory_kb,
-        pass_rate: row.pass_rate,
+        result: if masked { None } else { row.result },
+        time_ms: if masked { None } else { row.time_ms },
+        memory_kb: if masked { None } else { row.memory_kb },
+        pass_rate: if masked { None } else { row.pass_rate },
         code_length: row.code_length,
         can_view_source: privileged,
-        judge_detail: if privileged {
+        is_masked: masked,
+        judge_detail: if show_judge_details {
             row.judge_detail.0
         } else {
             vec![]
         },
-        compile_output: if privileged { row.compile_output } else { None },
-        runtime_output: if privileged { row.runtime_output } else { None },
-        error_message: if privileged { row.error_message } else { None },
+        compile_output: if show_judge_details {
+            row.compile_output
+        } else {
+            None
+        },
+        runtime_output: if show_judge_details {
+            row.runtime_output
+        } else {
+            None
+        },
+        error_message: if show_judge_details {
+            row.error_message
+        } else {
+            None
+        },
         queued_at: row.queued_at,
         judge_started_at: row.judge_started_at,
         judged_at: row.judged_at,
@@ -437,6 +520,8 @@ pub async fn submission_events(
     if !row.problem_is_visible && !privileged {
         return Err(AppError::not_found("提交记录不存在").into());
     }
+    let masked = submission_row_is_masked(&row, ctx.user.as_ref(), Utc::now());
+    let show_judge_details = privileged && !masked;
 
     // Subscribe BEFORE checking current DB state so we never miss an update race.
     let rx = state.redis.submission_tx.subscribe();
@@ -445,18 +530,30 @@ pub async fn submission_events(
     let initial_event = SubmissionEvent {
         id: row.id,
         status: row.status,
-        result: row.result,
-        time_ms: row.time_ms,
-        memory_kb: row.memory_kb,
-        pass_rate: row.pass_rate,
-        judge_detail: if privileged {
+        result: if masked { None } else { row.result },
+        time_ms: if masked { None } else { row.time_ms },
+        memory_kb: if masked { None } else { row.memory_kb },
+        pass_rate: if masked { None } else { row.pass_rate },
+        judge_detail: if show_judge_details {
             row.judge_detail.0
         } else {
             vec![]
         },
-        compile_output: if privileged { row.compile_output } else { None },
-        runtime_output: if privileged { row.runtime_output } else { None },
-        error_message: if privileged { row.error_message } else { None },
+        compile_output: if show_judge_details {
+            row.compile_output
+        } else {
+            None
+        },
+        runtime_output: if show_judge_details {
+            row.runtime_output
+        } else {
+            None
+        },
+        error_message: if show_judge_details {
+            row.error_message
+        } else {
+            None
+        },
         stage: None,
         completed_cases: None,
         total_cases: None,
@@ -486,7 +583,15 @@ pub async fn submission_events(
                             if ev.id != id {
                                 continue;
                             }
-                            if !privileged {
+                            if masked {
+                                ev.result = None;
+                                ev.time_ms = None;
+                                ev.memory_kb = None;
+                                ev.pass_rate = None;
+                                ev.completed_cases = None;
+                                ev.total_cases = None;
+                            }
+                            if !show_judge_details {
                                 ev.judge_detail.clear();
                                 ev.compile_output = None;
                                 ev.runtime_output = None;
@@ -512,26 +617,26 @@ pub async fn submission_events(
                                 let ev = SubmissionEvent {
                                     id: fresh.id,
                                     status: fresh.status,
-                                    result: fresh.result,
-                                    time_ms: fresh.time_ms,
-                                    memory_kb: fresh.memory_kb,
-                                    pass_rate: fresh.pass_rate,
-                                    judge_detail: if privileged {
+                                    result: if masked { None } else { fresh.result },
+                                    time_ms: if masked { None } else { fresh.time_ms },
+                                    memory_kb: if masked { None } else { fresh.memory_kb },
+                                    pass_rate: if masked { None } else { fresh.pass_rate },
+                                    judge_detail: if show_judge_details {
                                         fresh.judge_detail.0
                                     } else {
                                         vec![]
                                     },
-                                    compile_output: if privileged {
+                                    compile_output: if show_judge_details {
                                         fresh.compile_output
                                     } else {
                                         None
                                     },
-                                    runtime_output: if privileged {
+                                    runtime_output: if show_judge_details {
                                         fresh.runtime_output
                                     } else {
                                         None
                                     },
-                                    error_message: if privileged {
+                                    error_message: if show_judge_details {
                                         fresh.error_message
                                     } else {
                                         None
@@ -556,26 +661,26 @@ pub async fn submission_events(
                                     let ev = SubmissionEvent {
                                         id: fresh.id,
                                         status: fresh.status,
-                                        result: fresh.result,
-                                        time_ms: fresh.time_ms,
-                                        memory_kb: fresh.memory_kb,
-                                        pass_rate: fresh.pass_rate,
-                                        judge_detail: if privileged {
+                                        result: if masked { None } else { fresh.result },
+                                        time_ms: if masked { None } else { fresh.time_ms },
+                                        memory_kb: if masked { None } else { fresh.memory_kb },
+                                        pass_rate: if masked { None } else { fresh.pass_rate },
+                                        judge_detail: if show_judge_details {
                                             fresh.judge_detail.0
                                         } else {
                                             vec![]
                                         },
-                                        compile_output: if privileged {
+                                        compile_output: if show_judge_details {
                                             fresh.compile_output
                                         } else {
                                             None
                                         },
-                                        runtime_output: if privileged {
+                                        runtime_output: if show_judge_details {
                                             fresh.runtime_output
                                         } else {
                                             None
                                         },
-                                        error_message: if privileged {
+                                        error_message: if show_judge_details {
                                             fresh.error_message
                                         } else {
                                             None

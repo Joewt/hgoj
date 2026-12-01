@@ -9,8 +9,8 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.4.0`（开发完成待合并：登录/注册/发送邮箱验证码互斥人机验证策略，支持不启用 / 图形验证码 / Cloudflare Turnstile 三选一，`0007` 迁移与旧 `site.captcha_enabled` 双向兼容，服务端 Siteverify 校验 `action` 与 `hostname` 白名单，前端按需懒加载双主题/双语 `TurnstileWidget.vue` 与生产冒烟 WAF 质询兼容；继承 `v3.3.0` / `v3.2.1` / `v3.2.0` / `v3.1.2` / `v3.1.1` / `v3.1.0`）。
-  - **下一迭代**：待在 `docs/releases/v3.5.0/` 规划（候选：忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化）。
+  - **当前代码基线**：`v3.8.0`（开发完成待合并：UI 设计系统收敛与全站体验打磨，纯前端无数据库迁移与 API 变更；构建 `styles/{tokens,element,base,utilities,theme}.css` 完整设计令牌并桥接 Element Plus 五组语义色阶；主题升级为 `light / dark / system` 三态与首屏防闪烁；拆分 `ProblemListView` 与 `ProblemDetailView` 为模块化子目录；全站样式令牌化与 `pnpm style:check` CI 门禁；公开端移动端汉堡抽屉导航、管理后台桌面可折叠侧栏与窄屏抽屉、赛榜/排行粘性冻结首列、全局骨架屏/空状态/焦点环/无障碍 `aria-label` 与减少动效支持；继承 `v3.7.0` – `v3.1.0`）。
+  - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 
 ---
 
@@ -23,10 +23,11 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.4.0/PRD.md`](docs/releases/v3.4.0/PRD.md)
-   - 技术设计：[`docs/releases/v3.4.0/DESIGN.md`](docs/releases/v3.4.0/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.4.0/TASKS.md`](docs/releases/v3.4.0/TASKS.md)
-   - 发布说明：[`docs/releases/v3.4.0/RELEASE_NOTES.md`](docs/releases/v3.4.0/RELEASE_NOTES.md)
+   - 需求文档：[`docs/releases/v3.8.0/PRD.md`](docs/releases/v3.8.0/PRD.md)
+   - 技术设计：[`docs/releases/v3.8.0/DESIGN.md`](docs/releases/v3.8.0/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.8.0/TASKS.md`](docs/releases/v3.8.0/TASKS.md)
+   - 发布说明：[`docs/releases/v3.8.0/RELEASE_NOTES.md`](docs/releases/v3.8.0/RELEASE_NOTES.md)
+   - 前端设计系统规范：[`frontend/src/styles/README.md`](frontend/src/styles/README.md)
    - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
 
 ---
@@ -36,14 +37,17 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0008 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0011 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
 │   ├── 0004_problem_taxonomy.sql         # problem_banks、tags、problem_tags、problem_lists、user_problem_status
 │   ├── 0005_selector_search_indexes.sql  # contests.title 与 users.{username,nickname} pg_trgm GIN 搜索索引
 │   ├── 0006_email_verification.sql       # users.email_verified 回填、site.email_verification_required、email_send_logs
-│   └── 0007_human_verification.sql       # site.captcha_provider 互斥策略（none / image / turnstile）
+│   ├── 0007_human_verification.sql       # site.captcha_provider 互斥策略（none / image / turnstile）
+│   ├── 0008_contest_ranking_rules.sql    # 竞赛 rule_config、leetcode 赛制、分值/气球、打星/DQ、全站 Rating 与历史
+│   ├── 0009_points_ledger.sql            # 双轨积分 users.{points_balance,lifetime_points}、point_ledger 幂等账本与默认配置
+│   └── 0010_comments_moderation.sql      # 多态楼中楼评论、点赞、举报、敏感词库、用户禁言与风控配置
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）
@@ -96,8 +100,9 @@ scripts/
    - 未来可能插档或扩展的有序分级字段（如题目难度）优先使用稀疏整数（`smallint`）而非写死的 PostgreSQL `ENUM`。
 6. **聚合状态强一致红线**：
    - 修改提交创建（`create_submission`）、判题完成（`finish_submission`）或管理员重判（`rejudge_by_scope`）逻辑时，必须确保 `problems.submission_count / accepted_count` 与 `user_problem_status`（v3.1.0+）在事务内同步一致，特别注意重判导致 AC 降级为 WA 时的重算。
-7. **亮/暗双主题与样式一致性**：
-   - 前端新增页面与组件必须复用 `frontend/src/styles/theme.css` 中的 CSS 变量（`--bg-surface`、`--border-default`、`--text-primary`、`--text-secondary` 等），禁止写死纯白/纯黑背景导致暗黑模式破损。
+7. **亮/暗双主题与样式令牌一致性（v3.8.0+）**：
+   - 前端新增页面与组件必须优先使用 `frontend/src/styles/tokens.css` 中的设计令牌（颜色 `--bg-surface`、`--border-default`、`--text-primary`、`--text-on-brand` 等，字号 `--fs-*`，圆角 `--radius-*`，间距 `--space-*`，动效 `--duration-*` / `--ease-*`），禁止写死色值、裸字号/圆角或大量静态内联 `style="..."`；数据驱动的极少数例外需按 `frontend/src/styles/README.md` 添加 `style-allow` 注释说明原因。
+   - 提交前必须运行 `pnpm style:check`（已接入 CI，零 error 且静态内联样式不超过门禁阈值），确保亮/暗三态主题与全站视觉一致性不退化。
 8. **国际化（i18n）红线（v3.1.1+）**：
    - 所有面向用户的文案（模板文本、表头、按钮、`placeholder`、`title`、`ElMessage`/`ElMessageBox`、校验提示等）必须通过 `useI18n()` 的 `t()` 获取，**禁止硬编码中文或英文**；技术性例外仅限 `frontend/src/i18n/CONVENTIONS.md` 第 5 节清单。
    - 新增文案必须同时写入 `zh-CN` 与 `en-US` 同名命名空间；`en-US` 由 `MessageSchema` 在 `pnpm typecheck` 阶段强制校验键结构。
@@ -129,7 +134,9 @@ cd backend && cargo test --workspace
 # 导出 OpenAPI 并自动同步生成前端 TypeScript 类型
 ./scripts/export-openapi.sh
 
-# 前端类型检查与生产构建
+# 前端样式门禁、国际化校验、类型检查与生产构建
+cd frontend && pnpm style:check
+cd frontend && pnpm i18n:check
 cd frontend && pnpm typecheck
 cd frontend && pnpm build
 

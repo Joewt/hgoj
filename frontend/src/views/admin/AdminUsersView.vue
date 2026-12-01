@@ -159,7 +159,7 @@ onMounted(fetchUsers)
         <h1 class="title">{{ t('adminUsers.title') }}</h1>
         <p class="sub">{{ t('adminUsers.subtitle') }}</p>
       </div>
-      <div style="display: flex; gap: 8px">
+      <div class="cluster">
         <el-input v-model="q" :placeholder="t('adminUsers.searchPlaceholder')" clearable style="width: 240px" @keyup.enter="page = 1; fetchUsers()" />
         <el-button @click="page = 1; fetchUsers()">{{ t('common.actions.search') }}</el-button>
         <el-button type="primary" :icon="Plus" @click="openBatchDialog">{{ t('adminUsers.batchButton') }}</el-button>
@@ -167,40 +167,42 @@ onMounted(fetchUsers)
     </div>
 
     <div class="surface-card table-card">
-      <el-table v-loading="loading" :data="items" style="width: 100%">
-        <el-table-column prop="id" label="#" width="72">
-          <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
-        </el-table-column>
-        <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
-        <el-table-column prop="nickname" :label="t('common.fields.nickname')" width="140" />
-        <el-table-column prop="email" :label="t('common.fields.email')" min-width="180" />
-        <el-table-column :label="t('common.fields.role')" width="135">
-          <template #default="{ row }">
-            <el-select
-              size="small"
-              :model-value="row.role"
-              @update:model-value="(val: 'user' | 'teacher' | 'admin') => changeRole(row, val)"
-            >
-              <el-option value="user" :label="t('adminUsers.roles.user')" />
-              <el-option value="teacher" :label="t('adminUsers.roles.teacher')" />
-              <el-option value="admin" :label="t('adminUsers.roles.admin')" />
-            </el-select>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminUsers.table.active')" width="84" align="center">
-          <template #default="{ row }">
-            <el-switch
-              :model-value="row.is_active"
-              @update:model-value="(val: string | number | boolean) => toggleActive(row, Boolean(val))"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.actions')" width="130" align="right">
-          <template #default="{ row }">
-            <el-button size="small" :icon="Key" @click="resetPassword(row)">{{ t('adminUsers.actions.resetPassword') }}</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="scroll-x">
+      <el-table v-loading="loading" :data="items" class="w-full">
+          <el-table-column prop="id" label="#" width="72">
+            <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
+          </el-table-column>
+          <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
+          <el-table-column prop="nickname" :label="t('common.fields.nickname')" width="140" />
+          <el-table-column prop="email" :label="t('common.fields.email')" min-width="180" />
+          <el-table-column :label="t('common.fields.role')" width="135">
+            <template #default="{ row }">
+              <el-select
+                size="small"
+                :model-value="row.role"
+                @update:model-value="(val: 'user' | 'teacher' | 'admin') => changeRole(row, val)"
+              >
+                <el-option value="user" :label="t('adminUsers.roles.user')" />
+                <el-option value="teacher" :label="t('adminUsers.roles.teacher')" />
+                <el-option value="admin" :label="t('adminUsers.roles.admin')" />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminUsers.table.active')" width="84" align="center">
+            <template #default="{ row }">
+              <el-switch
+                :model-value="row.is_active"
+                @update:model-value="(val: string | number | boolean) => toggleActive(row, Boolean(val))"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.actions')" width="130" align="right">
+            <template #default="{ row }">
+              <el-button size="small" :icon="Key" @click="resetPassword(row)">{{ t('adminUsers.actions.resetPassword') }}</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
       <div class="pager">
         <el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" layout="total, prev, pager, next" background />
       </div>
@@ -213,10 +215,10 @@ onMounted(fetchUsers)
             <el-input v-model="batchForm.prefix" :placeholder="t('adminUsers.batch.prefixPlaceholder')" />
           </el-form-item>
           <el-form-item :label="t('adminUsers.batch.start')">
-            <el-input-number v-model="batchForm.start" :min="0" :max="9999" style="width: 100%" />
+            <el-input-number v-model="batchForm.start" :min="0" :max="9999" class="w-full" />
           </el-form-item>
           <el-form-item :label="t('adminUsers.batch.count')">
-            <el-input-number v-model="batchForm.count" :min="1" :max="200" style="width: 100%" />
+            <el-input-number v-model="batchForm.count" :min="1" :max="200" class="w-full" />
           </el-form-item>
         </div>
         <div class="grid-2">
@@ -231,18 +233,20 @@ onMounted(fetchUsers)
 
       <div v-if="generatedUsers.length" style="margin-top: 12px">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
-          <strong style="font-size: 13.5px">{{ t('adminUsers.batch.generatedList') }}</strong>
+          <strong class="text-sm">{{ t('adminUsers.batch.generatedList') }}</strong>
           <el-button size="small" type="success" :icon="Download" @click="downloadGeneratedCsv">
             {{ t('adminUsers.batch.exportCsv') }}
           </el-button>
         </div>
+        <div class="scroll-x">
         <el-table :data="generatedUsers" size="small" max-height="260">
-          <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
-          <el-table-column prop="password" :label="t('adminUsers.batch.initialPassword')" width="150">
-            <template #default="{ row }"><span class="mono">{{ row.password }}</span></template>
-          </el-table-column>
-          <el-table-column prop="email" :label="t('common.fields.email')" />
-        </el-table>
+            <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
+            <el-table-column prop="password" :label="t('adminUsers.batch.initialPassword')" width="150">
+              <template #default="{ row }"><span class="mono">{{ row.password }}</span></template>
+            </el-table-column>
+            <el-table-column prop="email" :label="t('common.fields.email')" />
+          </el-table>
+        </div>
       </div>
 
       <template #footer>
@@ -255,8 +259,8 @@ onMounted(fetchUsers)
 
 <style scoped>
 .top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
 .pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }

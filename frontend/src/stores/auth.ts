@@ -20,6 +20,7 @@ export const useAuthStore = defineStore('auth', () => {
     turnstile_site_key: null,
     email_verification_required: false,
     mail_configured: false,
+    ranklist_exclude_staff: false,
   })
   const initialized = ref(false)
 

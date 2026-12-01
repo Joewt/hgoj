@@ -2,6 +2,10 @@ export default {
   header: {
     contestLink: '← Contest #{id} / {label}',
   },
+  tabs: {
+    statement: 'Statement',
+    discussion: 'Discussion',
+  },
   favorite: {
     add: 'Add to Favorites',
     remove: 'Remove from Favorites',

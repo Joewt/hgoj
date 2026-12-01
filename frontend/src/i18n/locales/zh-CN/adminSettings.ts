@@ -8,6 +8,8 @@ export default {
     captchaProviderHint:
       '三选一互斥：不启用、图形验证码或 Cloudflare Turnstile；启用后将同时保护登录、注册与发送邮箱验证码接口。',
     emailVerificationRequired: '注册需验证邮箱',
+    ranklistExcludeStaff: '全站排行榜排除管理员与教师',
+    ranklistExcludeStaffHint: '开启后，全站刷题榜与竞赛 Rating 榜仅统计普通学生用户（User 角色）。',
   },
   captchaModes: {
     none: '不启用',

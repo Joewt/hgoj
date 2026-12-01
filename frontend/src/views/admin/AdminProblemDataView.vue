@@ -93,7 +93,7 @@ onMounted(loadData)
 <template>
   <div v-loading="loading">
     <div class="head-row">
-      <div style="display: flex; align-items: center; gap: 10px">
+      <div class="cluster">
         <el-button :icon="Back" text @click="router.push('/admin/problems')">
           {{ t('adminProblemData.actions.backToList') }}
         </el-button>
@@ -164,19 +164,21 @@ onMounted(loadData)
       <div v-if="info.paired_cases.length" class="cases-chips">
         <el-tag v-for="c in info.paired_cases" :key="c" size="small" effect="plain" class="mono">{{ c }}</el-tag>
       </div>
+      <div class="scroll-x">
       <el-table :data="info.files" size="small" style="margin-top: 12px">
-        <el-table-column prop="name" :label="t('adminProblemData.files.name')">
-          <template #default="{ row }"><span class="mono">{{ row.name }}</span></template>
-        </el-table-column>
-        <el-table-column
-          prop="size_bytes"
-          :label="t('adminProblemData.files.size')"
-          width="160"
-          align="right"
-        >
-          <template #default="{ row }"><span class="tabular-nums">{{ row.size_bytes }}</span></template>
-        </el-table-column>
-      </el-table>
+          <el-table-column prop="name" :label="t('adminProblemData.files.name')">
+            <template #default="{ row }"><span class="mono">{{ row.name }}</span></template>
+          </el-table-column>
+          <el-table-column
+            prop="size_bytes"
+            :label="t('adminProblemData.files.size')"
+            width="160"
+            align="right"
+          >
+            <template #default="{ row }"><span class="tabular-nums">{{ row.size_bytes }}</span></template>
+          </el-table-column>
+        </el-table>
+      </div>
     </div>
   </div>
 </template>
@@ -188,15 +190,15 @@ onMounted(loadData)
   justify-content: space-between;
   margin-bottom: 18px;
 }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
 .cards-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
   gap: 16px;
 }
 .panel { padding: 18px 20px; }
-.panel h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
-.hint { margin: 0 0 14px; font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+.panel h3 { margin: 0 0 8px; font-size: var(--fs-md); font-weight: 700; }
+.hint { margin: 0 0 14px; font-size: var(--fs-sm); color: var(--text-secondary); line-height: 1.6; }
 .upload-box {
   display: flex;
   flex-direction: column;
@@ -205,19 +207,19 @@ onMounted(loadData)
   gap: 8px;
   padding: 26px 16px;
   border: 1.5px dashed var(--border-default);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg-subtle);
   cursor: pointer;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 .upload-box:hover { border-color: var(--brand-primary); color: var(--text-primary); }
 .diag {
   margin: 12px 0 0;
   padding: 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   white-space: pre-wrap;
 }
 .cases-chips { display: flex; flex-wrap: wrap; gap: 6px; }

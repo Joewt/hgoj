@@ -1,0 +1,165 @@
+/*
+ * Element Plus Theme Bridge — aligns EP colors, surfaces, borders, radii & dialogs with HGOJ tokens.
+ * Note: Precomputed static shade blocks are marked with style-allow-block for check-style-tokens.mjs.
+ */
+
+/* style-allow-block-start: Element Plus precomputed light/dark color shades */
+:root {
+  --el-color-primary: var(--brand-primary);
+  --el-color-primary-light-3: #6692f1;
+  --el-color-primary-light-5: #92b1f5;
+  --el-color-primary-light-7: #bed0f9;
+  --el-color-primary-light-8: #d3e0fb;
+  --el-color-primary-light-9: #e9effd;
+  --el-color-primary-dark-2: #1e4fbc;
+
+  --el-color-success: var(--verdict-ac);
+  --el-color-success-light-3: #5cbf80;
+  --el-color-success-light-5: #8bd1a5;
+  --el-color-success-light-7: #b9e3c9;
+  --el-color-success-light-8: #d0eddb;
+  --el-color-success-light-9: #e8f6ed;
+  --el-color-success-dark-2: #12823b;
+
+  --el-color-warning: var(--verdict-tle);
+  --el-color-warning-light-3: #e4a051;
+  --el-color-warning-light-5: #ecbb83;
+  --el-color-warning-light-7: #f4d6b4;
+  --el-color-warning-light-8: #f7e4cd;
+  --el-color-warning-light-9: #fbf1e6;
+  --el-color-warning-dark-2: #ae5f05;
+
+  --el-color-danger: var(--verdict-wa);
+  --el-color-danger-light-3: #e76767;
+  --el-color-danger-light-5: #ee9393;
+  --el-color-danger-light-7: #f5bebe;
+  --el-color-danger-light-8: #f8d4d4;
+  --el-color-danger-light-9: #fce9e9;
+  --el-color-danger-dark-2: #b01e1e;
+
+  --el-color-error: var(--verdict-wa);
+  --el-color-error-light-3: #e76767;
+  --el-color-error-light-5: #ee9393;
+  --el-color-error-light-7: #f5bebe;
+  --el-color-error-light-8: #f8d4d4;
+  --el-color-error-light-9: #fce9e9;
+  --el-color-error-dark-2: #b01e1e;
+
+  --el-color-info: var(--text-secondary);
+  --el-color-info-light-3: #939eae;
+  --el-color-info-light-5: #b2bac5;
+  --el-color-info-light-7: #d1d5dc;
+  --el-color-info-light-8: #e0e3e8;
+  --el-color-info-light-9: #f0f1f3;
+  --el-color-info-dark-2: #505d6f;
+
+  --el-bg-color: var(--bg-surface);
+  --el-bg-color-page: var(--bg-canvas);
+  --el-bg-color-overlay: var(--bg-surface);
+  --el-fill-color: var(--bg-subtle);
+  --el-fill-color-light: var(--bg-subtle);
+  --el-fill-color-lighter: var(--bg-subtle);
+  --el-fill-color-blank: var(--bg-surface);
+  --el-border-color: var(--border-strong);
+  --el-border-color-light: var(--border-default);
+  --el-border-color-lighter: var(--border-default);
+  --el-text-color-primary: var(--text-primary);
+  --el-text-color-regular: var(--text-primary);
+  --el-text-color-secondary: var(--text-secondary);
+  --el-text-color-placeholder: var(--text-tertiary);
+  --el-mask-color: var(--overlay-mask);
+  --el-border-radius-base: var(--radius-sm);
+  --el-border-radius-small: var(--radius-xs);
+  --el-border-radius-round: var(--radius-pill);
+  --el-font-family: var(--font-sans);
+  --el-box-shadow-light: var(--shadow-md);
+}
+
+html.dark {
+  --el-color-primary: var(--brand-primary);
+  --el-color-primary-light-3: #2e62b8;
+  --el-color-primary-light-5: #264d8f;
+  --el-color-primary-light-7: #1e3865;
+  --el-color-primary-light-8: #192d50;
+  --el-color-primary-light-9: #15233c;
+  --el-color-primary-dark-2: #629bf8;
+
+  --el-color-success: var(--verdict-ac);
+  --el-color-success-light-3: #39a365;
+  --el-color-success-light-5: #2e7b54;
+  --el-color-success-light-7: #225342;
+  --el-color-success-light-8: #1c4039;
+  --el-color-success-light-9: #172c30;
+  --el-color-success-dark-2: #6ee599;
+
+  --el-color-warning: var(--verdict-tle);
+  --el-color-warning-light-3: #b58d25;
+  --el-color-warning-light-5: #866c26;
+  --el-color-warning-light-7: #574a26;
+  --el-color-warning-light-8: #403926;
+  --el-color-warning-light-9: #282927;
+  --el-color-warning-dark-2: #fccc50;
+
+  --el-color-danger: var(--verdict-wa);
+  --el-color-danger-light-3: #b3565b;
+  --el-color-danger-light-5: #85454c;
+  --el-color-danger-light-7: #56333d;
+  --el-color-danger-light-8: #3f2a36;
+  --el-color-danger-light-9: #28212e;
+  --el-color-danger-dark-2: #f98d8d;
+
+  --el-color-error: var(--verdict-wa);
+  --el-color-error-light-3: #b3565b;
+  --el-color-error-light-5: #85454c;
+  --el-color-error-light-7: #56333d;
+  --el-color-error-light-8: #3f2a36;
+  --el-color-error-light-9: #28212e;
+  --el-color-error-dark-2: #f98d8d;
+
+  --el-color-info: var(--text-secondary);
+  --el-color-info-light-3: #6d798c;
+  --el-color-info-light-5: #535e70;
+  --el-color-info-light-7: #384253;
+  --el-color-info-light-8: #2b3444;
+  --el-color-info-light-9: #1e2636;
+  --el-color-info-dark-2: #a9b5c6;
+
+  --el-bg-color: var(--bg-surface);
+  --el-bg-color-page: var(--bg-canvas);
+  --el-bg-color-overlay: var(--bg-surface);
+  --el-fill-color: var(--bg-subtle);
+  --el-fill-color-light: var(--bg-subtle);
+  --el-fill-color-lighter: var(--bg-hover);
+  --el-fill-color-blank: var(--bg-surface);
+  --el-border-color: var(--border-strong);
+  --el-border-color-light: var(--border-default);
+  --el-border-color-lighter: var(--border-default);
+  --el-text-color-primary: var(--text-primary);
+  --el-text-color-regular: var(--text-primary);
+  --el-text-color-secondary: var(--text-secondary);
+  --el-text-color-placeholder: var(--text-tertiary);
+}
+/* style-allow-block-end */
+
+/* Component visual calibrations */
+.el-table th.el-table__cell {
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+}
+
+.el-card {
+  box-shadow: none;
+  border-color: var(--border-default);
+  border-radius: var(--radius-lg);
+}
+
+.el-dialog {
+  border-radius: var(--radius-xl);
+  max-width: calc(100vw - 2 * var(--space-4));
+}
+
+.el-drawer {
+  max-width: 100vw;
+}
