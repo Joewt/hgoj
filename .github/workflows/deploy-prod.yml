@@ -360,13 +360,23 @@ jobs:
             sleep 3
           done
 
-          HOME_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -A "$UA" "https://${PRIMARY_DOMAIN}/")
-          echo "Frontend / status: $HOME_STATUS"
-          test "$HOME_STATUS" = "200"
-
-          SPA_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -A "$UA" "https://${PRIMARY_DOMAIN}/problems")
-          echo "Frontend /problems SPA status: $SPA_STATUS"
-          test "$SPA_STATUS" = "200"
+          # 页面路由受 Cloudflare WAF 托管质询保护：200 或 403 + `cf-mitigated: challenge` 均视为正常
+          check_page() {
+            local path="$1"
+            local hdr status
+            hdr=$(curl -sS -o /dev/null -D - -A "$UA" "https://${PRIMARY_DOMAIN}${path}")
+            status=$(printf '%s' "$hdr" | awk 'toupper($1) ~ /^HTTP/ {code=$2} END {print code}')
+            echo "Frontend ${path} status: $status"
+            if [ "$status" = "200" ]; then return 0; fi
+            if [ "$status" = "403" ] && printf '%s' "$hdr" | grep -qi '^cf-mitigated: *challenge'; then
+              echo "Frontend ${path} is behind Cloudflare managed challenge (expected)"
+              return 0
+            fi
+            echo "::error::https://${PRIMARY_DOMAIN}${path} returned unexpected status $status"
+            return 1
+          }
+          check_page "/"
+          check_page "/problems"
 
           curl -sS -A "$UA" "https://${PRIMARY_DOMAIN}/api/v1/problems" \
             | python3 -c 'import sys,json; d=json.load(sys.stdin); print("Production problems total:", d.get("total"))'

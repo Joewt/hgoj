@@ -211,6 +211,38 @@ pub struct SubmissionEvent {
     pub total_cases: Option<u32>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CaptchaProvider {
+    None,
+    #[default]
+    Image,
+    Turnstile,
+}
+
+impl CaptchaProvider {
+    pub fn is_enabled(self) -> bool {
+        !matches!(self, Self::None)
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Image => "image",
+            Self::Turnstile => "turnstile",
+        }
+    }
+
+    pub fn parse(raw: &str) -> Option<Self> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "none" => Some(Self::None),
+            "image" => Some(Self::Image),
+            "turnstile" => Some(Self::Turnstile),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct PaginatedResponse<T> {
     pub items: Vec<T>,

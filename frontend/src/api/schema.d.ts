@@ -1325,6 +1325,8 @@ export interface components {
             /** Format: int64 */
             updated_count: number;
         };
+        /** @enum {string} */
+        CaptchaProvider: "none" | "image" | "turnstile";
         CaptchaResponse: {
             captcha_id: string;
             png_base64: string;
@@ -1737,6 +1739,7 @@ export interface components {
             /** @description Username or email */
             identifier: string;
             password: string;
+            turnstile_token?: string | null;
         };
         PaginatedResponse_AdminUserItem: {
             items: {
@@ -2140,6 +2143,7 @@ export interface components {
             nickname: string;
             password: string;
             school?: string | null;
+            turnstile_token?: string | null;
             username: string;
         };
         RejudgeRequest: {
@@ -2224,6 +2228,7 @@ export interface components {
             email: string;
             locale?: string | null;
             purpose?: components["schemas"]["EmailPurpose"];
+            turnstile_token?: string | null;
         };
         SendEmailCodeResponse: {
             /** Format: int32 */
@@ -2236,10 +2241,13 @@ export interface components {
         };
         SiteSettings: {
             captcha_enabled: boolean;
+            captcha_provider?: components["schemas"]["CaptchaProvider"];
             email_verification_required: boolean;
             mail_configured?: boolean;
             name: string;
             registration_enabled: boolean;
+            turnstile_configured?: boolean;
+            turnstile_site_key?: string | null;
         };
         SpjUploadResponse: {
             compiled: boolean;
@@ -2468,6 +2476,7 @@ export interface components {
         };
         UpdateSiteSettingsRequest: {
             captcha_enabled?: boolean | null;
+            captcha_provider?: null | components["schemas"]["CaptchaProvider"];
             email_verification_required?: boolean | null;
             name?: string | null;
             registration_enabled?: boolean | null;

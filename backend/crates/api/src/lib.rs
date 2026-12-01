@@ -8,3 +8,4 @@ pub mod routes;
 pub mod security;
 pub mod state;
 pub mod testdata_bundle;
+pub mod turnstile;

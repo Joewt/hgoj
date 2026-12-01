@@ -103,21 +103,15 @@ impl SmtpProvider {
         };
         builder = builder.tls(tls);
 
-        if let Some(password) = settings
-            .password
-            .as_deref()
-            .filter(|p| !p.is_empty())
-        {
+        if let Some(password) = settings.password.as_deref().filter(|p| !p.is_empty()) {
             let username = settings
                 .username
                 .as_deref()
                 .map(str::trim)
                 .filter(|u| !u.is_empty())
                 .unwrap_or(settings.from_address.trim());
-            builder = builder.credentials(Credentials::new(
-                username.to_string(),
-                password.to_string(),
-            ));
+            builder =
+                builder.credentials(Credentials::new(username.to_string(), password.to_string()));
         }
 
         Ok(Self {

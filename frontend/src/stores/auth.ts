@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api, extractApiError, type Schemas, type UserInfo } from '@/api/client'
+import {
+  api,
+  extractApiError,
+  type CaptchaProvider,
+  type Schemas,
+  type UserInfo,
+} from '@/api/client'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<UserInfo | null>(null)
@@ -9,10 +15,18 @@ export const useAuthStore = defineStore('auth', () => {
     name: 'HGOJ',
     registration_enabled: true,
     captcha_enabled: true,
+    captcha_provider: 'image',
+    turnstile_configured: false,
+    turnstile_site_key: null,
     email_verification_required: false,
     mail_configured: false,
   })
   const initialized = ref(false)
+
+  const captchaProvider = computed<CaptchaProvider>(() => {
+    if (site.value.captcha_provider) return site.value.captcha_provider
+    return site.value.captcha_enabled ? 'image' : 'none'
+  })
 
   const isLoggedIn = computed(() => user.value !== null)
   const isAdmin = computed(() => user.value?.role === 'admin')
@@ -85,6 +99,7 @@ export const useAuthStore = defineStore('auth', () => {
     user,
     csrfToken,
     site,
+    captchaProvider,
     initialized,
     isLoggedIn,
     isAdmin,
