@@ -1,11 +1,8 @@
-name: Deploy Frontend to Cloudflare
+name: Frontend Cloudflare Dry-Run & Manual Deploy
 
+# 生产自动部署已统一迁至 .github/workflows/deploy-prod.yml（仅在 master 发布 vX.Y.Z 版本 Tag 时触发）。
+# 本工作流保留 PR 构建/dry-run 校验，以及紧急情况下的手动前端单独发布。
 on:
-  push:
-    branches: [master, main]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/frontend-cloudflare.yml'
   pull_request:
     paths:
       - 'frontend/**'

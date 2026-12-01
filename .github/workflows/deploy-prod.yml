@@ -1,0 +1,372 @@
+name: Deploy Production (hgoj.ac)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: '要部署的版本 Tag（严格匹配 vX.Y.Z，例如 v3.2.1）'
+        required: true
+        type: string
+      skip_build:
+        description: '跳过后端镜像构建，直接部署已推送的同版本镜像（适用于快速回滚/重部署）'
+        required: false
+        default: false
+        type: boolean
+      skip_frontend:
+        description: '跳过 Cloudflare 前端部署'
+        required: false
+        default: false
+        type: boolean
+      skip_backend:
+        description: '跳过 joe-dev-tx-shanghai 后端部署'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  NAMESPACE: joewt
+  PROD_DOMAIN: hgoj.ac
+  PROD_API_UPSTREAM: https://api.hgoj.ac
+  PROD_WORKER_NAME: hgoj-web
+
+jobs:
+  validate:
+    name: Validate Release Tag & Version
+    runs-on: ubuntu-latest
+    outputs:
+      version_tag: ${{ steps.tag.outputs.version_tag }}
+      commit_sha: ${{ steps.verify.outputs.commit_sha }}
+    steps:
+      - name: Resolve & validate SemVer tag format
+        id: tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.version_tag }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            VERSION_TAG="$REF_NAME"
+          else
+            VERSION_TAG="$INPUT_TAG"
+          fi
+
+          if [[ ! "$VERSION_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::生产部署仅接受严格语义化版本 Tag（vX.Y.Z，如 v3.2.1），当前值：'${VERSION_TAG}'"
+            exit 1
+          fi
+
+          echo "Resolved release tag: $VERSION_TAG"
+          echo "version_tag=$VERSION_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout target tag with full history
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.version_tag }}
+          fetch-depth: 0
+
+      - name: Verify tag is on master & matches Cargo.toml / package.json / openapi.rs
+        id: verify
+        env:
+          VERSION_TAG: ${{ steps.tag.outputs.version_tag }}
+        run: |
+          set -euo pipefail
+          COMMIT_SHA="$(git rev-parse HEAD)"
+          echo "commit_sha=$COMMIT_SHA" >> "$GITHUB_OUTPUT"
+
+          git fetch --no-tags origin +refs/heads/master:refs/remotes/origin/master
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/master; then
+            echo "::error::Tag ${VERSION_TAG} (${COMMIT_SHA:0:7}) 不在 origin/master 提交历史中，拒绝部署生产！"
+            exit 1
+          fi
+
+          EXPECTED_VERSION="${VERSION_TAG#v}"
+          python3 - "$EXPECTED_VERSION" <<'PY'
+          import json
+          import re
+          import sys
+          import tomllib
+          from pathlib import Path
+
+          expected = sys.argv[1]
+          errors = []
+
+          cargo = tomllib.loads(Path("backend/Cargo.toml").read_text(encoding="utf-8"))
+          cargo_ver = cargo.get("workspace", {}).get("package", {}).get("version")
+          if cargo_ver != expected:
+              errors.append(f"backend/Cargo.toml version={cargo_ver!r} != {expected!r}")
+
+          pkg = json.loads(Path("frontend/package.json").read_text(encoding="utf-8"))
+          pkg_ver = pkg.get("version")
+          if pkg_ver != expected:
+              errors.append(f"frontend/package.json version={pkg_ver!r} != {expected!r}")
+
+          openapi_src = Path("backend/crates/api/src/openapi.rs").read_text(encoding="utf-8")
+          m = re.search(r'info\([\s\S]*?version\s*=\s*"([^"]+)"', openapi_src)
+          openapi_ver = m.group(1) if m else None
+          if openapi_ver != expected:
+              errors.append(f"backend/crates/api/src/openapi.rs version={openapi_ver!r} != {expected!r}")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+
+          print(f"All release metadata matches v{expected} (Cargo.toml, package.json, openapi.rs).")
+          PY
+
+  frontend:
+    name: Build & Deploy Production Frontend (Cloudflare)
+    runs-on: ubuntu-latest
+    needs: [validate]
+    if: ${{ github.event_name == 'push' || inputs.skip_frontend != true }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.validate.outputs.version_tag }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Check i18n keys & message compilation
+        working-directory: frontend
+        run: pnpm run i18n:check
+
+      - name: Typecheck & build production Cloudflare bundle
+        working-directory: frontend
+        env:
+          CLOUDFLARE_WORKER_NAME: ${{ env.PROD_WORKER_NAME }}
+          CLOUDFLARE_CUSTOM_DOMAIN: ${{ vars.CLOUDFLARE_CUSTOM_DOMAIN || '' }}
+          API_UPSTREAM: ${{ vars.API_UPSTREAM || env.PROD_API_UPSTREAM }}
+          VITE_SITE_BEIAN: ${{ vars.VITE_SITE_BEIAN || '' }}
+        run: pnpm run cf:build
+
+      - name: Deploy production Worker to Cloudflare
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          VERSION_TAG: ${{ needs.validate.outputs.version_tag }}
+          COMMIT_SHA: ${{ needs.validate.outputs.commit_sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::未配置 secrets.CLOUDFLARE_API_TOKEN，请在 GitHub 仓库 Settings -> Secrets and variables -> Actions 中添加。"
+            exit 1
+          fi
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            unset CLOUDFLARE_ACCOUNT_ID
+          fi
+          pnpm exec cf deploy --prebuilt --force --message "Prod ${VERSION_TAG} (${COMMIT_SHA::7})"
+
+  backend-images:
+    name: Build & Push Production Backend Images (${{ needs.validate.outputs.version_tag }})
+    runs-on: ubuntu-latest
+    needs: [validate]
+    if: ${{ github.event_name == 'push' || (inputs.skip_backend != true && inputs.skip_build != true) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: api
+            dockerfile: deploy/Dockerfile.backend
+          - component: judge
+            dockerfile: deploy/Dockerfile.judge
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.validate.outputs.version_tag }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push hgoj-${{ matrix.component }}:${{ needs.validate.outputs.version_tag }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/hgoj-${{ matrix.component }}:${{ needs.validate.outputs.version_tag }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.validate.outputs.commit_sha }}
+            org.opencontainers.image.version=${{ needs.validate.outputs.version_tag }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.NAMESPACE }}/hgoj-${{ matrix.component }}:buildcache
+          cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.NAMESPACE }}/hgoj-${{ matrix.component }}:buildcache,mode=max
+
+  deploy-backend:
+    name: Deploy Production Backend (/opt/hgoj on joe-dev-tx-shanghai)
+    runs-on: ubuntu-latest
+    needs: [validate, backend-images]
+    if: ${{ always() && needs.validate.result == 'success' && (github.event_name == 'push' || inputs.skip_backend != true) && (needs.backend-images.result == 'success' || needs.backend-images.result == 'skipped') }}
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.validate.outputs.version_tag }}
+
+      - name: Install cloudflared client for SSH channel
+        if: ${{ vars.PROD_SSH_VIA_CLOUDFLARED != 'false' }}
+        run: |
+          set -euo pipefail
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+            -o /usr/local/bin/cloudflared
+          chmod +x /usr/local/bin/cloudflared
+          cloudflared --version
+
+      - name: Configure SSH key
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.PROD_SSH_PRIVATE_KEY || secrets.DEMO_SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SSH_PRIVATE_KEY:-}" ]; then
+            echo "::error::未配置 PROD_SSH_PRIVATE_KEY（或回退的 DEMO_SSH_PRIVATE_KEY）。"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/prod_deploy
+          chmod 600 ~/.ssh/prod_deploy
+
+      - name: Sync compose & scripts and deploy /opt/hgoj
+        env:
+          SSH_HOST: ${{ secrets.PROD_SSH_HOST || secrets.DEMO_SSH_HOST }}
+          SSH_USER: ${{ secrets.PROD_SSH_USER || secrets.DEMO_SSH_USER }}
+          SSH_PORT: ${{ secrets.PROD_SSH_PORT || '22' }}
+          SSH_VIA_CLOUDFLARED: ${{ vars.PROD_SSH_VIA_CLOUDFLARED || 'true' }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: ${{ needs.validate.outputs.version_tag }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SSH_HOST:-}" ] || [ -z "${SSH_USER:-}" ]; then
+            echo "::error::未配置 PROD_SSH_HOST/PROD_SSH_USER（或回退的 DEMO_SSH_*）。"
+            exit 1
+          fi
+
+          # Support deploying/rolling back to older release tags (e.g. v3.2.1) created before deploy-prod-remote.sh existed.
+          if [ ! -f deploy/deploy-prod-remote.sh ]; then
+            git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
+            git show "${WORKFLOW_SHA}:deploy/deploy-prod-remote.sh" > deploy/deploy-prod-remote.sh
+            chmod +x deploy/deploy-prod-remote.sh
+          fi
+
+          SSH_OPTS=(
+            -i ~/.ssh/prod_deploy
+            -o StrictHostKeyChecking=no
+            -o UserKnownHostsFile=/dev/null
+            -o ConnectTimeout=25
+          )
+          SCP_OPTS=("${SSH_OPTS[@]}")
+
+          if [ "$SSH_VIA_CLOUDFLARED" != "false" ]; then
+            SSH_PROXY="cloudflared access ssh --hostname ${SSH_HOST}"
+            SSH_OPTS+=(-o "ProxyCommand=${SSH_PROXY}")
+            SCP_OPTS+=(-o "ProxyCommand=${SSH_PROXY}")
+          else
+            SSH_OPTS+=(-p "$SSH_PORT")
+            SCP_OPTS+=(-P "$SSH_PORT")
+          fi
+
+          scp "${SCP_OPTS[@]}" \
+            deploy/docker-compose.prod.yml \
+            deploy/deploy-prod-remote.sh \
+            "${SSH_USER}@${SSH_HOST}:/opt/hgoj/"
+
+          printf '%s\n' "$GHCR_TOKEN" | ssh "${SSH_OPTS[@]}" \
+            "${SSH_USER}@${SSH_HOST}" \
+            "bash /opt/hgoj/deploy-prod-remote.sh '$GHCR_USER' '$IMAGE_TAG'"
+
+  verify:
+    name: End-to-End Production Smoke Verification
+    runs-on: ubuntu-latest
+    needs: [validate, frontend, deploy-backend]
+    if: ${{ always() && needs.validate.result == 'success' && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped') && (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') }}
+    steps:
+      - name: Verify HK relay (api.hgoj.ac) & Cloudflare frontend (hgoj.ac)
+        env:
+          API_UPSTREAM: ${{ vars.API_UPSTREAM || env.PROD_API_UPSTREAM }}
+          CUSTOM_DOMAINS: ${{ vars.CLOUDFLARE_CUSTOM_DOMAIN || '' }}
+          DEFAULT_DOMAIN: ${{ env.PROD_DOMAIN }}
+        run: |
+          set -euo pipefail
+          UA="Mozilla/5.0 (compatible; HGOJ-Prod-Smoke/1.0)"
+          API_BASE="${API_UPSTREAM%/}"
+          PRIMARY_DOMAIN="${CUSTOM_DOMAINS%%,*}"
+          PRIMARY_DOMAIN="${PRIMARY_DOMAIN:-$DEFAULT_DOMAIN}"
+
+          # 1. Verify API via Hong Kong relay (joe-dev -> joe-dev-tx-shanghai:8080)
+          for i in $(seq 1 20); do
+            STATUS=$(curl -sS -o /tmp/api-health.json -w '%{http_code}' -A "$UA" "${API_BASE}/api/v1/health" || echo "000")
+            if [ "$STATUS" = "200" ] && grep -q '"status":"ok"' /tmp/api-health.json; then
+              echo "Relay API Health OK (${API_BASE}): $(cat /tmp/api-health.json)"
+              break
+            fi
+            echo "Relay attempt $i: status=$STATUS body=$(cat /tmp/api-health.json 2>/dev/null || true)"
+            if [ "$i" -eq 20 ]; then
+              echo "::error::${API_BASE}/api/v1/health did not become healthy"
+              exit 1
+            fi
+            sleep 3
+          done
+
+          # 2. Verify full path via Cloudflare Worker -> HK relay -> Shanghai backend
+          for i in $(seq 1 20); do
+            STATUS=$(curl -sS -o /tmp/web-health.json -w '%{http_code}' -A "$UA" "https://${PRIMARY_DOMAIN}/api/v1/health" || echo "000")
+            if [ "$STATUS" = "200" ] && grep -q '"status":"ok"' /tmp/web-health.json; then
+              echo "Frontend->API Health OK (https://${PRIMARY_DOMAIN}): $(cat /tmp/web-health.json)"
+              break
+            fi
+            echo "Web attempt $i: status=$STATUS body=$(cat /tmp/web-health.json 2>/dev/null || true)"
+            if [ "$i" -eq 20 ]; then
+              echo "::error::https://${PRIMARY_DOMAIN}/api/v1/health did not become healthy"
+              exit 1
+            fi
+            sleep 3
+          done
+
+          HOME_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -A "$UA" "https://${PRIMARY_DOMAIN}/")
+          echo "Frontend / status: $HOME_STATUS"
+          test "$HOME_STATUS" = "200"
+
+          SPA_STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -A "$UA" "https://${PRIMARY_DOMAIN}/problems")
+          echo "Frontend /problems SPA status: $SPA_STATUS"
+          test "$SPA_STATUS" = "200"
+
+          curl -sS -A "$UA" "https://${PRIMARY_DOMAIN}/api/v1/problems" \
+            | python3 -c 'import sys,json; d=json.load(sys.stdin); print("Production problems total:", d.get("total"))'

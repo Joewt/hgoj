@@ -1,9 +1,8 @@
-# HGOJ v3 production stack (GHCR images, no local build)
+# HGOJ v3 production stack (GHCR version-pinned images, no local build)
 #
-# Usage on server:
-#   cd /opt/hgoj && docker compose -f docker-compose.prod.yml --env-file .env up -d
-#
-# Images are built and pushed by .github/workflows/images.yml.
+# Deployed automatically by .github/workflows/deploy-prod.yml on release tags (vX.Y.Z).
+# Manual usage on server:
+#   cd /opt/hgoj && docker compose -p hgoj -f docker-compose.prod.yml --env-file .env up -d
 name: hgoj
 
 x-logging: &default-logging
@@ -57,7 +56,7 @@ services:
     networks: [backend]
 
   api:
-    image: ${HGOJ_API_IMAGE:-ghcr.io/joewt/hgoj-api}:${HGOJ_IMAGE_TAG:-latest}
+    image: ${HGOJ_API_IMAGE:-ghcr.io/joewt/hgoj-api}:${HGOJ_IMAGE_TAG:?HGOJ_IMAGE_TAG must be pinned to a release version tag (e.g. v3.2.1)}
     restart: unless-stopped
     logging: *default-logging
     depends_on:
@@ -92,7 +91,7 @@ services:
     networks: [backend]
 
   judge:
-    image: ${HGOJ_JUDGE_IMAGE:-ghcr.io/joewt/hgoj-judge}:${HGOJ_IMAGE_TAG:-latest}
+    image: ${HGOJ_JUDGE_IMAGE:-ghcr.io/joewt/hgoj-judge}:${HGOJ_IMAGE_TAG:?HGOJ_IMAGE_TAG must be pinned to a release version tag (e.g. v3.2.1)}
     restart: unless-stopped
     logging: *default-logging
     init: true
