@@ -246,6 +246,16 @@ fn monitor_child(
             return Err(SandboxError::Io(err));
         }
 
+        // TEMP DEBUG (to be reverted): trace wait4 stops and memory accounting.
+        eprintln!(
+            "[sandbox-dbg] waited={waited} status=0x{status:x} vmpeak={:?} maxrss={} mode={:?} limit={} peak={}",
+            read_proc_vm_peak_kb(pid),
+            rusage.ru_maxrss,
+            req.memory_mode,
+            req.memory_limit_kb,
+            peak_memory_kb
+        );
+
         // Sample memory while process is alive
         if req.memory_mode == MemoryMeasureMode::VmPeak {
             if let Some(vm_kb) = read_proc_vm_peak_kb(pid) {
