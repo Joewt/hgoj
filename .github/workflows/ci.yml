@@ -37,7 +37,15 @@ jobs:
         run: cargo test --workspace --lib
       - name: Linux sandbox & judge regression tests
         working-directory: backend
-        run: sudo -E env "PATH=$PATH" cargo test -p hgoj-judge --test sandbox_regression -- --nocapture
+        # The sandbox drops privileges to uid/gid 1536, so the suite must run as root.
+        # `sudo -E` is ignored on GitHub runners, so pass rustup env through `env` explicitly.
+        run: |
+          sudo env \
+            "PATH=$PATH" \
+            "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}" \
+            "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}" \
+            "CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$GITHUB_WORKSPACE/backend/target}" \
+            cargo test -p hgoj-judge --test sandbox_regression -- --nocapture
 
   frontend-and-contract:
     runs-on: ubuntu-latest
