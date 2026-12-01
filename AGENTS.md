@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.2.0`（已发布：管理端与关联场景大数据量远程可搜索实体选择器、比赛/提交 `q` 检索与 `0005` trigram 索引、重判防呆预览与查重教师引导；继承 `v3.1.2` i18n 门禁、`v3.1.1` 双语底座与 `v3.1.0` 题库分类/题单体系）。
+  - **当前代码基线**：`v3.2.1`（已发布：PATCH 修复 `vue-i18n` 未转义 `@` 导致注册页邮箱输入框渲染失败与重判预览报错，并在 `pnpm i18n:check` 增补文案编译校验；继承 `v3.2.0` 远程可搜索实体选择器与 `0005` trigram 索引、`v3.1.2` i18n 门禁、`v3.1.1` 双语底座与 `v3.1.0` 题库分类/题单体系）。
   - **下一迭代**：待在 `docs/releases/v3.3.0/` 规划（候选：后端 `Accept-Language` 服务端文案本地化，见 `v3.1.1/DESIGN.md` 第 8.2 节）。
 
 ---
@@ -99,7 +99,7 @@ scripts/
    - 所有面向用户的文案（模板文本、表头、按钮、`placeholder`、`title`、`ElMessage`/`ElMessageBox`、校验提示等）必须通过 `useI18n()` 的 `t()` 获取，**禁止硬编码中文或英文**；技术性例外仅限 `frontend/src/i18n/CONVENTIONS.md` 第 5 节清单。
    - 新增文案必须同时写入 `zh-CN` 与 `en-US` 同名命名空间；`en-US` 由 `MessageSchema` 在 `pnpm typecheck` 阶段强制校验键结构。
    - 新增语言只允许「复制语言包目录 + 在 `i18n/registry.ts` 登记一条 + 在 `i18n/index.ts` 注册」，**不得改动业务组件**；后端返回的 `ErrorBody.code` 由 `errors.codes.*` 映射本地化。
-   - 提交前必须运行 `pnpm i18n:check`（已接入 CI）：静态扫描 `t()` / `labelKey` / `extractApiError` 使用的键，任一键在 `zh-CN` 缺失即失败，杜绝键名直接显示在页面上。
+   - 语言包中的字面 `@` 必须转义为 `{'@'}`（避免触发 `vue-i18n` linked message 语法报错）；提交前必须运行 `pnpm i18n:check`（已接入 CI）：静态扫描 `t()` / `labelKey` / `extractApiError` 使用的键并对 `zh-CN` / `en-US` 全部文案执行 `vue-i18n` 编译校验，杜绝键名外露与运行时编译异常。
 
 ---
 

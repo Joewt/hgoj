@@ -34,6 +34,7 @@ const { t } = useI18n()
 - **禁止**在模板、`ElMessage`、`ElMessageBox`、`placeholder`、`title`、`aria-label` 中直接写中文或英文用户可见文案。
 - 脚本中的静态选项数组不要写死文案：要么只存 `value`，在模板里 `t(key)`；要么用 `computed` 包裹并调用 `t()`，保证切换语言时响应式更新。
 - 动态参数使用具名插值：`t('problem.total', { count: 12 })`，语言包里写 `共 {count} 道题`。
+- 语言包中的字面 `@` 必须使用字面量插值转义为 `{'@'}`（如 `"alice{'@'}example.edu"`、`"{nickname} ({'@'}{username})"`），否则 `vue-i18n` 会按 linked message 语法解析并在渲染期抛错。
 - 不要在前端拼接语序（如 `t('a') + ' ' + t('b')`），需要整句就新增一个键。
 
 ## 3. 命名规范
@@ -79,7 +80,7 @@ import { formatDate, formatDateTime, formatNumber, formatRelativeTime } from '@/
 # 类型检查（并行开发时只关注自己负责文件的报错）
 cd frontend && pnpm exec vue-tsc --noEmit
 
-# 键覆盖率检查（CI 门禁，缺失键会让页面直接显示键名）
+# 键覆盖率与 vue-i18n 文案编译检查（CI 门禁，防止缺失键或未转义 @ 导致渲染异常）
 cd frontend && pnpm run i18n:check
 
 # 扫描指定文件中残留的中文（人工确认均为注释或例外清单内容）

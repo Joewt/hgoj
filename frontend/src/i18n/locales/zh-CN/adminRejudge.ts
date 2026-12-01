@@ -15,7 +15,7 @@ export default {
     title: '已选重判目标预览',
     problemStats: '累计提交 {submissions} 次 · 通过 {accepted} 次',
     contestStats: '共 {count} 道赛题 · {start} ~ {end}',
-    submissionMeta: '{nickname} (@{username}) · {language} · {time}',
+    submissionMeta: "{nickname} ({'@'}{username}) · {language} · {time}",
   },
   confirm: {
     title: '高危批量重判确认',

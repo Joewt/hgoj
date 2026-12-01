@@ -11,6 +11,20 @@
 
 ---
 
+## [3.2.1] - 2026-11-30
+
+> 缺陷修复版本：需求与技术方案沿用 [`v3.2.0`](docs/releases/v3.2.0/PRD.md) 与 [`v3.1.1`](docs/releases/v3.1.1/PRD.md)，按 PATCH 规范仅记录于本变更日志。
+
+### Fixed
+- **注册页邮箱输入框无法渲染导致注册接口报错**：`auth.register.emailPlaceholder` 中的未转义 `@`（`alice@example.edu`）被 `vue-i18n` 解析为 linked message 语法并在渲染期抛出 `Invalid linked format`，导致邮箱 `<el-input>` 渲染中断、提交时 `email` 为空；已改为字面量插值 `alice{'@'}example.edu`（`zh-CN` / `en-US` 同步修复）。
+- **管理端批量重判页提交预览文案编译报错**：同步修复 `adminRejudge.preview.submissionMeta` 中未转义的 `@`（改为 `{nickname} ({'@'}{username}) · {language} · {time}`）。
+
+### Changed
+- **增强 `pnpm i18n:check` 语法编译门禁**：`frontend/scripts/check-i18n-keys.mjs` 在静态键覆盖率检查基础上，新增对 `zh-CN` / `en-US` 全部语言包文案的 `vue-i18n` 编译校验，防止未转义特殊字符（如 `@`）再次引发运行时渲染异常。
+- **版本号同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json` 版本号同步至 `3.2.1`；无数据库迁移、无 API 契约变更。
+
+---
+
 ## [3.2.0] - 2026-11-30
 
 > 需求文档：[`docs/releases/v3.2.0/PRD.md`](docs/releases/v3.2.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.2.0/DESIGN.md`](docs/releases/v3.2.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.2.0/RELEASE_NOTES.md`](docs/releases/v3.2.0/RELEASE_NOTES.md)

@@ -15,7 +15,7 @@ export default {
     title: 'Selected Target Preview',
     problemStats: '{submissions} submissions · {accepted} accepted',
     contestStats: '{count} problems · {start} ~ {end}',
-    submissionMeta: '{nickname} (@{username}) · {language} · {time}',
+    submissionMeta: "{nickname} ({'@'}{username}) · {language} · {time}",
   },
   confirm: {
     title: 'Confirm Batch Rejudge',

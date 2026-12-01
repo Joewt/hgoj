@@ -12,9 +12,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { createI18n } from 'vue-i18n'
+
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const SRC = path.resolve(HERE, '../src')
-const ZH_DIR = path.join(SRC, 'i18n/locales/zh-CN')
+const LOCALES_DIR = path.join(SRC, 'i18n/locales')
+const LOCALES = ['zh-CN', 'en-US']
 
 const ALLOWED_DYNAMIC_PREFIXES = [
   'common.role.',
@@ -28,28 +31,48 @@ function flatten(value, prefix, into) {
   for (const [key, child] of Object.entries(value)) {
     const full = prefix ? `${prefix}.${key}` : key
     if (child && typeof child === 'object') flatten(child, full, into)
-    else into.add(full)
+    else into.set(full, child)
   }
 }
 
-async function loadCatalogKeys() {
+async function loadLocaleCatalog(locale) {
+  const dir = path.join(LOCALES_DIR, locale)
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hgoj-i18n-'))
-  const keys = new Set()
+  const entries = new Map()
   const files = fs
-    .readdirSync(ZH_DIR)
+    .readdirSync(dir)
     .filter((file) => file.endsWith('.ts') && file !== 'index.ts')
   for (const file of files) {
     const ns = file.replace(/\.ts$/, '')
-    let source = fs.readFileSync(path.join(ZH_DIR, file), 'utf8')
+    let source = fs.readFileSync(path.join(dir, file), 'utf8')
     source = source.replace(/^import .*$/gm, '').replace(/export default/, 'const messages =')
     source += '\nexport default messages\n'
     const out = path.join(tmp, `${ns}.mjs`)
     fs.writeFileSync(out, source)
     const mod = await import(pathToFileURL(out).href)
-    flatten(mod.default, ns, keys)
+    flatten(mod.default, ns, entries)
   }
   fs.rmSync(tmp, { recursive: true, force: true })
-  return keys
+  return entries
+}
+
+function checkMessageCompilation(locale, entries) {
+  const errors = []
+  for (const [key, val] of entries) {
+    if (typeof val !== 'string') continue
+    const i18n = createI18n({
+      legacy: false,
+      locale,
+      messages: { [locale]: { __check__: val } },
+      warnHtmlMessage: false,
+    })
+    try {
+      i18n.global.t('__check__')
+    } catch (e) {
+      errors.push({ key, val, message: e instanceof Error ? e.message.split('\n')[0] : String(e) })
+    }
+  }
+  return errors
 }
 
 function walk(dir, acc) {
@@ -91,17 +114,38 @@ function collectUsedKeys(files) {
   return used
 }
 
-const catalog = await loadCatalogKeys()
-const used = collectUsedKeys(walk(SRC, []))
-const missing = [...used.entries()].filter(([key]) => !catalog.has(key))
+const catalogs = new Map()
+for (const locale of LOCALES) {
+  catalogs.set(locale, await loadLocaleCatalog(locale))
+}
 
+const zhCatalog = catalogs.get('zh-CN')
+const used = collectUsedKeys(walk(SRC, []))
+const missing = [...used.entries()].filter(([key]) => !zhCatalog.has(key))
+
+let hasError = false
 if (missing.length > 0) {
+  hasError = true
   console.error(`✗ i18n 键检查失败：${missing.length} 个使用中的键在 zh-CN 语言包中不存在`)
   for (const [key, files] of missing) {
     console.error(`  - ${key}  <- ${[...files].join(', ')}`)
   }
   console.error('请在 frontend/src/i18n/locales/zh-CN 与 en-US 同名命名空间中补齐键。')
-  process.exit(1)
 }
 
-console.log(`✓ i18n 键检查通过：${used.size} 个静态键均存在于 ${catalog.size} 个语言包键中`)
+for (const locale of LOCALES) {
+  const compileErrors = checkMessageCompilation(locale, catalogs.get(locale))
+  if (compileErrors.length > 0) {
+    hasError = true
+    console.error(`✗ i18n 语法检查失败（${locale}）：${compileErrors.length} 个文案编译报错`)
+    for (const err of compileErrors) {
+      console.error(`  - ${err.key}: ${JSON.stringify(err.val)} => ${err.message}`)
+    }
+  }
+}
+
+if (hasError) process.exit(1)
+
+console.log(
+  `✓ i18n 检查通过：${used.size} 个静态键均存在于 ${zhCatalog.size} 个语言包键中，且 ${LOCALES.join('/')} 文案编译无误`,
+)

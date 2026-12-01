@@ -21,7 +21,7 @@ export default {
     username: '用户名 (3-32位字母/数字/下划线)',
     usernamePlaceholder: 'alice',
     email: '邮箱',
-    emailPlaceholder: 'alice@example.edu',
+    emailPlaceholder: "alice{'@'}example.edu",
     nickname: '昵称',
     nicknamePlaceholder: '展示名称',
     school: '学校 / 单位（可选）',

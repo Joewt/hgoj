@@ -21,7 +21,7 @@ export default {
     username: 'Username (3-32 letters/digits/underscores)',
     usernamePlaceholder: 'alice',
     email: 'Email',
-    emailPlaceholder: 'alice@example.edu',
+    emailPlaceholder: "alice{'@'}example.edu",
     nickname: 'Nickname',
     nicknamePlaceholder: 'Display name',
     school: 'School / Organization (optional)',
