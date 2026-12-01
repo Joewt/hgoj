@@ -33,7 +33,7 @@ use hgoj_db::ranklist::{
 };
 use hgoj_db::settings::{DailySubmissionStat, StatsOverview};
 use hgoj_domain::{
-    CaptchaProvider, CommentConfig, CommentModerationMode, CommentReportReason,
+    AvatarProvider, CaptchaProvider, CommentConfig, CommentModerationMode, CommentReportReason,
     CommentReportStatus, CommentSort, CommentStatus, CommentTargetType, ContestRuleConfig,
     CustomRunEvent, ErrorBody, ErrorEnvelope, GrowthLevelInfo, JudgeCaseDetail, JudgeJobType,
     JudgeNodeMetrics, JudgeNodeStatus, JudgeResult, JudgeStage, MedalCutoffs, MedalKind, MedalMode,
@@ -65,6 +65,7 @@ use utoipa::OpenApi;
         extras::stats_overview,
         extras::stats_submissions,
         extras::get_public_user,
+        extras::get_user_activity,
         extras::update_my_profile,
         ranklist::get_public_user_rating_history,
         ranklist::get_practice_ranklist,
@@ -353,6 +354,10 @@ use utoipa::OpenApi;
         contests::UpsertContestParticipantRequest,
         extras::PublicUserProfile,
         extras::UpdateProfileRequest,
+        extras::UserActivityResponse,
+        extras::UserActivityDayItem,
+        hgoj_db::profile::UserLanguageStat,
+        AvatarProvider,
         extras::AdminUserItem,
         extras::AdminUpdateUserRequest,
         extras::ResetPasswordResponse,

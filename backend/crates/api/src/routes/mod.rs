@@ -62,6 +62,10 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/users/me", patch(extras::update_my_profile))
         .route("/api/v1/users/{id}", get(extras::get_public_user))
         .route(
+            "/api/v1/users/{id}/activity",
+            get(extras::get_user_activity),
+        )
+        .route(
             "/api/v1/users/{id}/rating-history",
             get(ranklist::get_public_user_rating_history),
         )

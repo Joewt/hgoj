@@ -21,6 +21,7 @@ export const useAuthStore = defineStore('auth', () => {
     email_verification_required: false,
     mail_configured: false,
     ranklist_exclude_staff: false,
+    avatar_provider: 'cravatar',
   })
   const initialized = ref(false)
 

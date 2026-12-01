@@ -5292,6 +5292,51 @@
         }
       }
     },
+    "/api/v1/users/{id}/activity": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "get_user_activity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "description": "Calendar year (e.g. 2026). Omit for the trailing 365 days ending today.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserActivityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/{id}/rating-history": {
       "get": {
         "tags": [
@@ -5791,6 +5836,15 @@
             ]
           }
         }
+      },
+      "AvatarProvider": {
+        "type": "string",
+        "description": "Gravatar-compatible avatar service used to resolve `avatar_url` from the account email.",
+        "enum": [
+          "none",
+          "cravatar",
+          "gravatar"
+        ]
       },
       "BackfillPointsResponse": {
         "type": "object",
@@ -10603,12 +10657,27 @@
           "created_at",
           "total_submissions",
           "accepted_submissions",
-          "solved_problem_ids"
+          "solved_problem_ids",
+          "problem_stats",
+          "language_stats"
         ],
         "properties": {
           "accepted_submissions": {
             "type": "integer",
             "format": "int64"
+          },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`."
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "created_at": {
             "type": "string",
@@ -10635,6 +10704,13 @@
             "type": "integer",
             "format": "int64"
           },
+          "language_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserLanguageStat"
+            },
+            "description": "Top languages by accepted submissions (max 5)."
+          },
           "lifetime_points": {
             "type": "integer",
             "format": "int32"
@@ -10652,6 +10728,10 @@
               "null"
             ],
             "format": "int32"
+          },
+          "problem_stats": {
+            "$ref": "#/components/schemas/ProblemStatsResponse",
+            "description": "Solved / attempted / total visible problems grouped by difficulty (v3.9.0 home page ring)."
           },
           "rated_contest_count": {
             "type": "integer",
@@ -11498,6 +11578,9 @@
           "email_verification_required"
         ],
         "properties": {
+          "avatar_provider": {
+            "$ref": "#/components/schemas/AvatarProvider"
+          },
           "captcha_enabled": {
             "type": "boolean"
           },
@@ -12473,6 +12556,13 @@
           "nickname"
         ],
         "properties": {
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Personal bio (<= 160 chars). Omit to keep unchanged; empty string clears it."
+          },
           "nickname": {
             "type": "string"
           },
@@ -12514,6 +12604,16 @@
       "UpdateSiteSettingsRequest": {
         "type": "object",
         "properties": {
+          "avatar_provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AvatarProvider"
+              }
+            ]
+          },
           "captcha_enabled": {
             "type": [
               "boolean",
@@ -12606,6 +12706,84 @@
           }
         }
       },
+      "UserActivityDayItem": {
+        "type": "object",
+        "required": [
+          "date",
+          "submissions",
+          "accepted"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "submissions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "UserActivityResponse": {
+        "type": "object",
+        "required": [
+          "range_start",
+          "range_end",
+          "days",
+          "total_submissions",
+          "active_days",
+          "max_streak",
+          "current_streak",
+          "available_years"
+        ],
+        "properties": {
+          "active_days": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "available_years": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Years selectable in the UI (registration year ..= current year, descending)."
+          },
+          "current_streak": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserActivityDayItem"
+            },
+            "description": "Non-zero days only, ascending."
+          },
+          "max_streak": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "range_end": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive local end date of the range."
+          },
+          "range_start": {
+            "type": "string",
+            "format": "date",
+            "description": "Inclusive local start date of the range."
+          },
+          "total_submissions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "UserInfo": {
         "type": "object",
         "required": [
@@ -12620,6 +12798,19 @@
           "lifetime_points"
         ],
         "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`."
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "email": {
             "type": "string"
           },
@@ -12654,6 +12845,28 @@
             ]
           },
           "username": {
+            "type": "string"
+          }
+        }
+      },
+      "UserLanguageStat": {
+        "type": "object",
+        "required": [
+          "language_id",
+          "name",
+          "accepted"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of accepted submissions in this language (visible problems only for non-admin viewers)."
+          },
+          "language_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
             "type": "string"
           }
         }

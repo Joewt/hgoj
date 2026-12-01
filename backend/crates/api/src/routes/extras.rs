@@ -7,12 +7,16 @@ use crate::state::AppState;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, Utc};
 use hgoj_db::announcements::{
     create_announcement, delete_announcement, get_announcement_by_id, list_announcements,
     update_announcement, AnnouncementRow,
 };
+use hgoj_db::comments::list_enabled_sensitive_word_rules;
+use hgoj_db::models::ProblemStatsResponse;
 use hgoj_db::models::{SiteSettings, UserRow};
+use hgoj_db::problems::get_user_problem_stats;
+use hgoj_db::profile::{get_user_activity_days, get_user_language_stats, UserLanguageStat};
 use hgoj_db::sessions::delete_all_user_sessions;
 use hgoj_db::settings::{
     get_site_settings, get_stats_overview, get_submission_trend, update_site_settings,
@@ -23,7 +27,9 @@ use hgoj_db::users::{
     update_user_admin, update_user_profile,
 };
 use hgoj_domain::{
-    growth_level_for, AppError, CaptchaProvider, GrowthLevelInfo, PaginatedResponse, UserRole,
+    activity_streaks, growth_level_for, screen_profile_text, AppError, AvatarProvider,
+    CaptchaProvider, GrowthLevelInfo, PaginatedResponse, ProfileTextScreen, UserRole,
+    BIO_MAX_CHARS,
 };
 use rand::Rng;
 use serde::{Deserialize, Serialize};
@@ -54,13 +60,57 @@ pub struct PublicUserProfile {
     pub total_submissions: i64,
     pub accepted_submissions: i64,
     pub solved_problem_ids: Vec<i64>,
+    /// Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`.
+    pub avatar_url: Option<String>,
+    pub bio: Option<String>,
+    /// Solved / attempted / total visible problems grouped by difficulty (v3.9.0 home page ring).
+    pub problem_stats: ProblemStatsResponse,
+    /// Top languages by accepted submissions (max 5).
+    pub language_stats: Vec<UserLanguageStat>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateProfileRequest {
     pub nickname: String,
     pub school: Option<String>,
+    /// Personal bio (<= 160 chars). Omit to keep unchanged; empty string clears it.
+    #[serde(default)]
+    pub bio: Option<String>,
 }
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct UserActivityQuery {
+    /// Calendar year (e.g. 2026). Omit for the trailing 365 days ending today.
+    pub year: Option<i32>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct UserActivityResponse {
+    /// Inclusive local start date of the range.
+    pub range_start: NaiveDate,
+    /// Inclusive local end date of the range.
+    pub range_end: NaiveDate,
+    /// Non-zero days only, ascending.
+    pub days: Vec<UserActivityDayItem>,
+    pub total_submissions: i64,
+    pub active_days: i32,
+    pub max_streak: i32,
+    pub current_streak: i32,
+    /// Years selectable in the UI (registration year ..= current year, descending).
+    pub available_years: Vec<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct UserActivityDayItem {
+    pub date: NaiveDate,
+    pub submissions: i64,
+    pub accepted: i64,
+}
+
+/// Site-local time zone for activity bucketing (mainland China, no DST).
+const ACTIVITY_TZ: &str = "Asia/Shanghai";
+const ACTIVITY_TZ_OFFSET_SECS: i32 = 8 * 3600;
+const ACTIVITY_CACHE_TTL_SECS: u64 = 600;
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct AdminUserItem {
@@ -146,6 +196,7 @@ pub struct UpdateSiteSettingsRequest {
     pub captcha_provider: Option<CaptchaProvider>,
     pub email_verification_required: Option<bool>,
     pub ranklist_exclude_staff: Option<bool>,
+    pub avatar_provider: Option<AvatarProvider>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -241,6 +292,10 @@ pub async fn get_public_user(
         .as_ref()
         .map(|v| v.id == user.id || v.role.is_admin())
         .unwrap_or(false);
+    // Red line 1: home page aggregates never count hidden problems, regardless of viewer.
+    let problem_stats = get_user_problem_stats(&state.pool, None, Some(user.id), false).await?;
+    let language_stats = get_user_language_stats(&state.pool, user.id, false, 5).await?;
+    let avatar = hgoj_domain::avatar_url(site.avatar_provider, &user.email);
 
     Ok(Json(PublicUserProfile {
         id: user.id,
@@ -260,7 +315,111 @@ pub async fn get_public_user(
         total_submissions,
         accepted_submissions,
         solved_problem_ids,
+        avatar_url: avatar,
+        bio: user.bio,
+        problem_stats,
+        language_stats,
     }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/users/{id}/activity",
+    tag = "Users",
+    params(("id" = i64, Path, description = "User ID"), UserActivityQuery),
+    responses((status = 200, body = UserActivityResponse))
+)]
+pub async fn get_user_activity(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Query(query): Query<UserActivityQuery>,
+) -> ApiResult<Json<UserActivityResponse>> {
+    let user = find_by_id(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+
+    let offset = FixedOffset::east_opt(ACTIVITY_TZ_OFFSET_SECS).expect("valid offset");
+    let today = Utc::now().with_timezone(&offset).date_naive();
+    let reg_year = user.created_at.with_timezone(&offset).year();
+    let cur_year = today.year();
+
+    let (range_start, range_end) = match query.year {
+        Some(y) => {
+            if y < reg_year.min(cur_year) || y > cur_year {
+                return Err(AppError::validation("年份超出可选范围", None).into());
+            }
+            let start = NaiveDate::from_ymd_opt(y, 1, 1).expect("valid date");
+            let end = NaiveDate::from_ymd_opt(y, 12, 31).expect("valid date");
+            (start, end.min(today))
+        }
+        None => (today - Duration::days(364), today),
+    };
+
+    let cache_key = format!(
+        "user_activity:v1:{}:{}",
+        user.id,
+        query
+            .year
+            .map(|y| y.to_string())
+            .unwrap_or_else(|| "last".into())
+    );
+    if let Some(Some(cached)) = state.redis.get_kv(&cache_key).await {
+        if let Ok(resp) = serde_json::from_str::<UserActivityResponse>(&cached) {
+            if resp.range_end == range_end {
+                return Ok(Json(resp));
+            }
+        }
+    }
+
+    let to_utc = |d: NaiveDate| {
+        d.and_hms_opt(0, 0, 0)
+            .expect("valid time")
+            .and_local_timezone(offset)
+            .single()
+            .expect("fixed offset is unambiguous")
+            .with_timezone(&Utc)
+    };
+    let rows = get_user_activity_days(
+        &state.pool,
+        user.id,
+        to_utc(range_start),
+        to_utc(range_end + Duration::days(1)),
+        ACTIVITY_TZ,
+        false,
+    )
+    .await?;
+
+    let active_dates: Vec<NaiveDate> = rows.iter().map(|r| r.date).collect();
+    let (max_streak, current_streak) = activity_streaks(&active_dates, today);
+    let current_streak = if range_end == today {
+        current_streak
+    } else {
+        0
+    };
+    let resp = UserActivityResponse {
+        range_start,
+        range_end,
+        total_submissions: rows.iter().map(|r| r.submissions).sum(),
+        active_days: rows.len() as i32,
+        max_streak,
+        current_streak,
+        available_years: (reg_year.min(cur_year)..=cur_year).rev().collect(),
+        days: rows
+            .into_iter()
+            .map(|r| UserActivityDayItem {
+                date: r.date,
+                submissions: r.submissions,
+                accepted: r.accepted,
+            })
+            .collect(),
+    };
+    if let Ok(json) = serde_json::to_string(&resp) {
+        let _ = state
+            .redis
+            .set_kv_ex(&cache_key, &json, ACTIVITY_CACHE_TTL_SECS)
+            .await;
+    }
+    Ok(Json(resp))
 }
 
 #[utoipa::path(
@@ -289,11 +448,41 @@ pub async fn update_my_profile(
         .map(str::trim)
         .filter(|s| !s.is_empty());
 
-    let updated = update_user_profile(&state.pool, user.id, nickname, school)
+    let bio: Option<String> = match req.bio.as_deref() {
+        None => user.bio.clone(),
+        Some(raw) => {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                if trimmed.chars().count() > BIO_MAX_CHARS {
+                    return Err(AppError::validation(
+                        format!("个性签名不能超过 {BIO_MAX_CHARS} 个字符"),
+                        None,
+                    )
+                    .into());
+                }
+                let words = list_enabled_sensitive_word_rules(&state.pool).await?;
+                match screen_profile_text(trimmed, &words) {
+                    ProfileTextScreen::Accept(text) => Some(text),
+                    ProfileTextScreen::Reject => {
+                        return Err(AppError::bad_request(
+                            "bio_blocked_by_policy",
+                            "个性签名包含违反社区规范的内容",
+                        )
+                        .into())
+                    }
+                }
+            }
+        }
+    };
+
+    let updated = update_user_profile(&state.pool, user.id, nickname, school, bio.as_deref())
         .await?
         .ok_or_else(|| AppError::not_found("用户不存在"))?;
 
-    Ok(Json(UserInfo::from(&updated)))
+    let site = get_site_settings(&state.pool).await?;
+    Ok(Json(UserInfo::with_site(&updated, &site)))
 }
 
 #[utoipa::path(
@@ -641,6 +830,7 @@ pub async fn admin_update_settings(
         target_provider,
         req.email_verification_required,
         req.ranklist_exclude_staff,
+        req.avatar_provider,
     )
     .await?;
     if req.ranklist_exclude_staff.is_some() {

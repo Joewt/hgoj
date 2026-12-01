@@ -63,7 +63,7 @@ async function handleSubmit() {
     })
     ElMessage.success(t('auth.login.success'))
     if (res.user?.must_change_password) {
-      router.push('/change-password')
+      router.push('/profile/security')
     } else {
       const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/problems'
       router.push(redirect)

@@ -55,6 +55,28 @@ const yTicks = computed(() => {
   return ticks
 })
 
+// Codeforces-style tier background bands (clipped to the visible Y range)
+const TIER_BANDS = [
+  { from: 0, to: 1200, key: 'newbie' },
+  { from: 1200, to: 1400, key: 'pupil' },
+  { from: 1400, to: 1600, key: 'specialist' },
+  { from: 1600, to: 1900, key: 'expert' },
+  { from: 1900, to: 2100, key: 'cm' },
+  { from: 2100, to: 2400, key: 'master' },
+  { from: 2400, to: 5000, key: 'gm' },
+] as const
+
+const bands = computed(() => {
+  const { minY, maxY } = bounds.value
+  const plotH = height - padT - padB
+  const yOf = (v: number) => padT + (1 - (v - minY) / (maxY - minY)) * plotH
+  return TIER_BANDS.filter((b) => b.to > minY && b.from < maxY).map((b) => {
+    const top = yOf(Math.min(b.to, maxY))
+    const bottom = yOf(Math.max(b.from, minY))
+    return { key: b.key, y: top, h: bottom - top }
+  })
+})
+
 const activePoint = computed(() =>
   hoveredIdx.value !== null ? points.value[hoveredIdx.value] ?? null : null,
 )
@@ -63,6 +85,16 @@ const activePoint = computed(() =>
 <template>
   <div class="rating-chart-wrap">
     <svg :viewBox="`0 0 ${width} ${height}`" class="rating-svg" preserveAspectRatio="xMidYMid meet">
+      <rect
+        v-for="b in bands"
+        :key="b.key"
+        :x="padL"
+        :y="b.y"
+        :width="width - padL - padR"
+        :height="b.h"
+        class="tier-band"
+        :class="`tier-${b.key}`"
+      />
       <g v-for="tk in yTicks" :key="tk.val">
         <line :x1="padL" :x2="width - padR" :y1="tk.y" :y2="tk.y" class="grid-line" />
         <text :x="padL - 8" :y="tk.y + 4" text-anchor="end" class="axis-label">{{ tk.val }}</text>
@@ -106,6 +138,16 @@ const activePoint = computed(() =>
   max-height: 220px;
   display: block;
 }
+.tier-band {
+  opacity: 0.09;
+}
+.tier-newbie { fill: var(--rating-newbie); }
+.tier-pupil { fill: var(--rating-pupil); }
+.tier-specialist { fill: var(--rating-specialist); }
+.tier-expert { fill: var(--rating-expert); }
+.tier-cm { fill: var(--rating-cm); }
+.tier-master { fill: var(--rating-master); }
+.tier-gm { fill: var(--rating-gm); }
 .grid-line {
   stroke: var(--border-default);
   stroke-dasharray: 3 3;
