@@ -3,6 +3,7 @@ export default {
   problems: 'Problems',
   lists: 'Lists',
   contests: 'Contests',
+  ranklist: 'Ranklist',
   status: 'Status',
   login: 'Sign in',
   logout: 'Sign out',

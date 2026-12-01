@@ -2,6 +2,10 @@ export default {
   header: {
     contestLink: '← 比赛 #{id} / {label}',
   },
+  tabs: {
+    statement: '题面',
+    discussion: '讨论',
+  },
   favorite: {
     add: '加入收藏',
     remove: '取消收藏',

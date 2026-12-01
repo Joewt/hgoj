@@ -16,6 +16,8 @@ import {
   WarnTriangleFilled,
   PriceTag,
   Collection,
+  Coin,
+  ChatDotRound,
 } from '@element-plus/icons-vue'
 import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
@@ -60,6 +62,14 @@ const auth = useAuthStore()
         <router-link v-if="auth.isAdmin" to="/admin/users" :class="{ active: route.path.startsWith('/admin/users') }">
           <el-icon><User /></el-icon>
           <span>{{ t('admin.menu.users') }}</span>
+        </router-link>
+        <router-link v-if="auth.isAdmin" to="/admin/points" :class="{ active: route.path.startsWith('/admin/points') }">
+          <el-icon><Coin /></el-icon>
+          <span>{{ t('admin.menu.points') }}</span>
+        </router-link>
+        <router-link v-if="auth.isAdmin" to="/admin/comments" :class="{ active: route.path.startsWith('/admin/comments') }">
+          <el-icon><ChatDotRound /></el-icon>
+          <span>{{ t('admin.menu.comments') }}</span>
         </router-link>
         <router-link v-if="auth.isAdmin" to="/admin/announcements" :class="{ active: route.path.startsWith('/admin/announcements') }">
           <el-icon><Bell /></el-icon>

@@ -22,7 +22,9 @@ use hgoj_db::users::{
     count_admins, find_by_id, get_user_submission_stats, list_users, update_password,
     update_user_admin, update_user_profile,
 };
-use hgoj_domain::{AppError, CaptchaProvider, PaginatedResponse, UserRole};
+use hgoj_domain::{
+    growth_level_for, AppError, CaptchaProvider, GrowthLevelInfo, PaginatedResponse, UserRole,
+};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -39,6 +41,15 @@ pub struct PublicUserProfile {
     pub nickname: String,
     pub school: Option<String>,
     pub role: UserRole,
+    pub rating: i32,
+    pub max_rating: i32,
+    pub rated_contest_count: i32,
+    pub global_solved_rank: Option<i32>,
+    pub global_rating_rank: Option<i32>,
+    pub lifetime_points: i32,
+    pub growth_level: GrowthLevelInfo,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub points_balance: Option<i32>,
     pub created_at: DateTime<Utc>,
     pub total_submissions: i64,
     pub accepted_submissions: i64,
@@ -134,6 +145,7 @@ pub struct UpdateSiteSettingsRequest {
     pub captcha_enabled: Option<bool>,
     pub captcha_provider: Option<CaptchaProvider>,
     pub email_verification_required: Option<bool>,
+    pub ranklist_exclude_staff: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -210,13 +222,25 @@ pub async fn stats_submissions(
 )]
 pub async fn get_public_user(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> ApiResult<Json<PublicUserProfile>> {
+    let ctx = load_session_context(&state, &headers).await?;
     let user = find_by_id(&state.pool, id)
         .await?
         .ok_or_else(|| AppError::not_found("用户不存在"))?;
     let (total_submissions, accepted_submissions, solved_problem_ids) =
         get_user_submission_stats(&state.pool, user.id).await?;
+    let site = get_site_settings(&state.pool).await?;
+    let (global_solved_rank, global_rating_rank) =
+        hgoj_db::ranklist::get_user_global_ranks(&state.pool, user.id, site.ranklist_exclude_staff)
+            .await?;
+
+    let show_private_balance = ctx
+        .user
+        .as_ref()
+        .map(|v| v.id == user.id || v.role.is_admin())
+        .unwrap_or(false);
 
     Ok(Json(PublicUserProfile {
         id: user.id,
@@ -224,6 +248,14 @@ pub async fn get_public_user(
         nickname: user.nickname,
         school: user.school,
         role: user.role,
+        rating: user.rating,
+        max_rating: user.max_rating,
+        rated_contest_count: user.rated_contest_count,
+        global_solved_rank,
+        global_rating_rank,
+        lifetime_points: user.lifetime_points,
+        growth_level: growth_level_for(user.lifetime_points),
+        points_balance: show_private_balance.then_some(user.points_balance),
         created_at: user.created_at,
         total_submissions,
         accepted_submissions,
@@ -383,6 +415,7 @@ pub async fn admin_update_user(
     if !updated.is_active {
         delete_all_user_sessions(&state.pool, updated.id).await?;
     }
+    state.redis.invalidate_ranklists().await;
 
     Ok(Json(AdminUserItem::from(updated)))
 }
@@ -607,8 +640,12 @@ pub async fn admin_update_settings(
         req.registration_enabled,
         target_provider,
         req.email_verification_required,
+        req.ranklist_exclude_staff,
     )
     .await?;
+    if req.ranklist_exclude_staff.is_some() {
+        state.redis.invalidate_ranklists().await;
+    }
     Ok(Json(enrich_site_settings(&state, updated)))
 }
 

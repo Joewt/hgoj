@@ -6,6 +6,7 @@ import type { JudgeResult, SubmissionStatus } from '@/api/client'
 const props = defineProps<{
   status?: SubmissionStatus
   result?: JudgeResult | null
+  masked?: boolean
   compact?: boolean
 }>()
 
@@ -24,8 +25,12 @@ type VerdictKey =
   | 'queued'
   | 'judging'
   | 'pending'
+  | 'masked'
 
 const meta = computed<{ key: VerdictKey; color: string; bg: string; pulse: boolean }>(() => {
+  if (props.masked) {
+    return { key: 'masked', color: 'var(--cell-frozen)', bg: 'var(--cell-frozen-bg)', pulse: false }
+  }
   if (props.status === 'queued') {
     return { key: 'queued', color: 'var(--verdict-pending)', bg: 'var(--verdict-pending-bg)', pulse: true }
   }

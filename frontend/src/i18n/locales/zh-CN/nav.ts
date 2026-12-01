@@ -3,6 +3,7 @@ export default {
   problems: '题库',
   lists: '题单',
   contests: '比赛',
+  ranklist: '排行榜',
   status: '提交状态',
   login: '登录',
   logout: '退出登录',

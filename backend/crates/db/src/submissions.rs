@@ -55,6 +55,7 @@ pub struct FinishedSubmissionMeta {
     pub contest_id: Option<i64>,
     pub queued_at: DateTime<Utc>,
     pub judge_started_at: Option<DateTime<Utc>>,
+    pub newly_solved: bool,
 }
 
 pub async fn create_submission(
@@ -409,11 +410,24 @@ pub async fn finish_submission(
         return Ok(None);
     };
 
+    let mut newly_solved = false;
     if input.result == JudgeResult::Accepted {
         sqlx::query("UPDATE problems SET accepted_count = accepted_count + 1 WHERE id = $1")
             .bind(problem_id)
             .execute(&mut *tx)
             .await?;
+
+        let prev_status: Option<(hgoj_domain::UserProblemSolveStatus,)> = sqlx::query_as(
+            "SELECT status FROM user_problem_status WHERE user_id = $1 AND problem_id = $2 FOR UPDATE",
+        )
+        .bind(user_id)
+        .bind(problem_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        newly_solved = prev_status
+            .map(|(st,)| st != hgoj_domain::UserProblemSolveStatus::Solved)
+            .unwrap_or(true);
 
         sqlx::query(
             r#"
@@ -450,6 +464,7 @@ pub async fn finish_submission(
         contest_id,
         queued_at,
         judge_started_at,
+        newly_solved,
     }))
 }
 
@@ -496,6 +511,12 @@ pub async fn get_submission_detail(
             p.is_visible AS problem_is_visible,
             s.contest_id,
             c.created_by AS contest_created_by,
+            c.scoring_rule AS contest_scoring_rule,
+            c.start_at AS contest_start_at,
+            c.end_at AS contest_end_at,
+            c.freeze_minutes AS contest_freeze_minutes,
+            c.unfrozen_at AS contest_unfrozen_at,
+            c.rule_config AS contest_rule_config,
             s.language_id,
             l.code AS language_code,
             l.name AS language_name,
@@ -605,6 +626,12 @@ pub async fn list_submissions(
             p.is_visible AS problem_is_visible,
             s.contest_id,
             c.created_by AS contest_created_by,
+            c.scoring_rule AS contest_scoring_rule,
+            c.start_at AS contest_start_at,
+            c.end_at AS contest_end_at,
+            c.freeze_minutes AS contest_freeze_minutes,
+            c.unfrozen_at AS contest_unfrozen_at,
+            c.rule_config AS contest_rule_config,
             s.language_id,
             l.code AS language_code,
             l.name AS language_name,

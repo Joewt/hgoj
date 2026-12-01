@@ -30,6 +30,7 @@ import CodeEditor from '@/components/CodeEditor.vue'
 import ResultBadge from '@/components/ResultBadge.vue'
 import TestcaseGrid from '@/components/TestcaseGrid.vue'
 import DifficultyBadge from '@/components/DifficultyBadge.vue'
+import CommentSection from '@/components/comments/CommentSection.vue'
 import { useCatalogLabels } from '@/composables/useCatalogLabels'
 import { loadHideTagsPref } from '@/utils/difficulty'
 
@@ -57,6 +58,7 @@ const selectedLangId = ref<number>(Number(localStorage.getItem('hgoj_last_lang')
 const sourceCode = ref('')
 const fontSize = ref(14)
 const isSplitLayout = ref(true)
+const leftTab = ref<'statement' | 'discussion'>('statement')
 const leftRatio = ref(48)
 const showDrawer = ref(false)
 const drawerTab = ref<'run' | 'submit'>('submit')
@@ -550,7 +552,30 @@ onBeforeUnmount(() => {
           }}</span>
         </div>
 
-        <div class="statement-scroll">
+        <div v-if="!contestId" class="left-pane-tabs">
+          <button
+            type="button"
+            class="lp-tab"
+            :class="{ active: leftTab === 'statement' }"
+            @click="leftTab = 'statement'"
+          >
+            {{ t('problemDetail.tabs.statement') }}
+          </button>
+          <button
+            type="button"
+            class="lp-tab"
+            :class="{ active: leftTab === 'discussion' }"
+            @click="leftTab = 'discussion'"
+          >
+            {{ t('problemDetail.tabs.discussion') }}
+          </button>
+        </div>
+
+        <div v-if="leftTab === 'discussion' && !contestId" class="statement-scroll">
+          <CommentSection target-type="problem" :target-id="problem.id" />
+        </div>
+
+        <div v-else class="statement-scroll">
           <div v-if="problem.statement_md" class="section-block">
             <h2>{{ t('problemDetail.statement.description') }}</h2>
             <MarkdownView :content="problem.statement_md" />
@@ -1200,6 +1225,34 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-secondary);
+}
+
+.left-pane-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 6px 18px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.lp-tab {
+  border: none;
+  background: transparent;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.lp-tab:hover {
+  color: var(--text-primary);
+}
+
+.lp-tab.active {
+  color: var(--brand-primary);
+  border-bottom-color: var(--brand-primary);
 }
 
 @media (max-width: 1024px) {

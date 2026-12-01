@@ -539,4 +539,34 @@ impl RedisBus {
             }
         }
     }
+
+    /// Invalidate all short-TTL scoreboard cache buckets for a contest.
+    pub async fn invalidate_scoreboard(&self, contest_id: i64) {
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let keys = [
+            format!("hgoj:scoreboard:{contest_id}:pub"),
+            format!("hgoj:scoreboard:{contest_id}:mgr_live"),
+            format!("hgoj:scoreboard:{contest_id}:mgr_frozen"),
+        ];
+        let _: Result<i64, _> = conn.del(&keys).await;
+    }
+
+    /// Invalidate all global practice & rating ranklist cache keys.
+    pub async fn invalidate_ranklists(&self) {
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let mut keys = Vec::with_capacity(24);
+        for ex in ["0", "1"] {
+            keys.push(format!("hgoj:ranklist:rating:{ex}"));
+            for scope in ["all", "day", "week", "month", "year"] {
+                for sort in ["solved", "weighted"] {
+                    keys.push(format!("hgoj:ranklist:practice:{scope}:{sort}:{ex}"));
+                }
+            }
+        }
+        let _: Result<i64, _> = conn.del(&keys).await;
+    }
 }

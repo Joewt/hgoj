@@ -1,11 +1,14 @@
 pub mod admin;
 pub mod auth;
+pub mod comments;
 pub mod contests;
 pub mod extras;
 pub mod fps;
 pub mod judges;
+pub mod points;
 pub mod problem_lists;
 pub mod problems;
+pub mod ranklist;
 pub mod runs;
 pub mod submissions;
 pub mod taxonomy_admin;
@@ -55,9 +58,47 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/password", patch(auth::change_password))
-        // Users & Announcements
+        // Users, Ranklist & Announcements
         .route("/api/v1/users/me", patch(extras::update_my_profile))
         .route("/api/v1/users/{id}", get(extras::get_public_user))
+        .route(
+            "/api/v1/users/{id}/rating-history",
+            get(ranklist::get_public_user_rating_history),
+        )
+        .route(
+            "/api/v1/ranklist/practice",
+            get(ranklist::get_practice_ranklist),
+        )
+        .route(
+            "/api/v1/ranklist/rating",
+            get(ranklist::get_rating_ranklist),
+        )
+        // Points (self-service)
+        .route("/api/v1/points/me", get(points::get_my_points_summary))
+        .route("/api/v1/points/ledger", get(points::get_my_point_ledger))
+        // Comments (public / authenticated / moderation)
+        .route(
+            "/api/v1/comments",
+            get(comments::list_comments).post(comments::post_comment),
+        )
+        .route(
+            "/api/v1/comments/target-lock",
+            patch(comments::set_comment_target_lock),
+        )
+        .route(
+            "/api/v1/comments/{id}",
+            patch(comments::patch_comment).delete(comments::delete_comment),
+        )
+        .route(
+            "/api/v1/comments/{id}/replies",
+            get(comments::get_comment_replies),
+        )
+        .route("/api/v1/comments/{id}/like", post(comments::like_comment))
+        .route(
+            "/api/v1/comments/{id}/report",
+            post(comments::report_comment_route),
+        )
+        .route("/api/v1/comments/{id}/pin", post(comments::pin_comment))
         .route(
             "/api/v1/announcements",
             get(extras::list_public_announcements),
@@ -251,6 +292,31 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/admin/contests/{id}/problems",
             put(contests::admin_set_contest_problems),
         )
+        .route(
+            "/api/v1/admin/contests/{id}/unfreeze",
+            post(contests::admin_unfreeze_contest),
+        )
+        .route(
+            "/api/v1/admin/contests/{id}/refreeze",
+            post(contests::admin_refreeze_contest),
+        )
+        .route(
+            "/api/v1/admin/contests/{id}/calculate-rating",
+            post(contests::admin_calculate_contest_rating),
+        )
+        .route(
+            "/api/v1/admin/contests/{id}/grant-points",
+            post(points::admin_grant_contest_points),
+        )
+        .route(
+            "/api/v1/admin/contests/{id}/participants",
+            get(contests::admin_list_contest_participants),
+        )
+        .route(
+            "/api/v1/admin/contests/{id}/participants/{user_id}",
+            put(contests::admin_upsert_contest_participant)
+                .delete(contests::admin_delete_contest_participant),
+        )
         .route("/api/v1/admin/users", get(extras::admin_list_users))
         .route(
             "/api/v1/admin/users/batch-generate",
@@ -276,6 +342,63 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/email-logs",
             get(extras::admin_list_email_logs),
+        )
+        .route(
+            "/api/v1/admin/points/config",
+            get(points::admin_get_points_config).patch(points::admin_update_points_config),
+        )
+        .route(
+            "/api/v1/admin/points/ledger",
+            get(points::admin_get_point_ledger),
+        )
+        .route(
+            "/api/v1/admin/points/adjust",
+            post(points::admin_adjust_points),
+        )
+        .route(
+            "/api/v1/admin/points/clawback/problem",
+            post(points::admin_clawback_problem_points),
+        )
+        .route(
+            "/api/v1/admin/points/clawback/contest",
+            post(points::admin_clawback_contest_points),
+        )
+        .route(
+            "/api/v1/admin/points/backfill",
+            post(points::admin_backfill_points),
+        )
+        .route(
+            "/api/v1/admin/comments/config",
+            get(comments::admin_get_comment_config).patch(comments::admin_update_comment_config),
+        )
+        .route(
+            "/api/v1/admin/comments",
+            get(comments::admin_list_comments_route),
+        )
+        .route(
+            "/api/v1/admin/comments/{id}/moderate",
+            post(comments::admin_moderate_comment_route),
+        )
+        .route(
+            "/api/v1/admin/comments/batch-delete",
+            post(comments::admin_batch_delete_comments_route),
+        )
+        .route(
+            "/api/v1/admin/comments/sensitive-words",
+            get(comments::admin_list_sensitive_words).post(comments::admin_add_sensitive_words),
+        )
+        .route(
+            "/api/v1/admin/comments/sensitive-words/{id}",
+            patch(comments::admin_update_sensitive_word)
+                .delete(comments::admin_delete_sensitive_word),
+        )
+        .route(
+            "/api/v1/admin/comments/mutes",
+            get(comments::admin_list_muted_users).post(comments::admin_mute_user),
+        )
+        .route(
+            "/api/v1/admin/comments/mutes/{user_id}/unmute",
+            post(comments::admin_unmute_user),
         )
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_BYTES));
 

@@ -110,7 +110,7 @@ onMounted(loadAll)
         <div class="summary-top">
           <div class="summary-left">
             <span class="mono sub-id">#{{ detail.id }}</span>
-            <ResultBadge :status="displayedStatus" :result="detail.result" />
+            <ResultBadge :status="displayedStatus" :result="detail.result" :masked="detail.is_masked" />
             <router-link :to="`/problems/${detail.problem_id}`" class="prob-link">
               #{{ detail.problem_id }} {{ detail.problem_title }}
             </router-link>

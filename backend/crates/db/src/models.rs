@@ -1,5 +1,5 @@
 use chrono::{DateTime, Utc};
-use hgoj_domain::{JudgeCaseDetail, JudgeResult, SubmissionStatus, UserRole};
+use hgoj_domain::{JudgeCaseDetail, JudgeResult, ScoringRule, SubmissionStatus, UserRole};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use utoipa::ToSchema;
@@ -17,6 +17,13 @@ pub struct UserRow {
     pub role: UserRole,
     pub is_active: bool,
     pub must_change_password: bool,
+    pub rating: i32,
+    pub max_rating: i32,
+    pub rated_contest_count: i32,
+    pub points_balance: i32,
+    pub lifetime_points: i32,
+    pub comment_muted_until: Option<DateTime<Utc>>,
+    pub comment_mute_reason: String,
     pub created_at: DateTime<Utc>,
     pub last_login_at: Option<DateTime<Utc>>,
 }
@@ -166,6 +173,12 @@ pub struct SubmissionDetailRow {
     pub problem_is_visible: bool,
     pub contest_id: Option<i64>,
     pub contest_created_by: Option<i64>,
+    pub contest_scoring_rule: Option<ScoringRule>,
+    pub contest_start_at: Option<DateTime<Utc>>,
+    pub contest_end_at: Option<DateTime<Utc>>,
+    pub contest_freeze_minutes: Option<i32>,
+    pub contest_unfrozen_at: Option<DateTime<Utc>>,
+    pub contest_rule_config: Option<Json<serde_json::Value>>,
     pub language_id: i16,
     pub language_code: String,
     pub language_name: String,
@@ -217,6 +230,8 @@ pub struct SiteSettings {
     pub email_verification_required: bool,
     #[serde(default)]
     pub mail_configured: bool,
+    #[serde(default)]
+    pub ranklist_exclude_staff: bool,
 }
 
 impl Default for SiteSettings {
@@ -230,6 +245,7 @@ impl Default for SiteSettings {
             turnstile_site_key: None,
             email_verification_required: false,
             mail_configured: false,
+            ranklist_exclude_staff: false,
         }
     }
 }

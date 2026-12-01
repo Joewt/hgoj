@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { Search, View } from '@element-plus/icons-vue'
+import { Search, View, Warning } from '@element-plus/icons-vue'
 import { api, extractApiError, type PlagiarismMatchRow } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
 import { useAuthStore } from '@/stores/auth'
@@ -25,6 +25,15 @@ const compareLoading = ref(false)
 const activeMatch = ref<PlagiarismMatchRow | null>(null)
 const leftSource = ref<string | null>('')
 const rightSource = ref<string | null>('')
+
+const clawbackVisible = ref(false)
+const clawbackSubmitting = ref(false)
+const clawbackRow = ref<PlagiarismMatchRow | null>(null)
+const clawbackForm = reactive({
+  user_id: 0,
+  extra_penalty: 0,
+  note: '',
+})
 
 const compareTitle = computed(() =>
   activeMatch.value
@@ -76,6 +85,43 @@ async function openCompare(row: PlagiarismMatchRow) {
     rightSource.value = bRes.data?.source ?? null
   } finally {
     compareLoading.value = false
+  }
+}
+
+function openClawback(row: PlagiarismMatchRow) {
+  clawbackRow.value = row
+  clawbackForm.user_id = row.user_id
+  clawbackForm.extra_penalty = 0
+  clawbackForm.note = t('adminPlagiarism.clawback.notePlaceholder', { pct: row.similarity_pct })
+  clawbackVisible.value = true
+}
+
+async function handleClawbackSubmit() {
+  if (!clawbackRow.value) return
+  clawbackSubmitting.value = true
+  try {
+    const { data, error } = await api.POST('/api/v1/admin/points/clawback/problem', {
+      body: {
+        user_id: clawbackForm.user_id,
+        problem_id: clawbackRow.value.problem_id,
+        extra_penalty: Math.max(0, Math.round(clawbackForm.extra_penalty)),
+        note: clawbackForm.note.trim(),
+      },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'adminPlagiarism.clawback.failed'))
+    }
+    ElMessage.success(
+      t('adminPlagiarism.clawback.success', {
+        balance: data.clawed_balance,
+        lifetime: data.clawed_lifetime,
+      }),
+    )
+    clawbackVisible.value = false
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : t('adminPlagiarism.clawback.failed'))
+  } finally {
+    clawbackSubmitting.value = false
   }
 }
 
@@ -197,10 +243,20 @@ onMounted(async () => {
             </span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.fields.actions')" width="120" align="right">
+        <el-table-column :label="t('common.fields.actions')" :width="auth.isAdmin ? 220 : 120" align="right">
           <template #default="{ row }">
             <el-button size="small" type="primary" plain :icon="View" @click="openCompare(row)">
               {{ t('adminPlagiarism.actions.compare') }}
+            </el-button>
+            <el-button
+              v-if="auth.isAdmin"
+              size="small"
+              type="danger"
+              plain
+              :icon="Warning"
+              @click="openClawback(row)"
+            >
+              {{ t('adminPlagiarism.actions.clawback') }}
             </el-button>
           </template>
         </el-table-column>
@@ -224,6 +280,37 @@ onMounted(async () => {
           <pre class="code-pre mono">{{ rightSource ?? t('adminPlagiarism.compare.noSourcePermission') }}</pre>
         </div>
       </div>
+    </el-dialog>
+
+    <el-dialog
+      v-model="clawbackVisible"
+      :title="t('adminPlagiarism.clawback.title', { problemId: clawbackRow?.problem_id ?? '' })"
+      width="480px"
+    >
+      <el-form v-if="clawbackRow" label-position="top">
+        <el-form-item :label="t('adminPlagiarism.clawback.targetUser')">
+          <el-radio-group v-model="clawbackForm.user_id" style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px">
+            <el-radio :value="clawbackRow.user_id">
+              {{ clawbackRow.nickname }} (@{{ clawbackRow.username }}) · #{{ clawbackRow.submission_id }}
+            </el-radio>
+            <el-radio :value="clawbackRow.matched_user_id">
+              {{ clawbackRow.matched_nickname }} (@{{ clawbackRow.matched_username }}) · #{{ clawbackRow.matched_submission_id }}
+            </el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item :label="t('adminPlagiarism.clawback.extraPenalty')">
+          <el-input-number v-model="clawbackForm.extra_penalty" :min="0" :max="10000" style="width: 180px" />
+        </el-form-item>
+        <el-form-item :label="t('adminPlagiarism.clawback.note')">
+          <el-input v-model="clawbackForm.note" type="textarea" :rows="2" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="clawbackVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="danger" :loading="clawbackSubmitting" @click="handleClawbackSubmit">
+          {{ t('adminPlagiarism.clawback.confirm') }}
+        </el-button>
+      </template>
     </el-dialog>
   </div>
 </template>

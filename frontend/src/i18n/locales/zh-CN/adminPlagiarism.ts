@@ -15,6 +15,17 @@ export default {
   },
   actions: {
     compare: '并排对比',
+    clawback: '追回积分',
+  },
+  clawback: {
+    title: '查重作弊追回积分 (P{problemId})',
+    targetUser: '追回对象',
+    extraPenalty: '附加违规罚分（可选）',
+    note: '追回原因备注',
+    notePlaceholder: '如：SIM 查重相似度 {pct}%，确认抄袭',
+    confirm: '确认追回',
+    success: '已追回可用积分 {balance}、成长值 {lifetime}',
+    failed: '追回积分失败',
   },
   compare: {
     title: '代码对比',

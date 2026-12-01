@@ -60,6 +60,12 @@ const router = createRouter({
           component: () => import('@/views/ProblemDetailView.vue'),
         },
         {
+          path: 'ranklist',
+          name: 'ranklist',
+          meta: { titleKey: 'nav.ranklist' },
+          component: () => import('@/views/RanklistView.vue'),
+        },
+        {
           path: 'status',
           name: 'status',
           meta: { titleKey: 'nav.status' },
@@ -150,6 +156,18 @@ const router = createRouter({
           name: 'admin-users',
           meta: { requiresAdmin: true, titleKey: 'admin.menu.users' },
           component: () => import('@/views/admin/AdminUsersView.vue'),
+        },
+        {
+          path: 'points',
+          name: 'admin-points',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.points' },
+          component: () => import('@/views/admin/AdminPointsView.vue'),
+        },
+        {
+          path: 'comments',
+          name: 'admin-comments',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.comments' },
+          component: () => import('@/views/admin/AdminCommentsView.vue'),
         },
         {
           path: 'announcements',

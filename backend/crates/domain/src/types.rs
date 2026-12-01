@@ -89,6 +89,7 @@ impl JudgeResult {
 pub enum ScoringRule {
     Acm,
     Oi,
+    Leetcode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type, ToSchema)]

@@ -107,6 +107,11 @@ pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Erro
                     cfg.email_verification_required = b;
                 }
             }
+            "site.ranklist_exclude_staff" => {
+                if let Some(b) = v.as_bool() {
+                    cfg.ranklist_exclude_staff = b;
+                }
+            }
             _ => {}
         }
     }
@@ -123,6 +128,7 @@ pub async fn update_site_settings(
     registration_enabled: Option<bool>,
     captcha_provider: Option<CaptchaProvider>,
     email_verification_required: Option<bool>,
+    ranklist_exclude_staff: Option<bool>,
 ) -> Result<SiteSettings, sqlx::Error> {
     if let Some(n) = name {
         sqlx::query(
@@ -179,6 +185,18 @@ pub async fn update_site_settings(
             "#,
         )
         .bind(serde_json::json!(ev))
+        .execute(pool)
+        .await?;
+    }
+    if let Some(ex) = ranklist_exclude_staff {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.ranklist_exclude_staff', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(ex))
         .execute(pool)
         .await?;
     }

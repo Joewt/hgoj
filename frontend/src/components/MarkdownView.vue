@@ -6,6 +6,8 @@ import katex from 'katex'
 
 const props = defineProps<{
   content: string
+  /** Strict comment mode: disallows <img> tags and forces safe external link rel/target attributes */
+  commentMode?: boolean
 }>()
 
 const md = new MarkdownIt({
@@ -38,10 +40,15 @@ const sanitizedHtml = computed(() => {
   if (!props.content) return ''
   const rendered = md.render(props.content)
   const withMath = renderMath(rendered)
-  return DOMPurify.sanitize(withMath, {
+  let clean = DOMPurify.sanitize(withMath, {
     ADD_TAGS: ['math', 'semantics', 'mrow', 'mi', 'mo', 'mn', 'msup', 'msub', 'mfrac', 'msqrt', 'annotation'],
-    ADD_ATTR: ['style', 'class', 'aria-hidden'],
+    ADD_ATTR: ['style', 'class', 'aria-hidden', 'target', 'rel'],
+    FORBID_TAGS: props.commentMode ? ['img', 'picture', 'source', 'iframe', 'video', 'audio'] : [],
   })
+  if (props.commentMode) {
+    clean = clean.replace(/<a\s+/gi, '<a target="_blank" rel="noopener noreferrer nofollow" ')
+  }
+  return clean
 })
 </script>
 

@@ -5,6 +5,7 @@ import { Moon, Sunny, Setting, User, SwitchButton, Lock } from '@element-plus/ic
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
+import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -46,6 +47,9 @@ async function handleCommand(cmd: string) {
             <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
               {{ t('nav.contests') }}
             </router-link>
+            <router-link to="/ranklist" :class="{ active: route.path.startsWith('/ranklist') }">
+              {{ t('nav.ranklist') }}
+            </router-link>
             <router-link to="/status" :class="{ active: route.path.startsWith('/status') || route.path.startsWith('/submissions') }">
               {{ t('nav.status') }}
             </router-link>
@@ -74,7 +78,15 @@ async function handleCommand(cmd: string) {
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item disabled>
-                    {{ auth.user.username }} ({{ t(`common.role.${auth.user.role}`) }})
+                    <div class="dropdown-user-meta">
+                      <span>{{ auth.user.username }} ({{ t(`common.role.${auth.user.role}`) }})</span>
+                      <div class="dropdown-points-row">
+                        <GrowthLevelBadge :lifetime-points="auth.user.lifetime_points" compact />
+                        <span class="dropdown-coin tabular-nums">
+                          {{ auth.user.points_balance }} {{ t('points.balance') }}
+                        </span>
+                      </div>
+                    </div>
                   </el-dropdown-item>
                   <el-dropdown-item command="profile" :icon="User" divided>
                     {{ t('nav.profile') }}
@@ -213,6 +225,25 @@ async function handleCommand(cmd: string) {
 
 .user-trigger:hover {
   background: var(--bg-subtle);
+}
+
+.dropdown-user-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1.3;
+}
+
+.dropdown-points-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dropdown-coin {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--points-coin);
 }
 
 .main-body {

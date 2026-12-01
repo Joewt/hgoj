@@ -36,6 +36,134 @@ export interface paths {
         patch: operations["admin_update_announcement"];
         trace?: never;
     };
+    "/api/v1/admin/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_comments_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_batch_delete_comments_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_comment_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin_update_comment_config"];
+        trace?: never;
+    };
+    "/api/v1/admin/comments/mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_muted_users"];
+        put?: never;
+        post: operations["admin_mute_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/mutes/{user_id}/unmute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_unmute_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/sensitive-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_sensitive_words"];
+        put?: never;
+        post: operations["admin_add_sensitive_words"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/sensitive-words/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_delete_sensitive_word"];
+        options?: never;
+        head?: never;
+        patch: operations["admin_update_sensitive_word"];
+        trace?: never;
+    };
+    "/api/v1/admin/comments/{id}/moderate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_moderate_comment_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/contests": {
         parameters: {
             query?: never;
@@ -68,6 +196,70 @@ export interface paths {
         patch: operations["admin_update_contest"];
         trace?: never;
     };
+    "/api/v1/admin/contests/{id}/calculate-rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_calculate_contest_rating"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/contests/{id}/grant-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_grant_contest_points"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/contests/{id}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_contest_participants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/contests/{id}/participants/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["admin_upsert_contest_participant"];
+        post?: never;
+        delete: operations["admin_delete_contest_participant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/contests/{id}/problems": {
         parameters: {
             query?: never;
@@ -78,6 +270,38 @@ export interface paths {
         get?: never;
         put: operations["admin_set_contest_problems"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/contests/{id}/refreeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_refreeze_contest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/contests/{id}/unfreeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_unfreeze_contest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -252,6 +476,102 @@ export interface paths {
             cookie?: never;
         };
         get: operations["admin_list_plagiarism"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/points/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_adjust_points"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/points/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_backfill_points"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/points/clawback/contest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_clawback_contest_points"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/points/clawback/problem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_clawback_problem_points"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/points/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_points_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin_update_points_config"];
+        trace?: never;
+    };
+    "/api/v1/admin/points/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_point_ledger"];
         put?: never;
         post?: never;
         delete?: never;
@@ -692,6 +1012,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_comments"];
+        put?: never;
+        post: operations["post_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/target-lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["set_comment_target_lock"];
+        trace?: never;
+    };
+    "/api/v1/comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_comment"];
+        options?: never;
+        head?: never;
+        patch: operations["patch_comment"];
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["like_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pin_comment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_comment_replies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["report_comment_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contests": {
         parameters: {
             query?: never;
@@ -844,6 +1276,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_languages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/points/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_my_point_ledger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/points/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_my_points_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1036,6 +1500,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_my_problem_list_memberships"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranklist/practice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_practice_ranklist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ranklist/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_rating_ranklist"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1252,12 +1748,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/{id}/rating-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_public_user_rating_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AddProblemListItemsRequest: {
             items: components["schemas"]["ProblemListItemInput"][];
+        };
+        /** @enum {string} */
+        AdminAdjustMode: "grant" | "spend" | "penalty";
+        AdminAdjustPointsRequest: {
+            /** Format: int32 */
+            amount: number;
+            mode: components["schemas"]["AdminAdjustMode"];
+            note: string;
+            /** Format: int64 */
+            user_id: number;
+        };
+        AdminBatchDeleteCommentsRequest: {
+            /** Format: int64 */
+            author_id?: number | null;
+            client_ip?: string | null;
+            comment_ids?: number[] | null;
+            /** Format: int32 */
+            hours?: number | null;
+            reason?: string;
+        };
+        AdminCommentItem: {
+            /** Format: int64 */
+            author_id: number;
+            author_nickname: string;
+            author_role: components["schemas"]["UserRole"];
+            author_username: string;
+            client_ip: string;
+            contains_spoiler: boolean;
+            content_md: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            is_pinned: boolean;
+            /** Format: int32 */
+            like_count: number;
+            matched_rules: string[];
+            /** Format: date-time */
+            moderated_at?: string | null;
+            moderation_reason: string;
+            /** Format: int64 */
+            open_report_count: number;
+            open_reports: components["schemas"]["CommentReportItem"][];
+            /** Format: int32 */
+            reply_count: number;
+            /** Format: int32 */
+            report_count: number;
+            /** Format: int64 */
+            root_id?: number | null;
+            status: components["schemas"]["CommentStatus"];
+            /** Format: int64 */
+            target_id: number;
+            target_type: components["schemas"]["CommentTargetType"];
+        };
+        AdminModerateCommentRequest: {
+            action: components["schemas"]["ModerateCommentAction"];
+            /** Format: int32 */
+            mute_hours?: number | null;
+            /** Format: int32 */
+            penalty_points?: number;
+            permanent_mute?: boolean;
+            reason?: string;
+        };
+        AdminPointLedgerItem: {
+            /** Format: int32 */
+            balance_after: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            delta_balance: number;
+            /** Format: int32 */
+            delta_lifetime: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lifetime_after: number;
+            nickname: string;
+            note: string;
+            /** Format: int64 */
+            operator_id?: number | null;
+            operator_username?: string | null;
+            reason: components["schemas"]["PointReason"];
+            /** Format: int64 */
+            ref_id?: number | null;
+            ref_type?: string | null;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
         };
         AdminUpdateUserRequest: {
             is_active?: boolean | null;
@@ -1297,6 +1897,25 @@ export interface components {
             site: components["schemas"]["SiteSettings"];
             user?: null | components["schemas"]["UserInfo"];
         };
+        BackfillPointsResponse: {
+            affected_users: number;
+            awarded_entries: number;
+            /** Format: int64 */
+            total_points_granted: number;
+        };
+        BatchAddSensitiveWordsRequest: {
+            action: components["schemas"]["SensitiveWordAction"];
+            category?: string;
+            /** @description One word per item (or newline-separated handled on frontend). */
+            words: string[];
+        };
+        BatchAddSensitiveWordsResponse: {
+            upserted_count: number;
+        };
+        BatchDeleteCommentsResponse: {
+            /** Format: int64 */
+            deleted_count: number;
+        };
         BatchGenerateUsersRequest: {
             /** Format: int32 */
             count: number;
@@ -1325,6 +1944,14 @@ export interface components {
             /** Format: int64 */
             updated_count: number;
         };
+        CalculateRatingResponse: {
+            affected_users: number;
+            /** Format: date-time */
+            calculated_at: string;
+            /** Format: int64 */
+            contest_id: number;
+            recalculated_contests: number;
+        };
         /** @enum {string} */
         CaptchaProvider: "none" | "image" | "turnstile";
         CaptchaResponse: {
@@ -1334,6 +1961,36 @@ export interface components {
         ChangePasswordRequest: {
             new_password: string;
             old_password: string;
+        };
+        ClawbackContestRequest: {
+            /** Format: int64 */
+            contest_id: number;
+            /** Format: int32 */
+            extra_penalty?: number;
+            note?: string;
+            /** Format: int64 */
+            user_id: number;
+        };
+        ClawbackPointsResponse: {
+            /** Format: int32 */
+            balance_after: number;
+            /** Format: int32 */
+            clawed_balance: number;
+            /** Format: int32 */
+            clawed_lifetime: number;
+            /** Format: int32 */
+            lifetime_after: number;
+            /** Format: int64 */
+            user_id: number;
+        };
+        ClawbackProblemRequest: {
+            /** Format: int32 */
+            extra_penalty?: number;
+            note?: string;
+            /** Format: int64 */
+            problem_id: number;
+            /** Format: int64 */
+            user_id: number;
         };
         ClusterRollingMetrics: {
             /** Format: int64 */
@@ -1347,6 +2004,125 @@ export interface components {
             /** Format: double */
             throughput_per_min: number;
         };
+        CommentAuthorView: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lifetime_points: number;
+            nickname: string;
+            role: components["schemas"]["UserRole"];
+            solved_problem: boolean;
+            username: string;
+        };
+        CommentConfig: {
+            /** Format: int32 */
+            auto_hide_report_threshold: number;
+            /** Format: int32 */
+            cooldown_seconds: number;
+            /** Format: int32 */
+            daily_report_limit: number;
+            /** Format: int32 */
+            edit_window_minutes: number;
+            enabled: boolean;
+            lock_during_active_contest: boolean;
+            /** Format: int32 */
+            max_length: number;
+            /** Format: int32 */
+            max_lines: number;
+            /** Format: int32 */
+            max_links: number;
+            /** Format: int32 */
+            min_length: number;
+            moderation_mode: components["schemas"]["CommentModerationMode"];
+            /** Format: int32 */
+            rate_limit_10m_ip: number;
+            /** Format: int32 */
+            rate_limit_10m_user: number;
+            /** Format: int32 */
+            rate_limit_daily_user: number;
+            review_external_links: boolean;
+        };
+        CommentItem: {
+            author: components["schemas"]["CommentAuthorView"];
+            can_delete: boolean;
+            can_edit: boolean;
+            contains_spoiler: boolean;
+            content_md: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            is_pinned: boolean;
+            /** Format: int32 */
+            like_count: number;
+            liked_by_me: boolean;
+            /** Format: int64 */
+            parent_id?: number | null;
+            replies: components["schemas"]["CommentItem"][];
+            /** Format: int32 */
+            reply_count: number;
+            reply_to_nickname?: string | null;
+            /** Format: int64 */
+            reply_to_user_id?: number | null;
+            /** Format: int64 */
+            root_id?: number | null;
+            status: components["schemas"]["CommentStatus"];
+            /** Format: int64 */
+            target_id: number;
+            target_type: components["schemas"]["CommentTargetType"];
+        };
+        CommentListResponse: {
+            can_comment: boolean;
+            can_manage: boolean;
+            enabled: boolean;
+            items: components["schemas"]["CommentItem"][];
+            lock_reason?: string | null;
+            /** Format: int32 */
+            min_points_required: number;
+            moderation_mode: components["schemas"]["CommentModerationMode"];
+            mute_reason?: string | null;
+            /** Format: date-time */
+            mute_until?: string | null;
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            target_locked: boolean;
+            /** Format: int64 */
+            total: number;
+            /** Format: int32 */
+            user_lifetime_points: number;
+        };
+        /** @enum {string} */
+        CommentModerationMode: "auto" | "pre_moderate" | "readonly";
+        CommentReportItem: {
+            /** Format: int64 */
+            comment_id: number;
+            /** Format: date-time */
+            created_at: string;
+            detail: string;
+            handled_note: string;
+            /** Format: int64 */
+            id: number;
+            reason: components["schemas"]["CommentReportReason"];
+            /** Format: int64 */
+            reporter_id: number;
+            reporter_nickname: string;
+            reporter_username: string;
+            status: components["schemas"]["CommentReportStatus"];
+        };
+        /** @enum {string} */
+        CommentReportReason: "spam" | "abuse" | "illegal" | "spoiler" | "off_topic" | "other";
+        /** @enum {string} */
+        CommentReportStatus: "open" | "resolved" | "dismissed";
+        /** @enum {string} */
+        CommentSort: "hot" | "newest" | "oldest";
+        /** @enum {string} */
+        CommentStatus: "published" | "pending_review" | "hidden_by_reports" | "deleted_by_author" | "deleted_by_admin";
+        /** @enum {string} */
+        CommentTargetType: "problem" | "contest";
         ContestDetailResponse: {
             can_manage: boolean;
             contest: components["schemas"]["ContestRow"];
@@ -1354,12 +2130,29 @@ export interface components {
             /** Format: date-time */
             server_time: string;
         };
+        ContestParticipantRow: {
+            /** Format: int64 */
+            contest_id: number;
+            is_disqualified: boolean;
+            is_starred: boolean;
+            nickname: string;
+            remark: string;
+            school?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+        };
         ContestProblemAssignment: {
+            balloon_color?: string | null;
             label: string;
             /** Format: int32 */
             ordinal: number;
             /** Format: int64 */
             problem_id: number;
+            /** Format: int32 */
+            score?: number;
         };
         ContestProblemDetailResponse: {
             /** Format: int64 */
@@ -1370,6 +2163,7 @@ export interface components {
         ContestProblemRow: {
             /** Format: int64 */
             accepted_count: number;
+            balloon_color?: string | null;
             /** Format: int64 */
             contest_id: number;
             is_special_judge: boolean;
@@ -1380,6 +2174,8 @@ export interface components {
             ordinal: number;
             /** Format: int64 */
             problem_id: number;
+            /** Format: int32 */
+            score: number;
             /** Format: int64 */
             submission_count: number;
             /** Format: int32 */
@@ -1403,19 +2199,61 @@ export interface components {
             /** Format: int64 */
             id: number;
             is_public: boolean;
+            is_rated: boolean;
             is_visible: boolean;
+            /** Format: date-time */
+            points_granted_at?: string | null;
             /** Format: int64 */
             problem_count: number;
+            /** Format: date-time */
+            rating_calculated_at?: string | null;
+            rule_config: components["schemas"]["ContestRuleConfig"];
             scoring_rule: components["schemas"]["ScoringRule"];
             /** Format: date-time */
             start_at: string;
             title: string;
+            /** Format: date-time */
+            unfrozen_at?: string | null;
+        };
+        ContestRuleConfig: {
+            exclude_managers_from_rank: boolean;
+            freeze_after_end: boolean;
+            ignored_penalty_results: components["schemas"]["JudgeResult"][];
+            /** Format: int32 */
+            medal_bronze: number;
+            /** Format: int32 */
+            medal_gold: number;
+            medal_mode: components["schemas"]["MedalMode"];
+            medal_require_solved: boolean;
+            /** Format: int32 */
+            medal_silver: number;
+            oi_hide_feedback_during_contest: boolean;
+            oi_score_strategy: components["schemas"]["OiScoreStrategy"];
+            penalty_mode: components["schemas"]["PenaltyMode"];
+            /** Format: int32 */
+            penalty_per_wrong_sec: number;
+            show_balloon: boolean;
+            show_frozen_pending: boolean;
+            show_school: boolean;
+            show_zero_solved: boolean;
+            starred_can_first_blood: boolean;
+            tie_breaker: components["schemas"]["TieBreaker"];
+            time_precision: components["schemas"]["TimePrecision"];
         };
         CreateAnnouncementRequest: {
             content_md: string;
             is_pinned?: boolean;
             is_visible?: boolean;
             title: string;
+        };
+        CreateCommentRequest: {
+            contains_spoiler?: boolean;
+            content_md: string;
+            /** Format: int64 */
+            parent_id?: number | null;
+            /** Format: int64 */
+            target_id: number;
+            target_type: components["schemas"]["CommentTargetType"];
         };
         CreateContestRequest: {
             allowed_language_ids?: number[] | null;
@@ -1426,8 +2264,10 @@ export interface components {
             freeze_minutes?: number;
             hide_other_submissions?: boolean;
             is_public?: boolean;
+            is_rated?: boolean;
             is_visible?: boolean;
             password?: string | null;
+            rule_config?: null | components["schemas"]["ContestRuleConfig"];
             scoring_rule?: components["schemas"]["ScoringRule"];
             /** Format: date-time */
             start_at: string;
@@ -1573,6 +2413,10 @@ export interface components {
         DrainJudgeRequest: {
             draining: boolean;
         };
+        EditCommentRequest: {
+            contains_spoiler?: boolean;
+            content_md: string;
+        };
         /** @enum {string} */
         EmailPurpose: "register";
         EmailSendLogRow: {
@@ -1614,6 +2458,24 @@ export interface components {
             nickname: string;
             password: string;
             username: string;
+        };
+        GrantContestPointsResponse: {
+            /** Format: int64 */
+            contest_id: number;
+            /** Format: date-time */
+            granted_at: string;
+            rewarded_users: number;
+            /** Format: int64 */
+            total_points_granted: number;
+        };
+        GrowthLevelInfo: {
+            code: string;
+            /** Format: int32 */
+            level: number;
+            /** Format: int32 */
+            min_points: number;
+            /** Format: int32 */
+            next_level_points?: number | null;
         };
         HealthResponse: {
             database: string;
@@ -1741,6 +2603,141 @@ export interface components {
             password: string;
             turnstile_token?: string | null;
         };
+        MedalCutoffs: {
+            /** Format: int32 */
+            bronze: number;
+            /** Format: int32 */
+            gold: number;
+            /** Format: int32 */
+            silver: number;
+        };
+        /** @enum {string} */
+        MedalKind: "gold" | "silver" | "bronze";
+        /**
+         * @description Medal cutoff calculation mode (inspired by HUSTOJ).
+         * @enum {string}
+         */
+        MedalMode: "none" | "ratio" | "count";
+        /** @enum {string} */
+        ModerateCommentAction: "approve" | "delete" | "dismiss_reports";
+        MuteUserRequest: {
+            /**
+             * Format: int32
+             * @description Duration in hours (ignored when `permanent = true`).
+             */
+            hours?: number | null;
+            permanent?: boolean;
+            reason?: string;
+            /** Format: int64 */
+            user_id: number;
+        };
+        MutedUserItem: {
+            comment_mute_reason: string;
+            /** Format: date-time */
+            comment_muted_until: string;
+            nickname: string;
+            role: components["schemas"]["UserRole"];
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+        };
+        MyPointsSummaryResponse: {
+            capabilities: components["schemas"]["PointsCapabilities"];
+            daily_bonus_claimed: boolean;
+            /** Format: int32 */
+            daily_first_ac_bonus: number;
+            /** Format: int32 */
+            daily_practice_cap: number;
+            enabled: boolean;
+            growth_level: components["schemas"]["GrowthLevelInfo"];
+            /** Format: int32 */
+            lifetime_points: number;
+            /** Format: int32 */
+            points_balance: number;
+            /** Format: int32 */
+            today_practice_earned: number;
+        };
+        /**
+         * @description Score aggregation strategy for OI / IOI contests.
+         * @enum {string}
+         */
+        OiScoreStrategy: "best" | "last";
+        PaginatedResponse_AdminCommentItem: {
+            items: {
+                /** Format: int64 */
+                author_id: number;
+                author_nickname: string;
+                author_role: components["schemas"]["UserRole"];
+                author_username: string;
+                client_ip: string;
+                contains_spoiler: boolean;
+                content_md: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: int64 */
+                id: number;
+                is_pinned: boolean;
+                /** Format: int32 */
+                like_count: number;
+                matched_rules: string[];
+                /** Format: date-time */
+                moderated_at?: string | null;
+                moderation_reason: string;
+                /** Format: int64 */
+                open_report_count: number;
+                open_reports: components["schemas"]["CommentReportItem"][];
+                /** Format: int32 */
+                reply_count: number;
+                /** Format: int32 */
+                report_count: number;
+                /** Format: int64 */
+                root_id?: number | null;
+                status: components["schemas"]["CommentStatus"];
+                /** Format: int64 */
+                target_id: number;
+                target_type: components["schemas"]["CommentTargetType"];
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_AdminPointLedgerItem: {
+            items: {
+                /** Format: int32 */
+                balance_after: number;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: int32 */
+                delta_balance: number;
+                /** Format: int32 */
+                delta_lifetime: number;
+                /** Format: int64 */
+                id: number;
+                /** Format: int32 */
+                lifetime_after: number;
+                nickname: string;
+                note: string;
+                /** Format: int64 */
+                operator_id?: number | null;
+                operator_username?: string | null;
+                reason: components["schemas"]["PointReason"];
+                /** Format: int64 */
+                ref_id?: number | null;
+                ref_type?: string | null;
+                /** Format: int64 */
+                user_id: number;
+                username: string;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
         PaginatedResponse_AdminUserItem: {
             items: {
                 /** Format: date-time */
@@ -1786,6 +2783,45 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        PaginatedResponse_CommentItem: {
+            items: {
+                author: components["schemas"]["CommentAuthorView"];
+                can_delete: boolean;
+                can_edit: boolean;
+                contains_spoiler: boolean;
+                content_md: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                edited_at?: string | null;
+                /** Format: int64 */
+                id: number;
+                is_pinned: boolean;
+                /** Format: int32 */
+                like_count: number;
+                liked_by_me: boolean;
+                /** Format: int64 */
+                parent_id?: number | null;
+                replies: components["schemas"]["CommentItem"][];
+                /** Format: int32 */
+                reply_count: number;
+                reply_to_nickname?: string | null;
+                /** Format: int64 */
+                reply_to_user_id?: number | null;
+                /** Format: int64 */
+                root_id?: number | null;
+                status: components["schemas"]["CommentStatus"];
+                /** Format: int64 */
+                target_id: number;
+                target_type: components["schemas"]["CommentTargetType"];
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
         PaginatedResponse_ContestRow: {
             items: {
                 allowed_language_ids?: number[] | null;
@@ -1804,13 +2840,21 @@ export interface components {
                 /** Format: int64 */
                 id: number;
                 is_public: boolean;
+                is_rated: boolean;
                 is_visible: boolean;
+                /** Format: date-time */
+                points_granted_at?: string | null;
                 /** Format: int64 */
                 problem_count: number;
+                /** Format: date-time */
+                rating_calculated_at?: string | null;
+                rule_config: components["schemas"]["ContestRuleConfig"];
                 scoring_rule: components["schemas"]["ScoringRule"];
                 /** Format: date-time */
                 start_at: string;
                 title: string;
+                /** Format: date-time */
+                unfrozen_at?: string | null;
             }[];
             /** Format: int64 */
             page: number;
@@ -1834,6 +2878,35 @@ export interface components {
                 provider_msg_id?: string | null;
                 purpose: string;
                 status: string;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_PointLedgerItem: {
+            items: {
+                /** Format: int32 */
+                balance_after: number;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: int32 */
+                delta_balance: number;
+                /** Format: int32 */
+                delta_lifetime: number;
+                /** Format: int64 */
+                id: number;
+                /** Format: int32 */
+                lifetime_after: number;
+                note: string;
+                reason: components["schemas"]["PointReason"];
+                /** Format: int64 */
+                ref_id?: number | null;
+                ref_type?: string | null;
+                /** Format: int64 */
+                user_id: number;
             }[];
             /** Format: int64 */
             page: number;
@@ -1885,6 +2958,7 @@ export interface components {
                 contest_id?: number | null;
                 /** Format: int64 */
                 id: number;
+                is_masked?: boolean;
                 /** Format: date-time */
                 judged_at?: string | null;
                 language_code: string;
@@ -1916,6 +2990,17 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        /**
+         * @description How time penalty is computed across solved problems.
+         * @enum {string}
+         */
+        PenaltyMode: "cumulative" | "max_ac_plus_penalty" | "none";
+        PinCommentRequest: {
+            pinned: boolean;
+        };
+        PinCommentResponse: {
+            is_pinned: boolean;
+        };
         PlagiarismMatchRow: {
             /** Format: int64 */
             contest_id?: number | null;
@@ -1937,6 +3022,124 @@ export interface components {
             /** Format: int64 */
             user_id: number;
             username: string;
+        };
+        PointLedgerItem: {
+            /** Format: int32 */
+            balance_after: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int32 */
+            delta_balance: number;
+            /** Format: int32 */
+            delta_lifetime: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            lifetime_after: number;
+            note: string;
+            reason: components["schemas"]["PointReason"];
+            /** Format: int64 */
+            ref_id?: number | null;
+            ref_type?: string | null;
+            /** Format: int64 */
+            user_id: number;
+        };
+        /**
+         * @description Append-only ledger reason taxonomy (extensible for future community/bounty/shop flows).
+         * @enum {string}
+         */
+        PointReason: "problem_first_ac" | "daily_first_ac" | "contest_participation" | "contest_medal" | "historical_backfill" | "admin_grant" | "admin_spend" | "admin_penalty" | "plagiarism_clawback" | "contest_dq_clawback";
+        PointsCapabilities: {
+            /** Format: int32 */
+            bounty_min_points: number;
+            can_comment: boolean;
+            can_create_bounty: boolean;
+            can_post_solution: boolean;
+            /** Format: int32 */
+            comment_min_points: number;
+            /** Format: int32 */
+            solution_min_points: number;
+        };
+        PointsConfig: {
+            /** Format: int32 */
+            bounty_min_lifetime_points: number;
+            /** Format: int32 */
+            comment_min_lifetime_points: number;
+            /** Format: int32 */
+            contest_bronze_bonus: number;
+            /** Format: int32 */
+            contest_gold_bonus: number;
+            /** Format: int32 */
+            contest_participation_bonus: number;
+            /** Format: int32 */
+            contest_silver_bonus: number;
+            /** Format: int32 */
+            daily_first_ac_bonus: number;
+            /** Format: int32 */
+            daily_practice_cap: number;
+            enabled: boolean;
+            /** Format: int32 */
+            first_ac_easy: number;
+            /** Format: int32 */
+            first_ac_hard: number;
+            /** Format: int32 */
+            first_ac_intro: number;
+            /** Format: int32 */
+            first_ac_medium: number;
+            /** Format: int32 */
+            first_ac_unrated: number;
+            /** Format: int32 */
+            solution_min_lifetime_points: number;
+        };
+        /** @enum {string} */
+        PracticeRankScope: "all" | "day" | "week" | "month" | "year";
+        /** @enum {string} */
+        PracticeRankSort: "solved" | "weighted";
+        PracticeRanklistItem: {
+            /** Format: int64 */
+            accepted_submissions: number;
+            /** Format: int64 */
+            easy_count: number;
+            /** Format: int64 */
+            hard_count: number;
+            /** Format: int64 */
+            intro_count: number;
+            /** Format: date-time */
+            last_ac_at?: string | null;
+            /** Format: int32 */
+            lifetime_points: number;
+            /** Format: int64 */
+            medium_count: number;
+            nickname: string;
+            /** Format: int32 */
+            rank: number;
+            /** Format: int32 */
+            rated_contest_count: number;
+            /** Format: int32 */
+            rating: number;
+            school?: string | null;
+            /** Format: int64 */
+            solved_count: number;
+            /** Format: int64 */
+            submission_count: number;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+            /** Format: int64 */
+            weighted_score: number;
+        };
+        PracticeRanklistResponse: {
+            items: components["schemas"]["PracticeRanklistItem"][];
+            my_row?: null | components["schemas"]["PracticeRanklistItem"];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            schools: string[];
+            scope: components["schemas"]["PracticeRankScope"];
+            sort: components["schemas"]["PracticeRankSort"];
+            /** Format: int64 */
+            total: number;
         };
         ProblemBankBrief: {
             /** Format: int64 */
@@ -2111,9 +3314,24 @@ export interface components {
             accepted_submissions: number;
             /** Format: date-time */
             created_at: string;
+            /** Format: int32 */
+            global_rating_rank?: number | null;
+            /** Format: int32 */
+            global_solved_rank?: number | null;
+            growth_level: components["schemas"]["GrowthLevelInfo"];
             /** Format: int64 */
             id: number;
+            /** Format: int32 */
+            lifetime_points: number;
+            /** Format: int32 */
+            max_rating: number;
             nickname: string;
+            /** Format: int32 */
+            points_balance?: number | null;
+            /** Format: int32 */
+            rated_contest_count: number;
+            /** Format: int32 */
+            rating: number;
             role: components["schemas"]["UserRole"];
             school?: string | null;
             solved_problem_ids: number[];
@@ -2134,6 +3352,36 @@ export interface components {
         RandomProblemResponse: {
             /** Format: int64 */
             problem_id: number;
+        };
+        RatingRanklistItem: {
+            /** Format: int32 */
+            last_delta?: number | null;
+            /** Format: int32 */
+            lifetime_points: number;
+            /** Format: int32 */
+            max_rating: number;
+            nickname: string;
+            /** Format: int32 */
+            rank: number;
+            /** Format: int32 */
+            rated_contest_count: number;
+            /** Format: int32 */
+            rating: number;
+            school?: string | null;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+        };
+        RatingRanklistResponse: {
+            items: components["schemas"]["RatingRanklistItem"][];
+            my_row?: null | components["schemas"]["RatingRanklistItem"];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            schools: string[];
+            /** Format: int64 */
+            total: number;
         };
         RegisterRequest: {
             captcha_code?: string | null;
@@ -2158,6 +3406,15 @@ export interface components {
         };
         ReorderProblemListItemsRequest: {
             items: components["schemas"]["ProblemListItemInput"][];
+        };
+        ReportCommentRequest: {
+            detail?: string;
+            reason: components["schemas"]["CommentReportReason"];
+        };
+        ReportCommentResponse: {
+            auto_hidden: boolean;
+            /** Format: int64 */
+            report_id: number;
         };
         ResetPasswordResponse: {
             must_change_password: boolean;
@@ -2184,8 +3441,16 @@ export interface components {
         ScoreboardProblemCell: {
             /** Format: int64 */
             ac_time_min?: number | null;
+            /** Format: int64 */
+            ac_time_sec?: number | null;
+            /** Format: int32 */
+            attempt_count: number;
             first_blood: boolean;
             label: string;
+            /** Format: int32 */
+            max_score: number;
+            /** Format: int32 */
+            pending_attempts: number;
             /** Format: int64 */
             problem_id: number;
             /** Format: double */
@@ -2194,23 +3459,64 @@ export interface components {
             /** Format: int32 */
             wrong_attempts: number;
         };
+        ScoreboardProblemStat: {
+            /** Format: int32 */
+            ac_count: number;
+            /** Format: int32 */
+            attempted_count: number;
+            /** Format: int64 */
+            first_blood_time_sec?: number | null;
+            /** Format: int64 */
+            first_blood_user_id?: number | null;
+            label: string;
+            /** Format: int32 */
+            pending_count: number;
+            /** Format: int64 */
+            problem_id: number;
+            /** Format: int32 */
+            submission_count: number;
+        };
         ScoreboardResponse: {
             /** Format: int64 */
             contest_id: number;
+            /** Format: date-time */
+            freeze_at?: string | null;
             is_frozen: boolean;
+            is_manager_live_view: boolean;
+            medal_cutoffs?: null | components["schemas"]["MedalCutoffs"];
+            my_row?: null | components["schemas"]["ScoreboardRow"];
+            problem_stats: components["schemas"]["ScoreboardProblemStat"][];
             problems: components["schemas"]["ContestProblemRow"][];
             rows: components["schemas"]["ScoreboardRow"][];
+            rule_config: components["schemas"]["ContestRuleConfig"];
+            schools: string[];
+            scoreboard_hidden: boolean;
             scoring_rule: components["schemas"]["ScoringRule"];
             /** Format: date-time */
             server_time: string;
+            /** Format: int32 */
+            total_official_count: number;
+            /** Format: date-time */
+            unfrozen_at?: string | null;
         };
         ScoreboardRow: {
+            /** Format: int64 */
+            finish_time_sec?: number | null;
+            is_disqualified: boolean;
+            is_starred: boolean;
+            medal?: null | components["schemas"]["MedalKind"];
             nickname: string;
             /** Format: int64 */
             penalty_min: number;
+            /** Format: int64 */
+            penalty_sec: number;
             problems: components["schemas"]["ScoreboardProblemCell"][];
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 1-based competition rank for official contestants (ties share rank); 0 for starred / DQ.
+             */
             rank: number;
+            remark?: string | null;
             school?: string | null;
             /** Format: int32 */
             solved_count: number;
@@ -2221,7 +3527,7 @@ export interface components {
             username: string;
         };
         /** @enum {string} */
-        ScoringRule: "acm" | "oi";
+        ScoringRule: "acm" | "oi" | "leetcode";
         SendEmailCodeRequest: {
             captcha_code?: string | null;
             captcha_id?: string | null;
@@ -2236,8 +3542,30 @@ export interface components {
             /** Format: int32 */
             expires_in_seconds: number;
         };
+        /** @enum {string} */
+        SensitiveWordAction: "block" | "review" | "mask";
+        SensitiveWordRow: {
+            action: components["schemas"]["SensitiveWordAction"];
+            category: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            is_enabled: boolean;
+            normalized: string;
+            word: string;
+        };
         SetContestProblemsRequest: {
             problems: components["schemas"]["ContestProblemAssignment"][];
+        };
+        SetTargetLockRequest: {
+            locked: boolean;
+            /** Format: int64 */
+            target_id: number;
+            target_type: components["schemas"]["CommentTargetType"];
+        };
+        SetTargetLockResponse: {
+            locked: boolean;
         };
         SiteSettings: {
             captcha_enabled: boolean;
@@ -2245,6 +3573,7 @@ export interface components {
             email_verification_required: boolean;
             mail_configured?: boolean;
             name: string;
+            ranklist_exclude_staff?: boolean;
             registration_enabled: boolean;
             turnstile_configured?: boolean;
             turnstile_site_key?: string | null;
@@ -2276,6 +3605,7 @@ export interface components {
             error_message?: string | null;
             /** Format: int64 */
             id: number;
+            is_masked?: boolean;
             judge_detail: components["schemas"]["JudgeCaseDetail"][];
             /** Format: date-time */
             judge_started_at?: string | null;
@@ -2342,6 +3672,7 @@ export interface components {
             contest_id?: number | null;
             /** Format: int64 */
             id: number;
+            is_masked?: boolean;
             /** Format: date-time */
             judged_at?: string | null;
             language_code: string;
@@ -2403,6 +3734,21 @@ export interface components {
             /** Format: int32 */
             test_case_count: number;
         };
+        /**
+         * @description Tie-breaking rule when primary and secondary metrics are identical.
+         * @enum {string}
+         */
+        TieBreaker: "standard" | "last_ac_time";
+        /**
+         * @description Time granularity used when computing and displaying solve/penalty time.
+         * @enum {string}
+         */
+        TimePrecision: "minute" | "second";
+        ToggleLikeResponse: {
+            /** Format: int32 */
+            like_count: number;
+            liked: boolean;
+        };
         UpdateAnnouncementRequest: {
             content_md?: string | null;
             is_pinned?: boolean | null;
@@ -2418,9 +3764,11 @@ export interface components {
             freeze_minutes?: number | null;
             hide_other_submissions?: boolean | null;
             is_public?: boolean | null;
+            is_rated?: boolean | null;
             is_visible?: boolean | null;
             /** @description Provide non-empty string to set/change password, empty string "" to clear password */
             password?: string | null;
+            rule_config?: null | components["schemas"]["ContestRuleConfig"];
             scoring_rule?: null | components["schemas"]["ScoringRule"];
             /** Format: date-time */
             start_at?: string | null;
@@ -2474,11 +3822,17 @@ export interface components {
             nickname: string;
             school?: string | null;
         };
+        UpdateSensitiveWordRequest: {
+            action?: null | components["schemas"]["SensitiveWordAction"];
+            category?: string | null;
+            is_enabled?: boolean | null;
+        };
         UpdateSiteSettingsRequest: {
             captcha_enabled?: boolean | null;
             captcha_provider?: null | components["schemas"]["CaptchaProvider"];
             email_verification_required?: boolean | null;
             name?: string | null;
+            ranklist_exclude_staff?: boolean | null;
             registration_enabled?: boolean | null;
         };
         UpdateTagRequest: {
@@ -2489,16 +3843,40 @@ export interface components {
             /** Format: int32 */
             sort_order?: number | null;
         };
+        UpsertContestParticipantRequest: {
+            is_disqualified?: boolean;
+            is_starred?: boolean;
+            remark?: string;
+        };
         UserInfo: {
             email: string;
             email_verified: boolean;
             /** Format: int64 */
             id: number;
+            /** Format: int32 */
+            lifetime_points: number;
             must_change_password: boolean;
             nickname: string;
+            /** Format: int32 */
+            points_balance: number;
             role: components["schemas"]["UserRole"];
             school?: string | null;
             username: string;
+        };
+        UserRatingHistoryItem: {
+            /** Format: date-time */
+            calculated_at: string;
+            /** Format: int64 */
+            contest_id: number;
+            contest_title: string;
+            /** Format: int32 */
+            delta: number;
+            /** Format: int32 */
+            new_rating: number;
+            /** Format: int32 */
+            old_rating: number;
+            /** Format: int32 */
+            rank: number;
         };
         /** @enum {string} */
         UserRole: "user" | "teacher" | "admin";
@@ -2602,6 +3980,274 @@ export interface operations {
             };
         };
     };
+    admin_list_comments_route: {
+        parameters: {
+            query?: {
+                status?: null | components["schemas"]["CommentStatus"];
+                has_open_reports?: boolean | null;
+                target_type?: null | components["schemas"]["CommentTargetType"];
+                target_id?: number | null;
+                author_id?: number | null;
+                client_ip?: string | null;
+                q?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_AdminCommentItem"];
+                };
+            };
+        };
+    };
+    admin_batch_delete_comments_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminBatchDeleteCommentsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchDeleteCommentsResponse"];
+                };
+            };
+        };
+    };
+    admin_get_comment_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentConfig"];
+                };
+            };
+        };
+    };
+    admin_update_comment_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentConfig"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentConfig"];
+                };
+            };
+        };
+    };
+    admin_list_muted_users: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MutedUserItem"][];
+                };
+            };
+        };
+    };
+    admin_mute_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MuteUserRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_unmute_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_list_sensitive_words: {
+        parameters: {
+            query?: {
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SensitiveWordRow"][];
+                };
+            };
+        };
+    };
+    admin_add_sensitive_words: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchAddSensitiveWordsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchAddSensitiveWordsResponse"];
+                };
+            };
+        };
+    };
+    admin_delete_sensitive_word: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sensitive word ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_update_sensitive_word: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Sensitive word ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSensitiveWordRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SensitiveWordRow"];
+                };
+            };
+        };
+    };
+    admin_moderate_comment_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminModerateCommentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     admin_list_contests: {
         parameters: {
             query?: {
@@ -2695,6 +4341,122 @@ export interface operations {
             };
         };
     };
+    admin_calculate_contest_rating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalculateRatingResponse"];
+                };
+            };
+        };
+    };
+    admin_grant_contest_points: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantContestPointsResponse"];
+                };
+            };
+        };
+    };
+    admin_list_contest_participants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestParticipantRow"][];
+                };
+            };
+        };
+    };
+    admin_upsert_contest_participant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+                /** @description User ID */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertContestParticipantRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestParticipantRow"];
+                };
+            };
+        };
+    };
+    admin_delete_contest_participant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+                /** @description User ID */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     admin_set_contest_problems: {
         parameters: {
             query?: never;
@@ -2717,6 +4479,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContestProblemRow"][];
+                };
+            };
+        };
+    };
+    admin_refreeze_contest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestRow"];
+                };
+            };
+        };
+    };
+    admin_unfreeze_contest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestRow"];
                 };
             };
         };
@@ -2980,6 +4786,161 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlagiarismMatchRow"][];
+                };
+            };
+        };
+    };
+    admin_adjust_points: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminAdjustPointsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminPointLedgerItem"];
+                };
+            };
+        };
+    };
+    admin_backfill_points: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackfillPointsResponse"];
+                };
+            };
+        };
+    };
+    admin_clawback_contest_points: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClawbackContestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClawbackPointsResponse"];
+                };
+            };
+        };
+    };
+    admin_clawback_problem_points: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClawbackProblemRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClawbackPointsResponse"];
+                };
+            };
+        };
+    };
+    admin_get_points_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointsConfig"];
+                };
+            };
+        };
+    };
+    admin_update_points_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PointsConfig"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointsConfig"];
+                };
+            };
+        };
+    };
+    admin_get_point_ledger: {
+        parameters: {
+            query?: {
+                user_id?: number | null;
+                q?: string | null;
+                reason?: null | components["schemas"]["PointReason"];
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_AdminPointLedgerItem"];
                 };
             };
         };
@@ -3771,6 +5732,222 @@ export interface operations {
             };
         };
     };
+    list_comments: {
+        parameters: {
+            query: {
+                target_type: components["schemas"]["CommentTargetType"];
+                target_id: number;
+                sort?: null | components["schemas"]["CommentSort"];
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentListResponse"];
+                };
+            };
+        };
+    };
+    post_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentItem"];
+                };
+            };
+        };
+    };
+    set_comment_target_lock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTargetLockRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetTargetLockResponse"];
+                };
+            };
+        };
+    };
+    delete_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditCommentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentItem"];
+                };
+            };
+        };
+    };
+    like_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToggleLikeResponse"];
+                };
+            };
+        };
+    };
+    pin_comment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinCommentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinCommentResponse"];
+                };
+            };
+        };
+    };
+    get_comment_replies: {
+        parameters: {
+            query?: {
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Root comment ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_CommentItem"];
+                };
+            };
+        };
+    };
+    report_comment_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCommentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportCommentResponse"];
+                };
+            };
+        };
+    };
     list_public_contests: {
         parameters: {
             query?: {
@@ -3889,7 +6066,16 @@ export interface operations {
     };
     get_contest_scoreboard: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter by username, nickname, or school. */
+                q?: string | null;
+                /** @description Filter by exact school name (case-insensitive). */
+                school?: string | null;
+                /** @description Hide starred / unofficial contestants. */
+                official_only?: boolean | null;
+                /** @description Manager-only perspective switch: "live" (default for managers) or "frozen" (preview public frozen view). */
+                view?: string | null;
+            };
             header?: never;
             path: {
                 /** @description Contest ID */
@@ -3911,7 +6097,16 @@ export interface operations {
     };
     export_contest_scoreboard_csv: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Filter by username, nickname, or school. */
+                q?: string | null;
+                /** @description Filter by exact school name (case-insensitive). */
+                school?: string | null;
+                /** @description Hide starred / unofficial contestants. */
+                official_only?: boolean | null;
+                /** @description Manager-only perspective switch: "live" (default for managers) or "frozen" (preview public frozen view). */
+                view?: string | null;
+            };
             header?: never;
             path: {
                 /** @description Contest ID */
@@ -3933,6 +6128,8 @@ export interface operations {
     get_contest_submissions: {
         parameters: {
             query?: {
+                user_id?: number | null;
+                problem_id?: number | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -3989,6 +6186,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LanguageRow"][];
+                };
+            };
+        };
+    };
+    get_my_point_ledger: {
+        parameters: {
+            query?: {
+                reason?: null | components["schemas"]["PointReason"];
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_PointLedgerItem"];
+                };
+            };
+        };
+    };
+    get_my_points_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPointsSummaryResponse"];
                 };
             };
         };
@@ -4380,6 +6619,56 @@ export interface operations {
             };
         };
     };
+    get_practice_ranklist: {
+        parameters: {
+            query?: {
+                scope?: null | components["schemas"]["PracticeRankScope"];
+                sort?: null | components["schemas"]["PracticeRankSort"];
+                q?: string | null;
+                school?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeRanklistResponse"];
+                };
+            };
+        };
+    };
+    get_rating_ranklist: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                school?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingRanklistResponse"];
+                };
+            };
+        };
+    };
     create_run: {
         parameters: {
             query?: never;
@@ -4686,6 +6975,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicUserProfile"];
+                };
+            };
+        };
+    };
+    get_public_user_rating_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRatingHistoryItem"][];
                 };
             };
         };

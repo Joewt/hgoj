@@ -70,9 +70,12 @@ onMounted(fetchContests)
         </el-table-column>
         <el-table-column prop="title" :label="t('contests.table.name')" min-width="240">
           <template #default="{ row }">
-            <div style="display: flex; align-items: center; gap: 8px">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
               <span style="font-weight: 600">{{ row.title }}</span>
-              <el-tag size="small" effect="plain">{{ row.scoring_rule.toUpperCase() }}</el-tag>
+              <el-tag size="small" effect="plain">
+                {{ row.scoring_rule === 'leetcode' ? 'LeetCode' : row.scoring_rule.toUpperCase() }}
+              </el-tag>
+              <el-tag v-if="row.is_rated" type="success" size="small" effect="plain">Rated</el-tag>
             </div>
           </template>
         </el-table-column>

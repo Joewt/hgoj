@@ -8,6 +8,8 @@ export default {
     captchaProviderHint:
       'Mutually exclusive: disabled, image captcha, or Cloudflare Turnstile. When enabled, it protects sign-in, sign-up, and sending email verification codes.',
     emailVerificationRequired: 'Require email verification on sign-up',
+    ranklistExcludeStaff: 'Exclude admins and teachers from global ranklists',
+    ranklistExcludeStaffHint: 'When enabled, both practice and rating leaderboards only include standard student accounts (User role).',
   },
   captchaModes: {
     none: 'Disabled',

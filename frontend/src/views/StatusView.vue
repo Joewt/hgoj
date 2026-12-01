@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
 
         <el-table-column :label="t('common.fields.result')" width="190">
           <template #default="{ row }">
-            <ResultBadge :status="row.status" :result="row.result" />
+            <ResultBadge :status="row.status" :result="row.result" :masked="row.is_masked" />
           </template>
         </el-table-column>
 

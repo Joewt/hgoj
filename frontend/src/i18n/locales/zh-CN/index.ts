@@ -9,9 +9,12 @@ import problemDetail from './problemDetail'
 import lists from './lists'
 import contests from './contests'
 import contestDetail from './contestDetail'
+import ranklist from './ranklist'
 import status from './status'
 import submission from './submission'
 import profile from './profile'
+import points from './points'
+import comments from './comments'
 import errors from './errors'
 import admin from './admin'
 import adminProblems from './adminProblems'
@@ -24,6 +27,8 @@ import adminJudges from './adminJudges'
 import adminPlagiarism from './adminPlagiarism'
 import adminRejudge from './adminRejudge'
 import adminSettings from './adminSettings'
+import adminPoints from './adminPoints'
+import adminComments from './adminComments'
 import adminLanguages from './adminLanguages'
 import adminProblemData from './adminProblemData'
 
@@ -38,9 +43,12 @@ export const messages = {
   lists,
   contests,
   contestDetail,
+  ranklist,
   status,
   submission,
   profile,
+  points,
+  comments,
   errors,
   admin,
   adminProblems,
@@ -53,6 +61,8 @@ export const messages = {
   adminPlagiarism,
   adminRejudge,
   adminSettings,
+  adminPoints,
+  adminComments,
   adminLanguages,
   adminProblemData,
 }

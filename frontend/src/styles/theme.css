@@ -40,6 +40,40 @@
   --diff-medium-bg: rgba(217, 119, 6, 0.12);
   --diff-hard: #dc2626;
   --diff-hard-bg: rgba(220, 38, 38, 0.12);
+
+  --medal-gold: #b45309;
+  --medal-gold-bg: rgba(245, 158, 11, 0.18);
+  --medal-silver: #475569;
+  --medal-silver-bg: rgba(148, 163, 184, 0.22);
+  --medal-bronze: #9a3412;
+  --medal-bronze-bg: rgba(234, 88, 12, 0.16);
+
+  --cell-frozen: #0369a1;
+  --cell-frozen-bg: rgba(14, 165, 233, 0.14);
+  --cell-partial-high: #15803d;
+  --cell-partial-high-bg: rgba(34, 197, 94, 0.14);
+  --cell-partial-mid: #b45309;
+  --cell-partial-mid-bg: rgba(245, 158, 11, 0.14);
+  --cell-partial-low: #b91c1c;
+  --cell-partial-low-bg: rgba(239, 68, 68, 0.12);
+
+  --rating-newbie: #64748b;
+  --rating-pupil: #16a34a;
+  --rating-specialist: #0891b2;
+  --rating-expert: #2563eb;
+  --rating-cm: #9333ea;
+  --rating-master: #ea580c;
+  --rating-gm: #dc2626;
+
+  --points-coin: #b45309;
+  --points-coin-bg: rgba(245, 158, 11, 0.16);
+  --level-0: #64748b;
+  --level-1: #16a34a;
+  --level-2: #0891b2;
+  --level-3: #2563eb;
+  --level-4: #9333ea;
+  --level-5: #ea580c;
+  --level-6: #dc2626;
 }
 
 html.dark {
@@ -82,6 +116,40 @@ html.dark {
   --diff-medium-bg: rgba(251, 191, 36, 0.16);
   --diff-hard: #f87171;
   --diff-hard-bg: rgba(248, 113, 113, 0.16);
+
+  --medal-gold: #fbbf24;
+  --medal-gold-bg: rgba(251, 191, 36, 0.18);
+  --medal-silver: #cbd5e1;
+  --medal-silver-bg: rgba(148, 163, 184, 0.22);
+  --medal-bronze: #fb923c;
+  --medal-bronze-bg: rgba(251, 146, 60, 0.18);
+
+  --cell-frozen: #38bdf8;
+  --cell-frozen-bg: rgba(56, 189, 248, 0.18);
+  --cell-partial-high: #4ade80;
+  --cell-partial-high-bg: rgba(74, 222, 128, 0.16);
+  --cell-partial-mid: #fbbf24;
+  --cell-partial-mid-bg: rgba(251, 191, 36, 0.16);
+  --cell-partial-low: #f87171;
+  --cell-partial-low-bg: rgba(248, 113, 113, 0.16);
+
+  --rating-newbie: #94a3b8;
+  --rating-pupil: #4ade80;
+  --rating-specialist: #22d3ee;
+  --rating-expert: #60a5fa;
+  --rating-cm: #c084fc;
+  --rating-master: #fb923c;
+  --rating-gm: #f87171;
+
+  --points-coin: #fbbf24;
+  --points-coin-bg: rgba(251, 191, 36, 0.16);
+  --level-0: #94a3b8;
+  --level-1: #4ade80;
+  --level-2: #22d3ee;
+  --level-3: #60a5fa;
+  --level-4: #c084fc;
+  --level-5: #fb923c;
+  --level-6: #f87171;
 }
 
 *,

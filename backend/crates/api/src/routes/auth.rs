@@ -49,6 +49,8 @@ pub struct UserInfo {
     pub school: Option<String>,
     pub role: UserRole,
     pub must_change_password: bool,
+    pub points_balance: i32,
+    pub lifetime_points: i32,
 }
 
 impl From<&UserRow> for UserInfo {
@@ -62,6 +64,8 @@ impl From<&UserRow> for UserInfo {
             school: u.school.clone(),
             role: u.role,
             must_change_password: u.must_change_password,
+            points_balance: u.points_balance,
+            lifetime_points: u.lifetime_points,
         }
     }
 }
