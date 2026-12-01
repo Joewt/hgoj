@@ -1,0 +1,27 @@
+{
+  "default_providers": ["smtp_primary"],
+  "providers": [
+    {
+      "id": "smtp_primary",
+      "kind": "smtp",
+      "host": "smtpdm.aliyun.com",
+      "port": 465,
+      "security": "tls",
+      "username": "noreply@mail.hgoj.ac",
+      "password": "${SMTP_PASSWORD}",
+      "from_address": "noreply@mail.hgoj.ac",
+      "from_alias": "HGOJ",
+      "timeout_secs": 15
+    }
+  ],
+  "routes": [
+    {
+      "domains": ["qq.com", "*.qq.com", "163.com", "126.com", "yeah.net", "*.edu.cn"],
+      "providers": ["smtp_primary"]
+    },
+    {
+      "domains": ["gmail.com", "outlook.com", "hotmail.com", "icloud.com"],
+      "providers": ["smtp_primary"]
+    }
+  ]
+}

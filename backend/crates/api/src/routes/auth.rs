@@ -3,6 +3,9 @@ use crate::auth_extract::{
     require_user, verify_csrf,
 };
 use crate::error::ApiResult;
+use crate::mail::otp::{OtpVerifyError, OTP_COOLDOWN_SECS, OTP_TTL_SECS};
+use crate::mail::templates::render_verification_email;
+use crate::mail::{extract_email_domain, mask_email, EmailPurpose};
 use crate::security::{
     generate_captcha_png, hash_password, validate_password_strength, verify_password,
 };
@@ -12,6 +15,7 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::{Duration as ChronoDuration, Utc};
+use hgoj_db::email_logs::{insert_email_send_log, InsertEmailSendLog};
 use hgoj_db::models::{LanguageRow, SiteSettings, UserRow};
 use hgoj_db::sessions::{
     consume_captcha, delete_all_user_sessions, delete_session, rotate_session_for_user,
@@ -19,12 +23,14 @@ use hgoj_db::sessions::{
 };
 use hgoj_db::settings::{get_site_settings, list_languages};
 use hgoj_db::users::{
-    create_user, find_by_login, touch_last_login, update_password, CreateUserInput,
+    create_user, exists_by_email, exists_by_username, find_by_login, touch_last_login,
+    update_password, CreateUserInput,
 };
 use hgoj_domain::{AppError, UserRole};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
+use tracing::warn;
 use utoipa::ToSchema;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -38,6 +44,7 @@ pub struct UserInfo {
     pub id: i64,
     pub username: String,
     pub email: String,
+    pub email_verified: bool,
     pub nickname: String,
     pub school: Option<String>,
     pub role: UserRole,
@@ -50,6 +57,7 @@ impl From<&UserRow> for UserInfo {
             id: u.id,
             username: u.username.clone(),
             email: u.email.clone(),
+            email_verified: u.email_verified,
             nickname: u.nickname.clone(),
             school: u.school.clone(),
             role: u.role,
@@ -72,6 +80,26 @@ pub struct CaptchaResponse {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
+pub struct SendEmailCodeRequest {
+    pub email: String,
+    #[serde(default = "default_register_purpose")]
+    pub purpose: EmailPurpose,
+    pub captcha_id: Option<String>,
+    pub captcha_code: Option<String>,
+    pub locale: Option<String>,
+}
+
+fn default_register_purpose() -> EmailPurpose {
+    EmailPurpose::Register
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SendEmailCodeResponse {
+    pub cooldown_seconds: u32,
+    pub expires_in_seconds: u32,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct RegisterRequest {
     pub username: String,
     pub email: String,
@@ -80,6 +108,7 @@ pub struct RegisterRequest {
     pub school: Option<String>,
     pub captcha_id: Option<String>,
     pub captcha_code: Option<String>,
+    pub email_code: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -95,6 +124,12 @@ pub struct LoginRequest {
 pub struct ChangePasswordRequest {
     pub old_password: String,
     pub new_password: String,
+}
+
+pub async fn load_site_with_mail(state: &AppState) -> Result<SiteSettings, sqlx::Error> {
+    let mut site = get_site_settings(&state.pool).await?;
+    site.mail_configured = state.mailer.has_external_provider();
+    Ok(site)
 }
 
 #[utoipa::path(
@@ -118,7 +153,7 @@ pub async fn health(State(state): State<AppState>) -> ApiResult<Json<HealthRespo
     responses((status = 200, body = SiteSettings))
 )]
 pub async fn get_site(State(state): State<AppState>) -> ApiResult<Json<SiteSettings>> {
-    let site = get_site_settings(&state.pool).await?;
+    let site = load_site_with_mail(&state).await?;
     Ok(Json(site))
 }
 
@@ -141,7 +176,7 @@ pub async fn get_languages(State(state): State<AppState>) -> ApiResult<Json<Vec<
 )]
 pub async fn auth_me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Response> {
     let (session, user, created) = ensure_session(&state, &headers).await?;
-    let site = get_site_settings(&state.pool).await?;
+    let site = load_site_with_mail(&state).await?;
 
     let body = AuthMeResponse {
         user: user.as_ref().map(UserInfo::from),
@@ -205,6 +240,177 @@ pub async fn create_captcha(
 
 #[utoipa::path(
     post,
+    path = "/api/v1/auth/email-code",
+    tag = "Auth",
+    request_body = SendEmailCodeRequest,
+    responses((status = 200, body = SendEmailCodeResponse))
+)]
+pub async fn send_email_code(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<SendEmailCodeRequest>,
+) -> ApiResult<Json<SendEmailCodeResponse>> {
+    let ip = client_ip(&headers);
+
+    // Layer 1 IP rate limits: 3/min, 20/day
+    state
+        .rate_limiter
+        .check(&format!("email_ip_min:{}", ip), 3, Duration::from_secs(60))
+        .await
+        .map_err(|_| AppError::TooManyRequests {
+            code: "email_code_rate_limited",
+            message: "验证码发送过于频繁，请稍后再试".into(),
+        })?;
+    state
+        .rate_limiter
+        .check(&format!("email_ip_day:{}", ip), 20, Duration::from_secs(86400))
+        .await
+        .map_err(|_| AppError::TooManyRequests {
+            code: "email_code_rate_limited",
+            message: "今日发送验证码次数已达上限，请明天再试".into(),
+        })?;
+
+    let ctx = load_session_context(&state, &headers).await?;
+    let session = ctx
+        .session
+        .as_ref()
+        .ok_or_else(|| AppError::forbidden("csrf_invalid", "缺少有效会话，请刷新页面"))?;
+    verify_csrf(&headers, session)?;
+
+    let site = load_site_with_mail(&state).await?;
+    if req.purpose == EmailPurpose::Register && !site.registration_enabled {
+        return Err(AppError::forbidden("forbidden", "当前站点未开放注册").into());
+    }
+
+    if site.captcha_enabled {
+        verify_captcha(
+            &state,
+            &session.id,
+            req.captcha_id.as_deref(),
+            req.captcha_code.as_deref(),
+        )
+        .await?;
+    }
+
+    let email = req.email.trim();
+    let Some(domain) = extract_email_domain(email) else {
+        return Err(AppError::validation("邮箱格式不正确", None).into());
+    };
+    if email.len() > 128 {
+        return Err(AppError::validation("邮箱长度不能超过 128 个字符", None).into());
+    }
+
+    if req.purpose == EmailPurpose::Register && exists_by_email(&state.pool, email).await? {
+        return Err(AppError::Conflict {
+            code: "email_already_registered",
+            message: "该邮箱已被注册".into(),
+        }
+        .into());
+    }
+
+    // Layer 2 & 3 per-email cooldown (60s) and daily cap (5/day)
+    if !state.email_otp.acquire_cooldown(req.purpose, email).await {
+        return Err(AppError::TooManyRequests {
+            code: "email_code_rate_limited",
+            message: "验证码发送过于频繁，请 60 秒后再试".into(),
+        }
+        .into());
+    }
+
+    let email_lower = email.to_ascii_lowercase();
+    if state
+        .rate_limiter
+        .check(
+            &format!("email_day:{}", email_lower),
+            5,
+            Duration::from_secs(86400),
+        )
+        .await
+        .is_err()
+    {
+        state.email_otp.clear_cooldown(req.purpose, email).await;
+        return Err(AppError::TooManyRequests {
+            code: "email_code_rate_limited",
+            message: "该邮箱今日发送次数已达上限，请明天再试".into(),
+        }
+        .into());
+    }
+
+    let code = state.email_otp.issue_code(req.purpose, email).await;
+    let locale = req.locale.as_deref().or_else(|| {
+        headers
+            .get(header::ACCEPT_LANGUAGE)
+            .and_then(|v| v.to_str().ok())
+    });
+    let message = render_verification_email(
+        &site.name,
+        email,
+        &code,
+        (OTP_TTL_SECS / 60) as u32,
+        locale,
+        req.purpose,
+    );
+
+    let masked = mask_email(email);
+    let parsed_ip = ip.parse::<std::net::IpAddr>().ok().map(|addr| addr.to_string());
+    let ip_opt = parsed_ip.as_deref();
+
+    match state.mailer.send(&message).await {
+        Ok(receipt) => {
+            if let Err(e) = insert_email_send_log(
+                &state.pool,
+                InsertEmailSendLog {
+                    email_masked: &masked,
+                    email_domain: &domain,
+                    purpose: req.purpose.as_str(),
+                    provider_id: &receipt.provider_id,
+                    provider_kind: receipt.provider_kind,
+                    status: "sent",
+                    provider_msg_id: receipt.message_id.as_deref(),
+                    error_message: None,
+                    client_ip: ip_opt,
+                },
+            )
+            .await
+            {
+                warn!(error = %e, "Failed to record email_send_logs entry");
+            }
+            Ok(Json(SendEmailCodeResponse {
+                cooldown_seconds: OTP_COOLDOWN_SECS as u32,
+                expires_in_seconds: OTP_TTL_SECS as u32,
+            }))
+        }
+        Err(err) => {
+            state.email_otp.clear_cooldown(req.purpose, email).await;
+            let (provider_id, provider_kind) = err.provider_info();
+            let err_str: String = err.to_string().chars().take(500).collect();
+            let _ = insert_email_send_log(
+                &state.pool,
+                InsertEmailSendLog {
+                    email_masked: &masked,
+                    email_domain: &domain,
+                    purpose: req.purpose.as_str(),
+                    provider_id,
+                    provider_kind,
+                    status: "failed",
+                    provider_msg_id: None,
+                    error_message: Some(&err_str),
+                    client_ip: ip_opt,
+                },
+            )
+            .await;
+            warn!(error = %err, domain = %domain, "Failed to deliver verification email");
+            Err(AppError::BadGateway {
+                code: "mail_send_failed",
+                message: "邮件发送服务暂时不可用，请稍后重试".into(),
+            }
+            .into())
+        }
+    }
+}
+
+#[utoipa::path(
+    post,
     path = "/api/v1/auth/register",
     tag = "Auth",
     request_body = RegisterRequest,
@@ -228,12 +434,14 @@ pub async fn register(
         .ok_or_else(|| AppError::forbidden("csrf_invalid", "缺少有效会话，请刷新页面"))?;
     verify_csrf(&headers, session)?;
 
-    let site = get_site_settings(&state.pool).await?;
+    let site = load_site_with_mail(&state).await?;
     if !site.registration_enabled {
         return Err(AppError::forbidden("forbidden", "当前站点未开放注册").into());
     }
 
-    if site.captcha_enabled {
+    // When email verification is enabled, the image captcha was already verified
+    // when sending the email code, so we only verify captcha here when email verification is off.
+    if site.captcha_enabled && !site.email_verification_required {
         verify_captcha(
             &state,
             &session.id,
@@ -264,12 +472,49 @@ pub async fn register(
     }
     validate_password_strength(&req.password)?;
 
+    if exists_by_username(&state.pool, username).await? {
+        return Err(AppError::conflict("用户名已被占用").into());
+    }
+    if exists_by_email(&state.pool, email).await? {
+        return Err(AppError::Conflict {
+            code: "email_already_registered",
+            message: "该邮箱已被注册".into(),
+        }
+        .into());
+    }
+
+    let email_verified = if site.email_verification_required {
+        let code = req
+            .email_code
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| AppError::bad_request("email_code_invalid", "请输入邮箱验证码"))?;
+        state
+            .email_otp
+            .verify_and_consume(EmailPurpose::Register, email, code)
+            .await
+            .map_err(|e| match e {
+                OtpVerifyError::InvalidCode => {
+                    AppError::bad_request("email_code_invalid", "邮箱验证码不正确")
+                }
+                OtpVerifyError::ExpiredOrMissing => AppError::bad_request(
+                    "email_code_expired",
+                    "邮箱验证码已过期或错误次数过多，请重新获取",
+                ),
+            })?;
+        true
+    } else {
+        false
+    };
+
     let password_hash = hash_password(&req.password)?;
     let user = create_user(
         &state.pool,
         CreateUserInput {
             username,
             email,
+            email_verified,
             password_hash: &password_hash,
             nickname,
             school: req
@@ -327,7 +572,7 @@ pub async fn login(
         .ok_or_else(|| AppError::forbidden("csrf_invalid", "缺少有效会话，请刷新页面"))?;
     verify_csrf(&headers, session)?;
 
-    let site = get_site_settings(&state.pool).await?;
+    let site = load_site_with_mail(&state).await?;
     if site.captcha_enabled {
         verify_captcha(
             &state,
@@ -419,7 +664,7 @@ pub async fn change_password(
     // Revoke all old sessions and issue a fresh session
     delete_all_user_sessions(&state.pool, user.id).await?;
     let new_session = rotate_session_for_user(&state.pool, None, user.id).await?;
-    let site = get_site_settings(&state.pool).await?;
+    let site = load_site_with_mail(&state).await?;
 
     let mut updated_user = user.clone();
     updated_user.must_change_password = false;

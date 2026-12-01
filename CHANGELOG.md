@@ -9,6 +9,32 @@
 
 ## [Unreleased]
 
+（暂无规划条目）
+
+---
+
+## [3.3.0] - 2026-12-01
+
+> 需求文档：[`docs/releases/v3.3.0/PRD.md`](docs/releases/v3.3.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.3.0/DESIGN.md`](docs/releases/v3.3.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.3.0/RELEASE_NOTES.md`](docs/releases/v3.3.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移（`0006_email_verification.sql`）**：`users` 新增 `email_verified` / `email_verified_at` 并一次性回填存量用户；`settings` 新增 `site.email_verification_required`（默认 `false`）；新增 `email_send_logs` 脱敏审计日志表与索引。
+- **通用可扩展 `mail` 子模块与多通道路由**：
+  - 抽象 `EmailProvider` Trait 与 `EmailRouter`（支持精确域名 > 最长通配后缀 > 默认通道路由与可降级错误链式自动切备）。
+  - 内置通用异步 **SMTP** 通道（基于纯 Rust `lettre` + `rustls`，支持隐式 TLS 465 / STARTTLS 587 / 明文、`multipart/alternative` 中英文双语模板及 `SMTP_*` 环境变量零 JSON 快捷配置）。
+  - 内置阿里云邮件推送 `SingleSendMail` HTTP API（`ACS3-HMAC-SHA256`）通道与本地开发兜底 `console` 日志通道。
+- **邮箱验证码闭环与安全防刷**：
+  - 新增 `POST /api/v1/auth/email-code` 与 Redis `EmailOtpStore`（6 位 `OsRng` 随机码、加盐 SHA-256 哈希、10 分钟 TTL、5 次试错作废、常数时间比对；60s 冷却 + 邮箱日限 5 次 + IP 每分钟 3 次/每日 20 次三层频控）。
+  - 扩展 `POST /api/v1/auth/register`（支持 `email_code`，开启开关时强制校验并写入 `email_verified = true`；校验前先查用户名/邮箱冲突避免误耗有效 OTP）。
+  - 新增 `GET /api/v1/admin/email-logs`（仅 Admin，分页筛选脱敏审计日志）并扩展 `SiteSettings`（`email_verification_required`、`mail_configured`）与 `PATCH /api/v1/admin/settings`。
+- **前端交互与生产编排支持**：
+  - 升级 `RegisterView.vue`（按开关动态展示邮箱验证码输入、60 秒倒计时按钮与图形验证码联动刷新）与 `AdminSettingsView.vue`（新增「注册需验证邮箱」开关与 `mail_configured` 告警提示），同步 `zh-CN` / `en-US` 双语及 5 个新错误码映射。
+  - 更新 `deploy/docker-compose.{yml,prod.yml,demo-prod.yml}`、`deploy/.env.prod.example` 与 `deploy/mail.example.json`，完整支持 `SMTP_*`、`MAIL_CONFIG_PATH`、`MAIL_CONFIG_JSON` 与 `ALIYUN_DM_*` 环境变量透传及 `./mail:/etc/hgoj/mail:ro` 挂载。
+
+### Changed
+- **存量与教学账号默认已验证**：管理员批量生成比赛账号与 `hgoj-admin` 创建的管理员默认写入 `email_verified = true`。
+- **版本号同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json` 版本号同步至 `3.3.0`。
+
 ---
 
 ## [3.2.1] - 2026-11-30

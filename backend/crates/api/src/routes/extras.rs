@@ -56,6 +56,7 @@ pub struct AdminUserItem {
     pub id: i64,
     pub username: String,
     pub email: String,
+    pub email_verified: bool,
     pub nickname: String,
     pub school: Option<String>,
     pub role: UserRole,
@@ -71,6 +72,7 @@ impl From<UserRow> for AdminUserItem {
             id: u.id,
             username: u.username,
             email: u.email,
+            email_verified: u.email_verified,
             nickname: u.nickname,
             school: u.school,
             role: u.role,
@@ -130,6 +132,16 @@ pub struct UpdateSiteSettingsRequest {
     pub name: Option<String>,
     pub registration_enabled: Option<bool>,
     pub captcha_enabled: Option<bool>,
+    pub email_verification_required: Option<bool>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct ListEmailLogsQuery {
+    pub status: Option<String>,
+    pub provider_id: Option<String>,
+    pub purpose: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -535,7 +547,8 @@ pub async fn admin_get_settings(
 ) -> ApiResult<Json<SiteSettings>> {
     let ctx = load_session_context(&state, &headers).await?;
     let (_session, _admin) = require_admin(&ctx)?;
-    let cfg = get_site_settings(&state.pool).await?;
+    let mut cfg = get_site_settings(&state.pool).await?;
+    cfg.mail_configured = state.mailer.has_external_provider();
     Ok(Json(cfg))
 }
 
@@ -555,14 +568,51 @@ pub async fn admin_update_settings(
     let (session, _admin) = require_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
-    let updated = update_site_settings(
+    let mut updated = update_site_settings(
         &state.pool,
         req.name.as_deref().map(str::trim).filter(|s| !s.is_empty()),
         req.registration_enabled,
         req.captcha_enabled,
+        req.email_verification_required,
     )
     .await?;
+    updated.mail_configured = state.mailer.has_external_provider();
     Ok(Json(updated))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/email-logs",
+    tag = "Admin",
+    params(ListEmailLogsQuery),
+    responses((status = 200, body = PaginatedResponse<hgoj_db::email_logs::EmailSendLogRow>))
+)]
+pub async fn admin_list_email_logs(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<ListEmailLogsQuery>,
+) -> ApiResult<Json<PaginatedResponse<hgoj_db::email_logs::EmailSendLogRow>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+
+    let (items, total) = hgoj_db::email_logs::list_email_send_logs(
+        &state.pool,
+        query.status.as_deref().filter(|s| !s.trim().is_empty()),
+        query.provider_id.as_deref().filter(|s| !s.trim().is_empty()),
+        query.purpose.as_deref().filter(|s| !s.trim().is_empty()),
+        page,
+        page_size,
+    )
+    .await?;
+
+    Ok(Json(PaginatedResponse {
+        items,
+        total,
+        page,
+        page_size,
+    }))
 }
 
 #[utoipa::path(
@@ -627,6 +677,7 @@ pub async fn admin_batch_generate_users(
             hgoj_db::users::CreateUserInput {
                 username: &username,
                 email: &email,
+                email_verified: true,
                 password_hash: &hash,
                 nickname: &nickname,
                 school,

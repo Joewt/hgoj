@@ -57,6 +57,7 @@ async fn main() -> Result<()> {
                 hgoj_db::users::CreateUserInput {
                     username: &admin_user,
                     email: &admin_email,
+                    email_verified: true,
                     password_hash: &hash,
                     nickname: "Administrator",
                     school: None,
@@ -68,6 +69,9 @@ async fn main() -> Result<()> {
         }
     }
 
+    let mail_config = hgoj_api::mail::config::MailConfig::from_env()?;
+    let mailer = std::sync::Arc::new(hgoj_api::mail::router::EmailRouter::from_config(&mail_config)?);
+
     let redis = RedisBus::connect(redis_url).await;
     let state = AppState::new(
         pool.clone(),
@@ -77,6 +81,7 @@ async fn main() -> Result<()> {
         bootstrap_judge_token,
         sim_enabled,
         sim_threshold,
+        mailer,
     );
     state.spawn_background_services();
 

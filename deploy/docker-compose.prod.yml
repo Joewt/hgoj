@@ -76,9 +76,22 @@ services:
       INIT_ADMIN_USERNAME: ${INIT_ADMIN_USERNAME:-}
       INIT_ADMIN_EMAIL: ${INIT_ADMIN_EMAIL:-}
       INIT_ADMIN_PASSWORD: ${INIT_ADMIN_PASSWORD:-}
+      MAIL_CONFIG_PATH: ${MAIL_CONFIG_PATH:-}
+      MAIL_CONFIG_JSON: ${MAIL_CONFIG_JSON:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-}
+      SMTP_FROM_ALIAS: ${SMTP_FROM_ALIAS:-}
+      SMTP_REPLY_TO: ${SMTP_REPLY_TO:-}
+      ALIYUN_DM_ACCESS_KEY_ID: ${ALIYUN_DM_ACCESS_KEY_ID:-}
+      ALIYUN_DM_ACCESS_KEY_SECRET: ${ALIYUN_DM_ACCESS_KEY_SECRET:-}
       RUST_LOG: ${RUST_LOG:-info,hgoj_api=info}
     volumes:
       - problem_data:/data/problems
+      - ./mail:/etc/hgoj/mail:ro
     ports:
       - "${API_PORT:-8080}:8080"
     mem_limit: 420m
