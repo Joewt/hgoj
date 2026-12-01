@@ -428,65 +428,67 @@ onMounted(async () => {
     </div>
 
     <div class="surface-card table-card">
-      <el-table v-loading="loading" :data="items" style="width: 100%">
-        <el-table-column prop="id" label="#" width="70">
-          <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
-        </el-table-column>
-        <el-table-column prop="title" :label="t('common.fields.title')" min-width="220">
-          <template #default="{ row }">
-            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
-              <span>{{ row.title }}</span>
-              <el-tag v-if="row.is_rated" type="success" size="small" effect="plain">Rated</el-tag>
-              <el-tag v-if="row.has_password" type="danger" size="small" effect="plain">{{ t('common.fields.password') }}</el-tag>
-              <el-tag v-if="row.freeze_minutes > 0" type="warning" size="small" effect="plain">{{ t('adminContests.tags.freeze', { minutes: row.freeze_minutes }) }}</el-tag>
-              <el-tag v-if="row.hide_other_submissions" type="info" size="small" effect="plain">{{ t('adminContests.tags.hideOthers') }}</el-tag>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminContests.table.scoring')" width="96">
-          <template #default="{ row }">
-            <el-tag size="small">{{ scoringTagLabel(row.scoring_rule) }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.time')" width="280">
-          <template #default="{ row }">
-            <span class="tabular-nums" style="font-size: 12.5px">
-              {{ formatDateTime(row.start_at) }} ~ {{ formatDateTime(row.end_at) }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="problem_count" :label="t('adminContests.table.problemCount')" width="68" align="center" />
-        <el-table-column :label="t('common.fields.actions')" width="460" align="right">
-          <template #default="{ row }">
-            <el-button size="small" :icon="List" @click="openProblemsDialog(row)">{{ t('adminContests.actions.assignProblems') }}</el-button>
-            <el-button size="small" :icon="User" @click="openParticipantsDialog(row)">{{ t('adminContests.actions.participants') }}</el-button>
-            <el-button
-              v-if="auth.isAdmin && row.is_rated"
-              size="small"
-              type="warning"
-              plain
-              :icon="Trophy"
-              :loading="calculatingRatingId === row.id"
-              @click="handleCalculateRating(row)"
-            >
-              {{ row.rating_calculated_at ? t('adminContests.actions.recalcRating') : t('adminContests.actions.calcRating') }}
-            </el-button>
-            <el-button
-              v-if="auth.isAdmin"
-              size="small"
-              type="success"
-              plain
-              :icon="Coin"
-              :loading="grantingPointsId === row.id"
-              @click="handleGrantPoints(row)"
-            >
-              {{ row.points_granted_at ? t('adminContests.actions.grantedPoints') : t('adminContests.actions.grantPoints') }}
-            </el-button>
-            <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
-            <el-button size="small" type="danger" plain :icon="Delete" @click="handleDelete(row)" />
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="scroll-x">
+      <el-table v-loading="loading" :data="items" class="w-full">
+          <el-table-column prop="id" label="#" width="70">
+            <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
+          </el-table-column>
+          <el-table-column prop="title" :label="t('common.fields.title')" min-width="220">
+            <template #default="{ row }">
+              <div class="cluster">
+                <span>{{ row.title }}</span>
+                <el-tag v-if="row.is_rated" type="success" size="small" effect="plain">Rated</el-tag>
+                <el-tag v-if="row.has_password" type="danger" size="small" effect="plain">{{ t('common.fields.password') }}</el-tag>
+                <el-tag v-if="row.freeze_minutes > 0" type="warning" size="small" effect="plain">{{ t('adminContests.tags.freeze', { minutes: row.freeze_minutes }) }}</el-tag>
+                <el-tag v-if="row.hide_other_submissions" type="info" size="small" effect="plain">{{ t('adminContests.tags.hideOthers') }}</el-tag>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminContests.table.scoring')" width="96">
+            <template #default="{ row }">
+              <el-tag size="small">{{ scoringTagLabel(row.scoring_rule) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.time')" width="280">
+            <template #default="{ row }">
+              <span class="tabular-nums text-xs">
+                {{ formatDateTime(row.start_at) }} ~ {{ formatDateTime(row.end_at) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="problem_count" :label="t('adminContests.table.problemCount')" width="68" align="center" />
+          <el-table-column :label="t('common.fields.actions')" width="460" align="right">
+            <template #default="{ row }">
+              <el-button size="small" :icon="List" @click="openProblemsDialog(row)">{{ t('adminContests.actions.assignProblems') }}</el-button>
+              <el-button size="small" :icon="User" @click="openParticipantsDialog(row)">{{ t('adminContests.actions.participants') }}</el-button>
+              <el-button
+                v-if="auth.isAdmin && row.is_rated"
+                size="small"
+                type="warning"
+                plain
+                :icon="Trophy"
+                :loading="calculatingRatingId === row.id"
+                @click="handleCalculateRating(row)"
+              >
+                {{ row.rating_calculated_at ? t('adminContests.actions.recalcRating') : t('adminContests.actions.calcRating') }}
+              </el-button>
+              <el-button
+                v-if="auth.isAdmin"
+                size="small"
+                type="success"
+                plain
+                :icon="Coin"
+                :loading="grantingPointsId === row.id"
+                @click="handleGrantPoints(row)"
+              >
+                {{ row.points_granted_at ? t('adminContests.actions.grantedPoints') : t('adminContests.actions.grantPoints') }}
+              </el-button>
+              <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
+              <el-button size="small" type="danger" plain :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="handleDelete(row)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
       <div class="pager">
         <el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" layout="total, prev, pager, next" background />
       </div>
@@ -545,8 +547,7 @@ onMounted(async () => {
             v-model="form.allowed_language_ids"
             multiple
             clearable
-            :placeholder="t('adminContests.dialog.allowedLanguagesPlaceholder')"
-            style="width: 100%"
+            :placeholder="t('adminContests.dialog.allowedLanguagesPlaceholder')" class="w-full"
           >
             <el-option v-for="lang in languages" :key="lang.id" :label="lang.name" :value="lang.id" />
           </el-select>
@@ -608,7 +609,7 @@ onMounted(async () => {
             text
             :icon="Top"
             :disabled="idx === 0"
-            :title="t('common.actions.moveUp')"
+            :title="t('common.actions.moveUp')" :aria-label="t('common.actions.moveUp')"
             @click="moveProblemRow(idx, -1)"
           />
           <el-button
@@ -616,7 +617,7 @@ onMounted(async () => {
             text
             :icon="Bottom"
             :disabled="idx === assignedProblems.length - 1"
-            :title="t('common.actions.moveDown')"
+            :title="t('common.actions.moveDown')" :aria-label="t('common.actions.moveDown')"
             @click="moveProblemRow(idx, 1)"
           />
           <el-button type="danger" size="small" text @click="assignedProblems.splice(idx, 1)">
@@ -640,8 +641,8 @@ onMounted(async () => {
 
 <style scoped>
 .top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
 .pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -649,7 +650,7 @@ onMounted(async () => {
   width: 100%;
   height: 32px;
   padding: 0 10px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
   color: var(--text-primary);
@@ -657,13 +658,13 @@ onMounted(async () => {
 .prob-tools { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
 .prob-assign-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .prob-row-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
-.probs-empty { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
+.probs-empty { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .color-picker {
   width: 30px;
   height: 28px;
   padding: 2px;
   border: 1px solid var(--border-default);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-surface);
   cursor: pointer;
   flex-shrink: 0;

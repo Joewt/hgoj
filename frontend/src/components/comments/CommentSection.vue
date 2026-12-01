@@ -27,6 +27,8 @@ import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/i18n/datetime'
 import MarkdownView from '@/components/MarkdownView.vue'
 import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 
 const props = defineProps<{
   targetType: CommentTargetType
@@ -496,16 +498,16 @@ onMounted(fetchComments)
       </div>
 
       <div v-else-if="listData.mute_until" class="cs-notice cs-notice-danger">
-        <div>
+        <div class="cluster">
           <strong>{{ t('comments.notices.mutedTitle') }}</strong>
-          <span style="margin-left: 8px">
+          <span>
             {{
               isPermanentMute
                 ? t('comments.notices.mutedPermanent')
                 : t('comments.notices.mutedUntil', { time: formatDateTime(listData.mute_until) })
             }}
           </span>
-          <span v-if="listData.mute_reason" style="margin-left: 8px">
+          <span v-if="listData.mute_reason">
             ({{ listData.mute_reason }})
           </span>
         </div>
@@ -569,9 +571,13 @@ onMounted(fetchComments)
     </template>
 
     <!-- Comments List -->
-    <div v-if="listData && listData.items.length === 0 && listData.lock_reason !== 'active_contest'" class="cs-empty">
-      {{ t('comments.empty') }}
-    </div>
+    <SkeletonBlock v-if="loading && !listData" preset="list" :rows="3" :loading="true" />
+    <EmptyState
+      v-else-if="listData && listData.items.length === 0 && listData.lock_reason !== 'active_contest'"
+      compact
+      :title="t('comments.empty')"
+      description=""
+    />
 
     <div v-else-if="listData" class="cs-list">
       <article v-for="item in listData.items" :key="item.id" class="comment-card">
@@ -611,9 +617,9 @@ onMounted(fetchComments)
         </div>
         <div v-else-if="editingId === item.id" class="inline-editor">
           <el-input v-model="editContent" type="textarea" :rows="3" :maxlength="2000" show-word-limit />
-          <div class="composer-footer" style="margin-top: 8px">
+          <div class="composer-footer composer-footer-spaced">
             <el-checkbox v-model="editSpoiler">{{ t('comments.composer.containsSpoiler') }}</el-checkbox>
-            <div style="display: flex; gap: 6px">
+            <div class="cluster">
               <el-button size="small" @click="editingId = null">{{ t('common.actions.cancel') }}</el-button>
               <el-button size="small" type="primary" :loading="savingEdit" @click="handleSaveEdit(item)">
                 {{ t('common.actions.save') }}
@@ -703,9 +709,9 @@ onMounted(fetchComments)
 
             <div v-if="editingId === rep.id" class="inline-editor">
               <el-input v-model="editContent" type="textarea" :rows="2" :maxlength="2000" show-word-limit />
-              <div class="composer-footer" style="margin-top: 6px">
+              <div class="composer-footer composer-footer-compact">
                 <el-checkbox v-model="editSpoiler">{{ t('comments.composer.containsSpoiler') }}</el-checkbox>
-                <div style="display: flex; gap: 6px">
+                <div class="cluster">
                   <el-button size="small" @click="editingId = null">{{ t('common.actions.cancel') }}</el-button>
                   <el-button size="small" type="primary" :loading="savingEdit" @click="handleSaveEdit(rep)">
                     {{ t('common.actions.save') }}
@@ -793,7 +799,7 @@ onMounted(fetchComments)
               show-word-limit
               :placeholder="t('comments.composer.replyPlaceholder')"
             />
-            <div class="composer-footer" style="margin-top: 6px">
+            <div class="composer-footer composer-footer-compact">
               <el-checkbox v-model="replySpoiler">{{ t('comments.composer.containsSpoiler') }}</el-checkbox>
               <el-button type="primary" size="small" :loading="submittingReply" @click="handleSubmitReply">
                 {{ t('comments.actions.reply') }}
@@ -862,7 +868,7 @@ onMounted(fetchComments)
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 700;
 }
 .cs-tools {
@@ -881,10 +887,10 @@ onMounted(fetchComments)
   gap: 12px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 .cs-notice-danger {
@@ -899,7 +905,7 @@ onMounted(fetchComments)
 }
 .cs-composer {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
   display: flex;
@@ -917,8 +923,8 @@ onMounted(fetchComments)
   background: transparent;
   color: var(--text-secondary);
   padding: 3px 10px;
-  border-radius: 6px;
-  font-size: 12.5px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   cursor: pointer;
 }
@@ -929,19 +935,19 @@ onMounted(fetchComments)
 }
 .composer-hint {
   margin-left: auto;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-secondary);
 }
 .preview-box {
   min-height: 86px;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
 }
 .empty-text {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 .composer-footer {
@@ -951,11 +957,11 @@ onMounted(fetchComments)
   gap: 8px;
   flex-wrap: wrap;
 }
-.cs-empty {
-  padding: 28px 0;
-  text-align: center;
-  font-size: 13.5px;
-  color: var(--text-secondary);
+.composer-footer-spaced {
+  margin-top: var(--space-2);
+}
+.composer-footer-compact {
+  margin-top: 6px;
 }
 .cs-list {
   display: flex;
@@ -964,7 +970,7 @@ onMounted(fetchComments)
 }
 .comment-card {
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
 }
@@ -986,28 +992,28 @@ onMounted(fetchComments)
   color: var(--text-primary);
   text-decoration: none;
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
 }
 .author-link:hover {
   color: var(--brand-primary);
 }
 .c-time {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 .edited-tag {
   font-style: italic;
 }
 .c-placeholder {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-style: italic;
   color: var(--text-secondary);
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-subtle);
 }
 .c-body {
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
   line-height: 1.65;
   word-break: break-word;
 }
@@ -1016,11 +1022,11 @@ onMounted(fetchComments)
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-subtle);
   border: 1px dashed var(--border-default);
   color: var(--text-secondary);
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   cursor: pointer;
 }
 .spoiler-gate:hover {
@@ -1041,8 +1047,8 @@ onMounted(fetchComments)
   border: none;
   background: transparent;
   padding: 2px 6px;
-  border-radius: 5px;
-  font-size: 12px;
+  border-radius: var(--radius-xs);
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   cursor: pointer;
 }
@@ -1067,22 +1073,22 @@ onMounted(fetchComments)
 }
 .reply-item {
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-subtle);
 }
 .reply-to {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 .reply-body {
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .more-replies {
   padding-left: 4px;
 }
 .reply-composer {
   padding: 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
 }
@@ -1090,7 +1096,7 @@ onMounted(fetchComments)
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   margin-bottom: 6px;
 }

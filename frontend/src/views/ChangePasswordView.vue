@@ -53,7 +53,7 @@ async function handleSubmit() {
         <el-form-item :label="t('auth.changePassword.confirm')">
           <el-input v-model="form.confirm_password" type="password" show-password />
         </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="loading" style="width: 100%">
+        <el-button type="primary" native-type="submit" :loading="loading" class="w-full">
           {{ t('auth.changePassword.submit') }}
         </el-button>
       </el-form>
@@ -76,15 +76,15 @@ async function handleSubmit() {
 }
 .auth-card h1 {
   margin: 0 0 16px;
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   font-weight: 700;
 }
 .warn-banner {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--verdict-tle-bg);
   color: var(--verdict-tle);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   margin-bottom: 14px;
 }
 </style>

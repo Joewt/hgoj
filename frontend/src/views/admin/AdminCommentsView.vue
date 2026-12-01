@@ -540,74 +540,76 @@ onMounted(fetchQueue)
             </el-button>
           </div>
 
-          <el-table v-loading="queueLoading" :data="queueItems" style="width: 100%" size="small">
-            <el-table-column :label="t('adminComments.columns.authorTarget')" min-width="180">
-              <template #default="{ row }">
-                <div>
-                  <router-link :to="`/users/${row.author_id}`" class="link">{{ row.author_nickname }}</router-link>
-                  <span class="sub-id">@{{ row.author_username }}</span>
-                </div>
-                <div class="sub-line mono">
-                  <router-link
-                    :to="row.target_type === 'problem' ? `/problems/${row.target_id}` : `/contests/${row.target_id}`"
-                    class="link"
-                  >
-                    {{ row.target_type === 'problem' ? `P${row.target_id}` : `C${row.target_id}` }}
-                  </router-link>
-                  <span v-if="row.client_ip"> · IP: {{ row.client_ip }}</span>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('adminComments.columns.content')" min-width="300">
-              <template #default="{ row }">
-                <div class="content-preview">{{ row.content_md }}</div>
-                <div v-if="row.matched_rules.length > 0" class="rule-tags">
-                  <el-tag v-for="r in row.matched_rules" :key="r" size="small" type="warning" effect="plain">
-                    {{ r }}
-                  </el-tag>
-                </div>
-                <div v-if="row.open_reports.length > 0" class="reports-box">
-                  <div v-for="rep in row.open_reports" :key="rep.id" class="report-line">
-                    <el-tag size="small" type="danger" effect="plain">
-                      {{ t(`comments.report.reasons.${rep.reason}`) }}
-                    </el-tag>
-                    <span>@{{ rep.reporter_username }}</span>
-                    <span v-if="rep.detail" class="sub-id">{{ rep.detail }}</span>
+          <div class="scroll-x">
+          <el-table v-loading="queueLoading" :data="queueItems" class="w-full" size="small">
+              <el-table-column :label="t('adminComments.columns.authorTarget')" min-width="180">
+                <template #default="{ row }">
+                  <div>
+                    <router-link :to="`/users/${row.author_id}`" class="link">{{ row.author_nickname }}</router-link>
+                    <span class="sub-id">@{{ row.author_username }}</span>
                   </div>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('adminComments.columns.status')" width="120">
-              <template #default="{ row }">
-                <el-tag size="small" :type="statusTagType(row.status)" effect="plain">
-                  {{ t(`adminComments.statuses.${row.status}`) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('common.fields.time')" width="150">
-              <template #default="{ row }">
-                <span class="tabular-nums" style="font-size: 12px">{{ formatDateTime(row.created_at) }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('common.fields.actions')" width="260" align="right">
-              <template #default="{ row }">
-                <el-button size="small" type="success" plain @click="quickApprove(row)">
-                  {{ t('adminComments.actions.approve') }}
-                </el-button>
-                <el-button
-                  v-if="row.open_report_count > 0"
-                  size="small"
-                  plain
-                  @click="quickDismissReports(row)"
-                >
-                  {{ t('adminComments.actions.dismissReports') }}
-                </el-button>
-                <el-button size="small" type="danger" plain @click="openDeleteModal(row)">
-                  {{ t('adminComments.actions.deletePunish') }}
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+                  <div class="sub-line mono">
+                    <router-link
+                      :to="row.target_type === 'problem' ? `/problems/${row.target_id}` : `/contests/${row.target_id}`"
+                      class="link"
+                    >
+                      {{ row.target_type === 'problem' ? `P${row.target_id}` : `C${row.target_id}` }}
+                    </router-link>
+                    <span v-if="row.client_ip"> · IP: {{ row.client_ip }}</span>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('adminComments.columns.content')" min-width="300">
+                <template #default="{ row }">
+                  <div class="content-preview">{{ row.content_md }}</div>
+                  <div v-if="row.matched_rules.length > 0" class="rule-tags">
+                    <el-tag v-for="r in row.matched_rules" :key="r" size="small" type="warning" effect="plain">
+                      {{ r }}
+                    </el-tag>
+                  </div>
+                  <div v-if="row.open_reports.length > 0" class="reports-box">
+                    <div v-for="rep in row.open_reports" :key="rep.id" class="report-line">
+                      <el-tag size="small" type="danger" effect="plain">
+                        {{ t(`comments.report.reasons.${rep.reason}`) }}
+                      </el-tag>
+                      <span>@{{ rep.reporter_username }}</span>
+                      <span v-if="rep.detail" class="sub-id">{{ rep.detail }}</span>
+                    </div>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('adminComments.columns.status')" width="120">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="statusTagType(row.status)" effect="plain">
+                    {{ t(`adminComments.statuses.${row.status}`) }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('common.fields.time')" width="150">
+                <template #default="{ row }">
+                  <span class="tabular-nums text-xs">{{ formatDateTime(row.created_at) }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('common.fields.actions')" width="260" align="right">
+                <template #default="{ row }">
+                  <el-button size="small" type="success" plain @click="quickApprove(row)">
+                    {{ t('adminComments.actions.approve') }}
+                  </el-button>
+                  <el-button
+                    v-if="row.open_report_count > 0"
+                    size="small"
+                    plain
+                    @click="quickDismissReports(row)"
+                  >
+                    {{ t('adminComments.actions.dismissReports') }}
+                  </el-button>
+                  <el-button size="small" type="danger" plain @click="openDeleteModal(row)">
+                    {{ t('adminComments.actions.deletePunish') }}
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
 
           <div class="pager">
             <el-pagination
@@ -676,74 +678,76 @@ onMounted(fetchQueue)
             </el-button>
           </div>
 
-          <el-table v-loading="allLoading" :data="allItems" style="width: 100%" size="small">
-            <el-table-column prop="id" label="#" width="70">
-              <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
-            </el-table-column>
-            <el-table-column :label="t('adminComments.columns.authorTarget')" min-width="180">
-              <template #default="{ row }">
-                <div>
-                  <router-link :to="`/users/${row.author_id}`" class="link">{{ row.author_nickname }}</router-link>
-                  <span class="sub-id">@{{ row.author_username }}</span>
-                </div>
-                <div class="sub-line mono">
-                  {{ row.target_type === 'problem' ? `P${row.target_id}` : `C${row.target_id}` }}
-                  <span v-if="row.client_ip"> · {{ row.client_ip }}</span>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('adminComments.columns.content')" min-width="280">
-              <template #default="{ row }">
-                <div class="content-preview">{{ row.content_md }}</div>
-                <div v-if="row.moderation_reason" class="sub-line">
-                  {{ t('adminComments.columns.modReason') }}: {{ row.moderation_reason }}
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('adminComments.columns.status')" width="120">
-              <template #default="{ row }">
-                <el-tag size="small" :type="statusTagType(row.status)" effect="plain">
-                  {{ t(`adminComments.statuses.${row.status}`) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('common.fields.time')" width="150">
-              <template #default="{ row }">
-                <span class="tabular-nums" style="font-size: 12px">{{ formatDateTime(row.created_at) }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('common.fields.actions')" width="230" align="right">
-              <template #default="{ row }">
-                <el-button
-                  v-if="row.status !== 'published'"
-                  size="small"
-                  type="success"
-                  plain
-                  @click="quickApprove(row)"
-                >
-                  {{ t('adminComments.actions.restore') }}
-                </el-button>
-                <el-button
-                  v-if="row.status !== 'deleted_by_admin'"
-                  size="small"
-                  type="danger"
-                  plain
-                  @click="openDeleteModal(row)"
-                >
-                  {{ t('adminComments.actions.deletePunish') }}
-                </el-button>
-                <el-button
-                  v-if="row.client_ip"
-                  size="small"
-                  text
-                  type="danger"
-                  @click="openBatchCleanup(row.client_ip, null)"
-                >
-                  {{ t('adminComments.actions.cleanIp') }}
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+          <div class="scroll-x">
+          <el-table v-loading="allLoading" :data="allItems" class="w-full" size="small">
+              <el-table-column prop="id" label="#" width="70">
+                <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
+              </el-table-column>
+              <el-table-column :label="t('adminComments.columns.authorTarget')" min-width="180">
+                <template #default="{ row }">
+                  <div>
+                    <router-link :to="`/users/${row.author_id}`" class="link">{{ row.author_nickname }}</router-link>
+                    <span class="sub-id">@{{ row.author_username }}</span>
+                  </div>
+                  <div class="sub-line mono">
+                    {{ row.target_type === 'problem' ? `P${row.target_id}` : `C${row.target_id}` }}
+                    <span v-if="row.client_ip"> · {{ row.client_ip }}</span>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('adminComments.columns.content')" min-width="280">
+                <template #default="{ row }">
+                  <div class="content-preview">{{ row.content_md }}</div>
+                  <div v-if="row.moderation_reason" class="sub-line">
+                    {{ t('adminComments.columns.modReason') }}: {{ row.moderation_reason }}
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('adminComments.columns.status')" width="120">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="statusTagType(row.status)" effect="plain">
+                    {{ t(`adminComments.statuses.${row.status}`) }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('common.fields.time')" width="150">
+                <template #default="{ row }">
+                  <span class="tabular-nums text-xs">{{ formatDateTime(row.created_at) }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('common.fields.actions')" width="230" align="right">
+                <template #default="{ row }">
+                  <el-button
+                    v-if="row.status !== 'published'"
+                    size="small"
+                    type="success"
+                    plain
+                    @click="quickApprove(row)"
+                  >
+                    {{ t('adminComments.actions.restore') }}
+                  </el-button>
+                  <el-button
+                    v-if="row.status !== 'deleted_by_admin'"
+                    size="small"
+                    type="danger"
+                    plain
+                    @click="openDeleteModal(row)"
+                  >
+                    {{ t('adminComments.actions.deletePunish') }}
+                  </el-button>
+                  <el-button
+                    v-if="row.client_ip"
+                    size="small"
+                    text
+                    type="danger"
+                    @click="openBatchCleanup(row.client_ip, null)"
+                  >
+                    {{ t('adminComments.actions.cleanIp') }}
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
 
           <div class="pager">
             <el-pagination
@@ -762,7 +766,7 @@ onMounted(fetchQueue)
             <div class="panel-box">
               <div class="panel-head">
                 <h3>{{ t('adminComments.words.title') }}</h3>
-                <div style="display: flex; gap: 8px">
+                <div class="cluster">
                   <el-input
                     v-model="wordSearch"
                     size="small"
@@ -778,37 +782,39 @@ onMounted(fetchQueue)
                 </div>
               </div>
               <p class="panel-desc">{{ t('adminComments.words.desc') }}</p>
-              <el-table v-loading="wordsLoading" :data="words" size="small" style="width: 100%">
-                <el-table-column prop="word" :label="t('adminComments.words.word')" min-width="120" />
-                <el-table-column :label="t('adminComments.words.action')" width="130">
-                  <template #default="{ row }">
-                    <el-select
-                      :model-value="row.action"
-                      size="small"
-                      @change="(v: SensitiveWordAction) => changeWordAction(row, v)"
-                    >
-                      <el-option value="block" :label="t('adminComments.words.actions.block')" />
-                      <el-option value="review" :label="t('adminComments.words.actions.review')" />
-                      <el-option value="mask" :label="t('adminComments.words.actions.mask')" />
-                    </el-select>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="category" :label="t('adminComments.words.category')" width="100" />
-                <el-table-column :label="t('adminComments.words.enabled')" width="70" align="center">
-                  <template #default="{ row }">
-                    <el-switch
-                      :model-value="row.is_enabled"
-                      size="small"
-                      @change="(v: string | number | boolean) => toggleWordEnabled(row, Boolean(v))"
-                    />
-                  </template>
-                </el-table-column>
-                <el-table-column width="60" align="right">
-                  <template #default="{ row }">
-                    <el-button size="small" text type="danger" :icon="Delete" @click="handleDeleteWord(row)" />
-                  </template>
-                </el-table-column>
-              </el-table>
+              <div class="scroll-x">
+              <el-table v-loading="wordsLoading" :data="words" size="small" class="w-full">
+                  <el-table-column prop="word" :label="t('adminComments.words.word')" min-width="120" />
+                  <el-table-column :label="t('adminComments.words.action')" width="130">
+                    <template #default="{ row }">
+                      <el-select
+                        :model-value="row.action"
+                        size="small"
+                        @change="(v: SensitiveWordAction) => changeWordAction(row, v)"
+                      >
+                        <el-option value="block" :label="t('adminComments.words.actions.block')" />
+                        <el-option value="review" :label="t('adminComments.words.actions.review')" />
+                        <el-option value="mask" :label="t('adminComments.words.actions.mask')" />
+                      </el-select>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="category" :label="t('adminComments.words.category')" width="100" />
+                  <el-table-column :label="t('adminComments.words.enabled')" width="70" align="center">
+                    <template #default="{ row }">
+                      <el-switch
+                        :model-value="row.is_enabled"
+                        size="small"
+                        @change="(v: string | number | boolean) => toggleWordEnabled(row, Boolean(v))"
+                      />
+                    </template>
+                  </el-table-column>
+                  <el-table-column width="60" align="right">
+                    <template #default="{ row }">
+                      <el-button size="small" text type="danger" :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="handleDeleteWord(row)" />
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </div>
             </div>
 
             <div class="panel-box">
@@ -818,33 +824,35 @@ onMounted(fetchQueue)
                   {{ t('adminComments.mutes.addButton') }}
                 </el-button>
               </div>
-              <el-table v-loading="mutesLoading" :data="mutedUsers" size="small" style="width: 100%">
-                <el-table-column :label="t('common.fields.user')" min-width="140">
-                  <template #default="{ row }">
-                    <strong>{{ row.nickname }}</strong>
-                    <span class="sub-id">@{{ row.username }}</span>
-                  </template>
-                </el-table-column>
-                <el-table-column :label="t('adminComments.mutes.until')" width="150">
-                  <template #default="{ row }">
-                    <span class="tabular-nums" style="font-size: 12px">
-                      {{
-                        isPermanentUntil(row.comment_muted_until)
-                          ? t('adminComments.mutes.permanent')
-                          : formatDateTime(row.comment_muted_until)
-                      }}
-                    </span>
-                  </template>
-                </el-table-column>
-                <el-table-column prop="comment_mute_reason" :label="t('adminComments.mutes.reason')" min-width="120" show-overflow-tooltip />
-                <el-table-column width="90" align="right">
-                  <template #default="{ row }">
-                    <el-button size="small" type="success" text @click="handleUnmute(row)">
-                      {{ t('adminComments.mutes.unmute') }}
-                    </el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
+              <div class="scroll-x">
+              <el-table v-loading="mutesLoading" :data="mutedUsers" size="small" class="w-full">
+                  <el-table-column :label="t('common.fields.user')" min-width="140">
+                    <template #default="{ row }">
+                      <strong>{{ row.nickname }}</strong>
+                      <span class="sub-id">@{{ row.username }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column :label="t('adminComments.mutes.until')" width="150">
+                    <template #default="{ row }">
+                      <span class="tabular-nums text-xs">
+                        {{
+                          isPermanentUntil(row.comment_muted_until)
+                            ? t('adminComments.mutes.permanent')
+                            : formatDateTime(row.comment_muted_until)
+                        }}
+                      </span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="comment_mute_reason" :label="t('adminComments.mutes.reason')" min-width="120" show-overflow-tooltip />
+                  <el-table-column width="90" align="right">
+                    <template #default="{ row }">
+                      <el-button size="small" type="success" text @click="handleUnmute(row)">
+                        {{ t('adminComments.mutes.unmute') }}
+                      </el-button>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </div>
             </div>
           </div>
         </el-tab-pane>
@@ -873,22 +881,22 @@ onMounted(fetchQueue)
               <h3>{{ t('adminComments.config.antiSpamTitle') }}</h3>
               <div class="grid-3">
                 <el-form-item :label="t('adminComments.config.cooldownSeconds')">
-                  <el-input-number v-model="cfg.cooldown_seconds" :min="0" :max="3600" style="width: 100%" />
+                  <el-input-number v-model="cfg.cooldown_seconds" :min="0" :max="3600" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.rateLimit10mUser')">
-                  <el-input-number v-model="cfg.rate_limit_10m_user" :min="1" :max="200" style="width: 100%" />
+                  <el-input-number v-model="cfg.rate_limit_10m_user" :min="1" :max="200" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.rateLimitDailyUser')">
-                  <el-input-number v-model="cfg.rate_limit_daily_user" :min="1" :max="1000" style="width: 100%" />
+                  <el-input-number v-model="cfg.rate_limit_daily_user" :min="1" :max="1000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.rateLimit10mIp')">
-                  <el-input-number v-model="cfg.rate_limit_10m_ip" :min="1" :max="1000" style="width: 100%" />
+                  <el-input-number v-model="cfg.rate_limit_10m_ip" :min="1" :max="1000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.dailyReportLimit')">
-                  <el-input-number v-model="cfg.daily_report_limit" :min="1" :max="200" style="width: 100%" />
+                  <el-input-number v-model="cfg.daily_report_limit" :min="1" :max="200" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.autoHideThreshold')">
-                  <el-input-number v-model="cfg.auto_hide_report_threshold" :min="0" :max="50" style="width: 100%" />
+                  <el-input-number v-model="cfg.auto_hide_report_threshold" :min="0" :max="50" class="w-full" />
                 </el-form-item>
               </div>
             </div>
@@ -897,19 +905,19 @@ onMounted(fetchQueue)
               <h3>{{ t('adminComments.config.contentTitle') }}</h3>
               <div class="grid-3">
                 <el-form-item :label="t('adminComments.config.minLength')">
-                  <el-input-number v-model="cfg.min_length" :min="1" :max="200" style="width: 100%" />
+                  <el-input-number v-model="cfg.min_length" :min="1" :max="200" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.maxLength')">
-                  <el-input-number v-model="cfg.max_length" :min="50" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.max_length" :min="50" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.maxLines')">
-                  <el-input-number v-model="cfg.max_lines" :min="5" :max="200" style="width: 100%" />
+                  <el-input-number v-model="cfg.max_lines" :min="5" :max="200" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.maxLinks')">
-                  <el-input-number v-model="cfg.max_links" :min="0" :max="20" style="width: 100%" />
+                  <el-input-number v-model="cfg.max_links" :min="0" :max="20" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminComments.config.editWindowMinutes')">
-                  <el-input-number v-model="cfg.edit_window_minutes" :min="0" :max="1440" style="width: 100%" />
+                  <el-input-number v-model="cfg.edit_window_minutes" :min="0" :max="1440" class="w-full" />
                 </el-form-item>
               </div>
               <div class="switches-row">
@@ -943,7 +951,7 @@ onMounted(fetchQueue)
           <el-input v-model="modForm.reason" :placeholder="t('adminComments.moderate.reasonPlaceholder')" />
         </el-form-item>
         <el-form-item :label="t('adminComments.moderate.mute')">
-          <el-select v-model="modForm.mute_option" style="width: 100%">
+          <el-select v-model="modForm.mute_option" class="w-full">
             <el-option value="none" :label="t('adminComments.moderate.muteOptions.none')" />
             <el-option value="24h" :label="t('adminComments.moderate.muteOptions.d1')" />
             <el-option value="168h" :label="t('adminComments.moderate.muteOptions.d7')" />
@@ -970,7 +978,7 @@ onMounted(fetchQueue)
           <el-input v-model="batchForm.client_ip" placeholder="e.g. 203.0.113.10" />
         </el-form-item>
         <el-form-item :label="t('adminComments.batch.authorId')">
-          <el-input-number v-model="batchForm.author_id" :min="1" :controls="false" style="width: 100%" />
+          <el-input-number v-model="batchForm.author_id" :min="1" :controls="false" class="w-full" />
         </el-form-item>
         <el-form-item :label="t('adminComments.batch.hours')">
           <el-input-number v-model="batchForm.hours" :min="1" :max="8760" style="width: 180px" />
@@ -1000,7 +1008,7 @@ onMounted(fetchQueue)
         </el-form-item>
         <div class="grid-2">
           <el-form-item :label="t('adminComments.words.action')">
-            <el-select v-model="wordForm.action" style="width: 100%">
+            <el-select v-model="wordForm.action" class="w-full">
               <el-option value="block" :label="t('adminComments.words.actions.block')" />
               <el-option value="review" :label="t('adminComments.words.actions.review')" />
               <el-option value="mask" :label="t('adminComments.words.actions.mask')" />
@@ -1030,8 +1038,7 @@ onMounted(fetchQueue)
             clearable
             :remote-method="searchUsers"
             :loading="searchingUsers"
-            :placeholder="t('adminComments.mutes.searchUser')"
-            style="width: 100%"
+            :placeholder="t('adminComments.mutes.searchUser')" class="w-full"
           >
             <el-option
               v-for="u in userOptions"
@@ -1042,7 +1049,7 @@ onMounted(fetchQueue)
           </el-select>
         </el-form-item>
         <el-form-item :label="t('adminComments.mutes.duration')">
-          <el-select v-model="muteForm.duration" style="width: 100%">
+          <el-select v-model="muteForm.duration" class="w-full">
             <el-option value="24h" :label="t('adminComments.moderate.muteOptions.d1')" />
             <el-option value="168h" :label="t('adminComments.moderate.muteOptions.d7')" />
             <el-option value="720h" :label="t('adminComments.moderate.muteOptions.d30')" />
@@ -1065,42 +1072,42 @@ onMounted(fetchQueue)
 
 <style scoped>
 .top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .board-card { padding: 14px 20px 20px; }
 .filter-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
 .filter-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .link { color: var(--brand-primary); text-decoration: none; font-weight: 600; }
-.sub-id { margin-left: 5px; font-size: 12px; color: var(--text-secondary); }
-.sub-line { font-size: 12px; color: var(--text-secondary); margin-top: 3px; }
-.content-preview { font-size: 13px; line-height: 1.5; white-space: pre-wrap; max-height: 110px; overflow: auto; }
+.sub-id { margin-left: 5px; font-size: var(--fs-xs); color: var(--text-secondary); }
+.sub-line { font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 3px; }
+.content-preview { font-size: var(--fs-sm); line-height: 1.5; white-space: pre-wrap; max-height: 110px; overflow: auto; }
 .rule-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
 .reports-box { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-default); display: flex; flex-direction: column; gap: 4px; }
-.report-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.report-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-xs); }
 .pager { padding-top: 14px; display: flex; justify-content: flex-end; }
 .split-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
-.panel-box { padding: 14px; border-radius: 8px; border: 1px solid var(--border-default); }
+.panel-box { padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-default); }
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.panel-head h3 { margin: 0; font-size: 14.5px; font-weight: 700; }
-.panel-desc { margin: 0 0 10px; font-size: 12px; color: var(--text-secondary); }
+.panel-head h3 { margin: 0; font-size: var(--fs-base); font-weight: 700; }
+.panel-desc { margin: 0 0 10px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .config-wrap { display: flex; flex-direction: column; gap: 16px; }
 .enable-banner {
   display: flex; justify-content: space-between; align-items: center; gap: 16px;
-  padding: 14px 16px; border-radius: 8px; background: var(--bg-subtle); border: 1px solid var(--border-default);
+  padding: 14px 16px; border-radius: var(--radius-md); background: var(--bg-subtle); border: 1px solid var(--border-default);
 }
-.enable-title { font-size: 14.5px; font-weight: 700; }
-.enable-hint { font-size: 12.5px; color: var(--text-secondary); margin-top: 3px; }
-.section-block { padding: 14px 16px; border-radius: 8px; border: 1px solid var(--border-default); }
-.section-block h3 { margin: 0 0 12px; font-size: 14px; font-weight: 700; }
+.enable-title { font-size: var(--fs-base); font-weight: 700; }
+.enable-hint { font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 3px; }
+.section-block { padding: 14px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-default); }
+.section-block h3 { margin: 0 0 12px; font-size: var(--fs-base); font-weight: 700; }
 .mode-radios { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
 .switches-row { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .quote-box {
-  padding: 10px 12px; border-radius: 6px; background: var(--bg-subtle); border: 1px solid var(--border-default);
-  font-size: 12.5px; margin-bottom: 12px; max-height: 120px; overflow: auto; white-space: pre-wrap;
+  padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border-default);
+  font-size: var(--fs-xs); margin-bottom: 12px; max-height: 120px; overflow: auto; white-space: pre-wrap;
 }
-@media (max-width: 1024px) {
+@media (max-width: 1023.98px) {
   .split-2, .grid-3 { grid-template-columns: 1fr; }
 }
 </style>

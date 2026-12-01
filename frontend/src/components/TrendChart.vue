@@ -30,6 +30,7 @@ function barHeight(val: number): number {
         class="bar-col"
         @mouseenter="hoveredIdx = idx"
         @mouseleave="hoveredIdx = null"
+        @click="hoveredIdx = hoveredIdx === idx ? null : idx"
       >
         <div v-if="hoveredIdx === idx" class="tooltip tabular-nums">
           {{ item.date }} · {{ item.accepted }}/{{ item.total }}
@@ -54,21 +55,21 @@ function barHeight(val: number): number {
 .legend {
   display: flex;
   justify-content: flex-end;
-  gap: 16px;
-  font-size: 12.5px;
+  gap: var(--space-4);
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
 .leg-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .dot {
   width: 9px;
   height: 9px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   display: inline-block;
 }
 
@@ -84,9 +85,9 @@ function barHeight(val: number): number {
 .bars-wrap {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   align-items: end;
-  padding-top: 26px;
+  padding-top: var(--space-6);
 }
 
 .bar-col {
@@ -94,27 +95,28 @@ function barHeight(val: number): number {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+  cursor: pointer;
 }
 
 .tooltip {
   position: absolute;
   top: -28px;
   white-space: nowrap;
-  padding: 2px 8px;
-  border-radius: 6px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
   background: var(--text-primary);
   color: var(--bg-surface);
-  font-size: 11.5px;
-  font-weight: 600;
-  z-index: 5;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  z-index: var(--z-sticky);
 }
 
 .bar-track {
   position: relative;
   width: 28px;
   height: 144px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-subtle);
   display: flex;
   align-items: flex-end;
@@ -126,8 +128,8 @@ function barHeight(val: number): number {
   position: absolute;
   bottom: 0;
   width: 100%;
-  border-radius: 5px 5px 0 0;
-  transition: height 0.25s ease;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  transition: height var(--duration-base) var(--ease-standard);
 }
 
 .bar.total {
@@ -141,7 +143,7 @@ function barHeight(val: number): number {
 }
 
 .x-label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 </style>

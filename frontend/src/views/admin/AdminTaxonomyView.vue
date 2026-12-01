@@ -216,57 +216,61 @@ onMounted(fetchAll)
     <div class="surface-card panel-card">
       <el-tabs v-model="activeTab" style="padding: 0 16px">
         <el-tab-pane :label="t('adminTaxonomy.tabs.tags', { count: tags.length })" name="tags">
-          <el-table v-loading="loading" :data="tags" style="width: 100%">
-            <el-table-column prop="name" :label="t('adminTaxonomy.tags.columns.name')" min-width="140">
-              <template #default="{ row }">
-                <span class="tag-preview">
-                  <span class="dot" :style="{ backgroundColor: row.color }" />
-                  <strong>{{ row.name }}</strong>
-                </span>
-              </template>
-            </el-table-column>
-            <el-table-column prop="slug" :label="t('adminTaxonomy.tags.columns.slug')" width="160">
-              <template #default="{ row }"><span class="mono meta">{{ row.slug }}</span></template>
-            </el-table-column>
-            <el-table-column prop="group_name" :label="t('adminTaxonomy.tags.columns.group')" width="130">
-              <template #default="{ row }">
-                <el-tag size="small" effect="plain">{{ row.group_name }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="problem_count" :label="t('adminTaxonomy.tags.columns.problemCount')" width="100" align="center" />
-            <el-table-column prop="sort_order" :label="t('adminTaxonomy.fields.sortOrder')" width="96" align="center" />
-            <el-table-column :label="t('common.fields.actions')" width="150" align="right">
-              <template #default="{ row }">
-                <el-button size="small" :icon="Edit" @click="openEditTag(row)">{{ t('common.actions.edit') }}</el-button>
-                <el-button size="small" type="danger" plain :icon="Delete" @click="deleteTag(row)" />
-              </template>
-            </el-table-column>
-          </el-table>
+          <div class="scroll-x">
+          <el-table v-loading="loading" :data="tags" class="w-full">
+              <el-table-column prop="name" :label="t('adminTaxonomy.tags.columns.name')" min-width="140">
+                <template #default="{ row }">
+                  <span class="tag-preview">
+                    <span class="dot" :style="{ backgroundColor: row.color }" />
+                    <strong>{{ row.name }}</strong>
+                  </span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="slug" :label="t('adminTaxonomy.tags.columns.slug')" width="160">
+                <template #default="{ row }"><span class="mono meta">{{ row.slug }}</span></template>
+              </el-table-column>
+              <el-table-column prop="group_name" :label="t('adminTaxonomy.tags.columns.group')" width="130">
+                <template #default="{ row }">
+                  <el-tag size="small" effect="plain">{{ row.group_name }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="problem_count" :label="t('adminTaxonomy.tags.columns.problemCount')" width="100" align="center" />
+              <el-table-column prop="sort_order" :label="t('adminTaxonomy.fields.sortOrder')" width="96" align="center" />
+              <el-table-column :label="t('common.fields.actions')" width="150" align="right">
+                <template #default="{ row }">
+                  <el-button size="small" :icon="Edit" @click="openEditTag(row)">{{ t('common.actions.edit') }}</el-button>
+                  <el-button size="small" type="danger" plain :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="deleteTag(row)" />
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
         </el-tab-pane>
 
         <el-tab-pane :label="t('adminTaxonomy.tabs.banks', { count: banks.length })" name="banks">
-          <el-table v-loading="loading" :data="banks" style="width: 100%">
-            <el-table-column prop="name" :label="t('adminTaxonomy.fields.bankName')" width="150" />
-            <el-table-column prop="slug" :label="t('adminTaxonomy.banks.columns.slug')" width="130">
-              <template #default="{ row }"><span class="mono meta">{{ row.slug }}</span></template>
-            </el-table-column>
-            <el-table-column prop="description" :label="t('adminTaxonomy.fields.summary')" min-width="220" />
-            <el-table-column prop="problem_count" :label="t('adminTaxonomy.banks.columns.problemCount')" width="84" align="center" />
-            <el-table-column prop="sort_order" :label="t('adminTaxonomy.banks.columns.sort')" width="80" align="center" />
-            <el-table-column :label="t('adminTaxonomy.banks.columns.visible')" width="80" align="center">
-              <template #default="{ row }">
-                <el-tag :type="row.is_visible ? 'success' : 'info'" size="small">
-                  {{ row.is_visible ? t('adminTaxonomy.banks.shown') : t('adminTaxonomy.banks.hidden') }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('common.fields.actions')" width="150" align="right">
-              <template #default="{ row }">
-                <el-button size="small" :icon="Edit" @click="openEditBank(row)">{{ t('common.actions.edit') }}</el-button>
-                <el-button size="small" type="danger" plain :icon="Delete" @click="deleteBank(row)" />
-              </template>
-            </el-table-column>
-          </el-table>
+          <div class="scroll-x">
+          <el-table v-loading="loading" :data="banks" class="w-full">
+              <el-table-column prop="name" :label="t('adminTaxonomy.fields.bankName')" width="150" />
+              <el-table-column prop="slug" :label="t('adminTaxonomy.banks.columns.slug')" width="130">
+                <template #default="{ row }"><span class="mono meta">{{ row.slug }}</span></template>
+              </el-table-column>
+              <el-table-column prop="description" :label="t('adminTaxonomy.fields.summary')" min-width="220" />
+              <el-table-column prop="problem_count" :label="t('adminTaxonomy.banks.columns.problemCount')" width="84" align="center" />
+              <el-table-column prop="sort_order" :label="t('adminTaxonomy.banks.columns.sort')" width="80" align="center" />
+              <el-table-column :label="t('adminTaxonomy.banks.columns.visible')" width="80" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="row.is_visible ? 'success' : 'info'" size="small">
+                    {{ row.is_visible ? t('adminTaxonomy.banks.shown') : t('adminTaxonomy.banks.hidden') }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('common.fields.actions')" width="150" align="right">
+                <template #default="{ row }">
+                  <el-button size="small" :icon="Edit" @click="openEditBank(row)">{{ t('common.actions.edit') }}</el-button>
+                  <el-button size="small" type="danger" plain :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="deleteBank(row)" />
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
         </el-tab-pane>
       </el-tabs>
     </div>
@@ -285,7 +289,7 @@ onMounted(fetchAll)
         </el-form-item>
         <div class="grid-2">
           <el-form-item :label="t('adminTaxonomy.fields.sortOrder')">
-            <el-input-number v-model="bankForm.sort_order" style="width: 100%" />
+            <el-input-number v-model="bankForm.sort_order" class="w-full" />
           </el-form-item>
           <el-form-item :label="t('adminTaxonomy.fields.visibility')">
             <el-switch v-model="bankForm.is_visible" :active-text="t('adminTaxonomy.fields.visibleOnSite')" />
@@ -308,16 +312,17 @@ onMounted(fetchAll)
           <el-input v-model="tagForm.name" :placeholder="t('adminTaxonomy.tagDialog.namePlaceholder')" />
         </el-form-item>
         <el-form-item :label="t('adminTaxonomy.fields.group')">
-          <el-select v-model="tagForm.group_name" allow-create filterable style="width: 100%">
+          <el-select v-model="tagForm.group_name" allow-create filterable class="w-full">
             <el-option v-for="g in TAG_GROUPS" :key="g.value" :label="t(g.labelKey)" :value="g.value" />
           </el-select>
         </el-form-item>
         <div class="grid-2">
           <el-form-item :label="t('adminTaxonomy.fields.color')">
+            <!-- style-allow: example hex placeholder for data-driven tag color -->
             <el-input v-model="tagForm.color" placeholder="#0284c7" />
           </el-form-item>
           <el-form-item :label="t('adminTaxonomy.fields.sortOrder')">
-            <el-input-number v-model="tagForm.sort_order" style="width: 100%" />
+            <el-input-number v-model="tagForm.sort_order" class="w-full" />
           </el-form-item>
         </div>
       </el-form>
@@ -337,11 +342,11 @@ onMounted(fetchAll)
   gap: 12px;
   margin-bottom: 16px;
 }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .panel-card { padding-bottom: 14px; overflow: hidden; }
 .tag-preview { display: inline-flex; align-items: center; gap: 7px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.meta { font-size: 12.5px; color: var(--text-secondary); }
+.meta { font-size: var(--fs-xs); color: var(--text-secondary); }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 </style>

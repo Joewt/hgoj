@@ -99,8 +99,7 @@ const penaltyMinutes = computed({
         <el-input-number
           :model-value="freezeMinutes"
           :min="0"
-          :max="10080"
-          style="width: 100%"
+          :max="10080" class="w-full"
           @update:model-value="(v: number | undefined) => emit('update:freezeMinutes', Number(v) || 0)"
         />
       </el-form-item>
@@ -113,15 +112,13 @@ const penaltyMinutes = computed({
           :min="0"
           :max="120"
           :step="5"
-          :disabled="ruleConfig.penalty_mode === 'none'"
-          style="width: 100%"
+          :disabled="ruleConfig.penalty_mode === 'none'" class="w-full"
         />
       </el-form-item>
 
       <el-form-item :label="t('adminContests.rules.penaltyMode')">
         <el-select
-          :model-value="ruleConfig.penalty_mode"
-          style="width: 100%"
+          :model-value="ruleConfig.penalty_mode" class="w-full"
           @update:model-value="(v: ContestRuleConfig['penalty_mode']) => patchConfig('penalty_mode', v)"
         >
           <el-option value="cumulative" :label="t('adminContests.rules.penaltyModes.cumulative')" />
@@ -166,8 +163,7 @@ const penaltyMinutes = computed({
 
           <el-form-item :label="t('adminContests.rules.tieBreaker')">
             <el-select
-              :model-value="ruleConfig.tie_breaker"
-              style="width: 100%"
+              :model-value="ruleConfig.tie_breaker" class="w-full"
               @update:model-value="(v: ContestRuleConfig['tie_breaker']) => patchConfig('tie_breaker', v)"
             >
               <el-option value="standard" :label="t('adminContests.rules.tieBreakers.standard')" />
@@ -212,8 +208,7 @@ const penaltyMinutes = computed({
             <el-input-number
               :model-value="ruleConfig.medal_gold"
               :min="0"
-              :max="ruleConfig.medal_mode === 'ratio' ? 100 : 10000"
-              style="width: 100%"
+              :max="ruleConfig.medal_mode === 'ratio' ? 100 : 10000" class="w-full"
               @update:model-value="(v: number | undefined) => patchConfig('medal_gold', Number(v) || 0)"
             />
           </el-form-item>
@@ -221,8 +216,7 @@ const penaltyMinutes = computed({
             <el-input-number
               :model-value="ruleConfig.medal_silver"
               :min="0"
-              :max="ruleConfig.medal_mode === 'ratio' ? 100 : 10000"
-              style="width: 100%"
+              :max="ruleConfig.medal_mode === 'ratio' ? 100 : 10000" class="w-full"
               @update:model-value="(v: number | undefined) => patchConfig('medal_silver', Number(v) || 0)"
             />
           </el-form-item>
@@ -230,8 +224,7 @@ const penaltyMinutes = computed({
             <el-input-number
               :model-value="ruleConfig.medal_bronze"
               :min="0"
-              :max="ruleConfig.medal_mode === 'ratio' ? 100 : 10000"
-              style="width: 100%"
+              :max="ruleConfig.medal_mode === 'ratio' ? 100 : 10000" class="w-full"
               @update:model-value="(v: number | undefined) => patchConfig('medal_bronze', Number(v) || 0)"
             />
           </el-form-item>
@@ -298,7 +291,7 @@ const penaltyMinutes = computed({
   margin-bottom: 12px;
 }
 .section-label {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-primary);
   margin-bottom: 8px;
@@ -311,7 +304,7 @@ const penaltyMinutes = computed({
 .preset-card {
   text-align: left;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   background: var(--bg-subtle);
   color: var(--text-primary);
@@ -323,12 +316,12 @@ const penaltyMinutes = computed({
   background: var(--bg-surface);
 }
 .preset-name {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   margin-bottom: 2px;
 }
 .preset-desc {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--text-secondary);
   line-height: 1.35;
 }
@@ -350,11 +343,11 @@ const penaltyMinutes = computed({
 }
 .inline-hint {
   margin-left: 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 .adv-collapse {
   margin-top: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 </style>

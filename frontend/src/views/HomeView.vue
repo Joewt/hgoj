@@ -4,6 +4,10 @@ import { useI18n } from 'vue-i18n'
 import { api, type AnnouncementRow, type DailySubmissionStat, type StatsOverview } from '@/api/client'
 import { formatDate, formatDateTime } from '@/i18n/datetime'
 import MarkdownView from '@/components/MarkdownView.vue'
+import TrendChart from '@/components/TrendChart.vue'
+import StatTile from '@/components/ui/StatTile.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 
 const { t } = useI18n()
 const loading = ref(true)
@@ -30,7 +34,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-loading="loading" class="page-container">
+  <div class="page-container">
     <div class="hero-row">
       <div>
         <h1 class="hero-title">{{ t('home.hero.title') }}</h1>
@@ -42,29 +46,24 @@ onMounted(async () => {
       </div>
     </div>
 
-    <div v-if="overview" class="stats-grid tabular-nums">
-      <div class="surface-card stat-card">
-        <span class="stat-label">{{ t('home.stats.todaySubmissions') }}</span>
-        <span class="stat-value">{{ overview.today_submissions }}</span>
-      </div>
-      <div class="surface-card stat-card">
-        <span class="stat-label">{{ t('home.stats.todayAccepted') }}</span>
-        <span class="stat-value ac">{{ overview.today_accepted }}</span>
-      </div>
-      <div class="surface-card stat-card">
-        <span class="stat-label">{{ t('home.stats.publicProblems') }}</span>
-        <span class="stat-value">{{ overview.total_problems }}</span>
-      </div>
-      <div class="surface-card stat-card">
-        <span class="stat-label">{{ t('home.stats.registeredUsers') }}</span>
-        <span class="stat-value">{{ overview.total_users }}</span>
-      </div>
+    <SkeletonBlock v-if="loading && !overview" preset="card" :rows="4" :loading="true" class="home-sk" />
+    <div v-else-if="overview" class="stats-grid">
+      <StatTile :label="t('home.stats.todaySubmissions')" :value="overview.today_submissions" />
+      <StatTile :label="t('home.stats.todayAccepted')" :value="overview.today_accepted" tone="success" />
+      <StatTile :label="t('home.stats.publicProblems')" :value="overview.total_problems" tone="brand" />
+      <StatTile :label="t('home.stats.registeredUsers')" :value="overview.total_users" />
     </div>
 
     <div class="content-grid">
       <section class="surface-card panel">
         <h2>{{ t('home.announcements.title') }}</h2>
-        <div v-if="announcements.length === 0" class="empty-note">{{ t('home.announcements.empty') }}</div>
+        <SkeletonBlock v-if="loading && announcements.length === 0" preset="list" :rows="3" :loading="true" />
+        <EmptyState
+          v-else-if="announcements.length === 0"
+          compact
+          :title="t('home.announcements.empty')"
+          description=""
+        />
         <div v-else class="ann-list">
           <article
             v-for="ann in announcements"
@@ -85,7 +84,8 @@ onMounted(async () => {
 
       <section class="surface-card panel">
         <h2>{{ t('home.trend.title') }}</h2>
-        <TrendChart v-if="trend.length" :data="trend" />
+        <SkeletonBlock v-if="loading && trend.length === 0" preset="list" :rows="3" :loading="true" />
+        <TrendChart v-else-if="trend.length" :data="trend" />
       </section>
     </div>
 
@@ -101,71 +101,57 @@ onMounted(async () => {
   </div>
 </template>
 
-<script lang="ts">
-import TrendChart from '@/components/TrendChart.vue'
-export default { components: { TrendChart } }
-</script>
-
 <style scoped>
 .hero-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 22px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
   flex-wrap: wrap;
 }
-.hero-title { margin: 0; font-size: 24px; font-weight: 700; }
-.hero-sub { margin: 5px 0 0; font-size: 14px; color: var(--text-secondary); }
-.hero-actions { display: flex; gap: 10px; }
+.hero-title { margin: 0; font-size: var(--fs-3xl); font-weight: var(--fw-bold); }
+.hero-sub { margin: 5px 0 0; font-size: var(--fs-base); color: var(--text-secondary); }
+.hero-actions { display: flex; gap: var(--space-2); }
 .hero-actions a { text-decoration: none; }
+
+.home-sk { margin-bottom: var(--space-5); }
 
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
-  margin-bottom: 20px;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
 }
-
-.stat-card {
-  padding: 18px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.stat-label { font-size: 13px; color: var(--text-secondary); }
-.stat-value { font-size: 26px; font-weight: 700; color: var(--text-primary); }
-.stat-value.ac { color: var(--verdict-ac); }
 
 .content-grid {
   display: grid;
   grid-template-columns: 1.2fr 1fr;
-  gap: 18px;
+  gap: var(--space-4);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1023.98px) {
   .content-grid { grid-template-columns: 1fr; }
 }
 
-.panel { padding: 20px; }
-.panel h2 { margin: 0 0 14px; font-size: 16px; font-weight: 700; }
+.panel { padding: var(--space-5); }
+.panel h2 { margin: 0 0 var(--space-3); font-size: var(--fs-lg); font-weight: var(--fw-bold); }
 
 .ann-list { display: flex; flex-direction: column; }
 .ann-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 11px 8px;
+  gap: var(--space-3);
+  padding: 11px var(--space-2);
   border-bottom: 1px solid var(--border-default);
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
+  transition: background var(--duration-fast) var(--ease-standard);
 }
-.ann-item:hover { background: var(--bg-subtle); }
-.ann-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.ann-title { font-size: 14px; font-weight: 500; }
-.ann-meta { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
-.empty-note { color: var(--text-secondary); font-size: 13.5px; padding: 12px 0; }
-.dialog-meta { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 14px; }
+.ann-item:hover { background: var(--bg-hover); }
+.ann-top { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.ann-title { font-size: var(--fs-base); font-weight: var(--fw-medium); }
+.ann-meta { font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; }
+.dialog-meta { font-size: var(--fs-xs); color: var(--text-secondary); margin-bottom: var(--space-3); }
 </style>

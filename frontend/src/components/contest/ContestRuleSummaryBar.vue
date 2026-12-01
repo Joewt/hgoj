@@ -123,7 +123,7 @@ const ignoredText = computed(() => {
   flex-wrap: wrap;
   padding: 10px 12px;
   margin-bottom: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
 }
@@ -134,9 +134,9 @@ const ignoredText = computed(() => {
   flex-wrap: wrap;
 }
 .chip {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   color: var(--text-secondary);
@@ -157,10 +157,10 @@ const ignoredText = computed(() => {
   gap: 6px;
 }
 .m-pill {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .m-pill.gold {
   color: var(--medal-gold);

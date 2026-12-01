@@ -393,149 +393,151 @@ onBeforeUnmount(stopSse)
 
     <!-- Judge Node Table -->
     <div class="surface-card table-card">
-      <el-table :data="overview?.nodes ?? []" row-key="node_id" stripe style="width: 100%">
-        <el-table-column type="expand">
-          <template #default="{ row }">
-            <div class="expand-box">
-              <div class="expand-grid">
-                <div><strong>{{ t('adminJudges.node.hostname') }}</strong>{{ row.hostname || '-' }}</div>
-                <div><strong>{{ t('adminJudges.node.ip') }}</strong>{{ row.ip || '-' }}</div>
-                <div><strong>{{ t('adminJudges.node.version') }}</strong>{{ row.version || '-' }}</div>
-                <div><strong>{{ t('adminJudges.node.uptime') }}</strong>{{ formatUptime(row.metrics.uptime_sec) }}</div>
-                <div><strong>{{ t('adminJudges.node.load1m') }}</strong>{{ row.metrics.load_1m.toFixed(2) }}</div>
-                <div>
-                  <strong>{{ t('adminJudges.node.cache') }}</strong>
-                  {{
-                    t('adminJudges.node.cacheSummary', {
-                      size: formatBytes(row.metrics.cache_bytes),
-                      count: row.metrics.cache_entries,
-                      rate: formatHitRate(row.metrics.cache_hits, row.metrics.cache_misses),
-                    })
-                  }}
-                </div>
-                <div>
-                  <strong>{{ t('adminJudges.node.supportedLanguages') }}</strong>
-                  {{
-                    row.supported_languages.length
-                      ? row.supported_languages.join(', ')
-                      : t('adminJudges.node.all')
-                  }}
+      <div class="scroll-x">
+      <el-table :data="overview?.nodes ?? []" row-key="node_id" stripe class="w-full">
+          <el-table-column type="expand">
+            <template #default="{ row }">
+              <div class="expand-box">
+                <div class="expand-grid">
+                  <div><strong>{{ t('adminJudges.node.hostname') }}</strong>{{ row.hostname || '-' }}</div>
+                  <div><strong>{{ t('adminJudges.node.ip') }}</strong>{{ row.ip || '-' }}</div>
+                  <div><strong>{{ t('adminJudges.node.version') }}</strong>{{ row.version || '-' }}</div>
+                  <div><strong>{{ t('adminJudges.node.uptime') }}</strong>{{ formatUptime(row.metrics.uptime_sec) }}</div>
+                  <div><strong>{{ t('adminJudges.node.load1m') }}</strong>{{ row.metrics.load_1m.toFixed(2) }}</div>
+                  <div>
+                    <strong>{{ t('adminJudges.node.cache') }}</strong>
+                    {{
+                      t('adminJudges.node.cacheSummary', {
+                        size: formatBytes(row.metrics.cache_bytes),
+                        count: row.metrics.cache_entries,
+                        rate: formatHitRate(row.metrics.cache_hits, row.metrics.cache_misses),
+                      })
+                    }}
+                  </div>
+                  <div>
+                    <strong>{{ t('adminJudges.node.supportedLanguages') }}</strong>
+                    {{
+                      row.supported_languages.length
+                        ? row.supported_languages.join(', ')
+                        : t('adminJudges.node.all')
+                    }}
+                  </div>
                 </div>
               </div>
-            </div>
-          </template>
-        </el-table-column>
+            </template>
+          </el-table-column>
 
-        <el-table-column :label="t('adminJudges.columns.node')" min-width="170">
-          <template #default="{ row }">
-            <div class="node-title">
-              <span class="mono node-id">{{ row.node_id }}</span>
-              <span v-if="row.display_name && row.display_name !== row.node_id" class="node-sub">
-                {{ row.display_name }}
-              </span>
-            </div>
-            <div class="node-meta mono">
-              {{ row.api_instance_id || t('adminJudges.node.notConnected') }}
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column :label="t('adminJudges.columns.status')" width="110">
-          <template #default="{ row }">
-            <el-tag :type="statusTagType(row.status)" size="small">
-              {{ statusLabel(row.status) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column :label="t('adminJudges.columns.concurrency')" width="120">
-          <template #default="{ row }">
-            <span class="mono tabular-nums">{{ row.active_jobs }} / {{ row.max_concurrency }}</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column :label="t('adminJudges.columns.cpuMemory')" width="165">
-          <template #default="{ row }">
-            <div v-if="row.status !== 'offline'" class="mono tabular-nums metric-lines">
-              <div>CPU {{ row.metrics.cpu_pct.toFixed(1) }}%</div>
-              <div class="node-meta">
-                MEM {{ row.metrics.mem_used_mb }} / {{ row.metrics.mem_total_mb || '-' }} MB
-              </div>
-            </div>
-            <span v-else class="node-meta">-</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column :label="t('adminJudges.columns.runningJobs')" min-width="190">
-          <template #default="{ row }">
-            <div v-if="row.running_jobs.length" class="running-list">
-              <div v-for="j in row.running_jobs" :key="`${j.job_type}-${j.job_id}`" class="running-item">
-                <router-link
-                  v-if="j.job_type === 'submission'"
-                  :to="`/submissions/${j.job_id}`"
-                  class="job-link mono"
-                >
-                  #{{ j.job_id }}
-                </router-link>
-                <span v-else class="mono">{{ t('adminJudges.node.customRun', { id: j.job_id }) }}</span>
-                <span class="job-stage">
-                  {{ stageLabel(j.stage) }}
-                  <template v-if="j.total_cases > 0"> ({{ j.completed_cases }}/{{ j.total_cases }})</template>
+          <el-table-column :label="t('adminJudges.columns.node')" min-width="170">
+            <template #default="{ row }">
+              <div class="node-title">
+                <span class="mono node-id">{{ row.node_id }}</span>
+                <span v-if="row.display_name && row.display_name !== row.node_id" class="node-sub">
+                  {{ row.display_name }}
                 </span>
               </div>
-            </div>
-            <span v-else class="node-meta">{{ t('adminJudges.node.idle') }}</span>
-          </template>
-        </el-table-column>
+              <div class="node-meta mono">
+                {{ row.api_instance_id || t('adminJudges.node.notConnected') }}
+              </div>
+            </template>
+          </el-table-column>
 
-        <el-table-column :label="t('adminJudges.columns.completedFailed')" width="135">
-          <template #default="{ row }">
-            <span class="mono tabular-nums">{{ row.total_completed }} / {{ row.total_failed }}</span>
-          </template>
-        </el-table-column>
+          <el-table-column :label="t('adminJudges.columns.status')" width="110">
+            <template #default="{ row }">
+              <el-tag :type="statusTagType(row.status)" size="small">
+                {{ statusLabel(row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
 
-        <el-table-column :label="t('adminJudges.columns.lastHeartbeat')" width="110">
-          <template #default="{ row }">
-            <span class="node-meta">{{ formatAgo(row.last_heartbeat_at) }}</span>
-          </template>
-        </el-table-column>
+          <el-table-column :label="t('adminJudges.columns.concurrency')" width="120">
+            <template #default="{ row }">
+              <span class="mono tabular-nums">{{ row.active_jobs }} / {{ row.max_concurrency }}</span>
+            </template>
+          </el-table-column>
 
-        <el-table-column :label="t('common.fields.actions')" width="210" fixed="right">
-          <template #default="{ row }">
-            <div class="row-actions">
-              <el-button
-                size="small"
-                :type="row.admin_draining ? 'success' : 'warning'"
-                plain
-                :icon="row.admin_draining ? VideoPlay : VideoPause"
-                @click="toggleDrain(row)"
-              >
-                {{ row.admin_draining ? t('adminJudges.actions.resume') : t('adminJudges.actions.drain') }}
-              </el-button>
-              <el-button
-                v-if="row.status !== 'offline'"
-                size="small"
-                type="danger"
-                plain
-                :icon="SwitchButton"
-                @click="disconnectNode(row)"
-              >
-                {{ t('adminJudges.actions.disconnect') }}
-              </el-button>
-              <el-button
-                v-else
-                size="small"
-                type="danger"
-                text
-                :icon="Delete"
-                @click="removeOfflineNode(row)"
-              >
-                {{ t('common.actions.remove') }}
-              </el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table-column :label="t('adminJudges.columns.cpuMemory')" width="165">
+            <template #default="{ row }">
+              <div v-if="row.status !== 'offline'" class="mono tabular-nums metric-lines">
+                <div>CPU {{ row.metrics.cpu_pct.toFixed(1) }}%</div>
+                <div class="node-meta">
+                  MEM {{ row.metrics.mem_used_mb }} / {{ row.metrics.mem_total_mb || '-' }} MB
+                </div>
+              </div>
+              <span v-else class="node-meta">-</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column :label="t('adminJudges.columns.runningJobs')" min-width="190">
+            <template #default="{ row }">
+              <div v-if="row.running_jobs.length" class="running-list">
+                <div v-for="j in row.running_jobs" :key="`${j.job_type}-${j.job_id}`" class="running-item">
+                  <router-link
+                    v-if="j.job_type === 'submission'"
+                    :to="`/submissions/${j.job_id}`"
+                    class="job-link mono"
+                  >
+                    #{{ j.job_id }}
+                  </router-link>
+                  <span v-else class="mono">{{ t('adminJudges.node.customRun', { id: j.job_id }) }}</span>
+                  <span class="job-stage">
+                    {{ stageLabel(j.stage) }}
+                    <template v-if="j.total_cases > 0"> ({{ j.completed_cases }}/{{ j.total_cases }})</template>
+                  </span>
+                </div>
+              </div>
+              <span v-else class="node-meta">{{ t('adminJudges.node.idle') }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column :label="t('adminJudges.columns.completedFailed')" width="135">
+            <template #default="{ row }">
+              <span class="mono tabular-nums">{{ row.total_completed }} / {{ row.total_failed }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column :label="t('adminJudges.columns.lastHeartbeat')" width="110">
+            <template #default="{ row }">
+              <span class="node-meta">{{ formatAgo(row.last_heartbeat_at) }}</span>
+            </template>
+          </el-table-column>
+
+          <el-table-column :label="t('common.fields.actions')" width="210" fixed="right">
+            <template #default="{ row }">
+              <div class="row-actions">
+                <el-button
+                  size="small"
+                  :type="row.admin_draining ? 'success' : 'warning'"
+                  plain
+                  :icon="row.admin_draining ? VideoPlay : VideoPause"
+                  @click="toggleDrain(row)"
+                >
+                  {{ row.admin_draining ? t('adminJudges.actions.resume') : t('adminJudges.actions.drain') }}
+                </el-button>
+                <el-button
+                  v-if="row.status !== 'offline'"
+                  size="small"
+                  type="danger"
+                  plain
+                  :icon="SwitchButton"
+                  @click="disconnectNode(row)"
+                >
+                  {{ t('adminJudges.actions.disconnect') }}
+                </el-button>
+                <el-button
+                  v-else
+                  size="small"
+                  type="danger"
+                  text
+                  :icon="Delete"
+                  @click="removeOfflineNode(row)"
+                >
+                  {{ t('common.actions.remove') }}
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </div>
 
     <!-- Judge Token Management Drawer -->
@@ -578,39 +580,41 @@ onBeforeUnmount(stopSse)
         </div>
       </el-alert>
 
+      <div class="scroll-x">
       <el-table v-loading="tokensLoading" :data="tokens" size="small" stripe>
-        <el-table-column prop="name" :label="t('common.fields.name')" min-width="120" />
-        <el-table-column :label="t('adminJudges.columns.prefix')" width="135">
-          <template #default="{ row }">
-            <code class="mono">{{ row.token_prefix }}...</code>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.status')" width="80">
-          <template #default="{ row }">
-            <el-tag :type="row.is_active ? 'success' : 'info'" size="small">
-              {{ row.is_active ? t('adminJudges.tokens.active') : t('adminJudges.tokens.revoked') }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminJudges.columns.lastUsed')" width="95">
-          <template #default="{ row }">
-            <span class="node-meta">{{ formatAgo(row.last_used_at) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.actions')" width="76">
-          <template #default="{ row }">
-            <el-button
-              v-if="row.is_active"
-              size="small"
-              type="danger"
-              text
-              @click="handleRevokeToken(row)"
-            >
-              {{ t('adminJudges.tokens.revoke') }}
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table-column prop="name" :label="t('common.fields.name')" min-width="120" />
+          <el-table-column :label="t('adminJudges.columns.prefix')" width="135">
+            <template #default="{ row }">
+              <code class="mono">{{ row.token_prefix }}...</code>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.status')" width="80">
+            <template #default="{ row }">
+              <el-tag :type="row.is_active ? 'success' : 'info'" size="small">
+                {{ row.is_active ? t('adminJudges.tokens.active') : t('adminJudges.tokens.revoked') }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminJudges.columns.lastUsed')" width="95">
+            <template #default="{ row }">
+              <span class="node-meta">{{ formatAgo(row.last_used_at) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.actions')" width="76">
+            <template #default="{ row }">
+              <el-button
+                v-if="row.is_active"
+                size="small"
+                type="danger"
+                text
+                @click="handleRevokeToken(row)"
+              >
+                {{ t('adminJudges.tokens.revoke') }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </el-drawer>
   </div>
 </template>
@@ -639,7 +643,7 @@ onBeforeUnmount(stopSse)
 
 .head-left h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   font-weight: 700;
 }
 
@@ -660,13 +664,13 @@ onBeforeUnmount(stopSse)
 }
 
 .kpi-label {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   margin-bottom: 8px;
 }
 
 .kpi-value {
-  font-size: 26px;
+  font-size: var(--fs-4xl);
   font-weight: 700;
   display: flex;
   align-items: baseline;
@@ -678,7 +682,7 @@ onBeforeUnmount(stopSse)
 }
 
 .val-sub {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -687,7 +691,7 @@ onBeforeUnmount(stopSse)
   margin-top: 8px;
   display: flex;
   gap: 14px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
@@ -698,14 +702,14 @@ onBeforeUnmount(stopSse)
 .expand-box {
   padding: 10px 18px;
   background: var(--bg-subtle);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .expand-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 8px 18px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .node-title {
@@ -716,18 +720,18 @@ onBeforeUnmount(stopSse)
 }
 
 .node-sub {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   font-weight: 400;
 }
 
 .node-meta {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
 .metric-lines {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
   line-height: 1.45;
 }
 
@@ -741,7 +745,7 @@ onBeforeUnmount(stopSse)
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
 }
 
 .job-link {
@@ -751,7 +755,7 @@ onBeforeUnmount(stopSse)
 }
 
 .job-stage {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
@@ -783,16 +787,16 @@ onBeforeUnmount(stopSse)
 }
 
 .cmd-label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
 .cmd-pre {
   margin: 0;
   padding: 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-subtle);
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   white-space: pre-wrap;
   word-break: break-all;
 }

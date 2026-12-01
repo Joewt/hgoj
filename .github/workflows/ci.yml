@@ -75,6 +75,9 @@ jobs:
       - name: Check i18n key coverage
         working-directory: frontend
         run: pnpm run i18n:check
+      - name: Check style tokens
+        working-directory: frontend
+        run: pnpm run style:check
       - name: Typecheck and build
         working-directory: frontend
         run: pnpm run build

@@ -181,7 +181,7 @@ watch(
       </el-button>
     </div>
 
-    <el-table v-loading="loading" :data="rows" style="width: 100%" size="small">
+    <el-table v-loading="loading" :data="rows" class="w-full" size="small">
       <el-table-column :label="t('common.fields.user')" min-width="180">
         <template #default="{ row }">
           <strong>{{ row.nickname }}</strong>
@@ -209,7 +209,7 @@ watch(
       <el-table-column prop="remark" :label="t('adminContests.participants.remark')" min-width="140" />
       <el-table-column :label="t('common.fields.actions')" width="80" align="right">
         <template #default="{ row }">
-          <el-button type="danger" text size="small" :icon="Delete" @click="handleRemove(row)" />
+          <el-button type="danger" text size="small" :icon="Delete" :aria-label="t('common.actions.remove')" :title="t('common.actions.remove')" @click="handleRemove(row)" />
         </template>
       </el-table-column>
     </el-table>
@@ -219,7 +219,7 @@ watch(
 <style scoped>
 .hint {
   margin: 0 0 12px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 .add-row {
@@ -230,7 +230,7 @@ watch(
   margin-bottom: 14px;
 }
 .sub {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 </style>

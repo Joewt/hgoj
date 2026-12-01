@@ -21,13 +21,13 @@ const router = createRouter({
           path: 'problems',
           name: 'problems',
           meta: { titleKey: 'nav.problems' },
-          component: () => import('@/views/ProblemListView.vue'),
+          component: () => import('@/views/problems/ProblemListView.vue'),
         },
         {
           path: 'problems/:id',
           name: 'problem-detail',
           meta: { titleKey: 'nav.problemDetail' },
-          component: () => import('@/views/ProblemDetailView.vue'),
+          component: () => import('@/views/problem-detail/ProblemDetailView.vue'),
         },
         {
           path: 'lists',
@@ -57,7 +57,7 @@ const router = createRouter({
           path: 'contests/:contestId/problems/:label',
           name: 'contest-problem-detail',
           meta: { titleKey: 'nav.problemDetail' },
-          component: () => import('@/views/ProblemDetailView.vue'),
+          component: () => import('@/views/problem-detail/ProblemDetailView.vue'),
         },
         {
           path: 'ranklist',
@@ -107,6 +107,15 @@ const router = createRouter({
           meta: { requiresAuth: true, titleKey: 'nav.changePassword' },
           component: () => import('@/views/ChangePasswordView.vue'),
         },
+        ...(import.meta.env.DEV
+          ? [
+              {
+                path: '__ui',
+                name: 'dev-ui-gallery',
+                component: () => import('@/views/UiGalleryView.vue'),
+              },
+            ]
+          : []),
       ],
     },
     {

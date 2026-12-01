@@ -1,0 +1,295 @@
+/*
+ * HGOJ v3 Design Tokens (Single Source of Truth)
+ * Breakpoints (documented here & mirrored in src/constants/breakpoints.ts):
+ *   sm: 640px | md: 768px | lg: 1024px | xl: 1280px
+ */
+
+:root {
+  /* ---- Core Surface & Neutral Colors (Light) ---- */
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --bg-hover: #f1f5f9;
+  --bg-active: #e2e8f0;
+  --bg-nav: rgba(255, 255, 255, 0.85);
+  --bg-nav-solid: #ffffff;
+  --border-default: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --text-tertiary: #94a3b8;
+  --text-on-brand: #ffffff;
+  --brand-primary: #2563eb;
+  --brand-hover: #1d4ed8;
+  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.35);
+  --overlay-mask: rgba(15, 23, 42, 0.45);
+  --favorite: #f59e0b;
+
+  /* ---- Cover / Accent Palette (Light) ---- */
+  --accent-blue: #2563eb;
+  --accent-blue-bg: rgba(37, 99, 235, 0.1);
+  --accent-emerald: #16a34a;
+  --accent-emerald-bg: rgba(22, 163, 74, 0.1);
+  --accent-purple: #7c3aed;
+  --accent-purple-bg: rgba(124, 58, 237, 0.1);
+  --accent-amber: #d97706;
+  --accent-amber-bg: rgba(217, 119, 6, 0.1);
+  --accent-rose: #e11d48;
+  --accent-rose-bg: rgba(225, 29, 72, 0.1);
+  --accent-cyan: #0284c7;
+  --accent-cyan-bg: rgba(2, 132, 199, 0.1);
+
+  /* ---- Judge Verdicts (Light) ---- */
+  --verdict-ac: #16a34a;
+  --verdict-ac-bg: rgba(22, 163, 74, 0.12);
+  --verdict-wa: #dc2626;
+  --verdict-wa-bg: rgba(220, 38, 38, 0.12);
+  --verdict-tle: #d97706;
+  --verdict-tle-bg: rgba(217, 119, 6, 0.12);
+  --verdict-mle: #7c3aed;
+  --verdict-mle-bg: rgba(124, 58, 237, 0.12);
+  --verdict-re: #e11d48;
+  --verdict-re-bg: rgba(225, 29, 72, 0.12);
+  --verdict-ce: #ca8a04;
+  --verdict-ce-bg: rgba(202, 138, 4, 0.12);
+  --verdict-pe: #0284c7;
+  --verdict-pe-bg: rgba(2, 132, 199, 0.12);
+  --verdict-ole: #ea580c;
+  --verdict-ole-bg: rgba(234, 88, 12, 0.12);
+  --verdict-pending: #475569;
+  --verdict-pending-bg: rgba(71, 85, 105, 0.12);
+
+  /* ---- Problem Difficulty (Light) ---- */
+  --diff-unrated: #64748b;
+  --diff-unrated-bg: rgba(100, 116, 139, 0.12);
+  --diff-intro: #0284c7;
+  --diff-intro-bg: rgba(2, 132, 199, 0.12);
+  --diff-easy: #16a34a;
+  --diff-easy-bg: rgba(22, 163, 74, 0.12);
+  --diff-medium: #d97706;
+  --diff-medium-bg: rgba(217, 119, 6, 0.12);
+  --diff-hard: #dc2626;
+  --diff-hard-bg: rgba(220, 38, 38, 0.12);
+
+  /* ---- Contest Medals & Scoreboard Cells (Light) ---- */
+  --medal-gold: #b45309;
+  --medal-gold-bg: rgba(245, 158, 11, 0.18);
+  --medal-silver: #475569;
+  --medal-silver-bg: rgba(148, 163, 184, 0.22);
+  --medal-bronze: #9a3412;
+  --medal-bronze-bg: rgba(234, 88, 12, 0.16);
+  --scoreboard-me-bg: #eef5ff;
+  --scoreboard-highlight-bg: #fef9c3;
+
+  --cell-frozen: #0369a1;
+  --cell-frozen-bg: rgba(14, 165, 233, 0.14);
+  --cell-partial-high: #15803d;
+  --cell-partial-high-bg: rgba(34, 197, 94, 0.14);
+  --cell-partial-mid: #b45309;
+  --cell-partial-mid-bg: rgba(245, 158, 11, 0.14);
+  --cell-partial-low: #b91c1c;
+  --cell-partial-low-bg: rgba(239, 68, 68, 0.12);
+
+  /* ---- Rating Tiers (Light) ---- */
+  --rating-newbie: #64748b;
+  --rating-pupil: #16a34a;
+  --rating-specialist: #0891b2;
+  --rating-expert: #2563eb;
+  --rating-cm: #9333ea;
+  --rating-master: #ea580c;
+  --rating-gm: #dc2626;
+
+  /* ---- Points & Growth Levels (Light) ---- */
+  --points-coin: #b45309;
+  --points-coin-bg: rgba(245, 158, 11, 0.16);
+  --level-0: #64748b;
+  --level-1: #16a34a;
+  --level-2: #0891b2;
+  --level-3: #2563eb;
+  --level-4: #9333ea;
+  --level-5: #ea580c;
+  --level-6: #dc2626;
+
+  /* ---- Typography ---- */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 16px;
+  --fs-xl: 18px;
+  --fs-2xl: 20px;
+  --fs-3xl: 24px;
+  --fs-4xl: 28px;
+
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  --lh-tight: 1.25;
+  --lh-normal: 1.5;
+  --lh-relaxed: 1.75;
+
+  /* ---- Spacing (4px Grid) ---- */
+  --space-0: 0;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* ---- Radii ---- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-pill: 999px;
+
+  /* ---- Elevation / Shadows (Light) ---- */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.12);
+
+  /* ---- Motion ---- */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(0.3, 0, 0, 1.2);
+
+  /* ---- Z-Index Scale ---- */
+  --z-sticky: 10;
+  --z-nav: 100;
+  --z-drawer: 2000;
+  --z-modal: 2100;
+  --z-toast: 3000;
+
+  /* ---- Layout Dimensions ---- */
+  --nav-height: 56px;
+  --sidebar-width: 224px;
+  --sidebar-width-collapsed: 64px;
+  --content-max-width: 1240px;
+}
+
+html.dark {
+  /* ---- Core Surface & Neutral Colors (Dark) ---- */
+  --bg-canvas: #0b0f19;
+  --bg-surface: #111827;
+  --bg-subtle: #1e293b;
+  --bg-hover: #1a2333;
+  --bg-active: #243042;
+  --bg-nav: rgba(17, 24, 39, 0.85);
+  --bg-nav-solid: #111827;
+  --border-default: #273244;
+  --border-strong: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #64748b;
+  --text-on-brand: #ffffff;
+  --brand-primary: #3b82f6;
+  --brand-hover: #60a5fa;
+  --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.45);
+  --overlay-mask: rgba(2, 6, 23, 0.65);
+  --favorite: #fbbf24;
+
+  /* ---- Cover / Accent Palette (Dark) ---- */
+  --accent-blue: #60a5fa;
+  --accent-blue-bg: rgba(96, 165, 250, 0.14);
+  --accent-emerald: #4ade80;
+  --accent-emerald-bg: rgba(74, 222, 128, 0.14);
+  --accent-purple: #a78bfa;
+  --accent-purple-bg: rgba(167, 139, 250, 0.14);
+  --accent-amber: #fbbf24;
+  --accent-amber-bg: rgba(251, 191, 36, 0.14);
+  --accent-rose: #fb7185;
+  --accent-rose-bg: rgba(251, 113, 133, 0.14);
+  --accent-cyan: #38bdf8;
+  --accent-cyan-bg: rgba(56, 189, 248, 0.14);
+
+  /* ---- Judge Verdicts (Dark) ---- */
+  --verdict-ac: #4ade80;
+  --verdict-ac-bg: rgba(74, 222, 128, 0.15);
+  --verdict-wa: #f87171;
+  --verdict-wa-bg: rgba(248, 113, 113, 0.15);
+  --verdict-tle: #fbbf24;
+  --verdict-tle-bg: rgba(251, 191, 36, 0.15);
+  --verdict-mle: #a78bfa;
+  --verdict-mle-bg: rgba(167, 139, 250, 0.15);
+  --verdict-re: #fb7185;
+  --verdict-re-bg: rgba(251, 113, 133, 0.15);
+  --verdict-ce: #facc15;
+  --verdict-ce-bg: rgba(250, 204, 21, 0.15);
+  --verdict-pe: #38bdf8;
+  --verdict-pe-bg: rgba(56, 189, 248, 0.15);
+  --verdict-ole: #fb923c;
+  --verdict-ole-bg: rgba(251, 146, 60, 0.15);
+  --verdict-pending: #94a3b8;
+  --verdict-pending-bg: rgba(148, 163, 184, 0.15);
+
+  /* ---- Problem Difficulty (Dark) ---- */
+  --diff-unrated: #94a3b8;
+  --diff-unrated-bg: rgba(148, 163, 184, 0.16);
+  --diff-intro: #38bdf8;
+  --diff-intro-bg: rgba(56, 189, 248, 0.16);
+  --diff-easy: #4ade80;
+  --diff-easy-bg: rgba(74, 222, 128, 0.16);
+  --diff-medium: #fbbf24;
+  --diff-medium-bg: rgba(251, 191, 36, 0.16);
+  --diff-hard: #f87171;
+  --diff-hard-bg: rgba(248, 113, 113, 0.16);
+
+  /* ---- Contest Medals & Scoreboard Cells (Dark) ---- */
+  --medal-gold: #fbbf24;
+  --medal-gold-bg: rgba(251, 191, 36, 0.18);
+  --medal-silver: #cbd5e1;
+  --medal-silver-bg: rgba(148, 163, 184, 0.22);
+  --medal-bronze: #fb923c;
+  --medal-bronze-bg: rgba(251, 146, 60, 0.18);
+  --scoreboard-me-bg: #172540;
+  --scoreboard-highlight-bg: #362f18;
+
+  --cell-frozen: #38bdf8;
+  --cell-frozen-bg: rgba(56, 189, 248, 0.18);
+  --cell-partial-high: #4ade80;
+  --cell-partial-high-bg: rgba(74, 222, 128, 0.16);
+  --cell-partial-mid: #fbbf24;
+  --cell-partial-mid-bg: rgba(251, 191, 36, 0.16);
+  --cell-partial-low: #f87171;
+  --cell-partial-low-bg: rgba(248, 113, 113, 0.16);
+
+  /* ---- Rating Tiers (Dark) ---- */
+  --rating-newbie: #94a3b8;
+  --rating-pupil: #4ade80;
+  --rating-specialist: #22d3ee;
+  --rating-expert: #60a5fa;
+  --rating-cm: #c084fc;
+  --rating-master: #fb923c;
+  --rating-gm: #f87171;
+
+  /* ---- Points & Growth Levels (Dark) ---- */
+  --points-coin: #fbbf24;
+  --points-coin-bg: rgba(251, 191, 36, 0.16);
+  --level-0: #94a3b8;
+  --level-1: #4ade80;
+  --level-2: #22d3ee;
+  --level-3: #60a5fa;
+  --level-4: #c084fc;
+  --level-5: #fb923c;
+  --level-6: #f87171;
+
+  /* ---- Elevation / Shadows (Dark) ---- */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+}

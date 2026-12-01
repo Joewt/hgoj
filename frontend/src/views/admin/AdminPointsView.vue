@@ -279,25 +279,25 @@ onMounted(fetchConfig)
               <h3>{{ t('adminPoints.sections.practice') }}</h3>
               <div class="grid-3">
                 <el-form-item :label="t('adminPoints.fields.firstAcUnrated')">
-                  <el-input-number v-model="cfg.first_ac_unrated" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.first_ac_unrated" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.firstAcIntro')">
-                  <el-input-number v-model="cfg.first_ac_intro" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.first_ac_intro" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.firstAcEasy')">
-                  <el-input-number v-model="cfg.first_ac_easy" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.first_ac_easy" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.firstAcMedium')">
-                  <el-input-number v-model="cfg.first_ac_medium" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.first_ac_medium" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.firstAcHard')">
-                  <el-input-number v-model="cfg.first_ac_hard" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.first_ac_hard" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.dailyFirstAcBonus')">
-                  <el-input-number v-model="cfg.daily_first_ac_bonus" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.daily_first_ac_bonus" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.dailyPracticeCap')">
-                  <el-input-number v-model="cfg.daily_practice_cap" :min="0" :max="100000" style="width: 100%" />
+                  <el-input-number v-model="cfg.daily_practice_cap" :min="0" :max="100000" class="w-full" />
                 </el-form-item>
               </div>
             </div>
@@ -306,16 +306,16 @@ onMounted(fetchConfig)
               <h3>{{ t('adminPoints.sections.contest') }}</h3>
               <div class="grid-4">
                 <el-form-item :label="t('adminPoints.fields.contestParticipationBonus')">
-                  <el-input-number v-model="cfg.contest_participation_bonus" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.contest_participation_bonus" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.contestGoldBonus')">
-                  <el-input-number v-model="cfg.contest_gold_bonus" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.contest_gold_bonus" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.contestSilverBonus')">
-                  <el-input-number v-model="cfg.contest_silver_bonus" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.contest_silver_bonus" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.contestBronzeBonus')">
-                  <el-input-number v-model="cfg.contest_bronze_bonus" :min="0" :max="10000" style="width: 100%" />
+                  <el-input-number v-model="cfg.contest_bronze_bonus" :min="0" :max="10000" class="w-full" />
                 </el-form-item>
               </div>
             </div>
@@ -324,13 +324,13 @@ onMounted(fetchConfig)
               <h3>{{ t('adminPoints.sections.community') }}</h3>
               <div class="grid-3">
                 <el-form-item :label="t('adminPoints.fields.commentMinPoints')">
-                  <el-input-number v-model="cfg.comment_min_lifetime_points" :min="0" :max="100000" style="width: 100%" />
+                  <el-input-number v-model="cfg.comment_min_lifetime_points" :min="0" :max="100000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.solutionMinPoints')">
-                  <el-input-number v-model="cfg.solution_min_lifetime_points" :min="0" :max="100000" style="width: 100%" />
+                  <el-input-number v-model="cfg.solution_min_lifetime_points" :min="0" :max="100000" class="w-full" />
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.bountyMinPoints')">
-                  <el-input-number v-model="cfg.bounty_min_lifetime_points" :min="0" :max="100000" style="width: 100%" />
+                  <el-input-number v-model="cfg.bounty_min_lifetime_points" :min="0" :max="100000" class="w-full" />
                 </el-form-item>
               </div>
             </div>
@@ -389,71 +389,73 @@ onMounted(fetchConfig)
             </el-button>
           </div>
 
-          <el-table v-loading="ledgerLoading" :data="ledgerItems" style="width: 100%" size="small">
-            <el-table-column :label="t('common.fields.user')" min-width="170">
-              <template #default="{ row }">
-                <router-link :to="`/users/${row.user_id}`" class="user-link">{{ row.nickname }}</router-link>
-                <span class="sub-id">@{{ row.username }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('points.columns.reason')" width="150">
-              <template #default="{ row }">
-                <el-tag size="small" :type="reasonTagType(row.reason)" effect="plain">
-                  {{ t(`points.reasons.${row.reason}`) }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('points.columns.deltaBalance')" width="100" align="right">
-              <template #default="{ row }">
-                <span :class="['mono tabular-nums delta', row.delta_balance > 0 ? 'pos' : row.delta_balance < 0 ? 'neg' : '']">
-                  {{ formatDelta(row.delta_balance) }}
-                </span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('points.columns.deltaLifetime')" width="100" align="right">
-              <template #default="{ row }">
-                <span :class="['mono tabular-nums delta', row.delta_lifetime > 0 ? 'pos' : row.delta_lifetime < 0 ? 'neg' : '']">
-                  {{ formatDelta(row.delta_lifetime) }}
-                </span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('points.columns.balanceAfter')" width="100" align="right">
-              <template #default="{ row }">
-                <span class="mono tabular-nums">{{ row.balance_after }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('points.columns.reference')" width="110">
-              <template #default="{ row }">
-                <router-link
-                  v-if="row.ref_type === 'problem' && row.ref_id"
-                  :to="`/problems/${row.ref_id}`"
-                  class="ref-link mono"
-                >
-                  P{{ row.ref_id }}
-                </router-link>
-                <router-link
-                  v-else-if="row.ref_type === 'contest' && row.ref_id"
-                  :to="`/contests/${row.ref_id}`"
-                  class="ref-link mono"
-                >
-                  C{{ row.ref_id }}
-                </router-link>
-                <span v-else class="sub-id">-</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('adminPoints.ledger.operator')" width="120">
-              <template #default="{ row }">
-                <span v-if="row.operator_username" class="sub-id">@{{ row.operator_username }}</span>
-                <span v-else class="sub-id">-</span>
-              </template>
-            </el-table-column>
-            <el-table-column prop="note" :label="t('points.columns.note')" min-width="200" show-overflow-tooltip />
-            <el-table-column :label="t('common.fields.time')" width="160">
-              <template #default="{ row }">
-                <span class="tabular-nums" style="font-size: 12px">{{ formatDateTime(row.created_at) }}</span>
-              </template>
-            </el-table-column>
-          </el-table>
+          <div class="scroll-x">
+          <el-table v-loading="ledgerLoading" :data="ledgerItems" class="w-full" size="small">
+              <el-table-column :label="t('common.fields.user')" min-width="170">
+                <template #default="{ row }">
+                  <router-link :to="`/users/${row.user_id}`" class="user-link">{{ row.nickname }}</router-link>
+                  <span class="sub-id">@{{ row.username }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('points.columns.reason')" width="150">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="reasonTagType(row.reason)" effect="plain">
+                    {{ t(`points.reasons.${row.reason}`) }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('points.columns.deltaBalance')" width="100" align="right">
+                <template #default="{ row }">
+                  <span :class="['mono tabular-nums delta', row.delta_balance > 0 ? 'pos' : row.delta_balance < 0 ? 'neg' : '']">
+                    {{ formatDelta(row.delta_balance) }}
+                  </span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('points.columns.deltaLifetime')" width="100" align="right">
+                <template #default="{ row }">
+                  <span :class="['mono tabular-nums delta', row.delta_lifetime > 0 ? 'pos' : row.delta_lifetime < 0 ? 'neg' : '']">
+                    {{ formatDelta(row.delta_lifetime) }}
+                  </span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('points.columns.balanceAfter')" width="100" align="right">
+                <template #default="{ row }">
+                  <span class="mono tabular-nums">{{ row.balance_after }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('points.columns.reference')" width="110">
+                <template #default="{ row }">
+                  <router-link
+                    v-if="row.ref_type === 'problem' && row.ref_id"
+                    :to="`/problems/${row.ref_id}`"
+                    class="ref-link mono"
+                  >
+                    P{{ row.ref_id }}
+                  </router-link>
+                  <router-link
+                    v-else-if="row.ref_type === 'contest' && row.ref_id"
+                    :to="`/contests/${row.ref_id}`"
+                    class="ref-link mono"
+                  >
+                    C{{ row.ref_id }}
+                  </router-link>
+                  <span v-else class="sub-id">-</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('adminPoints.ledger.operator')" width="120">
+                <template #default="{ row }">
+                  <span v-if="row.operator_username" class="sub-id">@{{ row.operator_username }}</span>
+                  <span v-else class="sub-id">-</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="note" :label="t('points.columns.note')" min-width="200" show-overflow-tooltip />
+              <el-table-column :label="t('common.fields.time')" width="160">
+                <template #default="{ row }">
+                  <span class="tabular-nums text-xs">{{ formatDateTime(row.created_at) }}</span>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
 
           <div class="pager">
             <el-pagination
@@ -478,8 +480,7 @@ onMounted(fetchConfig)
             clearable
             :remote-method="searchUsers"
             :loading="searchingUsers"
-            :placeholder="t('adminPoints.adjust.searchUser')"
-            style="width: 100%"
+            :placeholder="t('adminPoints.adjust.searchUser')" class="w-full"
           >
             <el-option
               v-for="u in userOptions"
@@ -520,8 +521,8 @@ onMounted(fetchConfig)
 
 <style scoped>
 .top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .board-card { padding: 14px 20px 20px; }
 .config-wrap { display: flex; flex-direction: column; gap: 18px; }
 .enable-banner {
@@ -530,20 +531,20 @@ onMounted(fetchConfig)
   align-items: center;
   gap: 16px;
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
 }
-.enable-title { font-size: 14.5px; font-weight: 700; }
-.enable-hint { font-size: 12.5px; color: var(--text-secondary); margin-top: 3px; }
+.enable-title { font-size: var(--fs-base); font-weight: 700; }
+.enable-hint { font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 3px; }
 .section-block {
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
 }
 .section-block h3 {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: var(--fs-base);
   font-weight: 700;
 }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
@@ -556,12 +557,12 @@ onMounted(fetchConfig)
   gap: 16px;
   flex-wrap: wrap;
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--points-coin-bg);
   border: 1px solid var(--border-default);
 }
-.backfill-card h4 { margin: 0; font-size: 14px; font-weight: 700; }
-.backfill-card p { margin: 4px 0 0; font-size: 12.5px; color: var(--text-secondary); max-width: 680px; }
+.backfill-card h4 { margin: 0; font-size: var(--fs-base); font-weight: 700; }
+.backfill-card p { margin: 4px 0 0; font-size: var(--fs-xs); color: var(--text-secondary); max-width: 680px; }
 .filter-bar {
   display: flex;
   justify-content: space-between;
@@ -572,13 +573,13 @@ onMounted(fetchConfig)
 }
 .filter-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .user-link, .ref-link { color: var(--brand-primary); text-decoration: none; font-weight: 600; }
-.sub-id { margin-left: 5px; font-size: 12px; color: var(--text-secondary); }
+.sub-id { margin-left: 5px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .delta { font-weight: 700; }
 .delta.pos { color: var(--verdict-ac); }
 .delta.neg { color: var(--verdict-wa); }
 .pager { padding-top: 14px; display: flex; justify-content: flex-end; }
 .mode-group { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-@media (max-width: 960px) {
+@media (max-width: 1023.98px) {
   .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 </style>

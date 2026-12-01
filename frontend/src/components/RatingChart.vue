@@ -79,6 +79,7 @@ const activePoint = computed(() =>
           class="pt-dot"
           @mouseenter="hoveredIdx = idx"
           @mouseleave="hoveredIdx = null"
+          @click="hoveredIdx = hoveredIdx === idx ? null : idx"
         />
       </g>
     </svg>
@@ -112,7 +113,7 @@ const activePoint = computed(() =>
 }
 .axis-label {
   fill: var(--text-secondary);
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-family: var(--font-mono);
 }
 .trend-line {
@@ -123,11 +124,11 @@ const activePoint = computed(() =>
 }
 .pt-dot {
   cursor: pointer;
-  transition: r 0.12s ease;
+  transition: r var(--duration-fast) var(--ease-standard);
 }
 .hover-tip {
-  margin-top: 6px;
-  font-size: 12.5px;
+  margin-top: var(--space-2);
+  font-size: var(--fs-xs);
   color: var(--text-primary);
   min-height: 20px;
 }
@@ -136,12 +137,12 @@ const activePoint = computed(() =>
 }
 .pos {
   color: var(--verdict-ac);
-  font-weight: 700;
-  margin-left: 4px;
+  font-weight: var(--fw-bold);
+  margin-left: var(--space-1);
 }
 .neg {
   color: var(--verdict-wa);
-  font-weight: 700;
-  margin-left: 4px;
+  font-weight: var(--fw-bold);
+  margin-left: var(--space-1);
 }
 </style>

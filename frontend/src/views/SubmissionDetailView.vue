@@ -166,7 +166,7 @@ onMounted(loadAll)
       <div v-if="streaming && liveProgressText" class="surface-card panel">
         <div class="panel-head">
           <h3>{{ t('submission.progress.title') }}</h3>
-          <span style="font-size: 13px; color: var(--text-secondary)">{{ liveProgressText }}</span>
+          <span class="text-sm text-secondary">{{ liveProgressText }}</span>
         </div>
         <el-progress
           :percentage="liveProgressPct || 15"
@@ -217,7 +217,7 @@ onMounted(loadAll)
 }
 
 .sub-id {
-  font-size: 18px;
+  font-size: var(--fs-xl);
   font-weight: 700;
 }
 
@@ -225,7 +225,7 @@ onMounted(loadAll)
   color: var(--brand-primary);
   text-decoration: none;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--fs-md);
 }
 
 .metrics-row {
@@ -243,12 +243,12 @@ onMounted(loadAll)
 }
 
 .metric-item .label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
 
 .metric-item .val {
-  font-size: 14px;
+  font-size: var(--fs-base);
   font-weight: 600;
 }
 
@@ -259,7 +259,7 @@ onMounted(loadAll)
 
 .panel h3 {
   margin: 0 0 12px;
-  font-size: 15px;
+  font-size: var(--fs-md);
   font-weight: 700;
 }
 
@@ -277,10 +277,10 @@ onMounted(loadAll)
 .diag-box {
   margin: 0;
   padding: 12px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   white-space: pre-wrap;
   overflow-x: auto;
 }
@@ -288,13 +288,13 @@ onMounted(loadAll)
 .err-text {
   color: var(--verdict-wa);
   margin: 8px 0 0;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
 }
 
 .readonly-editor {
   height: 360px;
   border: 1px solid var(--border-default);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 </style>

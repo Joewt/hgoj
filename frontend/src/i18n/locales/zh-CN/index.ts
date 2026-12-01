@@ -1,5 +1,6 @@
 import type { LocaleMeta } from '../../registry'
 import common from './common'
+import ui from './ui'
 import nav from './nav'
 import auth from './auth'
 import catalog from './catalog'
@@ -34,6 +35,7 @@ import adminProblemData from './adminProblemData'
 
 export const messages = {
   common,
+  ui,
   nav,
   auth,
   catalog,

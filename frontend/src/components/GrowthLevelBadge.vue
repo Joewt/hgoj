@@ -30,16 +30,16 @@ const meta = computed(() => getGrowthLevel(props.lifetimePoints))
   align-items: center;
   gap: 3px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   border: 1px solid currentColor;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
 }
 .level-badge.compact {
   padding: 0 5px;
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
 }
 .lvl-title {
   font-family: var(--font-sans);

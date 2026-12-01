@@ -1,0 +1,522 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { ElMessage } from 'element-plus'
+import { Promotion, VideoPlay } from '@element-plus/icons-vue'
+import {
+  api,
+  extractApiError,
+  type CustomRunRow,
+  type LanguageRow,
+  type ProblemDetail,
+  type ProblemListSummary,
+} from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
+import { useSubmissionEvents } from '@/composables/useSubmissionEvents'
+import CodeEditor from '@/components/CodeEditor.vue'
+import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
+import { loadHideTagsPref } from '@/utils/difficulty'
+import { CODE_TEMPLATES } from '@/constants/codeTemplates'
+import ProblemStatementPanel from './ProblemStatementPanel.vue'
+import EditorToolbar from './EditorToolbar.vue'
+import SubmissionResultDrawer from './SubmissionResultDrawer.vue'
+import AddToListDialog from './AddToListDialog.vue'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const { t } = useI18n()
+const { event: liveEvent, streaming, subscribe, stop } = useSubmissionEvents()
+
+const contestId = computed(() => (route.params.contestId ? Number(route.params.contestId) : null))
+const contestLabel = computed(() =>
+  typeof route.params.label === 'string' ? route.params.label : null,
+)
+const problemId = computed(() => (problem.value ? problem.value.id : Number(route.params.id || 0)))
+
+const loading = ref(true)
+const submitting = ref(false)
+const problem = ref<ProblemDetail | null>(null)
+const languages = ref<LanguageRow[]>([])
+const selectedLangId = ref<number>(Number(localStorage.getItem('hgoj_last_lang') || 1))
+const sourceCode = ref('')
+const fontSize = ref(14)
+const isSplitLayout = ref(true)
+const leftTab = ref<'statement' | 'discussion'>('statement')
+const leftRatio = ref(48)
+const showDrawer = ref(false)
+const drawerTab = ref<'run' | 'submit'>('submit')
+const customInput = ref('')
+const runningCustom = ref(false)
+const customRun = ref<CustomRunRow | null>(null)
+const tagsRevealed = ref(!loadHideTagsPref())
+const listDialogVisible = ref(false)
+const loadingMyLists = ref(false)
+const myEditableLists = ref<ProblemListSummary[]>([])
+const memberListIds = ref<number[]>([])
+let customPollTimer: number | null = null
+let customEventSource: EventSource | null = null
+
+const currentLang = computed(
+  () => languages.value.find((l) => l.id === selectedLangId.value) ?? languages.value[0],
+)
+
+const liveStageHint = computed(() => {
+  const ev = liveEvent.value
+  if (!ev) return ''
+  if (ev.stage === 'fetching_data') return t('problemDetail.live.fetchingData')
+  if (ev.stage === 'compiling') return t('problemDetail.live.compiling')
+  if (ev.stage === 'running_case') {
+    const done = ev.completed_cases ?? ev.judge_detail.length
+    const total = ev.total_cases ?? 0
+    return total > 0
+      ? t('problemDetail.live.runningCase', { done, total })
+      : t('problemDetail.live.casesFinished', { done })
+  }
+  return ev.status === 'judging' ? t('problemDetail.live.judging') : t('problemDetail.live.waiting')
+})
+
+function draftKey(pid: number, langId: number) {
+  return `hgoj_draft_${pid}_${langId}`
+}
+
+function loadDraftOrTemplate() {
+  const code = currentLang.value?.code ?? 'cpp'
+  const saved = localStorage.getItem(draftKey(problemId.value, selectedLangId.value))
+  sourceCode.value = saved ?? CODE_TEMPLATES[code] ?? ''
+}
+
+function onCodeChange(val: string) {
+  sourceCode.value = val
+  localStorage.setItem(draftKey(problemId.value, selectedLangId.value), val)
+}
+
+function onLangChange(id: number) {
+  selectedLangId.value = id
+  localStorage.setItem('hgoj_last_lang', String(id))
+  loadDraftOrTemplate()
+}
+
+function resetTemplate() {
+  const code = currentLang.value?.code ?? 'cpp'
+  sourceCode.value = CODE_TEMPLATES[code] ?? ''
+  localStorage.removeItem(draftKey(problemId.value, selectedLangId.value))
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    ElMessage.success(t('common.hints.copySuccess'))
+  } catch {
+    ElMessage.error(t('problemDetail.copy.failed'))
+  }
+}
+
+async function toggleFavorite() {
+  if (!problem.value) return
+  if (!auth.isLoggedIn) {
+    ElMessage.info(t('problemDetail.favorite.loginRequired'))
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  const target = !problem.value.is_favorited
+  const { data, error } = target
+    ? await api.POST('/api/v1/problems/{id}/favorite', {
+        params: { path: { id: problem.value.id } },
+      })
+    : await api.DELETE('/api/v1/problems/{id}/favorite', {
+        params: { path: { id: problem.value.id } },
+      })
+  if (error || !data) {
+    ElMessage.error(extractApiError(error, 'common.hints.operationFailed'))
+    return
+  }
+  problem.value.is_favorited = data.is_favorited
+  ElMessage.success(
+    t(data.is_favorited ? 'problemDetail.favorite.added' : 'problemDetail.favorite.removed'),
+  )
+}
+
+async function openAddToListDialog() {
+  if (!problem.value) return
+  if (!auth.isLoggedIn) {
+    ElMessage.info(t('problemDetail.lists.loginRequired'))
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  listDialogVisible.value = true
+  loadingMyLists.value = true
+  try {
+    const [listsRes, memRes] = await Promise.all([
+      api.GET('/api/v1/problem-lists', { params: { query: { mine: true } } }),
+      api.GET('/api/v1/problems/{id}/lists', { params: { path: { id: problem.value.id } } }),
+    ])
+    if (listsRes.data) myEditableLists.value = listsRes.data
+    if (memRes.data) memberListIds.value = memRes.data.list_ids
+  } finally {
+    loadingMyLists.value = false
+  }
+}
+
+async function toggleListMembership(list: ProblemListSummary) {
+  if (!problem.value) return
+  const exists = memberListIds.value.includes(list.id)
+  if (exists) {
+    const { error } = await api.DELETE('/api/v1/problem-lists/{id}/items/{problem_id}', {
+      params: { path: { id: list.id, problem_id: problem.value.id } },
+    })
+    if (error) {
+      ElMessage.error(extractApiError(error, 'problemDetail.lists.removeFailed'))
+      return
+    }
+    memberListIds.value = memberListIds.value.filter((x) => x !== list.id)
+    if (list.is_default_favorite) problem.value.is_favorited = false
+  } else {
+    const { error } = await api.POST('/api/v1/problem-lists/{id}/items', {
+      params: { path: { id: list.id } },
+      body: { items: [{ problem_id: problem.value.id }] },
+    })
+    if (error) {
+      ElMessage.error(extractApiError(error, 'problemDetail.lists.addFailed'))
+      return
+    }
+    memberListIds.value = [...memberListIds.value, list.id]
+    if (list.is_default_favorite) problem.value.is_favorited = true
+  }
+}
+
+function stopCustomPoll() {
+  if (customEventSource) {
+    customEventSource.close()
+    customEventSource = null
+  }
+  if (customPollTimer !== null) {
+    window.clearInterval(customPollTimer)
+    customPollTimer = null
+  }
+}
+
+function fillSampleInput() {
+  customInput.value = problem.value?.sample_input ?? ''
+  drawerTab.value = 'run'
+  showDrawer.value = true
+}
+
+async function handleCustomRun() {
+  if (!auth.isLoggedIn) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  if (!sourceCode.value.trim()) {
+    ElMessage.warning(t('problemDetail.run.noCode'))
+    return
+  }
+  stopCustomPoll()
+  runningCustom.value = true
+  drawerTab.value = 'run'
+  showDrawer.value = true
+  try {
+    const { data, error } = await api.POST('/api/v1/runs', {
+      body: {
+        language_id: selectedLangId.value,
+        source: sourceCode.value,
+        input_text: customInput.value,
+      },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'problemDetail.run.requestFailed'))
+    }
+    const runId = data.id
+    customRun.value = {
+      id: runId,
+      user_id: auth.user?.id ?? 0,
+      language_id: selectedLangId.value,
+      status: data.status,
+      result: null,
+      time_ms: null,
+      memory_kb: null,
+      stdout_text: null,
+      stderr_text: null,
+      compile_output: null,
+      error_message: null,
+      created_at: new Date().toISOString(),
+      finished_at: null,
+    }
+    const startCustomFallbackPoll = () => {
+      if (customPollTimer !== null) return
+      let polls = 0
+      customPollTimer = window.setInterval(async () => {
+        polls += 1
+        const res = await api.GET('/api/v1/runs/{id}', { params: { path: { id: runId } } })
+        if (res.data) {
+          customRun.value = res.data
+          if (res.data.status === 'finished' || res.data.status === 'failed') {
+            stopCustomPoll()
+            runningCustom.value = false
+          }
+        }
+        if (polls >= 60) {
+          stopCustomPoll()
+          runningCustom.value = false
+        }
+      }, 500)
+    }
+
+    if (typeof EventSource !== 'undefined') {
+      const es = new EventSource(`/api/v1/runs/${runId}/events`, { withCredentials: true })
+      customEventSource = es
+      const applyRunEvent = (raw: string, terminal: boolean) => {
+        try {
+          const ev = JSON.parse(raw) as Partial<CustomRunRow> & { status: CustomRunRow['status'] }
+          if (customRun.value) {
+            customRun.value = {
+              ...customRun.value,
+              status: ev.status,
+              result: ev.result ?? customRun.value.result,
+              time_ms: ev.time_ms ?? customRun.value.time_ms,
+              memory_kb: ev.memory_kb ?? customRun.value.memory_kb,
+              stdout_text: ev.stdout_text ?? customRun.value.stdout_text,
+              stderr_text: ev.stderr_text ?? customRun.value.stderr_text,
+              compile_output: ev.compile_output ?? customRun.value.compile_output,
+              error_message: ev.error_message ?? customRun.value.error_message,
+            }
+          }
+          if (terminal || ev.status === 'finished' || ev.status === 'failed') {
+            stopCustomPoll()
+            runningCustom.value = false
+          }
+        } catch {
+          // ignore
+        }
+      }
+      es.addEventListener('status', (e: MessageEvent) => applyRunEvent(e.data, false))
+      es.addEventListener('finished', (e: MessageEvent) => applyRunEvent(e.data, true))
+      es.onerror = () => {
+        es.close()
+        customEventSource = null
+        if (runningCustom.value) startCustomFallbackPoll()
+      }
+    } else {
+      startCustomFallbackPoll()
+    }
+  } catch (e: unknown) {
+    runningCustom.value = false
+    ElMessage.error(e instanceof Error ? e.message : t('problemDetail.run.failed'))
+  }
+}
+
+async function handleSubmit() {
+  if (!auth.isLoggedIn) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  if (!sourceCode.value.trim()) {
+    ElMessage.warning(t('problemDetail.submit.noCode'))
+    return
+  }
+  submitting.value = true
+  try {
+    const { data, error } = await api.POST('/api/v1/submissions', {
+      body: {
+        problem_id: problemId.value,
+        contest_id: contestId.value ?? undefined,
+        language_id: selectedLangId.value,
+        source: sourceCode.value,
+      },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'problemDetail.submit.failed'))
+    }
+    drawerTab.value = 'submit'
+    showDrawer.value = true
+    subscribe(data.id)
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : t('problemDetail.submit.failed'))
+  } finally {
+    submitting.value = false
+  }
+}
+
+// Resizable split divider
+let dragging = false
+function startDrag() {
+  dragging = true
+  window.addEventListener('mousemove', onDrag)
+  window.addEventListener('mouseup', stopDrag)
+}
+function onDrag(e: MouseEvent) {
+  if (!dragging) return
+  const pct = (e.clientX / window.innerWidth) * 100
+  leftRatio.value = Math.min(70, Math.max(28, pct))
+}
+function stopDrag() {
+  dragging = false
+  window.removeEventListener('mousemove', onDrag)
+  window.removeEventListener('mouseup', stopDrag)
+}
+
+onMounted(async () => {
+  loading.value = true
+  try {
+    const [probData, langRes] = await Promise.all([
+      contestId.value && contestLabel.value
+        ? api
+            .GET('/api/v1/contests/{id}/problems/{label}', {
+              params: { path: { id: contestId.value, label: contestLabel.value } },
+            })
+            .then((r) => r.data?.problem ?? null)
+        : api
+            .GET('/api/v1/problems/{id}', {
+              params: { path: { id: Number(route.params.id) } },
+            })
+            .then((r) => r.data ?? null),
+      api.GET('/api/v1/languages'),
+    ])
+    if (probData) {
+      problem.value = probData
+      customInput.value = probData.sample_input || ''
+    }
+    if (langRes.data) {
+      languages.value = langRes.data
+      if (!languages.value.some((l) => l.id === selectedLangId.value) && languages.value.length > 0) {
+        selectedLangId.value = languages.value[0].id
+      }
+    }
+    loadDraftOrTemplate()
+  } finally {
+    loading.value = false
+  }
+})
+
+onBeforeUnmount(() => {
+  stopDrag()
+  stop()
+  stopCustomPoll()
+})
+</script>
+
+<template>
+  <div class="problem-workspace" :class="{ stacked: !isSplitLayout }">
+    <div v-if="loading" class="loading-shell">
+      <SkeletonBlock preset="article" :rows="8" :loading="true" />
+    </div>
+    <template v-else-if="problem">
+      <ProblemStatementPanel
+        v-model:left-tab="leftTab"
+        v-model:tags-revealed="tagsRevealed"
+        :problem="problem"
+        :contest-id="contestId"
+        :contest-label="contestLabel"
+        :is-split-layout="isSplitLayout"
+        :left-ratio="leftRatio"
+        @toggle-layout="isSplitLayout = !isSplitLayout"
+        @toggle-favorite="toggleFavorite"
+        @open-add-to-list="openAddToListDialog"
+        @copy="copyText"
+      />
+
+      <div v-if="isSplitLayout" class="split-divider" @mousedown="startDrag" />
+
+      <section class="pane editor-pane">
+        <EditorToolbar
+          v-model:font-size="fontSize"
+          :languages="languages"
+          :selected-lang-id="selectedLangId"
+          :is-logged-in="auth.isLoggedIn"
+          :running-custom="runningCustom"
+          :submitting="submitting"
+          @change-lang="onLangChange"
+          @reset-template="resetTemplate"
+          @open-custom-run="showDrawer = true; drawerTab = 'run'"
+          @submit="handleSubmit"
+        />
+
+        <div class="editor-body">
+          <CodeEditor
+            :model-value="sourceCode"
+            :language-code="currentLang?.code ?? 'cpp'"
+            :font-size="fontSize"
+            @update:model-value="onCodeChange"
+            @submit="handleSubmit"
+          />
+        </div>
+
+        <SubmissionResultDrawer
+          v-if="showDrawer"
+          v-model:drawer-tab="drawerTab"
+          v-model:custom-input="customInput"
+          :custom-run="customRun"
+          :running-custom="runningCustom"
+          :live-event="liveEvent"
+          :streaming="streaming"
+          :live-stage-hint="liveStageHint"
+          @close="showDrawer = false"
+          @fill-sample="fillSampleInput"
+          @run-custom="handleCustomRun"
+        />
+
+        <!-- Mobile sticky action bar -->
+        <div class="mobile-sticky-submit">
+          <el-button
+            size="small"
+            plain
+            :loading="runningCustom"
+            @click="showDrawer = true; drawerTab = 'run'"
+          >
+            <el-icon class="btn-icon"><VideoPlay /></el-icon>
+            {{ t('problemDetail.toolbar.customRun') }}
+          </el-button>
+          <el-button type="primary" size="small" :loading="submitting" @click="handleSubmit">
+            <el-icon class="btn-icon"><Promotion /></el-icon>
+            {{ auth.isLoggedIn ? t('problemDetail.toolbar.submit') : t('problemDetail.toolbar.submitLogin') }}
+          </el-button>
+        </div>
+      </section>
+    </template>
+
+    <AddToListDialog
+      v-model="listDialogVisible"
+      :loading="loadingMyLists"
+      :lists="myEditableLists"
+      :member-list-ids="memberListIds"
+      @toggle="toggleListMembership"
+    />
+  </div>
+</template>
+
+<style scoped>
+.loading-shell {
+  width: 100%;
+  max-width: 1023.98px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5);
+}
+
+.problem-workspace { display: flex; height: calc(100vh - var(--nav-height)); overflow: hidden; }
+.problem-workspace.stacked { display: block; height: auto; max-width: 1080px; margin: 0 auto; padding: var(--space-5); overflow: visible; }
+.pane { display: flex; flex-direction: column; background: var(--bg-surface); min-width: 0; }
+.stacked :deep(.statement-pane) { width: 100% !important; height: auto; border: 1px solid var(--border-default); border-radius: var(--radius-lg); margin-bottom: var(--space-5); }
+.split-divider { width: 5px; cursor: col-resize; background: transparent; flex-shrink: 0; transition: background var(--duration-fast) var(--ease-standard); }
+.split-divider:hover { background: var(--brand-primary); }
+.editor-pane { flex: 1; height: 100%; }
+.stacked .editor-pane { height: 620px; border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
+.editor-body { flex: 1; min-height: 0; overflow: hidden; }
+.mobile-sticky-submit { display: none; }
+.btn-icon { margin-right: var(--space-1); }
+
+@media (max-width: 1023.98px) {
+  .problem-workspace { display: block; height: auto; padding: var(--space-3); overflow: visible; }
+  .problem-workspace :deep(.statement-pane) { width: 100% !important; height: auto; border: 1px solid var(--border-default); border-radius: var(--radius-lg); margin-bottom: var(--space-4); }
+  .split-divider { display: none; }
+  .editor-pane { min-height: 460px; height: auto; border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
+  .editor-body { min-height: 360px; }
+}
+
+@media (max-width: 767.98px) {
+  .mobile-sticky-submit {
+    position: sticky; bottom: 0; z-index: var(--z-sticky); display: flex; justify-content: flex-end; gap: var(--space-2);
+    padding: var(--space-2) var(--space-3); background: var(--bg-surface); border-top: 1px solid var(--border-default);
+  }
+}
+</style>

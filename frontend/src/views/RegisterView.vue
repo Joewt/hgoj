@@ -320,13 +320,13 @@ onBeforeUnmount(() => {
 
 .auth-card h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--fs-2xl);
   font-weight: 700;
 }
 
 .sub {
   margin: 6px 0 18px;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 
@@ -339,14 +339,14 @@ onBeforeUnmount(() => {
 
 .captcha-img {
   height: 32px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-default);
   cursor: pointer;
 }
 
 .field-hint {
   margin-top: 4px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   line-height: 1.4;
 }
@@ -354,7 +354,7 @@ onBeforeUnmount(() => {
 .auth-footer {
   margin-top: 16px;
   text-align: center;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 

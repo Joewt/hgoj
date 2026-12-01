@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { Refresh, Search } from '@element-plus/icons-vue'
@@ -12,6 +12,10 @@ import {
 } from '@/api/client'
 import RatingBadge from '@/components/RatingBadge.vue'
 import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
+import { useResponsiveColumns } from '@/composables/useResponsiveColumns'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
@@ -23,8 +27,28 @@ const activeTab = ref<'practice' | 'rating'>(
   route.query.tab === 'rating' ? 'rating' : 'practice',
 )
 
+const practiceCols = useResponsiveColumns([
+  { key: 'rank', priority: 'primary' },
+  { key: 'user', priority: 'primary' },
+  { key: 'solved', priority: 'primary' },
+  { key: 'difficulty', priority: 'secondary' },
+  { key: 'weighted', priority: 'secondary' },
+  { key: 'submissions', priority: 'secondary' },
+  { key: 'acRate', priority: 'primary' },
+])
+
+const ratingCols = useResponsiveColumns([
+  { key: 'rank', priority: 'primary' },
+  { key: 'user', priority: 'primary' },
+  { key: 'rating', priority: 'primary' },
+  { key: 'maxRating', priority: 'secondary' },
+  { key: 'contests', priority: 'secondary' },
+  { key: 'lastDelta', priority: 'primary' },
+])
+
 // Practice ranklist state
 const practiceLoading = ref(false)
+const practiceError = ref(false)
 const practiceScope = ref<PracticeRankScope>('all')
 const practiceSort = ref<PracticeRankSort>('solved')
 const practiceQ = ref('')
@@ -35,16 +59,25 @@ const practiceData = ref<PracticeRanklistResponse | null>(null)
 
 // Rating ranklist state
 const ratingLoading = ref(false)
+const ratingError = ref(false)
 const ratingQ = ref('')
 const ratingSchool = ref('')
 const ratingPage = ref(1)
 const ratingPageSize = ref(50)
 const ratingData = ref<RatingRanklistResponse | null>(null)
 
+const hasPracticeFilters = computed(
+  () => practiceScope.value !== 'all' || !!practiceQ.value.trim() || !!practiceSchool.value,
+)
+const hasRatingFilters = computed(
+  () => !!ratingQ.value.trim() || !!ratingSchool.value,
+)
+
 async function fetchPractice() {
   practiceLoading.value = true
+  practiceError.value = false
   try {
-    const { data } = await api.GET('/api/v1/ranklist/practice', {
+    const { data, error } = await api.GET('/api/v1/ranklist/practice', {
       params: {
         query: {
           scope: practiceScope.value,
@@ -56,7 +89,13 @@ async function fetchPractice() {
         },
       },
     })
-    if (data) practiceData.value = data
+    if (error || !data) {
+      practiceError.value = true
+      return
+    }
+    practiceData.value = data
+  } catch {
+    practiceError.value = true
   } finally {
     practiceLoading.value = false
   }
@@ -64,8 +103,9 @@ async function fetchPractice() {
 
 async function fetchRating() {
   ratingLoading.value = true
+  ratingError.value = false
   try {
-    const { data } = await api.GET('/api/v1/ranklist/rating', {
+    const { data, error } = await api.GET('/api/v1/ranklist/rating', {
       params: {
         query: {
           q: ratingQ.value.trim() || undefined,
@@ -75,7 +115,13 @@ async function fetchRating() {
         },
       },
     })
-    if (data) ratingData.value = data
+    if (error || !data) {
+      ratingError.value = true
+      return
+    }
+    ratingData.value = data
+  } catch {
+    ratingError.value = true
   } finally {
     ratingLoading.value = false
   }
@@ -87,6 +133,21 @@ function handlePracticeFilter() {
 }
 
 function handleRatingFilter() {
+  ratingPage.value = 1
+  fetchRating()
+}
+
+function resetPracticeFilters() {
+  practiceScope.value = 'all'
+  practiceQ.value = ''
+  practiceSchool.value = ''
+  practicePage.value = 1
+  fetchPractice()
+}
+
+function resetRatingFilters() {
+  ratingQ.value = ''
+  ratingSchool.value = ''
   ratingPage.value = 1
   fetchRating()
 }
@@ -117,12 +178,7 @@ onMounted(() => {
 
 <template>
   <div class="page-container">
-    <div class="head-row">
-      <div>
-        <h1 class="page-title">{{ t('ranklist.title') }}</h1>
-        <p class="page-sub">{{ t('ranklist.subtitle') }}</p>
-      </div>
-    </div>
+    <PageHeader :title="t('ranklist.title')" :subtitle="t('ranklist.subtitle')" />
 
     <div class="surface-card board-card">
       <el-tabs v-model="activeTab">
@@ -148,7 +204,7 @@ onMounted(() => {
                 clearable
                 :prefix-icon="Search"
                 :placeholder="t('ranklist.searchPlaceholder')"
-                style="width: 190px"
+                class="filter-search"
                 @keyup.enter="handlePracticeFilter"
                 @clear="handlePracticeFilter"
               />
@@ -158,7 +214,7 @@ onMounted(() => {
                 size="small"
                 clearable
                 :placeholder="t('ranklist.allSchools')"
-                style="width: 160px"
+                class="filter-school"
               >
                 <el-option v-for="s in practiceData?.schools ?? []" :key="s" :label="s" :value="s" />
               </el-select>
@@ -177,56 +233,86 @@ onMounted(() => {
             </span>
           </div>
 
-          <el-table v-loading="practiceLoading" :data="practiceData?.items ?? []" style="width: 100%">
-            <el-table-column :label="t('ranklist.columns.rank')" width="78" align="center">
-              <template #default="{ row }">
-                <span :class="['rank-pill', row.rank <= 3 ? `top-${row.rank}` : '']">{{ row.rank }}</span>
+          <SkeletonBlock v-if="practiceLoading && !practiceData" preset="table" :rows="8" :loading="true" />
+          <EmptyState
+            v-else-if="practiceError && !practiceData"
+            variant="error"
+            @retry="fetchPractice"
+          />
+          <div v-else class="scroll-x">
+            <el-table v-loading="practiceLoading" :data="practiceData?.items ?? []" class="w-full">
+              <el-table-column :label="t('ranklist.columns.rank')" width="72" align="center" fixed="left">
+                <template #default="{ row }">
+                  <span :class="['rank-pill', row.rank <= 3 ? `top-${row.rank}` : '']">{{ row.rank }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('ranklist.columns.user')" min-width="190" fixed="left">
+                <template #default="{ row }">
+                  <div class="user-line">
+                    <router-link :to="`/users/${row.user_id}`" class="user-link">{{ row.nickname }}</router-link>
+                    <GrowthLevelBadge :lifetime-points="row.lifetime_points" compact />
+                    <span class="sub-text">@{{ row.username }}</span>
+                    <el-tag v-if="auth.user?.id === row.user_id" size="small" type="primary" effect="plain">
+                      {{ t('ranklist.meBadge') }}
+                    </el-tag>
+                  </div>
+                  <div v-if="row.school" class="school-text">{{ row.school }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('ranklist.columns.solved')" width="88" align="right">
+                <template #default="{ row }">
+                  <span class="num-strong tabular-nums">{{ row.solved_count }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="practiceCols.isColumnVisible('difficulty')"
+                :label="t('ranklist.columns.difficultyBreakdown')"
+                min-width="190"
+              >
+                <template #default="{ row }">
+                  <div class="diff-pills tabular-nums">
+                    <span class="dp intro" :title="t('common.difficulty.intro')">{{ row.intro_count }}</span>
+                    <span class="dp easy" :title="t('common.difficulty.easy')">{{ row.easy_count }}</span>
+                    <span class="dp medium" :title="t('common.difficulty.medium')">{{ row.medium_count }}</span>
+                    <span class="dp hard" :title="t('common.difficulty.hard')">{{ row.hard_count }}</span>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="practiceCols.isColumnVisible('weighted')"
+                :label="t('ranklist.columns.weightedScore')"
+                width="110"
+                align="right"
+              >
+                <template #default="{ row }">
+                  <span class="mono tabular-nums">{{ row.weighted_score }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="practiceCols.isColumnVisible('submissions')"
+                :label="t('ranklist.columns.submissions')"
+                width="100"
+                align="right"
+              >
+                <template #default="{ row }">
+                  <span class="tabular-nums">{{ row.submission_count }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('ranklist.columns.acRate')" width="90" align="right">
+                <template #default="{ row }">
+                  <span class="tabular-nums">{{ acRate(row.accepted_submissions, row.submission_count) }}</span>
+                </template>
+              </el-table-column>
+              <template #empty>
+                <EmptyState
+                  compact
+                  :variant="practiceError ? 'error' : hasPracticeFilters ? 'no-result' : 'empty'"
+                  @retry="fetchPractice"
+                  @reset="resetPracticeFilters"
+                />
               </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.user')" min-width="210">
-              <template #default="{ row }">
-                <div class="user-line">
-                  <router-link :to="`/users/${row.user_id}`" class="user-link">{{ row.nickname }}</router-link>
-                  <GrowthLevelBadge :lifetime-points="row.lifetime_points" compact />
-                  <span class="sub-text">@{{ row.username }}</span>
-                  <el-tag v-if="auth.user?.id === row.user_id" size="small" type="primary" effect="plain">
-                    {{ t('ranklist.meBadge') }}
-                  </el-tag>
-                </div>
-                <div v-if="row.school" class="school-text">{{ row.school }}</div>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.solved')" width="96" align="right">
-              <template #default="{ row }">
-                <span class="num-strong tabular-nums">{{ row.solved_count }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.difficultyBreakdown')" min-width="190">
-              <template #default="{ row }">
-                <div class="diff-pills tabular-nums">
-                  <span class="dp intro" :title="t('common.difficulty.intro')">{{ row.intro_count }}</span>
-                  <span class="dp easy" :title="t('common.difficulty.easy')">{{ row.easy_count }}</span>
-                  <span class="dp medium" :title="t('common.difficulty.medium')">{{ row.medium_count }}</span>
-                  <span class="dp hard" :title="t('common.difficulty.hard')">{{ row.hard_count }}</span>
-                </div>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.weightedScore')" width="110" align="right">
-              <template #default="{ row }">
-                <span class="mono tabular-nums">{{ row.weighted_score }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.submissions')" width="100" align="right">
-              <template #default="{ row }">
-                <span class="tabular-nums">{{ row.submission_count }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.acRate')" width="96" align="right">
-              <template #default="{ row }">
-                <span class="tabular-nums">{{ acRate(row.accepted_submissions, row.submission_count) }}</span>
-              </template>
-            </el-table-column>
-          </el-table>
+            </el-table>
+          </div>
 
           <div class="pager">
             <el-pagination
@@ -249,7 +335,7 @@ onMounted(() => {
                 clearable
                 :prefix-icon="Search"
                 :placeholder="t('ranklist.searchPlaceholder')"
-                style="width: 190px"
+                class="filter-search"
                 @keyup.enter="handleRatingFilter"
                 @clear="handleRatingFilter"
               />
@@ -259,7 +345,7 @@ onMounted(() => {
                 size="small"
                 clearable
                 :placeholder="t('ranklist.allSchools')"
-                style="width: 160px"
+                class="filter-school"
               >
                 <el-option v-for="s in ratingData?.schools ?? []" :key="s" :label="s" :value="s" />
               </el-select>
@@ -278,52 +364,77 @@ onMounted(() => {
             </span>
           </div>
 
-          <el-table v-loading="ratingLoading" :data="ratingData?.items ?? []" style="width: 100%">
-            <el-table-column :label="t('ranklist.columns.rank')" width="78" align="center">
-              <template #default="{ row }">
-                <span :class="['rank-pill', row.rank <= 3 ? `top-${row.rank}` : '']">{{ row.rank }}</span>
+          <SkeletonBlock v-if="ratingLoading && !ratingData" preset="table" :rows="8" :loading="true" />
+          <EmptyState
+            v-else-if="ratingError && !ratingData"
+            variant="error"
+            @retry="fetchRating"
+          />
+          <div v-else class="scroll-x">
+            <el-table v-loading="ratingLoading" :data="ratingData?.items ?? []" class="w-full">
+              <el-table-column :label="t('ranklist.columns.rank')" width="72" align="center" fixed="left">
+                <template #default="{ row }">
+                  <span :class="['rank-pill', row.rank <= 3 ? `top-${row.rank}` : '']">{{ row.rank }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('ranklist.columns.user')" min-width="190" fixed="left">
+                <template #default="{ row }">
+                  <div class="user-line">
+                    <router-link :to="`/users/${row.user_id}`" class="user-link">{{ row.nickname }}</router-link>
+                    <GrowthLevelBadge :lifetime-points="row.lifetime_points" compact />
+                    <span class="sub-text">@{{ row.username }}</span>
+                  </div>
+                  <div v-if="row.school" class="school-text">{{ row.school }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('ranklist.columns.rating')" min-width="170">
+                <template #default="{ row }">
+                  <RatingBadge :rating="row.rating" :rated-count="row.rated_contest_count" show-title />
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="ratingCols.isColumnVisible('maxRating')"
+                :label="t('ranklist.columns.maxRating')"
+                width="110"
+                align="right"
+              >
+                <template #default="{ row }">
+                  <span class="mono tabular-nums">{{ row.max_rating }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="ratingCols.isColumnVisible('contests')"
+                :label="t('ranklist.columns.contests')"
+                width="100"
+                align="right"
+              >
+                <template #default="{ row }">
+                  <span class="tabular-nums">{{ row.rated_contest_count }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('ranklist.columns.lastDelta')" width="100" align="right">
+                <template #default="{ row }">
+                  <span
+                    v-if="row.last_delta != null"
+                    :class="['delta-val tabular-nums', row.last_delta >= 0 ? 'pos' : 'neg']"
+                  >
+                    {{ row.last_delta >= 0 ? `+${row.last_delta}` : row.last_delta }}
+                  </span>
+                  <span v-else class="sub-text">-</span>
+                </template>
+              </el-table-column>
+              <template #empty>
+                <EmptyState
+                  compact
+                  :variant="ratingError ? 'error' : hasRatingFilters ? 'no-result' : 'empty'"
+                  :title="hasRatingFilters || ratingError ? undefined : t('ranklist.ratingEmpty')"
+                  :description="hasRatingFilters || ratingError ? undefined : ''"
+                  @retry="fetchRating"
+                  @reset="resetRatingFilters"
+                />
               </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.user')" min-width="210">
-              <template #default="{ row }">
-                <div class="user-line">
-                  <router-link :to="`/users/${row.user_id}`" class="user-link">{{ row.nickname }}</router-link>
-                  <GrowthLevelBadge :lifetime-points="row.lifetime_points" compact />
-                  <span class="sub-text">@{{ row.username }}</span>
-                </div>
-                <div v-if="row.school" class="school-text">{{ row.school }}</div>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.rating')" min-width="180">
-              <template #default="{ row }">
-                <RatingBadge :rating="row.rating" :rated-count="row.rated_contest_count" show-title />
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.maxRating')" width="110" align="right">
-              <template #default="{ row }">
-                <span class="mono tabular-nums">{{ row.max_rating }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.contests')" width="100" align="right">
-              <template #default="{ row }">
-                <span class="tabular-nums">{{ row.rated_contest_count }}</span>
-              </template>
-            </el-table-column>
-            <el-table-column :label="t('ranklist.columns.lastDelta')" width="110" align="right">
-              <template #default="{ row }">
-                <span
-                  v-if="row.last_delta != null"
-                  :class="['delta-val tabular-nums', row.last_delta >= 0 ? 'pos' : 'neg']"
-                >
-                  {{ row.last_delta >= 0 ? `+${row.last_delta}` : row.last_delta }}
-                </span>
-                <span v-else class="sub-text">-</span>
-              </template>
-            </el-table-column>
-            <template #empty>
-              <div class="empty-rating">{{ t('ranklist.ratingEmpty') }}</div>
-            </template>
-          </el-table>
+            </el-table>
+          </div>
 
           <div class="pager">
             <el-pagination
@@ -341,10 +452,9 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.head-row { margin-bottom: 18px; }
-.page-title { margin: 0; font-size: 22px; font-weight: 700; }
-.page-sub { margin: 4px 0 0; font-size: 13.5px; color: var(--text-secondary); }
 .board-card { padding: 14px 20px 20px; }
+.filter-search { width: 190px; }
+.filter-school { width: 160px; }
 .filter-bar {
   display: flex;
   justify-content: space-between;
@@ -361,7 +471,7 @@ onMounted(() => {
   margin-left: auto;
 }
 .rating-hint {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 .my-banner {
@@ -371,20 +481,20 @@ onMounted(() => {
   flex-wrap: wrap;
   padding: 10px 14px;
   margin-bottom: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--verdict-pe-bg);
   border: 1px solid var(--brand-primary);
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
 }
 .my-tag {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 700;
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--brand-primary);
-  color: #fff;
+  color: var(--text-on-brand);
 }
-.my-pos { font-size: 16px; color: var(--brand-primary); }
+.my-pos { font-size: var(--fs-lg); color: var(--brand-primary); }
 .my-name { font-weight: 700; }
 .my-meta { color: var(--text-secondary); }
 .rank-pill {
@@ -394,24 +504,24 @@ onMounted(() => {
   min-width: 28px;
   height: 24px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .rank-pill.top-1 { background: var(--medal-gold-bg); color: var(--medal-gold); }
 .rank-pill.top-2 { background: var(--medal-silver-bg); color: var(--medal-silver); }
 .rank-pill.top-3 { background: var(--medal-bronze-bg); color: var(--medal-bronze); }
 .user-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .user-link { color: var(--brand-primary); text-decoration: none; font-weight: 600; }
-.sub-text { font-size: 12px; color: var(--text-secondary); }
-.school-text { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
-.num-strong { font-size: 15px; font-weight: 700; color: var(--verdict-ac); }
+.sub-text { font-size: var(--fs-xs); color: var(--text-secondary); }
+.school-text { font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 2px; }
+.num-strong { font-size: var(--fs-md); font-weight: 700; color: var(--verdict-ac); }
 .diff-pills { display: inline-flex; align-items: center; gap: 5px; }
 .dp {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   min-width: 26px;
   text-align: center;
 }
@@ -422,6 +532,6 @@ onMounted(() => {
 .delta-val { font-weight: 700; }
 .delta-val.pos { color: var(--verdict-ac); }
 .delta-val.neg { color: var(--verdict-wa); }
-.empty-rating { padding: 24px 0; color: var(--text-secondary); font-size: 13.5px; }
+.empty-rating { padding: 24px 0; color: var(--text-secondary); font-size: var(--fs-sm); }
 .pager { padding-top: 14px; display: flex; justify-content: flex-end; }
 </style>

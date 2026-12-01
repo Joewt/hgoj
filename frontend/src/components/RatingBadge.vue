@@ -27,7 +27,7 @@ const tier = computed(() => getRatingTier(props.rating, props.ratedCount))
   align-items: center;
   gap: 5px;
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 .dot {
   width: 7px;
@@ -37,7 +37,7 @@ const tier = computed(() => getRatingTier(props.rating, props.ratedCount))
 }
 .tier-name {
   font-weight: 500;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   opacity: 0.9;
 }
 </style>

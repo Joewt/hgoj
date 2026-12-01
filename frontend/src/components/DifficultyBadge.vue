@@ -28,8 +28,8 @@ const meta = computed(() => getDifficultyMeta(props.difficulty))
   align-items: center;
   justify-content: center;
   padding: 2px 9px;
-  border-radius: 999px;
-  font-size: 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -37,6 +37,6 @@ const meta = computed(() => getDifficultyMeta(props.difficulty))
 
 .diff-badge.compact {
   padding: 1px 7px;
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
 }
 </style>

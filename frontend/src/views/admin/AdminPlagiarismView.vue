@@ -204,63 +204,65 @@ onMounted(async () => {
     </div>
 
     <div v-else class="surface-card table-card">
-      <el-table v-loading="loading" :data="items" style="width: 100%">
-        <el-table-column :label="t('adminPlagiarism.columns.similarity')" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag
-              :type="row.similarity_pct >= 90 ? 'danger' : row.similarity_pct >= 80 ? 'warning' : 'info'"
-              effect="dark"
-              size="small"
-            >
-              {{ row.similarity_pct }}%
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminPlagiarism.columns.submission')" min-width="190">
-          <template #default="{ row }">
-            <span class="mono">#{{ row.submission_id }}</span>
-            <span style="margin-left: 8px; font-weight: 600">{{ row.nickname }}</span>
-            <span class="sub-id">@{{ row.username }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminPlagiarism.columns.matchedSubmission')" min-width="190">
-          <template #default="{ row }">
-            <span class="mono">#{{ row.matched_submission_id }}</span>
-            <span style="margin-left: 8px; font-weight: 600">{{ row.matched_nickname }}</span>
-            <span class="sub-id">@{{ row.matched_username }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminPlagiarism.columns.problemContest')" width="160">
-          <template #default="{ row }">
-            <span class="mono">P{{ row.problem_id }}</span>
-            <span v-if="row.contest_id" class="mono sub-id"> / C{{ row.contest_id }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminPlagiarism.columns.detectedAt')" width="180">
-          <template #default="{ row }">
-            <span class="tabular-nums" style="font-size: 12.5px">
-              {{ formatDateTime(row.created_at) }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.actions')" :width="auth.isAdmin ? 220 : 120" align="right">
-          <template #default="{ row }">
-            <el-button size="small" type="primary" plain :icon="View" @click="openCompare(row)">
-              {{ t('adminPlagiarism.actions.compare') }}
-            </el-button>
-            <el-button
-              v-if="auth.isAdmin"
-              size="small"
-              type="danger"
-              plain
-              :icon="Warning"
-              @click="openClawback(row)"
-            >
-              {{ t('adminPlagiarism.actions.clawback') }}
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="scroll-x">
+      <el-table v-loading="loading" :data="items" class="w-full">
+          <el-table-column :label="t('adminPlagiarism.columns.similarity')" width="100" align="center">
+            <template #default="{ row }">
+              <el-tag
+                :type="row.similarity_pct >= 90 ? 'danger' : row.similarity_pct >= 80 ? 'warning' : 'info'"
+                effect="dark"
+                size="small"
+              >
+                {{ row.similarity_pct }}%
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminPlagiarism.columns.submission')" min-width="190">
+            <template #default="{ row }">
+              <span class="mono">#{{ row.submission_id }}</span>
+              <span style="margin-left: 8px; font-weight: 600">{{ row.nickname }}</span>
+              <span class="sub-id">@{{ row.username }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminPlagiarism.columns.matchedSubmission')" min-width="190">
+            <template #default="{ row }">
+              <span class="mono">#{{ row.matched_submission_id }}</span>
+              <span style="margin-left: 8px; font-weight: 600">{{ row.matched_nickname }}</span>
+              <span class="sub-id">@{{ row.matched_username }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminPlagiarism.columns.problemContest')" width="160">
+            <template #default="{ row }">
+              <span class="mono">P{{ row.problem_id }}</span>
+              <span v-if="row.contest_id" class="mono sub-id"> / C{{ row.contest_id }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminPlagiarism.columns.detectedAt')" width="180">
+            <template #default="{ row }">
+              <span class="tabular-nums text-xs">
+                {{ formatDateTime(row.created_at) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.actions')" :width="auth.isAdmin ? 220 : 120" align="right">
+            <template #default="{ row }">
+              <el-button size="small" type="primary" plain :icon="View" @click="openCompare(row)">
+                {{ t('adminPlagiarism.actions.compare') }}
+              </el-button>
+              <el-button
+                v-if="auth.isAdmin"
+                size="small"
+                type="danger"
+                plain
+                :icon="Warning"
+                @click="openClawback(row)"
+              >
+                {{ t('adminPlagiarism.actions.clawback') }}
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </div>
 
     <el-dialog v-model="compareVisible" :title="compareTitle" width="920px">
@@ -317,15 +319,15 @@ onMounted(async () => {
 
 <style scoped>
 .top-bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .selector-wrap { width: 240px; }
-.empty-hint { padding: 36px 20px; text-align: center; font-size: 13.5px; color: var(--text-secondary); }
+.empty-hint { padding: 36px 20px; text-align: center; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
-.sub-id { margin-left: 6px; font-size: 12px; color: var(--text-secondary); }
+.sub-id { margin-left: 6px; font-size: var(--fs-xs); color: var(--text-secondary); }
 .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.code-col { border: 1px solid var(--border-default); border-radius: 8px; overflow: hidden; background: var(--bg-subtle); }
-.code-head { padding: 8px 12px; border-bottom: 1px solid var(--border-default); display: flex; gap: 8px; font-size: 12.5px; font-weight: 600; background: var(--bg-surface); }
-.code-pre { margin: 0; padding: 12px; font-size: 12.5px; line-height: 1.55; max-height: 460px; overflow: auto; white-space: pre; }
+.code-col { border: 1px solid var(--border-default); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-subtle); }
+.code-head { padding: 8px 12px; border-bottom: 1px solid var(--border-default); display: flex; gap: 8px; font-size: var(--fs-xs); font-weight: 600; background: var(--bg-surface); }
+.code-pre { margin: 0; padding: 12px; font-size: var(--fs-xs); line-height: 1.55; max-height: 460px; overflow: auto; white-space: pre; }
 </style>

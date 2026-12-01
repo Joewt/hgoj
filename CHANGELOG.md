@@ -10,8 +10,31 @@
 ## [Unreleased]
 
 ### Planned
-- **v3.8.0 UI 设计系统收敛与全站体验打磨**（规划中，纯前端，无数据库迁移与 API 变更）：补齐字号/间距/圆角/阴影/动效/层级/断点设计令牌并桥接 Element Plus 主色与背景；主题 `light/dark/system` 三态与首屏防闪烁；全站令牌迁移（硬编码颜色 36→0、内联样式 207→≤60）并新增 `pnpm style:check` CI 门禁；公开端汉堡抽屉导航、后台可折叠侧栏与表格窄屏策略；骨架屏、空状态、焦点环与减少动效；拆分 `ProblemListView` / `ProblemDetailView`。详见 [`docs/releases/v3.8.0/PRD.md`](docs/releases/v3.8.0/PRD.md)。
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
+
+---
+
+## [3.8.0] - 2026-12-01
+
+> 需求文档：[`docs/releases/v3.8.0/PRD.md`](docs/releases/v3.8.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.8.0/DESIGN.md`](docs/releases/v3.8.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.8.0/RELEASE_NOTES.md`](docs/releases/v3.8.0/RELEASE_NOTES.md)
+
+### Added
+- **完整设计令牌与模块化样式体系（`frontend/src/styles/`）**：
+  - 新增 `tokens.css`（亮/暗颜色含暗色边框 `#273244`、`--text-on-brand`、`--favorite`、6 组 `--accent-*`、赛榜高亮色、`--fs-2xs..4xl`、`--fw-*`、`--lh-*`、`--space-0..12`、`--radius-xs..pill`、`--shadow-xs..lg`、`--duration-*` / `--ease-*`、`--z-*`、布局尺寸变量）、`element.css`（完整桥接 Element Plus `primary/success/warning/danger/info` 五组色阶与弹窗/抽屉移动端最大宽度兜底）、`base.css`（统一 `:focus-visible` 焦点环、EP 输入框防双重焦点框、`prefers-reduced-motion`、路由淡入过渡与滚动条）、`utilities.css`（`.tabular-nums` / `.scroll-x` / `.accent-*` / `.hover-lift` 等）及 `styles/README.md` 规范手册。
+- **三态主题与首屏防闪烁**：
+  - `index.html` 注入同步防白闪脚本与 `color-scheme` / `theme-color` meta；`stores/theme.ts` 升级为 `light / dark / system` 三态（首次访问默认 `system` 且实时响应系统配色切换），`initTheme` 前置至 `main.ts`；新增 `ThemeSwitcher.vue` 替换公开端与管理端旧主题按钮；`CodeEditor.vue` 暗色模式与卡片表面令牌无缝对齐，`TrendChart` / `RatingChart` 补齐移动端点击切换 tooltip。
+- **通用 UI 组件与响应式工具**：
+  - 新增 `components/ui/{PageHeader,SectionCard,EmptyState,SkeletonBlock,StatTile}.vue`、`constants/breakpoints.ts`、`composables/{useBreakpoint,useResponsiveColumns}.ts`，新增 `ui` 命名空间双语语言包（`zh-CN` / `en-US`）与 `nav.theme.*` 键，并在 `import.meta.env.DEV` 下提供 `/__ui` 组件走查画廊。
+- **前端样式静态门禁（`pnpm style:check`）**：
+  - 新增 `frontend/scripts/check-style-tokens.mjs`（检测硬编码色值 `E001`、裸 `font-size` `E002`、裸 `border-radius` `E003`、非标断点 `W001` 与静态内联样式数量 `M001 ≤ 60`，支持 `style-allow` 精准豁免），并在 `.github/workflows/ci.yml` 与 `AGENTS.md` 红线中强制生效。
+
+### Changed
+- **核心大文件模块化拆分**：
+  - 拆分 `ProblemListView.vue`（1605 行 → `views/problems/`，主文件 517 行）与 `ProblemDetailView.vue`（1282 行 → `views/problem-detail/` + `constants/codeTemplates.ts`，主文件 522 行）。
+- **全站令牌迁移、响应式与无障碍体验升级**：
+  - 全站 44+ Vue 组件完成颜色/字号/圆角/断点令牌化，静态内联样式由 207 处收敛至 48 处（`pnpm style:check` 0 errors / 0 warnings）；`cover_theme` 六色改用 `.accent-*`，收藏星标改用 `--favorite`。
+  - `PublicLayout` 新增 `< md` 汉堡按钮与抽屉导航；`AdminLayout` 支持桌面可折叠侧栏（持久化）与 `< lg` 抽屉；`ContestScoreboardTable` 原生表格实现 `position: sticky` 排名与选手列冻结防透字；`RanklistView` 冻结首两列；全站列表与后台表格统一接入 `.scroll-x` 与 `useResponsiveColumns`；题库/题单/比赛/状态/排行/个人主页/评论区接入 `SkeletonBlock` 与 `EmptyState`；`PublicLayout` / `AdminLayout` 启用 `<router-view>` 淡入过渡；全站图标按钮补齐 i18n `aria-label`。
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 版本号同步至 `3.8.0`（纯前端迭代，后端业务与 API 零变更）。
 
 ---
 

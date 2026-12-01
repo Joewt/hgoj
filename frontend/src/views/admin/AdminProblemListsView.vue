@@ -163,41 +163,43 @@ onMounted(fetchLists)
     </div>
 
     <div class="surface-card table-card">
-      <el-table v-loading="loading" :data="lists" style="width: 100%">
-        <el-table-column prop="id" label="#" width="70">
-          <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
-        </el-table-column>
-        <el-table-column prop="title" :label="t('common.fields.title')" min-width="200">
-          <template #default="{ row }">
-            <div style="font-weight: 600">{{ row.title }}</div>
-            <div v-if="row.slug" class="mono meta">{{ row.slug }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminLists.table.kind')" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.kind === 'official' ? 'primary' : 'success'" size="small">
-              {{ row.kind === 'official' ? t('adminLists.kind.official') : t('adminLists.kind.course') }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminLists.table.featured')" width="90" align="center">
-          <template #default="{ row }">
-            <el-tag v-if="row.is_featured" type="warning" size="small">{{ t('adminLists.table.featuredTag') }}</el-tag>
-            <span v-else class="meta">-</span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="problem_count" :label="t('adminLists.table.problemCount')" width="76" align="center" />
-        <el-table-column prop="sort_order" :label="t('adminLists.table.sortOrder')" width="76" align="center" />
-        <el-table-column :label="t('common.fields.actions')" width="240" align="right">
-          <template #default="{ row }">
-            <el-button size="small" :icon="List" @click="router.push(`/lists/${row.id}`)">
-              {{ t('adminLists.actions.arrange') }}
-            </el-button>
-            <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
-            <el-button size="small" type="danger" plain :icon="Delete" @click="handleDelete(row)" />
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="scroll-x">
+      <el-table v-loading="loading" :data="lists" class="w-full">
+          <el-table-column prop="id" label="#" width="70">
+            <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
+          </el-table-column>
+          <el-table-column prop="title" :label="t('common.fields.title')" min-width="200">
+            <template #default="{ row }">
+              <div style="font-weight: 600">{{ row.title }}</div>
+              <div v-if="row.slug" class="mono meta">{{ row.slug }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminLists.table.kind')" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.kind === 'official' ? 'primary' : 'success'" size="small">
+                {{ row.kind === 'official' ? t('adminLists.kind.official') : t('adminLists.kind.course') }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminLists.table.featured')" width="90" align="center">
+            <template #default="{ row }">
+              <el-tag v-if="row.is_featured" type="warning" size="small">{{ t('adminLists.table.featuredTag') }}</el-tag>
+              <span v-else class="meta">-</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="problem_count" :label="t('adminLists.table.problemCount')" width="76" align="center" />
+          <el-table-column prop="sort_order" :label="t('adminLists.table.sortOrder')" width="76" align="center" />
+          <el-table-column :label="t('common.fields.actions')" width="240" align="right">
+            <template #default="{ row }">
+              <el-button size="small" :icon="List" @click="router.push(`/lists/${row.id}`)">
+                {{ t('adminLists.actions.arrange') }}
+              </el-button>
+              <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
+              <el-button size="small" type="danger" plain :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="handleDelete(row)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </div>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? t('adminLists.dialog.edit') : t('adminLists.dialog.create')" width="500px">
@@ -210,13 +212,13 @@ onMounted(fetchLists)
         </el-form-item>
         <div class="grid-2">
           <el-form-item :label="t('adminLists.form.kind')">
-            <el-select v-model="form.kind" :disabled="editingId !== null" style="width: 100%">
+            <el-select v-model="form.kind" :disabled="editingId !== null" class="w-full">
               <el-option v-if="auth.isAdmin" :label="t('adminLists.kind.official')" value="official" />
               <el-option :label="t('adminLists.kind.course')" value="course" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('adminLists.form.visibility')">
-            <el-select v-model="form.visibility" style="width: 100%">
+            <el-select v-model="form.visibility" class="w-full">
               <el-option :label="t('adminLists.visibility.public')" value="public" />
               <el-option :label="t('adminLists.visibility.unlisted')" value="unlisted" />
               <el-option :label="t('adminLists.visibility.private')" value="private" />
@@ -228,7 +230,7 @@ onMounted(fetchLists)
         </el-form-item>
         <div class="grid-2">
           <el-form-item :label="t('adminLists.form.coverTheme')">
-            <el-select v-model="form.cover_theme" style="width: 100%">
+            <el-select v-model="form.cover_theme" class="w-full">
               <el-option :label="t('adminLists.theme.blue')" value="blue" />
               <el-option :label="t('adminLists.theme.emerald')" value="emerald" />
               <el-option :label="t('adminLists.theme.purple')" value="purple" />
@@ -238,7 +240,7 @@ onMounted(fetchLists)
             </el-select>
           </el-form-item>
           <el-form-item v-if="auth.isAdmin" :label="t('adminLists.form.sortOrder')">
-            <el-input-number v-model="form.sort_order" style="width: 100%" />
+            <el-input-number v-model="form.sort_order" class="w-full" />
           </el-form-item>
         </div>
         <el-form-item v-if="auth.isAdmin && form.kind === 'official'">
@@ -261,9 +263,9 @@ onMounted(fetchLists)
   gap: 12px;
   margin-bottom: 16px;
 }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
-.meta { font-size: 12px; color: var(--text-secondary); }
+.meta { font-size: var(--fs-xs); color: var(--text-secondary); }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 </style>

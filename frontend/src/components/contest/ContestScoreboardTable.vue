@@ -23,6 +23,8 @@ import { useAuthStore } from '@/stores/auth'
 import { formatDurationHms, formatScore, getBalloonColor } from '@/constants/contestPresets'
 import ContestRuleSummaryBar from './ContestRuleSummaryBar.vue'
 import ScoreboardCellDrawer from './ScoreboardCellDrawer.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 
 const props = defineProps<{
   contest: ContestRow
@@ -262,7 +264,7 @@ function rankText(row: ScoreboardRow): string {
           clearable
           :prefix-icon="Search"
           :placeholder="t('contestDetail.scoreboard.searchPlaceholder')"
-          style="width: 190px"
+          class="sb-search"
           @keyup.enter="triggerRefresh"
           @clear="triggerRefresh"
         />
@@ -272,7 +274,7 @@ function rankText(row: ScoreboardRow): string {
           size="small"
           clearable
           :placeholder="t('contestDetail.scoreboard.allSchools')"
-          style="width: 160px"
+          class="sb-school"
         >
           <el-option v-for="s in scoreboard?.schools ?? []" :key="s" :label="s" :value="s" />
         </el-select>
@@ -311,7 +313,7 @@ function rankText(row: ScoreboardRow): string {
           </el-button>
         </template>
 
-        <el-select v-model="autoRefreshSec" size="small" style="width: 112px">
+        <el-select v-model="autoRefreshSec" size="small" class="sb-refresh">
           <el-option :value="0" :label="t('contestDetail.scoreboard.autoRefreshOff')" />
           <el-option :value="15" :label="t('contestDetail.scoreboard.autoRefreshSec', { sec: 15 })" />
           <el-option :value="30" :label="t('contestDetail.scoreboard.autoRefreshSec', { sec: 30 })" />
@@ -328,14 +330,17 @@ function rankText(row: ScoreboardRow): string {
       type="warning"
       :closable="false"
       show-icon
-      style="margin-bottom: 12px"
+      class="frozen-alert"
     />
 
-    <div v-if="scoreboard?.scoreboard_hidden" class="hidden-board-box">
-      <el-icon :size="36" color="var(--brand-primary)"><Lock /></el-icon>
-      <h3>{{ t('contestDetail.scoreboard.oiHiddenTitle') }}</h3>
-      <p>{{ t('contestDetail.scoreboard.oiHiddenDesc') }}</p>
-    </div>
+    <SkeletonBlock v-if="loading && !scoreboard" preset="table" :rows="6" :loading="true" />
+
+    <EmptyState
+      v-else-if="scoreboard?.scoreboard_hidden"
+      variant="forbidden"
+      :title="t('contestDetail.scoreboard.oiHiddenTitle')"
+      :description="t('contestDetail.scoreboard.oiHiddenDesc')"
+    />
 
     <template v-else-if="scoreboard">
       <div v-if="scoreboard.my_row" class="my-rank-banner tabular-nums">
@@ -364,16 +369,16 @@ function rankText(row: ScoreboardRow): string {
         <el-button size="small" plain @click="jumpToMe">{{ t('contestDetail.scoreboard.locateMe') }}</el-button>
       </div>
 
-      <div class="board-scroll">
+      <div class="board-scroll scroll-x">
         <table class="board-table tabular-nums">
           <thead>
             <tr>
-              <th style="width: 68px">{{ t('contestDetail.scoreboard.rank') }}</th>
-              <th class="left" style="min-width: 190px">{{ t('contestDetail.fields.contestant') }}</th>
-              <th style="width: 82px">
+              <th class="col-rank sticky-col sticky-rank">{{ t('contestDetail.scoreboard.rank') }}</th>
+              <th class="left col-user sticky-col sticky-user">{{ t('contestDetail.fields.contestant') }}</th>
+              <th class="col-score">
                 {{ scoreboard.scoring_rule === 'acm' ? t('contestDetail.scoreboard.solved') : t('contestDetail.scoreboard.totalScore') }}
               </th>
-              <th style="width: 96px">
+              <th class="col-penalty">
                 {{
                   scoreboard.scoring_rule === 'acm'
                     ? (useSeconds ? t('contestDetail.scoreboard.penaltyTime') : t('contestDetail.scoreboard.penalty'))
@@ -398,14 +403,15 @@ function rankText(row: ScoreboardRow): string {
                 </div>
                 <div v-if="scoreboard.scoring_rule !== 'acm'" class="prob-weight">{{ p.score }}pt</div>
               </th>
-              <th v-if="canManage && scoreboard.is_manager_live_view" style="width: 86px">
+              <th v-if="canManage && scoreboard.is_manager_live_view" class="col-actions">
                 {{ t('common.fields.actions') }}
               </th>
             </tr>
             <tr v-if="scoreboard.problem_stats.length > 0" class="stats-row">
-              <td colspan="4" class="left stats-label">
+              <td colspan="2" class="left stats-label sticky-col sticky-rank">
                 {{ t('contestDetail.scoreboard.problemStatsSummary', { count: scoreboard.total_official_count }) }}
               </td>
+              <td colspan="2" class="stats-spacer" />
               <td v-for="st in scoreboard.problem_stats" :key="st.problem_id" class="stat-cell">
                 <div class="stat-ac">{{ st.ac_count }} / {{ st.attempted_count }}</div>
                 <div class="stat-pct">
@@ -427,11 +433,11 @@ function rankText(row: ScoreboardRow): string {
                 'is-highlighted': highlightedUserId === row.user_id,
               }"
             >
-              <td :class="['rank-cell', row.medal ? `medal-${row.medal}` : '']">
+              <td :class="['rank-cell sticky-col sticky-rank', row.medal ? `medal-${row.medal}` : '']">
                 <span class="rank-num">{{ rankText(row) }}</span>
                 <span v-if="row.medal" :class="['medal-dot', row.medal]" :title="t(`contestDetail.medals.${row.medal}`)" />
               </td>
-              <td class="left">
+              <td class="left col-user sticky-col sticky-user">
                 <div class="user-cell">
                   <router-link :to="`/users/${row.user_id}`" class="user-link">{{ row.nickname }}</router-link>
                   <el-tag v-if="row.is_starred" size="small" type="info" effect="plain">*</el-tag>
@@ -486,6 +492,7 @@ function rankText(row: ScoreboardRow): string {
                   :type="row.is_starred ? 'warning' : undefined"
                   :icon="Star"
                   :title="row.is_starred ? t('contestDetail.scoreboard.unstar') : t('contestDetail.scoreboard.star')"
+                  :aria-label="row.is_starred ? t('contestDetail.scoreboard.unstar') : t('contestDetail.scoreboard.star')"
                   @click="quickToggleStar(row)"
                 />
                 <el-button
@@ -494,6 +501,7 @@ function rankText(row: ScoreboardRow): string {
                   :type="row.is_disqualified ? 'danger' : undefined"
                   :icon="WarningFilled"
                   :title="row.is_disqualified ? t('contestDetail.scoreboard.undq') : t('contestDetail.scoreboard.dq')"
+                  :aria-label="row.is_disqualified ? t('contestDetail.scoreboard.undq') : t('contestDetail.scoreboard.dq')"
                   @click="quickToggleDq(row)"
                 />
               </td>
@@ -503,7 +511,7 @@ function rankText(row: ScoreboardRow): string {
                 :colspan="scoreboard.problems.length + (canManage && scoreboard.is_manager_live_view ? 5 : 4)"
                 class="empty-row"
               >
-                {{ t('contestDetail.scoreboard.empty') }}
+                <EmptyState compact :title="t('contestDetail.scoreboard.empty')" description="" />
               </td>
             </tr>
           </tbody>
@@ -538,86 +546,130 @@ function rankText(row: ScoreboardRow): string {
   gap: 8px;
   flex-wrap: wrap;
 }
-.hidden-board-box {
-  padding: 52px 20px;
-  text-align: center;
-  color: var(--text-secondary);
-}
-.hidden-board-box h3 {
-  margin: 12px 0 6px;
-  color: var(--text-primary);
-}
-.hidden-board-box p {
-  margin: 0;
-  font-size: 13.5px;
-}
 .my-rank-banner {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex-wrap: wrap;
   padding: 10px 14px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  background: var(--verdict-pe-bg);
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--scoreboard-me-bg);
   border: 1px solid var(--brand-primary);
 }
 .my-rank-info {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
-  font-size: 13.5px;
+  font-size: var(--fs-sm);
 }
 .my-tag {
-  font-size: 11.5px;
-  font-weight: 700;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--brand-primary);
-  color: #fff;
+  color: var(--text-on-brand);
 }
 .my-pos {
-  font-size: 16px;
+  font-size: var(--fs-lg);
   color: var(--brand-primary);
 }
 .my-name {
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .my-metric {
   color: var(--text-secondary);
 }
 .medal-chip {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
   padding: 2px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 .medal-chip.gold { color: var(--medal-gold); background: var(--medal-gold-bg); }
 .medal-chip.silver { color: var(--medal-silver); background: var(--medal-silver-bg); }
 .medal-chip.bronze { color: var(--medal-bronze); background: var(--medal-bronze-bg); }
-
+.sb-search {
+  width: 190px;
+}
+.sb-school {
+  width: 160px;
+}
+.sb-refresh {
+  width: 112px;
+}
+.frozen-alert {
+  margin-bottom: var(--space-3);
+}
 .board-scroll {
-  overflow-x: auto;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
 }
 .board-table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--fs-sm);
 }
 .board-table th,
 .board-table td {
-  border: 1px solid var(--border-default);
+  border-right: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--border-default);
   padding: 7px 9px;
   text-align: center;
+  background: var(--bg-surface);
+}
+.board-table th:last-child,
+.board-table td:last-child {
+  border-right: none;
+}
+.board-table tbody tr:last-child td {
+  border-bottom: none;
 }
 .board-table th {
   background: var(--bg-subtle);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 .board-table .left {
   text-align: left;
+}
+.col-rank {
+  width: 64px;
+  min-width: 64px;
+  max-width: 64px;
+}
+.col-user {
+  min-width: 185px;
+}
+.col-score {
+  width: 82px;
+}
+.col-penalty {
+  width: 96px;
+}
+.col-actions {
+  width: 86px;
+}
+.sticky-col {
+  position: sticky;
+  z-index: var(--z-sticky);
+}
+thead .sticky-col {
+  z-index: calc(var(--z-sticky) + 2);
+}
+.sticky-rank {
+  left: 0;
+}
+.sticky-user {
+  left: 64px;
+  border-right-color: var(--border-strong);
+  box-shadow: var(--shadow-xs);
+}
+.stats-spacer {
+  background: var(--bg-canvas);
 }
 .prob-head-inner {
   display: inline-flex;
@@ -632,7 +684,7 @@ function rankText(row: ScoreboardRow): string {
   flex-shrink: 0;
 }
 .prob-weight {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   color: var(--text-secondary);
 }
@@ -641,21 +693,20 @@ function rankText(row: ScoreboardRow): string {
   padding: 5px 6px;
 }
 .stats-label {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--text-secondary);
   font-weight: 600;
 }
 .stat-ac {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   font-weight: 600;
 }
 .stat-pct {
-  font-size: 10.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-secondary);
 }
 .rank-cell {
-  font-weight: 700;
-  position: relative;
+  font-weight: var(--fw-bold);
 }
 .rank-cell.medal-gold {
   border-left: 4px solid var(--medal-gold);
@@ -695,7 +746,7 @@ function rankText(row: ScoreboardRow): string {
   font-weight: 600;
 }
 .sub-line {
-  font-size: 11.5px;
+  font-size: var(--fs-2xs);
   color: var(--text-secondary);
   margin-top: 1px;
 }
@@ -704,10 +755,10 @@ function rankText(row: ScoreboardRow): string {
 }
 .bold-cell {
   font-weight: 700;
-  font-size: 14px;
+  font-size: var(--fs-base);
 }
 .metric-cell {
-  font-size: 12.5px;
+  font-size: var(--fs-xs);
 }
 .prob-cell {
   min-width: 68px;
@@ -719,30 +770,33 @@ function rankText(row: ScoreboardRow): string {
   filter: brightness(0.95);
 }
 .prob-cell.ac { background: var(--verdict-ac-bg); color: var(--verdict-ac); font-weight: 700; }
-.prob-cell.fb { background: var(--verdict-ac); color: #fff; font-weight: 700; }
+.prob-cell.fb { background: var(--verdict-ac); color: var(--text-on-brand); font-weight: 700; }
 .prob-cell.wa { background: var(--verdict-wa-bg); color: var(--verdict-wa); font-weight: 600; }
 .prob-cell.pending { background: var(--cell-frozen-bg); color: var(--cell-frozen); font-weight: 700; }
 .prob-cell.partial-high { background: var(--cell-partial-high-bg); color: var(--cell-partial-high); font-weight: 700; }
 .prob-cell.partial-mid { background: var(--cell-partial-mid-bg); color: var(--cell-partial-mid); font-weight: 700; }
 .prob-cell.partial-low { background: var(--cell-partial-low-bg); color: var(--cell-partial-low); font-weight: 600; }
 .fb-star {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   margin-right: 1px;
 }
 .ac-time {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   font-weight: 500;
   opacity: 0.88;
 }
 .pending-mark {
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 .oi-score {
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
-tr.is-me td:nth-child(2) {
-  background: var(--verdict-pe-bg);
+tr.is-me td.sticky-col {
+  background: var(--scoreboard-me-bg);
 }
+tr.is-me td.rank-cell.medal-gold { background: var(--medal-gold-bg); }
+tr.is-me td.rank-cell.medal-silver { background: var(--medal-silver-bg); }
+tr.is-me td.rank-cell.medal-bronze { background: var(--medal-bronze-bg); }
 tr.is-starred {
   opacity: 0.88;
 }
@@ -750,14 +804,27 @@ tr.is-dq {
   opacity: 0.55;
   text-decoration: line-through;
 }
+tr.is-highlighted td {
+  background: var(--scoreboard-highlight-bg);
+}
 tr.is-highlighted {
   outline: 2px solid var(--brand-primary);
+  outline-offset: -2px;
 }
 .mgr-actions {
   white-space: nowrap;
 }
 .empty-row {
-  padding: 24px;
+  padding: 0;
   color: var(--text-secondary);
+}
+@media (max-width: 767.98px) {
+  .sb-search,
+  .sb-school {
+    width: 100%;
+  }
+  .col-user {
+    min-width: 150px;
+  }
 }
 </style>

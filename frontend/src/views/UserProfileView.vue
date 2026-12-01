@@ -17,6 +17,8 @@ import { useAuthStore } from '@/stores/auth'
 import RatingBadge from '@/components/RatingBadge.vue'
 import RatingChart from '@/components/RatingChart.vue'
 import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
+import EmptyState from '@/components/ui/EmptyState.vue'
+import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import { formatDateTime } from '@/i18n/datetime'
 
 const { t } = useI18n()
@@ -160,12 +162,15 @@ onMounted(loadProfile)
 </script>
 
 <template>
-  <div v-loading="loading" class="page-container">
-    <template v-if="profile">
+  <div class="page-container">
+    <div v-if="loading && !profile" class="surface-card profile-card">
+      <SkeletonBlock preset="article" :rows="6" :loading="true" />
+    </div>
+    <template v-else-if="profile">
       <div class="surface-card profile-card">
         <div class="top-row">
           <div>
-            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <div class="cluster">
               <h1 class="name">{{ profile.nickname }}</h1>
               <GrowthLevelBadge :lifetime-points="profile.lifetime_points" show-title />
               <RatingBadge :rating="profile.rating" :rated-count="profile.rated_contest_count" show-title />
@@ -222,7 +227,7 @@ onMounted(loadProfile)
           type="info"
           :closable="false"
           :title="t('points.disabledHint')"
-          style="margin-bottom: 14px"
+          class="disabled-alert"
         />
 
         <div class="points-grid">
@@ -321,62 +326,64 @@ onMounted(loadProfile)
         </div>
 
         <h3 class="ledger-title">{{ t('points.ledgerTitle') }}</h3>
-        <el-table v-loading="ledgerLoading" :data="ledgerItems" size="small" style="width: 100%">
-          <el-table-column :label="t('points.columns.reason')" width="150">
-            <template #default="{ row }">
-              <el-tag size="small" :type="reasonTagType(row.reason)" effect="plain">
-                {{ t(`points.reasons.${row.reason}`) }}
-              </el-tag>
+        <div class="scroll-x">
+          <el-table v-loading="ledgerLoading" :data="ledgerItems" size="small" class="w-full">
+            <el-table-column :label="t('points.columns.reason')" width="150">
+              <template #default="{ row }">
+                <el-tag size="small" :type="reasonTagType(row.reason)" effect="plain">
+                  {{ t(`points.reasons.${row.reason}`) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('points.columns.deltaBalance')" width="100" align="right">
+              <template #default="{ row }">
+                <span :class="['mono tabular-nums delta', row.delta_balance > 0 ? 'pos' : row.delta_balance < 0 ? 'neg' : '']">
+                  {{ formatDelta(row.delta_balance) }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('points.columns.deltaLifetime')" width="100" align="right">
+              <template #default="{ row }">
+                <span :class="['mono tabular-nums delta', row.delta_lifetime > 0 ? 'pos' : row.delta_lifetime < 0 ? 'neg' : '']">
+                  {{ formatDelta(row.delta_lifetime) }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('points.columns.balanceAfter')" width="100" align="right">
+              <template #default="{ row }">
+                <span class="mono tabular-nums">{{ row.balance_after }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('points.columns.reference')" width="100">
+              <template #default="{ row }">
+                <router-link
+                  v-if="row.ref_type === 'problem' && row.ref_id"
+                  :to="`/problems/${row.ref_id}`"
+                  class="contest-link mono"
+                >
+                  P{{ row.ref_id }}
+                </router-link>
+                <router-link
+                  v-else-if="row.ref_type === 'contest' && row.ref_id"
+                  :to="`/contests/${row.ref_id}`"
+                  class="contest-link mono"
+                >
+                  C{{ row.ref_id }}
+                </router-link>
+                <span v-else class="empty">-</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="note" :label="t('points.columns.note')" min-width="180" show-overflow-tooltip />
+            <el-table-column :label="t('common.fields.time')" width="160">
+              <template #default="{ row }">
+                <span class="tabular-nums text-xs">{{ formatDateTime(row.created_at) }}</span>
+              </template>
+            </el-table-column>
+            <template #empty>
+              <EmptyState compact :title="t('points.ledgerEmpty')" description="" />
             </template>
-          </el-table-column>
-          <el-table-column :label="t('points.columns.deltaBalance')" width="100" align="right">
-            <template #default="{ row }">
-              <span :class="['mono tabular-nums delta', row.delta_balance > 0 ? 'pos' : row.delta_balance < 0 ? 'neg' : '']">
-                {{ formatDelta(row.delta_balance) }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('points.columns.deltaLifetime')" width="100" align="right">
-            <template #default="{ row }">
-              <span :class="['mono tabular-nums delta', row.delta_lifetime > 0 ? 'pos' : row.delta_lifetime < 0 ? 'neg' : '']">
-                {{ formatDelta(row.delta_lifetime) }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('points.columns.balanceAfter')" width="100" align="right">
-            <template #default="{ row }">
-              <span class="mono tabular-nums">{{ row.balance_after }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('points.columns.reference')" width="100">
-            <template #default="{ row }">
-              <router-link
-                v-if="row.ref_type === 'problem' && row.ref_id"
-                :to="`/problems/${row.ref_id}`"
-                class="contest-link mono"
-              >
-                P{{ row.ref_id }}
-              </router-link>
-              <router-link
-                v-else-if="row.ref_type === 'contest' && row.ref_id"
-                :to="`/contests/${row.ref_id}`"
-                class="contest-link mono"
-              >
-                C{{ row.ref_id }}
-              </router-link>
-              <span v-else class="empty">-</span>
-            </template>
-          </el-table-column>
-          <el-table-column prop="note" :label="t('points.columns.note')" min-width="180" show-overflow-tooltip />
-          <el-table-column :label="t('common.fields.time')" width="160">
-            <template #default="{ row }">
-              <span class="tabular-nums" style="font-size: 12px">{{ formatDateTime(row.created_at) }}</span>
-            </template>
-          </el-table-column>
-          <template #empty>
-            <div class="empty" style="padding: 16px 0">{{ t('points.ledgerEmpty') }}</div>
-          </template>
-        </el-table>
+          </el-table>
+        </div>
 
         <div v-if="ledgerTotal > ledgerPageSize" class="pager">
           <el-pagination
@@ -393,36 +400,43 @@ onMounted(loadProfile)
       <div v-if="ratingHistory.length > 0" class="surface-card section-card">
         <h2>{{ t('profile.rating.title', { count: ratingHistory.length }) }}</h2>
         <RatingChart :history="ratingHistory" />
-        <el-table :data="[...ratingHistory].reverse()" size="small" style="width: 100%; margin-top: 14px">
-          <el-table-column :label="t('profile.rating.contest')" min-width="200">
-            <template #default="{ row }">
-              <router-link :to="`/contests/${row.contest_id}`" class="contest-link">
-                {{ row.contest_title }}
-              </router-link>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('ranklist.columns.rank')" width="80" align="center">
-            <template #default="{ row }"><span class="mono">#{{ row.rank }}</span></template>
-          </el-table-column>
-          <el-table-column :label="t('profile.rating.change')" width="150" align="right">
-            <template #default="{ row }">
-              <span class="mono tabular-nums">{{ row.old_rating }} → {{ row.new_rating }}</span>
-              <span :class="['delta', row.delta >= 0 ? 'pos' : 'neg']">
-                ({{ row.delta >= 0 ? `+${row.delta}` : row.delta }})
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('common.fields.time')" width="160">
-            <template #default="{ row }">
-              <span class="tabular-nums" style="font-size: 12px">{{ formatDateTime(row.calculated_at) }}</span>
-            </template>
-          </el-table-column>
-        </el-table>
+        <div class="scroll-x rating-table-wrap">
+          <el-table :data="[...ratingHistory].reverse()" size="small" class="w-full">
+            <el-table-column :label="t('profile.rating.contest')" min-width="200">
+              <template #default="{ row }">
+                <router-link :to="`/contests/${row.contest_id}`" class="contest-link">
+                  {{ row.contest_title }}
+                </router-link>
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('ranklist.columns.rank')" width="80" align="center">
+              <template #default="{ row }"><span class="mono">#{{ row.rank }}</span></template>
+            </el-table-column>
+            <el-table-column :label="t('profile.rating.change')" width="150" align="right">
+              <template #default="{ row }">
+                <span class="mono tabular-nums">{{ row.old_rating }} → {{ row.new_rating }}</span>
+                <span :class="['delta', row.delta >= 0 ? 'pos' : 'neg']">
+                  ({{ row.delta >= 0 ? `+${row.delta}` : row.delta }})
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column :label="t('common.fields.time')" width="160">
+              <template #default="{ row }">
+                <span class="tabular-nums text-xs">{{ formatDateTime(row.calculated_at) }}</span>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
       </div>
 
       <div class="surface-card section-card">
         <h2>{{ t('profile.solved.title', { count: profile.solved_problem_ids.length }) }}</h2>
-        <div v-if="profile.solved_problem_ids.length === 0" class="empty">{{ t('profile.solved.empty') }}</div>
+        <EmptyState
+          v-if="profile.solved_problem_ids.length === 0"
+          compact
+          :title="t('profile.solved.empty')"
+          description=""
+        />
         <div v-else class="solved-chips">
           <router-link
             v-for="pid in profile.solved_problem_ids"
@@ -435,7 +449,7 @@ onMounted(loadProfile)
         </div>
       </div>
 
-      <div v-if="isMe" class="surface-card section-card" style="max-width: 520px">
+      <div v-if="isMe" class="surface-card section-card edit-card">
         <h2>{{ t('profile.edit.title') }}</h2>
         <el-form label-position="top" @submit.prevent="saveProfile">
           <el-form-item :label="t('common.fields.nickname')">
@@ -454,16 +468,16 @@ onMounted(loadProfile)
 <style scoped>
 .profile-card { padding: 22px; margin-bottom: 18px; }
 .top-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-.name { margin: 0; font-size: 22px; font-weight: 700; }
-.meta { margin: 6px 0 0; font-size: 13.5px; color: var(--text-secondary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.name { margin: 0; font-size: var(--fs-3xl); font-weight: 700; }
+.meta { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .stats { display: flex; gap: 22px; flex-wrap: wrap; }
 .stat-box { display: flex; flex-direction: column; align-items: center; }
-.stat-box .num { font-size: 22px; font-weight: 700; }
+.stat-box .num { font-size: var(--fs-3xl); font-weight: 700; }
 .stat-box .num.ac { color: var(--verdict-ac); }
 .stat-box .num.coin { color: var(--points-coin); }
-.stat-box .lbl { font-size: 12px; color: var(--text-secondary); }
+.stat-box .lbl { font-size: var(--fs-xs); color: var(--text-secondary); }
 .section-card { padding: 20px; margin-bottom: 18px; }
-.section-card h2 { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.section-card h2 { margin: 0 0 12px; font-size: var(--fs-lg); font-weight: 700; }
 .points-head {
   display: flex;
   justify-content: space-between;
@@ -473,16 +487,16 @@ onMounted(loadProfile)
   margin-bottom: 12px;
 }
 .points-head h2 { margin: 0; }
-.points-pills { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.points-pills { display: flex; gap: 8px; flex-wrap: wrap; font-size: var(--fs-sm); }
 .coin-pill {
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--points-coin-bg);
   color: var(--points-coin);
 }
 .exp-pill {
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--bg-subtle);
   color: var(--text-primary);
 }
@@ -494,7 +508,7 @@ onMounted(loadProfile)
 }
 .points-subcard {
   padding: 12px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
   display: flex;
@@ -509,44 +523,47 @@ onMounted(loadProfile)
   gap: 8px;
   flex-wrap: wrap;
 }
-.subcard-title { font-size: 13px; font-weight: 600; }
-.subcard-meta { font-size: 12px; color: var(--text-secondary); }
-.subcard-val { font-size: 13.5px; font-weight: 700; }
+.subcard-title { font-size: var(--fs-sm); font-weight: 600; }
+.subcard-meta { font-size: var(--fs-xs); color: var(--text-secondary); }
+.subcard-val { font-size: var(--fs-sm); font-weight: 700; }
 .cap-box {
   padding: 12px 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   margin-bottom: 16px;
 }
-.cap-title { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text-secondary); }
+.cap-title { font-size: var(--fs-sm); font-weight: 600; margin-bottom: 8px; color: var(--text-secondary); }
 .cap-list { display: flex; gap: 10px 20px; flex-wrap: wrap; }
 .cap-item {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 .cap-item.unlocked { color: var(--text-primary); }
 .cap-item.unlocked .el-icon { color: var(--verdict-ac); }
-.ledger-title { margin: 0 0 10px; font-size: 14.5px; font-weight: 700; }
+.ledger-title { margin: 0 0 10px; font-size: var(--fs-base); font-weight: 700; }
 .pager { padding-top: 12px; display: flex; justify-content: flex-end; }
 .contest-link { color: var(--brand-primary); text-decoration: none; font-weight: 600; }
-.delta { margin-left: 6px; font-weight: 700; font-size: 12px; }
+.delta { margin-left: 6px; font-weight: 700; font-size: var(--fs-xs); }
 .delta.pos { color: var(--verdict-ac); }
 .delta.neg { color: var(--verdict-wa); }
 .solved-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .solved-chip {
   text-decoration: none;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--verdict-ac-bg);
   color: var(--verdict-ac);
-  font-size: 13px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
-.empty { font-size: 13.5px; color: var(--text-secondary); }
-@media (max-width: 820px) {
+.disabled-alert { margin-bottom: var(--space-3); }
+.rating-table-wrap { margin-top: var(--space-3); }
+.edit-card { max-width: 520px; }
+.empty { font-size: var(--fs-sm); color: var(--text-secondary); }
+@media (max-width: 767.98px) {
   .points-grid { grid-template-columns: 1fr; }
 }
 </style>

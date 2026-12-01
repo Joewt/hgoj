@@ -198,7 +198,7 @@ onBeforeUnmount(() => {
       <div class="surface-card header-card">
         <div class="head-top">
           <div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+            <div class="cluster">
               <h1 class="contest-title">{{ contest.title }}</h1>
               <el-tag size="small">{{ scoringLabel }}</el-tag>
               <el-tag v-if="contest.is_rated" type="success" size="small" effect="plain">Rated</el-tag>
@@ -227,8 +227,8 @@ onBeforeUnmount(() => {
 
       <div v-if="!hasAccess" class="surface-card lock-card">
         <el-icon :size="36" color="var(--brand-primary)"><Lock /></el-icon>
-        <h2 style="margin: 12px 0 6px; font-size: 18px">{{ t('contestDetail.lock.title') }}</h2>
-        <p style="margin: 0 0 18px; font-size: 13.5px; color: var(--text-secondary)">
+        <h2 class="lock-title">{{ t('contestDetail.lock.title') }}</h2>
+        <p class="lock-desc">
           {{ t('contestDetail.lock.description') }}
         </p>
         <div class="lock-form">
@@ -249,8 +249,7 @@ onBeforeUnmount(() => {
             <div v-if="problemsBlocked" class="blocked-note">{{ t('contestDetail.problems.blocked') }}</div>
             <el-table
               v-else
-              :data="problems"
-              style="width: 100%"
+              :data="problems" class="w-full"
               row-class-name="clickable-row"
               @row-click="(row: ContestProblemRow) => router.push(`/contests/${contestId}/problems/${row.label}`)"
             >
@@ -301,8 +300,7 @@ onBeforeUnmount(() => {
               <el-button size="small" :icon="Refresh" @click="loadSubmissions">{{ t('common.actions.refresh') }}</el-button>
             </div>
             <el-table
-              :data="submissions"
-              style="width: 100%"
+              :data="submissions" class="w-full"
               row-class-name="clickable-row"
               @row-click="(row: SubmissionSummary) => router.push(`/submissions/${row.id}`)"
             >
@@ -339,17 +337,19 @@ onBeforeUnmount(() => {
 <style scoped>
 .header-card { padding: 20px 22px; margin-bottom: 18px; }
 .head-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
-.contest-title { margin: 0; font-size: 21px; font-weight: 700; }
-.time-range { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); }
-.countdown { font-size: 16px; font-weight: 700; color: var(--brand-primary); padding: 6px 12px; border-radius: 8px; background: var(--bg-subtle); }
+.contest-title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.time-range { margin: 6px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.countdown { font-size: var(--fs-lg); font-weight: 700; color: var(--brand-primary); padding: 6px 12px; border-radius: var(--radius-md); background: var(--bg-subtle); }
 .desc-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-default); }
 .tabs-card { padding: 14px 20px 20px; }
-.blocked-note { padding: 36px 0; text-align: center; color: var(--text-secondary); font-size: 14px; }
+.blocked-note { padding: 36px 0; text-align: center; color: var(--text-secondary); font-size: var(--fs-base); }
 .label-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .balloon-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.label-badge { font-weight: 700; padding: 2px 8px; border-radius: 6px; background: var(--bg-subtle); }
+.label-badge { font-weight: 700; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--bg-subtle); }
 .board-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
-.lock-card { padding: 48px 24px; text-align: center; }
+.lock-card { padding: var(--space-12) var(--space-6); text-align: center; }
+.lock-title { margin: var(--space-3) 0 var(--space-1); font-size: var(--fs-xl); }
+.lock-desc { margin: 0 0 var(--space-4); font-size: var(--fs-sm); color: var(--text-secondary); }
 .lock-form { display: flex; gap: 10px; max-width: 360px; margin: 0 auto; }
 :deep(.clickable-row) { cursor: pointer; }
 </style>

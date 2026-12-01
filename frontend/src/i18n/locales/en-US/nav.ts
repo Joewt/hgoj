@@ -19,6 +19,10 @@ export default {
   submissionDetail: 'Submission',
   backToSite: 'Back to site',
   theme: {
+    label: 'Theme',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'System',
     toLight: 'Switch to light mode',
     toDark: 'Switch to dark mode',
   },

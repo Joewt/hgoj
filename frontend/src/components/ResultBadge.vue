@@ -86,8 +86,8 @@ const label = computed(() =>
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 12.5px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1.4;
   white-space: nowrap;
@@ -95,7 +95,7 @@ const label = computed(() =>
 
 .result-badge.compact {
   padding: 2px 7px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .dot {
@@ -105,7 +105,7 @@ const label = computed(() =>
 }
 
 .pulse {
-  animation: verdict-pulse 1.4s ease-in-out infinite;
+  animation: verdict-pulse calc(var(--duration-slow) * 4) var(--ease-standard) infinite;
 }
 
 @keyframes verdict-pulse {

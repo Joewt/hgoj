@@ -104,27 +104,29 @@ onMounted(fetchList)
     </div>
 
     <div class="surface-card table-card">
-      <el-table v-loading="loading" :data="items" style="width: 100%">
-        <el-table-column prop="id" label="#" width="72" />
-        <el-table-column prop="title" :label="t('common.fields.title')" min-width="240" />
-        <el-table-column :label="t('common.fields.status')" width="140">
-          <template #default="{ row }">
-            <el-tag v-if="row.is_pinned" size="small" type="warning" style="margin-right: 6px">{{ t('adminAnnouncements.pinned') }}</el-tag>
-            <el-tag :type="row.is_visible ? 'success' : 'info'" size="small">
-              {{ row.is_visible ? t('adminAnnouncements.status.visible') : t('adminAnnouncements.status.hidden') }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('adminAnnouncements.publishedAt')" width="180">
-          <template #default="{ row }">{{ formatDateTime(row.published_at) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.fields.actions')" width="160" align="right">
-          <template #default="{ row }">
-            <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
-            <el-button size="small" type="danger" plain :icon="Delete" @click="handleDelete(row)" />
-          </template>
-        </el-table-column>
-      </el-table>
+      <div class="scroll-x">
+      <el-table v-loading="loading" :data="items" class="w-full">
+          <el-table-column prop="id" label="#" width="72" />
+          <el-table-column prop="title" :label="t('common.fields.title')" min-width="240" />
+          <el-table-column :label="t('common.fields.status')" width="140">
+            <template #default="{ row }">
+              <el-tag v-if="row.is_pinned" size="small" type="warning" style="margin-right: 6px">{{ t('adminAnnouncements.pinned') }}</el-tag>
+              <el-tag :type="row.is_visible ? 'success' : 'info'" size="small">
+                {{ row.is_visible ? t('adminAnnouncements.status.visible') : t('adminAnnouncements.status.hidden') }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminAnnouncements.publishedAt')" width="180">
+            <template #default="{ row }">{{ formatDateTime(row.published_at) }}</template>
+          </el-table-column>
+          <el-table-column :label="t('common.fields.actions')" width="160" align="right">
+            <template #default="{ row }">
+              <el-button size="small" :icon="Edit" @click="openEdit(row)">{{ t('common.actions.edit') }}</el-button>
+              <el-button size="small" type="danger" plain :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="handleDelete(row)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </div>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? t('adminAnnouncements.dialog.edit') : t('adminAnnouncements.dialog.create')" width="620px">
@@ -148,7 +150,7 @@ onMounted(fetchList)
 
 <style scoped>
 .top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: 20px; font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
+.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
+.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
 </style>

@@ -62,8 +62,7 @@ watch(
   >
     <el-table
       v-loading="loading"
-      :data="items"
-      style="width: 100%"
+      :data="items" class="w-full"
       size="small"
       row-class-name="clickable-row"
       @row-click="(row: SubmissionSummary) => router.push(`/submissions/${row.id}`)"
@@ -84,7 +83,7 @@ watch(
       </el-table-column>
       <el-table-column :label="t('common.fields.submittedAt')" width="140">
         <template #default="{ row }">
-          <span class="tabular-nums" style="font-size: 12px">{{ formatDateTime(row.queued_at) }}</span>
+          <span class="tabular-nums text-xs">{{ formatDateTime(row.queued_at) }}</span>
         </template>
       </el-table-column>
     </el-table>
