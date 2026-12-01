@@ -1,6 +1,6 @@
 use crate::auth_extract::{load_session_context, require_admin, require_user, verify_csrf};
 use crate::error::ApiResult;
-use crate::routes::auth::UserInfo;
+use crate::routes::auth::{enrich_site_settings, load_site_settings, UserInfo};
 use crate::routes::contests::PageQuery;
 use crate::security::hash_password;
 use crate::state::AppState;
@@ -22,7 +22,7 @@ use hgoj_db::users::{
     count_admins, find_by_id, get_user_submission_stats, list_users, update_password,
     update_user_admin, update_user_profile,
 };
-use hgoj_domain::{AppError, PaginatedResponse, UserRole};
+use hgoj_domain::{AppError, CaptchaProvider, PaginatedResponse, UserRole};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -132,6 +132,7 @@ pub struct UpdateSiteSettingsRequest {
     pub name: Option<String>,
     pub registration_enabled: Option<bool>,
     pub captcha_enabled: Option<bool>,
+    pub captcha_provider: Option<CaptchaProvider>,
     pub email_verification_required: Option<bool>,
 }
 
@@ -547,8 +548,7 @@ pub async fn admin_get_settings(
 ) -> ApiResult<Json<SiteSettings>> {
     let ctx = load_session_context(&state, &headers).await?;
     let (_session, _admin) = require_admin(&ctx)?;
-    let mut cfg = get_site_settings(&state.pool).await?;
-    cfg.mail_configured = state.mailer.has_external_provider();
+    let cfg = load_site_settings(&state).await?;
     Ok(Json(cfg))
 }
 
@@ -568,16 +568,47 @@ pub async fn admin_update_settings(
     let (session, _admin) = require_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
-    let mut updated = update_site_settings(
+    let target_provider = match (req.captcha_provider, req.captcha_enabled) {
+        (Some(provider), Some(enabled)) => {
+            if provider.is_enabled() != enabled {
+                return Err(AppError::validation(
+                    "captcha_provider 与 captcha_enabled 参数冲突",
+                    None,
+                )
+                .into());
+            }
+            Some(provider)
+        }
+        (Some(provider), None) => Some(provider),
+        (None, Some(false)) => Some(CaptchaProvider::None),
+        (None, Some(true)) => {
+            let current = get_site_settings(&state.pool).await?;
+            if current.captcha_provider == CaptchaProvider::None {
+                Some(CaptchaProvider::Image)
+            } else {
+                Some(current.captcha_provider)
+            }
+        }
+        (None, None) => None,
+    };
+
+    if target_provider == Some(CaptchaProvider::Turnstile) && !state.turnstile.is_configured() {
+        return Err(AppError::bad_request(
+            "turnstile_not_configured",
+            "后端尚未配置 Cloudflare Turnstile 凭证，无法启用",
+        )
+        .into());
+    }
+
+    let updated = update_site_settings(
         &state.pool,
         req.name.as_deref().map(str::trim).filter(|s| !s.is_empty()),
         req.registration_enabled,
-        req.captcha_enabled,
+        target_provider,
         req.email_verification_required,
     )
     .await?;
-    updated.mail_configured = state.mailer.has_external_provider();
-    Ok(Json(updated))
+    Ok(Json(enrich_site_settings(&state, updated)))
 }
 
 #[utoipa::path(
@@ -600,7 +631,10 @@ pub async fn admin_list_email_logs(
     let (items, total) = hgoj_db::email_logs::list_email_send_logs(
         &state.pool,
         query.status.as_deref().filter(|s| !s.trim().is_empty()),
-        query.provider_id.as_deref().filter(|s| !s.trim().is_empty()),
+        query
+            .provider_id
+            .as_deref()
+            .filter(|s| !s.trim().is_empty()),
         query.purpose.as_deref().filter(|s| !s.trim().is_empty()),
         page,
         page_size,

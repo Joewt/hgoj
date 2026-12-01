@@ -873,7 +873,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hgoj-api"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -910,7 +910,7 @@ dependencies = [
 
 [[package]]
 name = "hgoj-db"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -925,7 +925,7 @@ dependencies = [
 
 [[package]]
 name = "hgoj-domain"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "chrono",
  "serde",
@@ -937,7 +937,7 @@ dependencies = [
 
 [[package]]
 name = "hgoj-judge"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -960,7 +960,7 @@ dependencies = [
 
 [[package]]
 name = "hgoj-sandbox"
-version = "3.3.0"
+version = "3.4.0"
 dependencies = [
  "hex",
  "hgoj-domain",

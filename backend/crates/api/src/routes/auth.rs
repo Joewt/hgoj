@@ -26,7 +26,7 @@ use hgoj_db::users::{
     create_user, exists_by_email, exists_by_username, find_by_login, touch_last_login,
     update_password, CreateUserInput,
 };
-use hgoj_domain::{AppError, UserRole};
+use hgoj_domain::{AppError, CaptchaProvider, UserRole};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -86,6 +86,7 @@ pub struct SendEmailCodeRequest {
     pub purpose: EmailPurpose,
     pub captcha_id: Option<String>,
     pub captcha_code: Option<String>,
+    pub turnstile_token: Option<String>,
     pub locale: Option<String>,
 }
 
@@ -108,6 +109,7 @@ pub struct RegisterRequest {
     pub school: Option<String>,
     pub captcha_id: Option<String>,
     pub captcha_code: Option<String>,
+    pub turnstile_token: Option<String>,
     pub email_code: Option<String>,
 }
 
@@ -118,6 +120,7 @@ pub struct LoginRequest {
     pub password: String,
     pub captcha_id: Option<String>,
     pub captcha_code: Option<String>,
+    pub turnstile_token: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -126,10 +129,16 @@ pub struct ChangePasswordRequest {
     pub new_password: String,
 }
 
-pub async fn load_site_with_mail(state: &AppState) -> Result<SiteSettings, sqlx::Error> {
-    let mut site = get_site_settings(&state.pool).await?;
+pub fn enrich_site_settings(state: &AppState, mut site: SiteSettings) -> SiteSettings {
     site.mail_configured = state.mailer.has_external_provider();
-    Ok(site)
+    site.turnstile_configured = state.turnstile.is_configured();
+    site.turnstile_site_key = state.turnstile.site_key().map(ToOwned::to_owned);
+    site
+}
+
+pub async fn load_site_settings(state: &AppState) -> Result<SiteSettings, sqlx::Error> {
+    let site = get_site_settings(&state.pool).await?;
+    Ok(enrich_site_settings(state, site))
 }
 
 #[utoipa::path(
@@ -153,7 +162,7 @@ pub async fn health(State(state): State<AppState>) -> ApiResult<Json<HealthRespo
     responses((status = 200, body = SiteSettings))
 )]
 pub async fn get_site(State(state): State<AppState>) -> ApiResult<Json<SiteSettings>> {
-    let site = load_site_with_mail(&state).await?;
+    let site = load_site_settings(&state).await?;
     Ok(Json(site))
 }
 
@@ -176,7 +185,7 @@ pub async fn get_languages(State(state): State<AppState>) -> ApiResult<Json<Vec<
 )]
 pub async fn auth_me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Response> {
     let (session, user, created) = ensure_session(&state, &headers).await?;
-    let site = load_site_with_mail(&state).await?;
+    let site = load_site_settings(&state).await?;
 
     let body = AuthMeResponse {
         user: user.as_ref().map(UserInfo::from),
@@ -263,7 +272,11 @@ pub async fn send_email_code(
         })?;
     state
         .rate_limiter
-        .check(&format!("email_ip_day:{}", ip), 20, Duration::from_secs(86400))
+        .check(
+            &format!("email_ip_day:{}", ip),
+            20,
+            Duration::from_secs(86400),
+        )
         .await
         .map_err(|_| AppError::TooManyRequests {
             code: "email_code_rate_limited",
@@ -277,20 +290,22 @@ pub async fn send_email_code(
         .ok_or_else(|| AppError::forbidden("csrf_invalid", "缺少有效会话，请刷新页面"))?;
     verify_csrf(&headers, session)?;
 
-    let site = load_site_with_mail(&state).await?;
+    let site = load_site_settings(&state).await?;
     if req.purpose == EmailPurpose::Register && !site.registration_enabled {
         return Err(AppError::forbidden("forbidden", "当前站点未开放注册").into());
     }
 
-    if site.captcha_enabled {
-        verify_captcha(
-            &state,
-            &session.id,
-            req.captcha_id.as_deref(),
-            req.captcha_code.as_deref(),
-        )
-        .await?;
-    }
+    verify_human_verification(
+        &state,
+        &site,
+        &session.id,
+        &ip,
+        "email_code",
+        req.captcha_id.as_deref(),
+        req.captcha_code.as_deref(),
+        req.turnstile_token.as_deref(),
+    )
+    .await?;
 
     let email = req.email.trim();
     let Some(domain) = extract_email_domain(email) else {
@@ -352,7 +367,10 @@ pub async fn send_email_code(
     );
 
     let masked = mask_email(email);
-    let parsed_ip = ip.parse::<std::net::IpAddr>().ok().map(|addr| addr.to_string());
+    let parsed_ip = ip
+        .parse::<std::net::IpAddr>()
+        .ok()
+        .map(|addr| addr.to_string());
     let ip_opt = parsed_ip.as_deref();
 
     match state.mailer.send(&message).await {
@@ -434,19 +452,23 @@ pub async fn register(
         .ok_or_else(|| AppError::forbidden("csrf_invalid", "缺少有效会话，请刷新页面"))?;
     verify_csrf(&headers, session)?;
 
-    let site = load_site_with_mail(&state).await?;
+    let site = load_site_settings(&state).await?;
     if !site.registration_enabled {
         return Err(AppError::forbidden("forbidden", "当前站点未开放注册").into());
     }
 
-    // When email verification is enabled, the image captcha was already verified
-    // when sending the email code, so we only verify captcha here when email verification is off.
-    if site.captcha_enabled && !site.email_verification_required {
-        verify_captcha(
+    // When email verification is enabled, human verification was already enforced
+    // when sending the email code, so we only verify here when email verification is off.
+    if !site.email_verification_required {
+        verify_human_verification(
             &state,
+            &site,
             &session.id,
+            &ip,
+            "register",
             req.captcha_id.as_deref(),
             req.captcha_code.as_deref(),
+            req.turnstile_token.as_deref(),
         )
         .await?;
     }
@@ -572,16 +594,18 @@ pub async fn login(
         .ok_or_else(|| AppError::forbidden("csrf_invalid", "缺少有效会话，请刷新页面"))?;
     verify_csrf(&headers, session)?;
 
-    let site = load_site_with_mail(&state).await?;
-    if site.captcha_enabled {
-        verify_captcha(
-            &state,
-            &session.id,
-            req.captcha_id.as_deref(),
-            req.captcha_code.as_deref(),
-        )
-        .await?;
-    }
+    let site = load_site_settings(&state).await?;
+    verify_human_verification(
+        &state,
+        &site,
+        &session.id,
+        &ip,
+        "login",
+        req.captcha_id.as_deref(),
+        req.captcha_code.as_deref(),
+        req.turnstile_token.as_deref(),
+    )
+    .await?;
 
     let user = find_by_login(&state.pool, identifier)
         .await?
@@ -664,7 +688,7 @@ pub async fn change_password(
     // Revoke all old sessions and issue a fresh session
     delete_all_user_sessions(&state.pool, user.id).await?;
     let new_session = rotate_session_for_user(&state.pool, None, user.id).await?;
-    let site = load_site_with_mail(&state).await?;
+    let site = load_site_settings(&state).await?;
 
     let mut updated_user = user.clone();
     updated_user.must_change_password = false;
@@ -680,6 +704,29 @@ pub async fn change_password(
         build_session_cookie(&new_session.id, state.cookie_secure),
     );
     Ok(resp)
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn verify_human_verification(
+    state: &AppState,
+    site: &SiteSettings,
+    session_id: &str,
+    client_ip: &str,
+    expected_action: &str,
+    captcha_id: Option<&str>,
+    captcha_code: Option<&str>,
+    turnstile_token: Option<&str>,
+) -> Result<(), AppError> {
+    match site.captcha_provider {
+        CaptchaProvider::None => Ok(()),
+        CaptchaProvider::Image => verify_captcha(state, session_id, captcha_id, captcha_code).await,
+        CaptchaProvider::Turnstile => {
+            state
+                .turnstile
+                .verify(turnstile_token, Some(client_ip), expected_action)
+                .await
+        }
+    }
 }
 
 async fn verify_captcha(

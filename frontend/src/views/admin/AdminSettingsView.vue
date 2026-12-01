@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { api, extractApiError } from '@/api/client'
+import { api, extractApiError, type CaptchaProvider } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
@@ -10,23 +10,43 @@ const auth = useAuthStore()
 const loading = ref(false)
 const saving = ref(false)
 const mailConfigured = ref(false)
-const form = reactive({
+const turnstileConfigured = ref(false)
+
+const form = reactive<{
+  name: string
+  registration_enabled: boolean
+  captcha_provider: CaptchaProvider
+  email_verification_required: boolean
+}>({
   name: 'HGOJ',
   registration_enabled: true,
-  captcha_enabled: true,
+  captcha_provider: 'image',
   email_verification_required: false,
 })
+
+function applySettings(data: {
+  name: string
+  registration_enabled: boolean
+  captcha_enabled: boolean
+  captcha_provider?: CaptchaProvider
+  turnstile_configured?: boolean
+  email_verification_required: boolean
+  mail_configured?: boolean
+}) {
+  form.name = data.name
+  form.registration_enabled = data.registration_enabled
+  form.captcha_provider = data.captcha_provider ?? (data.captcha_enabled ? 'image' : 'none')
+  form.email_verification_required = Boolean(data.email_verification_required)
+  mailConfigured.value = Boolean(data.mail_configured)
+  turnstileConfigured.value = Boolean(data.turnstile_configured)
+}
 
 onMounted(async () => {
   loading.value = true
   try {
     const { data } = await api.GET('/api/v1/admin/settings')
     if (data) {
-      form.name = data.name
-      form.registration_enabled = data.registration_enabled
-      form.captcha_enabled = data.captcha_enabled
-      form.email_verification_required = Boolean(data.email_verification_required)
-      mailConfigured.value = Boolean(data.mail_configured)
+      applySettings(data)
     }
   } finally {
     loading.value = false
@@ -36,13 +56,16 @@ onMounted(async () => {
 async function handleSave() {
   saving.value = true
   try {
-    const { data, error } = await api.PATCH('/api/v1/admin/settings', { body: form })
+    const { data, error } = await api.PATCH('/api/v1/admin/settings', {
+      body: {
+        name: form.name,
+        registration_enabled: form.registration_enabled,
+        captcha_provider: form.captcha_provider,
+        email_verification_required: form.email_verification_required,
+      },
+    })
     if (error || !data) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
-    form.name = data.name
-    form.registration_enabled = data.registration_enabled
-    form.captcha_enabled = data.captcha_enabled
-    form.email_verification_required = Boolean(data.email_verification_required)
-    mailConfigured.value = Boolean(data.mail_configured)
+    applySettings(data)
     await auth.fetchMe()
     ElMessage.success(t('adminSettings.saved'))
   } catch (e: unknown) {
@@ -66,9 +89,39 @@ async function handleSave() {
         <el-form-item :label="t('adminSettings.fields.registrationEnabled')">
           <el-switch v-model="form.registration_enabled" />
         </el-form-item>
-        <el-form-item :label="t('adminSettings.fields.captchaEnabled')">
-          <el-switch v-model="form.captcha_enabled" />
+        <el-form-item :label="t('adminSettings.fields.captchaProvider')">
+          <el-radio-group v-model="form.captcha_provider">
+            <el-radio-button value="none">
+              {{ t('adminSettings.captchaModes.none') }}
+            </el-radio-button>
+            <el-radio-button value="image">
+              {{ t('adminSettings.captchaModes.image') }}
+            </el-radio-button>
+            <el-radio-button
+              value="turnstile"
+              :disabled="!turnstileConfigured && form.captcha_provider !== 'turnstile'"
+            >
+              {{ t('adminSettings.captchaModes.turnstile') }}
+            </el-radio-button>
+          </el-radio-group>
+          <div class="field-hint">{{ t('adminSettings.fields.captchaProviderHint') }}</div>
         </el-form-item>
+        <el-alert
+          v-if="!turnstileConfigured"
+          :title="t('adminSettings.turnstileNotConfiguredWarning')"
+          :type="form.captcha_provider === 'turnstile' ? 'warning' : 'info'"
+          :closable="false"
+          show-icon
+          class="setting-alert"
+        />
+        <el-alert
+          v-else-if="form.captcha_provider === 'turnstile'"
+          :title="t('adminSettings.turnstileConfiguredHint')"
+          type="success"
+          :closable="false"
+          show-icon
+          class="setting-alert"
+        />
         <el-form-item :label="t('adminSettings.fields.emailVerificationRequired')">
           <el-switch v-model="form.email_verification_required" />
         </el-form-item>
@@ -78,7 +131,7 @@ async function handleSave() {
           type="warning"
           :closable="false"
           show-icon
-          class="mail-alert"
+          class="setting-alert"
         />
         <el-button type="primary" native-type="submit" :loading="saving">{{ t('adminSettings.save') }}</el-button>
       </el-form>
@@ -89,6 +142,7 @@ async function handleSave() {
 <style scoped>
 .title { margin: 0; font-size: 20px; font-weight: 700; }
 .sub { margin: 4px 0 18px; font-size: 13px; color: var(--text-secondary); }
-.panel { padding: 20px; max-width: 560px; }
-.mail-alert { margin-bottom: 16px; }
+.panel { padding: 20px; max-width: 600px; }
+.field-hint { margin-top: 6px; font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+.setting-alert { margin-bottom: 16px; }
 </style>

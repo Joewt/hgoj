@@ -25,5 +25,8 @@ export default {
     email_code_expired: '邮箱验证码已过期或错误次数过多，请重新获取',
     email_code_rate_limited: '验证码发送过于频繁，请稍后再试',
     mail_send_failed: '邮件发送服务暂时不可用，请稍后重试',
+    turnstile_invalid: '人机验证失败或已过期，请重试',
+    turnstile_unavailable: '人机验证服务暂时不可用，请稍后重试',
+    turnstile_not_configured: '后端尚未配置 Cloudflare Turnstile 凭证，无法启用',
   },
 }

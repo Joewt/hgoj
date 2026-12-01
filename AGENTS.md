@@ -9,8 +9,8 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.3.0`（已发布：注册邮箱验证与多通道可扩展邮件路由，内置通用 `lettre` + `rustls` SMTP、阿里云 `SingleSendMail` HTTP API 与本地 `console` 通道，`0006` 迁移回填存量用户与脱敏发信审计表，Redis 三层防刷与前端注册/设置页双语改造；继承 `v3.2.1` / `v3.2.0` / `v3.1.2` / `v3.1.1` / `v3.1.0`）。
-  - **下一迭代**：待在 `docs/releases/v3.4.0/` 规划（候选：忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化）。
+  - **当前代码基线**：`v3.4.0`（开发完成待合并：登录/注册/发送邮箱验证码互斥人机验证策略，支持不启用 / 图形验证码 / Cloudflare Turnstile 三选一，`0007` 迁移与旧 `site.captcha_enabled` 双向兼容，服务端 Siteverify 校验 `action` 与 `hostname` 白名单，前端按需懒加载双主题/双语 `TurnstileWidget.vue` 与生产冒烟 WAF 质询兼容；继承 `v3.3.0` / `v3.2.1` / `v3.2.0` / `v3.1.2` / `v3.1.1` / `v3.1.0`）。
+  - **下一迭代**：待在 `docs/releases/v3.5.0/` 规划（候选：忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化）。
 
 ---
 
@@ -23,10 +23,10 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.3.0/PRD.md`](docs/releases/v3.3.0/PRD.md)
-   - 技术设计：[`docs/releases/v3.3.0/DESIGN.md`](docs/releases/v3.3.0/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.3.0/TASKS.md`](docs/releases/v3.3.0/TASKS.md)
-   - 发布说明：[`docs/releases/v3.3.0/RELEASE_NOTES.md`](docs/releases/v3.3.0/RELEASE_NOTES.md)
+   - 需求文档：[`docs/releases/v3.4.0/PRD.md`](docs/releases/v3.4.0/PRD.md)
+   - 技术设计：[`docs/releases/v3.4.0/DESIGN.md`](docs/releases/v3.4.0/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.4.0/TASKS.md`](docs/releases/v3.4.0/TASKS.md)
+   - 发布说明：[`docs/releases/v3.4.0/RELEASE_NOTES.md`](docs/releases/v3.4.0/RELEASE_NOTES.md)
    - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
 
 ---
@@ -36,13 +36,14 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0007 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0008 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
 │   ├── 0004_problem_taxonomy.sql         # problem_banks、tags、problem_tags、problem_lists、user_problem_status
 │   ├── 0005_selector_search_indexes.sql  # contests.title 与 users.{username,nickname} pg_trgm GIN 搜索索引
-│   └── 0006_email_verification.sql       # users.email_verified 回填、site.email_verification_required、email_send_logs
+│   ├── 0006_email_verification.sql       # users.email_verified 回填、site.email_verification_required、email_send_logs
+│   └── 0007_human_verification.sql       # site.captcha_provider 互斥策略（none / image / turnstile）
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）

@@ -1,4 +1,5 @@
 use crate::models::{LanguageRow, SiteSettings};
+use hgoj_domain::CaptchaProvider;
 use sqlx::PgPool;
 
 pub async fn list_languages(
@@ -53,12 +54,32 @@ pub async fn update_language(
     .await
 }
 
+/// Resolve effective `CaptchaProvider` from stored `site.captcha_provider` and legacy `site.captcha_enabled`.
+///
+/// Normal API updates keep `site.captcha_enabled == (site.captcha_provider != None)`.
+/// When external/legacy scripts toggle `site.captcha_enabled` directly in SQL, this resolution
+/// honors the SQL toggle seamlessly without losing the previously selected provider on re-enable.
+pub fn resolve_captcha_provider(
+    raw_provider: Option<CaptchaProvider>,
+    raw_enabled: Option<bool>,
+) -> CaptchaProvider {
+    match (raw_provider, raw_enabled) {
+        (_, Some(false)) => CaptchaProvider::None,
+        (Some(CaptchaProvider::None), Some(true)) => CaptchaProvider::Image,
+        (Some(provider), _) => provider,
+        (None, Some(true)) | (None, None) => CaptchaProvider::Image,
+    }
+}
+
 pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Error> {
     let rows: Vec<(String, serde_json::Value)> = sqlx::query_as("SELECT key, value FROM settings")
         .fetch_all(pool)
         .await?;
 
     let mut cfg = SiteSettings::default();
+    let mut raw_captcha_enabled: Option<bool> = None;
+    let mut raw_captcha_provider: Option<CaptchaProvider> = None;
+
     for (k, v) in rows {
         match k.as_str() {
             "site.name" => {
@@ -73,7 +94,12 @@ pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Erro
             }
             "site.captcha_enabled" => {
                 if let Some(b) = v.as_bool() {
-                    cfg.captcha_enabled = b;
+                    raw_captcha_enabled = Some(b);
+                }
+            }
+            "site.captcha_provider" => {
+                if let Some(s) = v.as_str().and_then(CaptchaProvider::parse) {
+                    raw_captcha_provider = Some(s);
                 }
             }
             "site.email_verification_required" => {
@@ -84,6 +110,10 @@ pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Erro
             _ => {}
         }
     }
+
+    let provider = resolve_captcha_provider(raw_captcha_provider, raw_captcha_enabled);
+    cfg.captcha_provider = provider;
+    cfg.captcha_enabled = provider.is_enabled();
     Ok(cfg)
 }
 
@@ -91,7 +121,7 @@ pub async fn update_site_settings(
     pool: &PgPool,
     name: Option<&str>,
     registration_enabled: Option<bool>,
-    captcha_enabled: Option<bool>,
+    captcha_provider: Option<CaptchaProvider>,
     email_verification_required: Option<bool>,
 ) -> Result<SiteSettings, sqlx::Error> {
     if let Some(n) = name {
@@ -118,7 +148,17 @@ pub async fn update_site_settings(
         .execute(pool)
         .await?;
     }
-    if let Some(c) = captcha_enabled {
+    if let Some(provider) = captcha_provider {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.captcha_provider', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(provider.as_str()))
+        .execute(pool)
+        .await?;
         sqlx::query(
             r#"
             INSERT INTO settings (key, value, updated_at)
@@ -126,7 +166,7 @@ pub async fn update_site_settings(
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
             "#,
         )
-        .bind(serde_json::json!(c))
+        .bind(serde_json::json!(provider.is_enabled()))
         .execute(pool)
         .await?;
     }
@@ -219,4 +259,53 @@ pub async fn get_submission_trend(
     .bind(clamped)
     .fetch_all(pool)
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_resolve_captcha_provider_normal_and_legacy_compat() {
+        assert_eq!(
+            resolve_captcha_provider(Some(CaptchaProvider::None), Some(false)),
+            CaptchaProvider::None
+        );
+        assert_eq!(
+            resolve_captcha_provider(Some(CaptchaProvider::Image), Some(true)),
+            CaptchaProvider::Image
+        );
+        assert_eq!(
+            resolve_captcha_provider(Some(CaptchaProvider::Turnstile), Some(true)),
+            CaptchaProvider::Turnstile
+        );
+        // Legacy SQL override disabling captcha temporarily
+        assert_eq!(
+            resolve_captcha_provider(Some(CaptchaProvider::Image), Some(false)),
+            CaptchaProvider::None
+        );
+        assert_eq!(
+            resolve_captcha_provider(Some(CaptchaProvider::Turnstile), Some(false)),
+            CaptchaProvider::None
+        );
+        // Legacy SQL override re-enabling captcha when previously none
+        assert_eq!(
+            resolve_captcha_provider(Some(CaptchaProvider::None), Some(true)),
+            CaptchaProvider::Image
+        );
+        // Pre-0007 databases without site.captcha_provider
+        assert_eq!(
+            resolve_captcha_provider(None, Some(false)),
+            CaptchaProvider::None
+        );
+        assert_eq!(
+            resolve_captcha_provider(None, Some(true)),
+            CaptchaProvider::Image
+        );
+        assert_eq!(resolve_captcha_provider(None, None), CaptchaProvider::Image);
+        assert_eq!(
+            resolve_captcha_provider(Some(CaptchaProvider::Turnstile), None),
+            CaptchaProvider::Turnstile
+        );
+    }
 }

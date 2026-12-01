@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.3.0"
+    "version": "3.4.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -3914,6 +3914,14 @@
           }
         }
       },
+      "CaptchaProvider": {
+        "type": "string",
+        "enum": [
+          "none",
+          "image",
+          "turnstile"
+        ]
+      },
       "CaptchaResponse": {
         "type": "object",
         "required": [
@@ -5355,6 +5363,12 @@
           },
           "password": {
             "type": "string"
+          },
+          "turnstile_token": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -6763,6 +6777,12 @@
               "null"
             ]
           },
+          "turnstile_token": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "username": {
             "type": "string"
           }
@@ -7052,6 +7072,12 @@
           },
           "purpose": {
             "$ref": "#/components/schemas/EmailPurpose"
+          },
+          "turnstile_token": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -7100,6 +7126,9 @@
           "captcha_enabled": {
             "type": "boolean"
           },
+          "captcha_provider": {
+            "$ref": "#/components/schemas/CaptchaProvider"
+          },
           "email_verification_required": {
             "type": "boolean"
           },
@@ -7111,6 +7140,15 @@
           },
           "registration_enabled": {
             "type": "boolean"
+          },
+          "turnstile_configured": {
+            "type": "boolean"
+          },
+          "turnstile_site_key": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -8021,6 +8059,16 @@
             "type": [
               "boolean",
               "null"
+            ]
+          },
+          "captcha_provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CaptchaProvider"
+              }
             ]
           },
           "email_verification_required": {

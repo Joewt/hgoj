@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
+import TurnstileWidget from '@/components/TurnstileWidget.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -14,15 +15,21 @@ const auth = useAuthStore()
 
 const loading = ref(false)
 const captchaImg = ref('')
+const turnstileRef = ref<InstanceType<typeof TurnstileWidget> | null>(null)
 const form = reactive({
   identifier: '',
   password: '',
   captcha_id: '',
   captcha_code: '',
+  turnstile_token: '',
 })
 
+const isImageCaptcha = computed(() => auth.captchaProvider === 'image')
+const isTurnstile = computed(() => auth.captchaProvider === 'turnstile')
+const turnstileSiteKey = computed(() => auth.site.turnstile_site_key ?? '')
+
 async function refreshCaptcha() {
-  if (!auth.site.captcha_enabled) return
+  if (!isImageCaptcha.value) return
   const { data } = await api.POST('/api/v1/auth/captcha')
   if (data) {
     form.captcha_id = data.captcha_id
@@ -31,14 +38,29 @@ async function refreshCaptcha() {
   }
 }
 
+async function resetHumanVerification() {
+  if (isImageCaptcha.value) {
+    await refreshCaptcha()
+  } else if (isTurnstile.value) {
+    form.turnstile_token = ''
+    turnstileRef.value?.reset()
+  }
+}
+
 async function handleSubmit() {
+  if (isTurnstile.value && !form.turnstile_token) {
+    ElMessage.warning(t('auth.turnstile.required'))
+    return
+  }
+
   loading.value = true
   try {
     const res = await auth.login({
       identifier: form.identifier,
       password: form.password,
-      captcha_id: auth.site.captcha_enabled ? form.captcha_id : undefined,
-      captcha_code: auth.site.captcha_enabled ? form.captcha_code : undefined,
+      captcha_id: isImageCaptcha.value ? form.captcha_id : undefined,
+      captcha_code: isImageCaptcha.value ? form.captcha_code : undefined,
+      turnstile_token: isTurnstile.value ? form.turnstile_token : undefined,
     })
     ElMessage.success(t('auth.login.success'))
     if (res.user?.must_change_password) {
@@ -49,7 +71,7 @@ async function handleSubmit() {
     }
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('auth.login.failed'))
-    await refreshCaptcha()
+    await resetHumanVerification()
   } finally {
     loading.value = false
   }
@@ -83,7 +105,7 @@ onMounted(async () => {
           />
         </el-form-item>
 
-        <el-form-item v-if="auth.site.captcha_enabled" :label="t('auth.login.captcha')">
+        <el-form-item v-if="isImageCaptcha" :label="t('auth.login.captcha')">
           <div class="captcha-row">
             <el-input v-model="form.captcha_code" :placeholder="t('auth.login.captchaPlaceholder')" />
             <img
@@ -95,6 +117,23 @@ onMounted(async () => {
               @click="refreshCaptcha"
             />
           </div>
+        </el-form-item>
+
+        <el-form-item v-else-if="isTurnstile" :label="t('auth.turnstile.label')">
+          <TurnstileWidget
+            v-if="turnstileSiteKey"
+            ref="turnstileRef"
+            v-model="form.turnstile_token"
+            :site-key="turnstileSiteKey"
+            action="login"
+          />
+          <el-alert
+            v-else
+            :title="t('auth.turnstile.notConfigured')"
+            type="warning"
+            :closable="false"
+            show-icon
+          />
         </el-form-item>
 
         <el-button type="primary" native-type="submit" :loading="loading" style="width: 100%; margin-top: 6px">

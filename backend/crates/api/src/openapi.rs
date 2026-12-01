@@ -20,8 +20,8 @@ use hgoj_db::plagiarism::PlagiarismMatchRow;
 use hgoj_db::problem_lists::{ProblemListDetail, ProblemListItemRow, ProblemListSummaryRow};
 use hgoj_db::settings::{DailySubmissionStat, StatsOverview};
 use hgoj_domain::{
-    CustomRunEvent, ErrorBody, ErrorEnvelope, JudgeCaseDetail, JudgeJobType, JudgeNodeMetrics,
-    JudgeNodeStatus, JudgeResult, JudgeStage, PaginatedResponse, ProblemListKind,
+    CaptchaProvider, CustomRunEvent, ErrorBody, ErrorEnvelope, JudgeCaseDetail, JudgeJobType,
+    JudgeNodeMetrics, JudgeNodeStatus, JudgeResult, JudgeStage, PaginatedResponse, ProblemListKind,
     ProblemListVisibility, RunningJobSnapshot, ScoringRule, SubmissionEvent, SubmissionStatus,
     UserRole,
 };
@@ -31,7 +31,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.3.0",
+        version = "3.4.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -148,6 +148,7 @@ use utoipa::OpenApi;
         SubmissionEvent,
         CustomRunEvent,
         LanguageRow,
+        CaptchaProvider,
         SiteSettings,
         StatsOverview,
         DailySubmissionStat,

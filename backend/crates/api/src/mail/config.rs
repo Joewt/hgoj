@@ -115,7 +115,10 @@ impl MailConfig {
             let trimmed = path.trim();
             if !trimmed.is_empty() {
                 let raw = std::fs::read_to_string(trimmed).map_err(|e| {
-                    MailError::Config(format!("failed to read MAIL_CONFIG_PATH '{}': {}", trimmed, e))
+                    MailError::Config(format!(
+                        "failed to read MAIL_CONFIG_PATH '{}': {}",
+                        trimmed, e
+                    ))
                 })?;
                 return Self::parse_json_with_env(&raw, |k| std::env::var(k).ok());
             }
