@@ -50,6 +50,7 @@ pub fn build_router(state: AppState) -> Router {
         // Auth
         .route("/api/v1/auth/me", get(auth::auth_me))
         .route("/api/v1/auth/captcha", post(auth::create_captcha))
+        .route("/api/v1/auth/email-code", post(auth::send_email_code))
         .route("/api/v1/auth/register", post(auth::register))
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/logout", post(auth::logout))
@@ -271,6 +272,10 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/settings",
             get(extras::admin_get_settings).patch(extras::admin_update_settings),
+        )
+        .route(
+            "/api/v1/admin/email-logs",
+            get(extras::admin_list_email_logs),
         )
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_BYTES));
 

@@ -9,17 +9,25 @@ const { t } = useI18n()
 const auth = useAuthStore()
 const loading = ref(false)
 const saving = ref(false)
+const mailConfigured = ref(false)
 const form = reactive({
   name: 'HGOJ',
   registration_enabled: true,
   captcha_enabled: true,
+  email_verification_required: false,
 })
 
 onMounted(async () => {
   loading.value = true
   try {
     const { data } = await api.GET('/api/v1/admin/settings')
-    if (data) Object.assign(form, data)
+    if (data) {
+      form.name = data.name
+      form.registration_enabled = data.registration_enabled
+      form.captcha_enabled = data.captcha_enabled
+      form.email_verification_required = Boolean(data.email_verification_required)
+      mailConfigured.value = Boolean(data.mail_configured)
+    }
   } finally {
     loading.value = false
   }
@@ -30,7 +38,11 @@ async function handleSave() {
   try {
     const { data, error } = await api.PATCH('/api/v1/admin/settings', { body: form })
     if (error || !data) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
-    Object.assign(form, data)
+    form.name = data.name
+    form.registration_enabled = data.registration_enabled
+    form.captcha_enabled = data.captcha_enabled
+    form.email_verification_required = Boolean(data.email_verification_required)
+    mailConfigured.value = Boolean(data.mail_configured)
     await auth.fetchMe()
     ElMessage.success(t('adminSettings.saved'))
   } catch (e: unknown) {
@@ -57,6 +69,17 @@ async function handleSave() {
         <el-form-item :label="t('adminSettings.fields.captchaEnabled')">
           <el-switch v-model="form.captcha_enabled" />
         </el-form-item>
+        <el-form-item :label="t('adminSettings.fields.emailVerificationRequired')">
+          <el-switch v-model="form.email_verification_required" />
+        </el-form-item>
+        <el-alert
+          v-if="!mailConfigured"
+          :title="t('adminSettings.mailNotConfiguredWarning')"
+          type="warning"
+          :closable="false"
+          show-icon
+          class="mail-alert"
+        />
         <el-button type="primary" native-type="submit" :loading="saving">{{ t('adminSettings.save') }}</el-button>
       </el-form>
     </div>
@@ -66,5 +89,6 @@ async function handleSave() {
 <style scoped>
 .title { margin: 0; font-size: 20px; font-weight: 700; }
 .sub { margin: 4px 0 18px; font-size: 13px; color: var(--text-secondary); }
-.panel { padding: 20px; max-width: 520px; }
+.panel { padding: 20px; max-width: 560px; }
+.mail-alert { margin-bottom: 16px; }
 </style>

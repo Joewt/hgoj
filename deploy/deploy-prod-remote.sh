@@ -89,6 +89,8 @@ else
 fi
 chmod 600 .env
 
+mkdir -p mail
+
 echo "==> Starting hgoj production stack (tag=$IMAGE_TAG, port=$API_PORT)..."
 docker compose -p hgoj -f docker-compose.prod.yml --env-file .env up -d --remove-orphans
 

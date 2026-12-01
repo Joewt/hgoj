@@ -20,5 +20,10 @@ export default {
     language_disabled: 'This language has been disabled.',
     node_not_offline: 'Please take the judge node offline first.',
     invalid_testdata_archive: 'The test data archive format is invalid.',
+    email_already_registered: 'This email address is already registered.',
+    email_code_invalid: 'The email verification code is incorrect.',
+    email_code_expired: 'The email verification code has expired or reached the attempt limit. Please request a new one.',
+    email_code_rate_limited: 'Verification codes are being requested too frequently. Please try again later.',
+    mail_send_failed: 'The email delivery service is temporarily unavailable. Please try again later.',
   },
 }

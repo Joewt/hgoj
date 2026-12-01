@@ -76,6 +76,11 @@ pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Erro
                     cfg.captcha_enabled = b;
                 }
             }
+            "site.email_verification_required" => {
+                if let Some(b) = v.as_bool() {
+                    cfg.email_verification_required = b;
+                }
+            }
             _ => {}
         }
     }
@@ -87,6 +92,7 @@ pub async fn update_site_settings(
     name: Option<&str>,
     registration_enabled: Option<bool>,
     captcha_enabled: Option<bool>,
+    email_verification_required: Option<bool>,
 ) -> Result<SiteSettings, sqlx::Error> {
     if let Some(n) = name {
         sqlx::query(
@@ -121,6 +127,18 @@ pub async fn update_site_settings(
             "#,
         )
         .bind(serde_json::json!(c))
+        .execute(pool)
+        .await?;
+    }
+    if let Some(ev) = email_verification_required {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.email_verification_required', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(ev))
         .execute(pool)
         .await?;
     }

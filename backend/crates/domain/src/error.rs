@@ -37,6 +37,8 @@ pub enum AppError {
     },
     #[error("{message}")]
     TooManyRequests { code: &'static str, message: String },
+    #[error("{message}")]
+    BadGateway { code: &'static str, message: String },
     #[error("internal error: {0}")]
     Internal(String),
 }
@@ -165,6 +167,16 @@ impl AppError {
             ),
             Self::TooManyRequests { code, message } => (
                 429,
+                ErrorEnvelope {
+                    error: ErrorBody {
+                        code: (*code).to_string(),
+                        message: message.clone(),
+                        details: None,
+                    },
+                },
+            ),
+            Self::BadGateway { code, message } => (
+                502,
                 ErrorEnvelope {
                     error: ErrorBody {
                         code: (*code).to_string(),
