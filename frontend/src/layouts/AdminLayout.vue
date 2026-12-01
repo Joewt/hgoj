@@ -199,6 +199,10 @@ const navItems = computed(() => [
 }
 
 .admin-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
   width: var(--sidebar-width);
   flex-shrink: 0;
   background: var(--bg-surface);

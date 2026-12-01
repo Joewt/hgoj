@@ -59,4 +59,5 @@
 - `cd frontend && pnpm build`（`vite build`）：通过
 - `cd backend && cargo check --workspace`：通过
 - OpenAPI 导出与前端 `schema.d.ts` 同步：通过（版本 `3.8.0`）
-- 注：核心 12 页亮/暗 × 桌面/移动浏览器人工截图走查与 Docker Compose 全量 E2E 建议在合入前结合实机环境复核。
+- `HGOJ_PORT=18080 ./scripts/demo-up.sh` + `bash scripts/full-compose-test.sh`：通过（Suites A–F 全量通过：Nginx 入口/SPA/OpenAPI、CSRF/Origin、15 步全链路冒烟、C/C++/Java/Python/Go 实判、PE/TLE/MLE/OLE/RE 与沙箱/Landlock 防护、HUSTOJ SPJ 与 testlib、Nginx SSE 流式推送）
+- 浏览器实机走查（桌面 `1280×800` 亮/暗主题 + 移动 `375×812`）：核心公开页与管理端全部渲染正常、移动端零页面级横向溢出；并即时修复 5 项走查细节（登录/注册页重复悬浮语言按钮、暗色 `el-tag--plain` 语义标签对比度、移动抽屉堆叠按钮左侧缩进、管理后台侧栏 `sticky` 固定视口高度、系统设置页开关与说明换行间距）。

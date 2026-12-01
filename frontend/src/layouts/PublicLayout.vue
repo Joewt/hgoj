@@ -405,6 +405,10 @@ async function handleCommand(cmd: string) {
   border-top: 1px solid var(--border-default);
 }
 
+.drawer-section :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .drawer-prefs {
   display: flex;
   align-items: center;

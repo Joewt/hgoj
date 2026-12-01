@@ -6,7 +6,6 @@ import { ElMessage } from 'element-plus'
 import { api, extractApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useLocaleStore } from '@/stores/locale'
-import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 
 const { t } = useI18n()
@@ -169,7 +168,6 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="auth-wrap">
-    <div class="auth-locale"><LocaleSwitcher /></div>
     <div class="surface-card auth-card">
       <h1>{{ t('auth.register.title') }}</h1>
       <p class="sub">{{ t('auth.register.subtitle', { site: auth.site.name }) }}</p>
@@ -304,12 +302,6 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 24px;
-}
-
-.auth-locale {
-  position: absolute;
-  top: 18px;
-  right: 20px;
 }
 
 .auth-card {

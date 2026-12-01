@@ -163,3 +163,27 @@ html.dark {
 .el-drawer {
   max-width: 100vw;
 }
+
+html.dark .el-tag.el-tag--plain.el-tag--warning {
+  --el-tag-bg-color: var(--verdict-tle-bg);
+  --el-tag-border-color: var(--el-color-warning-light-3);
+  --el-tag-text-color: var(--verdict-tle);
+}
+
+html.dark .el-tag.el-tag--plain.el-tag--primary {
+  --el-tag-bg-color: var(--accent-blue-bg);
+  --el-tag-border-color: var(--el-color-primary-light-3);
+  --el-tag-text-color: var(--accent-blue);
+}
+
+html.dark .el-tag.el-tag--plain.el-tag--success {
+  --el-tag-bg-color: var(--verdict-ac-bg);
+  --el-tag-border-color: var(--el-color-success-light-3);
+  --el-tag-text-color: var(--verdict-ac);
+}
+
+html.dark .el-tag.el-tag--plain.el-tag--danger {
+  --el-tag-bg-color: var(--verdict-wa-bg);
+  --el-tag-border-color: var(--el-color-danger-light-3);
+  --el-tag-text-color: var(--verdict-wa);
+}

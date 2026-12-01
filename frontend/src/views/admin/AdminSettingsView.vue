@@ -152,6 +152,6 @@ async function handleSave() {
 .title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
 .sub { margin: 4px 0 18px; font-size: var(--fs-sm); color: var(--text-secondary); }
 .panel { padding: 20px; max-width: 600px; }
-.field-hint { margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.5; }
+.field-hint { width: 100%; margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.5; }
 .setting-alert { margin-bottom: 16px; }
 </style>
