@@ -4,19 +4,23 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 服务器 | 腾讯云上海 `joe-dev-tx-shanghai`（Ubuntu 26.04，2 vCPU / 2 GB RAM / 49 GB SSD，公网 IP 见服务器资产表，**不写入仓库**） |
-| 前端 | Cloudflare Worker `hgoj-web`（静态资源 + `/api/*` 同源反代） |
-| 后端 | `/opt/hgoj`，Docker Compose：PostgreSQL 18 + Redis 7 + hgoj-api + hgoj-judge |
-| 镜像 | GitHub Actions 构建并推送 GHCR，再由 NJU 镜像站回源拉取（见下文） |
+| 后端服务器 | 腾讯云上海 `joe-dev-tx-shanghai`（Ubuntu 26.04，2 vCPU / 2 GB RAM / 49 GB SSD，公网 IP 见服务器资产表，**不写入仓库**） |
+| API 中转 | 香港服务器 `joe-dev`（Caddy 承载 `https://api.hgoj.ac` 并反代到 `joe-dev-tx-shanghai:8080`，含 SSE `flush_interval -1` 与 Origin 改写） |
+| 前端 | Cloudflare Worker `hgoj-web`（`hgoj.ac` / `www.hgoj.ac`，静态资源 + `/api/*` 反代到 `https://api.hgoj.ac`） |
+| 后端部署 | `/opt/hgoj`，Docker Compose（project `hgoj`）：PostgreSQL 18 + Redis 7 + hgoj-api (`:8080`) + hgoj-judge |
+| 镜像与发版 | 推送 `master` 上的语义化版本 Tag（如 `v3.2.1`）自动触发 `.github/workflows/deploy-prod.yml`，前后端同步部署；生产镜像严格固定为版本号 Tag |
 
 ## 1. 架构与流量
 
 ```text
-浏览器 ──HTTPS──> Cloudflare Worker (hgoj-web)
+浏览器 ──HTTPS──> Cloudflare Worker (hgoj-web, hgoj.ac / www.hgoj.ac)
                     │  静态资源：Workers Static Assets
-                    │  /api/*：改写 Origin 后 fetch 到 API_UPSTREAM
+                    │  /api/*：代理到 API_UPSTREAM (https://api.hgoj.ac)
                     ▼
-              http://<server-ip>:8080 (hgoj-api)
+               香港中转 joe-dev (Caddy, api.hgoj.ac)
+                    │  reverse_proxy -> 腾讯云上海 :8080
+                    ▼
+              http://<shanghai-ip>:8080 (hgoj-api, /opt/hgoj)
                     │
         ┌───────────┼───────────┐
    PostgreSQL     Redis      hgoj-judge
@@ -25,25 +29,35 @@
 
 API 与判题机通过内网 `ws://api:8080/api/v1/internal/judge/ws` 通信；判题机只从 API 拉取测试数据。
 
-## 2. 镜像构建流水线
+## 2. 版本 Tag 自动发布流水线
 
-`.github/workflows/images.yml` 在 `master` 分支后端代码变更时触发：
+`.github/workflows/deploy-prod.yml` 在推送严格语义化版本 Tag（`vX.Y.Z`，例如 `v3.2.1`）时自动触发（`master` 普通 push 不再自动发生产）：
 
-- 构建 `ghcr.io/joewt/hgoj-api:{latest,<sha>}` 与 `ghcr.io/joewt/hgoj-judge:{latest,<sha>}`；
-- 把 `postgres:18-alpine`、`redis:7-alpine`、`caddy:2-alpine` 镜像同步到 `ghcr.io/joewt/hgoj-mirror/`；
-- 使用 registry 缓存加速后续构建。
+1. **发布校验（`validate`）**：校验 Tag 严格符合 `^v[0-9]+\.[0-9]+\.[0-9]+$`、对应提交位于 `origin/master` 历史中，且与 `backend/Cargo.toml`、`frontend/package.json`、`backend/crates/api/src/openapi.rs` 版本号完全一致；
+2. **生产前端（`frontend`）**：执行 `pnpm i18n:check` + `pnpm cf:build`，发布 Cloudflare Worker `hgoj-web`（`API_UPSTREAM=https://api.hgoj.ac`）；
+3. **版本镜像（`backend-images`）**：构建并推送固定版本号标签的镜像 `ghcr.io/joewt/hgoj-api:vX.Y.Z` 与 `ghcr.io/joewt/hgoj-judge:vX.Y.Z`（不使用 `:latest`），并复用 registry `buildcache`；
+4. **生产后端（`deploy-backend`）**：通过 SSH 同步 `deploy/docker-compose.prod.yml` 与 `deploy/deploy-prod-remote.sh` 到 `joe-dev-tx-shanghai:/opt/hgoj/` 并执行远端升级：
+   - 通过 `ghcr.nju.edu.cn` 拉取 `vX.Y.Z` 镜像并打回 `ghcr.io/joewt/...:vX.Y.Z`（`postgres`/`redis` 仅在本地缺失时拉取，避免无谓重启数据库）；
+   - 升级前自动 `pg_dump` 备份到 `/opt/hgoj/backup/hgoj-pre-<tag>-<ts>.sql.gz`（保留最近 10 份）；
+   - 更新 `/opt/hgoj/.env` 中 `HGOJ_IMAGE_TAG=vX.Y.Z` 并 `docker compose -p hgoj -f docker-compose.prod.yml --env-file .env up -d --remove-orphans`；
+   - 校验本机 `127.0.0.1:8080/api/v1/health` 与 `hgoj-judge-1` 均处于 `healthy`；
+5. **端到端冒烟（`verify`）**：依次验证 `https://api.hgoj.ac/api/v1/health`（经香港 `joe-dev` 中转）与 `https://hgoj.ac/api/v1/health`、`https://hgoj.ac/`、`https://hgoj.ac/problems`、`https://hgoj.ac/api/v1/problems`。
 
-> GHCR 包默认私有。服务器需要执行一次 `docker login ghcr.io`（GitHub 账号 + 具备读包权限的 token），
-> 或把包可见性改为 public。**不要**把 token 写进仓库。
+> 说明：
+> - 生产 API 流量**不走** Cloudflare Tunnel，始终由香港 `joe-dev` Caddy 反代到 `joe-dev-tx-shanghai:8080`；
+> - CI 后端部署默认复用 `joe-dev-tx-shanghai` 现成的部署 SSH 通道（优先读取 `PROD_SSH_*`，未配置时回退 `DEMO_SSH_*`；如需直连 SSH，可配置仓库变量 `PROD_SSH_VIA_CLOUDFLARED=false` 与 `PROD_SSH_PORT`）；
+> - 基础镜像（`postgres:18-alpine`、`redis:7-alpine`、`caddy:2-alpine`）可按需通过 `.github/workflows/images.yml` 手动触发同步到 `ghcr.io/joewt/hgoj-mirror/`。
+
+> GHCR 包默认私有。服务器手动拉取需要执行一次 `docker login ghcr.nju.edu.cn`（GitHub 账号 + 具备读包权限的 token），**不要**把 token 写进仓库。
 
 ### 中国大陆拉取注意
 
 `ghcr.io` 的 manifest 可以访问，但镜像层 CDN `pkg-containers.githubusercontent.com` 在腾讯云上海不可达，
-直接 `docker pull ghcr.io/...` 会长时间停在 `Pulling fs layer`。使用南京大学镜像站：
+直接 `docker pull ghcr.io/...` 会长时间停在 `Pulling fs layer`。手动拉取请使用南京大学镜像站：
 
 ```bash
 docker login ghcr.nju.edu.cn -u <github-user> --password-stdin   # 输入 GitHub token
-./deploy/pull-images.sh <sha|latest>
+./deploy/pull-images.sh v3.2.1
 ```
 
 脚本会把镜像重新打上 `ghcr.io/joewt/...` 标签，Compose 无需改动。
@@ -109,17 +123,34 @@ API_URL=http://127.0.0.1:8080 python3 scripts/seed-problem-bank.py
 > 由于 API 以 `COOKIE_SECURE=true` 运行时 Cookie 不会通过 HTTP 回传，
 > 在服务器本机跑种子脚本时需临时把 `COOKIE_SECURE` 改为 `false` 并重建 api，导入完成后再改回 `true`。
 
-## 5. 升级
+## 5. 升级与回滚
+
+### 自动发布（推荐）
+
+在 `master` 分支同步好版本号并合并后，打语义化版本 Tag 并推送即可自动完成前后端构建、部署与冒烟验收：
 
 ```bash
-# CI 构建完成后，在服务器：
-docker login ghcr.nju.edu.cn -u <github-user>
-./deploy/pull-images.sh <new-sha>
-cd /opt/hgoj && sed -i 's/^HGOJ_IMAGE_TAG=.*/HGOJ_IMAGE_TAG=<new-sha>/' .env
-docker compose -f docker-compose.prod.yml --env-file .env up -d
+git checkout master && git pull
+git tag -a v3.2.2 -m "Release v3.2.2"
+git push origin v3.2.2
 ```
 
-镜像按 commit SHA 打标签，回滚只需把 `HGOJ_IMAGE_TAG` 改回旧 SHA 并 `up -d`。
+### 快速回滚 / 重新部署已有版本
+
+在 GitHub Actions 中手动触发 **Deploy Production (hgoj.ac)**（`workflow_dispatch`）：
+- `version_tag` 填写目标旧版本（例如 `v3.2.1`）；
+- 勾选 `skip_build=true` 可直接复用 GHCR 中已推送的旧版本镜像，无需重新编译 Rust。
+
+> 若涉及不可逆数据库迁移，可先从 `/opt/hgoj/backup/hgoj-pre-<tag>-*.sql.gz` 恢复数据库备份再回滚应用镜像。
+
+### 手动在服务器升级
+
+```bash
+docker login ghcr.nju.edu.cn -u <github-user>
+./deploy/pull-images.sh v3.2.2
+cd /opt/hgoj && sed -i 's/^HGOJ_IMAGE_TAG=.*/HGOJ_IMAGE_TAG=v3.2.2/' .env
+docker compose -p hgoj -f docker-compose.prod.yml --env-file .env up -d
+```
 
 ## 6. 数据与备份
 

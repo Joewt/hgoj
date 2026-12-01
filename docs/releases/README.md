@@ -14,6 +14,7 @@
 | **v3.1.2** | 已发布 | 2026-11-30 | PATCH：修复用户菜单「退出登录」未国际化（`nav.logout` 键缺失），新增 `pnpm i18n:check` 键覆盖率检查并接入 CI | 无新增 | [变更日志](../../CHANGELOG.md) |
 | **v3.2.0** | 已发布 | 2026-11-30 | 管理端与关联场景可搜索实体选择器（题目/比赛/提交大数据量远程分页、重判防呆预览、查重教师引导） | `0005` | [PRD](v3.2.0/PRD.md) · [技术设计](v3.2.0/DESIGN.md) · [实施清单](v3.2.0/TASKS.md) · [发布说明](v3.2.0/RELEASE_NOTES.md) |
 | **v3.2.1** | 已发布 | 2026-11-30 | PATCH：修复 `vue-i18n` 未转义 `@` 导致注册页邮箱输入框渲染失败及重判预览报错，`pnpm i18n:check` 增补文案编译校验 | 无新增 | [变更日志](../../CHANGELOG.md) |
+| **v3.3.0** | 规划中 | 待定 | 邮箱验证与多通道可扩展邮件路由（首期接入阿里云邮件推送 HTTP API，支持按收件人域名分流与失败自动降级） | `0006` | [PRD](v3.3.0/PRD.md) · [技术设计](v3.3.0/DESIGN.md) · [实施清单](v3.3.0/TASKS.md) |
 
 > 历史版本 `v1.0`、`v1.1`、`v2.0.0` 为早期 Go + MySQL + C 判题核心实现，保留于对应 Git Tag；自 **v3.0.0** 起采用本规范统一管理。
 
@@ -26,8 +27,9 @@
    - `MINOR`：向下兼容的新特性迭代与 Schema 增量迁移（如 `v3.1.0` 题库分类升级）。
    - `PATCH`：向下兼容的 Bug 修复、安全加固与性能优化（如 `v3.1.1`）。
 2. **Git Tag 与分支**：
-   - 正式发布均打带注释标签：`v<MAJOR>.<MINOR>.<PATCH>`（例如 `v3.0.0`、`v3.1.0`）。
+   - 正式发布均打带注释标签：`v<MAJOR>.<MINOR>.<PATCH>`（例如 `v3.0.0`、`v3.2.1`）。
    - 每个 `MINOR` 版本建议在特性分支开发（如 `feat/v3.1.0-problem-taxonomy`），验收通过后合并回 `master` 并打 Tag。
+   - 推送位于 `master` 历史上的 `vX.Y.Z` Tag 后，`.github/workflows/deploy-prod.yml` 会自动校验版本号一致性（`Cargo.toml` / `package.json` / `openapi.rs`），构建固定版本镜像并自动部署生产前后端（Cloudflare Worker `hgoj-web` + `joe-dev-tx-shanghai:/opt/hgoj`）。
 
 ---
 
