@@ -4,6 +4,12 @@ use hgoj_domain::{JudgeCaseDetail, JudgeResult, SubmissionStatus};
 use sqlx::types::Json;
 use sqlx::PgPool;
 
+/// Columns returned by `claim_next_submission` when a queued submission is claimed.
+type ClaimedSubmissionRow = (i64, i64, i64, Option<i64>, i16, i32, DateTime<Utc>);
+
+/// Columns returned by `finish_submission` before the job is re-assembled.
+type FinishedSubmissionRow = (i64, i64, Option<i64>, DateTime<Utc>, Option<DateTime<Utc>>);
+
 pub struct CreateSubmissionInput<'a> {
     pub user_id: i64,
     pub problem_id: i64,
@@ -119,7 +125,7 @@ pub async fn claim_next_submission(
 ) -> Result<Option<ClaimedJudgeJob>, sqlx::Error> {
     let mut tx = pool.begin().await?;
 
-    let claimed: Option<(i64, i64, i64, Option<i64>, i16, i32, DateTime<Utc>)> = sqlx::query_as(
+    let claimed: Option<ClaimedSubmissionRow> = sqlx::query_as(
         r#"
         WITH next AS (
             SELECT id
@@ -364,9 +370,8 @@ pub async fn finish_submission(
 ) -> Result<Option<FinishedSubmissionMeta>, sqlx::Error> {
     let mut tx = pool.begin().await?;
 
-    let updated: Option<(i64, i64, Option<i64>, DateTime<Utc>, Option<DateTime<Utc>>)> =
-        sqlx::query_as(
-            r#"
+    let updated: Option<FinishedSubmissionRow> = sqlx::query_as(
+        r#"
             UPDATE submissions
             SET
                 status = 'finished',
@@ -384,20 +389,20 @@ pub async fn finish_submission(
               AND status = 'judging'
               AND dispatch_token = $10
             RETURNING user_id, problem_id, contest_id, queued_at, judge_started_at
-            "#,
-        )
-        .bind(input.submission_id)
-        .bind(input.result)
-        .bind(input.time_ms)
-        .bind(input.memory_kb)
-        .bind(input.pass_rate)
-        .bind(Json(&input.judge_detail))
-        .bind(input.compile_output.as_deref())
-        .bind(input.runtime_output.as_deref())
-        .bind(input.error_message.as_deref())
-        .bind(dispatch_token)
-        .fetch_optional(&mut *tx)
-        .await?;
+        "#,
+    )
+    .bind(input.submission_id)
+    .bind(input.result)
+    .bind(input.time_ms)
+    .bind(input.memory_kb)
+    .bind(input.pass_rate)
+    .bind(Json(&input.judge_detail))
+    .bind(input.compile_output.as_deref())
+    .bind(input.runtime_output.as_deref())
+    .bind(input.error_message.as_deref())
+    .bind(dispatch_token)
+    .fetch_optional(&mut *tx)
+    .await?;
 
     let Some((user_id, problem_id, contest_id, queued_at, judge_started_at)) = updated else {
         tx.commit().await?;

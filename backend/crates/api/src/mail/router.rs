@@ -98,7 +98,7 @@ impl EmailRouter {
         }
 
         // Longest wildcard suffix wins first (e.g. *.mail.edu.cn before *.edu.cn)
-        wildcard_routes.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+        wildcard_routes.sort_by_key(|a| std::cmp::Reverse(a.0.len()));
 
         info!(
             providers = providers.len(),

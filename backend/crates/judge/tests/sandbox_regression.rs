@@ -183,7 +183,7 @@ int main(){ std::cout<<"1   2\n"; }"#,
         // 4. CE
         let res = env.run_job(1001, LANG_CPP, "int main( { bad syntax", 1000, 65536, None);
         assert_eq!(res.result, JudgeResult::CompileError);
-        assert!(res.compile_output.as_deref().unwrap_or("").len() > 0);
+        assert!(!res.compile_output.as_deref().unwrap_or("").is_empty());
 
         // 5. TLE (CPU spin)
         let res = env.run_job(
@@ -196,13 +196,22 @@ int main(){ std::cout<<"1   2\n"; }"#,
         );
         assert_eq!(res.result, JudgeResult::TimeLimitExceeded);
 
-        // 6. MLE (allocate & touch 80MB under 32MB limit)
+        // 6. MLE (allocate & touch 80MB under 32MB limit; use runtime input + volatile writes
+        // so modern GCC -O2 cannot elide the heap allocation)
         let res = env.run_job(
             1001,
             LANG_CPP,
-            r#"#include <vector>
+            r#"#include <cstdlib>
 #include <iostream>
-int main(){ std::vector<char> v(80*1024*1024, 1); std::cout<<(int)v[0]<<"\n"; }"#,
+int main(){
+    int a = 0;
+    std::cin >> a;
+    size_t sz = (size_t)(80 + (a & 1)) * 1024 * 1024;
+    volatile char* p = static_cast<volatile char*>(std::malloc(sz));
+    if (!p) return 1;
+    for (size_t i = 0; i < sz; i += 4096) p[i] = static_cast<char>(a + i);
+    std::cout << (int)p[sz - 4096] << "\n";
+}"#,
             2000,
             32768,
             None,

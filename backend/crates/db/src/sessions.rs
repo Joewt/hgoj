@@ -189,7 +189,7 @@ pub fn session_has_contest_access(session: &SessionRow, contest_id: i64) -> bool
         .data
         .0
         .get("joined_contests")
-        .and_then(|v| v.get(&contest_id.to_string()))
+        .and_then(|v| v.get(contest_id.to_string()))
         .and_then(|v| v.as_bool())
         .unwrap_or(false)
 }

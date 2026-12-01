@@ -675,7 +675,8 @@ pub async fn admin_upload_spj(
 
     let mut file_name = String::new();
     let mut file_bytes: Option<Vec<u8>> = None;
-    while let Some(field) = multipart
+    // Only the first multipart field is the SPJ source archive.
+    if let Some(field) = multipart
         .next_field()
         .await
         .map_err(|e| AppError::bad_request("validation_error", e.to_string()))?
@@ -688,7 +689,6 @@ pub async fn admin_upload_spj(
             .await
             .map_err(|e| AppError::bad_request("validation_error", e.to_string()))?;
         file_bytes = Some(data.to_vec());
-        break;
     }
 
     let bytes =

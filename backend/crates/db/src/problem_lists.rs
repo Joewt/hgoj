@@ -327,20 +327,22 @@ pub async fn create_problem_list(
     Ok(id)
 }
 
+type ExistingProblemListRow = (
+    Option<String>,
+    String,
+    String,
+    ProblemListVisibility,
+    bool,
+    String,
+    i32,
+);
+
 pub async fn update_problem_list(
     pool: &PgPool,
     id: i64,
     input: UpdateProblemListInput<'_>,
 ) -> Result<bool, sqlx::Error> {
-    let existing: Option<(
-        Option<String>,
-        String,
-        String,
-        ProblemListVisibility,
-        bool,
-        String,
-        i32,
-    )> = sqlx::query_as(
+    let existing: Option<ExistingProblemListRow> = sqlx::query_as(
         r#"
             SELECT slug, title, description, visibility, is_featured, cover_theme, sort_order
             FROM problem_lists WHERE id = $1

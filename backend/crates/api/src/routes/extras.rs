@@ -369,10 +369,11 @@ pub async fn admin_update_user(
     if target.id == admin.id && req.is_active == Some(false) {
         return Err(AppError::bad_request("forbidden", "不能禁用当前登录的管理员自身").into());
     }
-    if target.role.is_admin() && matches!(req.role, Some(r) if !r.is_admin()) {
-        if count_admins(&state.pool).await? <= 1 {
-            return Err(AppError::bad_request("forbidden", "至少需保留一名管理员").into());
-        }
+    if target.role.is_admin()
+        && matches!(req.role, Some(r) if !r.is_admin())
+        && count_admins(&state.pool).await? <= 1
+    {
+        return Err(AppError::bad_request("forbidden", "至少需保留一名管理员").into());
     }
 
     let updated = update_user_admin(&state.pool, id, req.role, req.is_active)
