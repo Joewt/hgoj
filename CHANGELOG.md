@@ -9,6 +9,12 @@
 
 ## [Unreleased]
 
+### Planned (`v3.3.0`)
+- **邮箱验证与多通道可扩展邮件路由**（[`PRD`](docs/releases/v3.3.0/PRD.md) · [`DESIGN`](docs/releases/v3.3.0/DESIGN.md) · [`TASKS`](docs/releases/v3.3.0/TASKS.md)）：
+  - 新增 `0006_email_verification.sql` 迁移（`users.email_verified` 存量回填、`site.email_verification_required` 开关、`email_send_logs` 脱敏审计表）。
+  - 后端新增通用 `mail` 子模块（`EmailProvider` Trait + `EmailRouter` 按收件域名精确/通配路由与链式降级），首期内置阿里云邮件推送（`SingleSendMail` HTTP API）与本地 `console` 日志通道。
+  - 新增 `POST /api/v1/auth/email-code` 与 Redis 三层防刷，改造注册页与后台站点设置页。
+
 ---
 
 ## [3.2.1] - 2026-11-30

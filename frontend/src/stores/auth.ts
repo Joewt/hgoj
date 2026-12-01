@@ -9,6 +9,8 @@ export const useAuthStore = defineStore('auth', () => {
     name: 'HGOJ',
     registration_enabled: true,
     captcha_enabled: true,
+    email_verification_required: false,
+    mail_configured: false,
   })
   const initialized = ref(false)
 

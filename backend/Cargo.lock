@@ -873,6 +873,7 @@ dependencies = [
  "image",
  "rand 0.8.8",
  "redis",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2",

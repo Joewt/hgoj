@@ -475,4 +475,68 @@ impl RedisBus {
             }
         }
     }
+
+    pub async fn get_kv(&self, key: &str) -> Option<Option<String>> {
+        let mut conn = self.conn.clone()?;
+        match conn.get(key).await {
+            Ok(val) => Some(val),
+            Err(e) => {
+                warn!(error = %e, key = %key, "Redis get_kv failed");
+                None
+            }
+        }
+    }
+
+    pub async fn set_kv_ex(&self, key: &str, value: &str, ttl_secs: u64) -> Option<bool> {
+        let mut conn = self.conn.clone()?;
+        match conn.set_ex::<_, _, ()>(key, value, ttl_secs.max(1)).await {
+            Ok(()) => Some(true),
+            Err(e) => {
+                warn!(error = %e, key = %key, "Redis set_kv_ex failed");
+                None
+            }
+        }
+    }
+
+    pub async fn set_kv_nx_ex(&self, key: &str, value: &str, ttl_secs: u64) -> Option<bool> {
+        let mut conn = self.conn.clone()?;
+        let res: Result<Option<String>, _> = redis::cmd("SET")
+            .arg(key)
+            .arg(value)
+            .arg("NX")
+            .arg("EX")
+            .arg(ttl_secs.max(1))
+            .query_async(&mut conn)
+            .await;
+        match res {
+            Ok(Some(_)) => Some(true),
+            Ok(None) => Some(false),
+            Err(e) => {
+                warn!(error = %e, key = %key, "Redis set_kv_nx_ex failed");
+                None
+            }
+        }
+    }
+
+    pub async fn del_kv(&self, key: &str) -> Option<bool> {
+        let mut conn = self.conn.clone()?;
+        match conn.del::<_, i64>(key).await {
+            Ok(_) => Some(true),
+            Err(e) => {
+                warn!(error = %e, key = %key, "Redis del_kv failed");
+                None
+            }
+        }
+    }
+
+    pub async fn ttl_kv(&self, key: &str) -> Option<i64> {
+        let mut conn = self.conn.clone()?;
+        match conn.ttl::<_, i64>(key).await {
+            Ok(secs) => Some(secs),
+            Err(e) => {
+                warn!(error = %e, key = %key, "Redis ttl_kv failed");
+                None
+            }
+        }
+    }
 }

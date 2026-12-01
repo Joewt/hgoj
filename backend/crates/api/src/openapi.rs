@@ -1,3 +1,4 @@
+use crate::mail::EmailPurpose;
 use crate::redis_bus::ClusterRollingMetrics;
 use crate::routes::{
     admin, auth, contests, extras, fps, judges, problem_lists, problems, runs, submissions,
@@ -9,6 +10,7 @@ use hgoj_db::contests::{
     ScoreboardResponse, ScoreboardRow,
 };
 use hgoj_db::custom_runs::CustomRunRow;
+use hgoj_db::email_logs::EmailSendLogRow;
 use hgoj_db::judges::{JudgeTokenRow, QueueDepthStats};
 use hgoj_db::models::{
     DifficultyProgressItem, LanguageRow, ProblemBankBrief, ProblemBankRow, ProblemRow,
@@ -38,6 +40,7 @@ use utoipa::OpenApi;
         auth::get_languages,
         auth::auth_me,
         auth::create_captcha,
+        auth::send_email_code,
         auth::register,
         auth::login,
         auth::logout,
@@ -127,6 +130,7 @@ use utoipa::OpenApi;
         extras::admin_delete_announcement,
         extras::admin_get_settings,
         extras::admin_update_settings,
+        extras::admin_list_email_logs,
     ),
     components(schemas(
         ErrorEnvelope,
@@ -198,10 +202,15 @@ use utoipa::OpenApi;
         PaginatedResponse<ContestRow>,
         PaginatedResponse<AnnouncementRow>,
         PaginatedResponse<extras::AdminUserItem>,
+        PaginatedResponse<EmailSendLogRow>,
+        EmailSendLogRow,
+        EmailPurpose,
         auth::HealthResponse,
         auth::UserInfo,
         auth::AuthMeResponse,
         auth::CaptchaResponse,
+        auth::SendEmailCodeRequest,
+        auth::SendEmailCodeResponse,
         auth::RegisterRequest,
         auth::LoginRequest,
         auth::ChangePasswordRequest,

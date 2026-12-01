@@ -9,6 +9,8 @@ pub struct UserRow {
     pub id: i64,
     pub username: String,
     pub email: String,
+    pub email_verified: bool,
+    pub email_verified_at: Option<DateTime<Utc>>,
     pub password_hash: String,
     pub nickname: String,
     pub school: Option<String>,
@@ -206,6 +208,9 @@ pub struct SiteSettings {
     pub name: String,
     pub registration_enabled: bool,
     pub captcha_enabled: bool,
+    pub email_verification_required: bool,
+    #[serde(default)]
+    pub mail_configured: bool,
 }
 
 impl Default for SiteSettings {
@@ -214,6 +219,8 @@ impl Default for SiteSettings {
             name: "HGOJ".to_string(),
             registration_enabled: true,
             captcha_enabled: true,
+            email_verification_required: false,
+            mail_configured: false,
         }
     }
 }

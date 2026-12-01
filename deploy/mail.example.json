@@ -1,0 +1,27 @@
+{
+  "default_providers": ["aliyun_primary"],
+  "providers": [
+    {
+      "id": "aliyun_primary",
+      "kind": "aliyun_dm",
+      "endpoint": "https://dm.aliyuncs.com",
+      "region": "cn-hangzhou",
+      "access_key_id": "${ALIYUN_DM_ACCESS_KEY_ID}",
+      "access_key_secret": "${ALIYUN_DM_ACCESS_KEY_SECRET}",
+      "from_address": "noreply@mail.hgoj.ac",
+      "from_alias": "HGOJ",
+      "reply_to_address": false,
+      "tag_name": "hgoj-auth"
+    }
+  ],
+  "routes": [
+    {
+      "domains": ["qq.com", "*.qq.com", "163.com", "126.com", "yeah.net", "*.edu.cn"],
+      "providers": ["aliyun_primary"]
+    },
+    {
+      "domains": ["gmail.com", "outlook.com", "hotmail.com", "icloud.com"],
+      "providers": ["aliyun_primary"]
+    }
+  ]
+}

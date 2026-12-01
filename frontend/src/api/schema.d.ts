@@ -1220,6 +1220,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/email-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["send_email_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/email-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_email_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1245,6 +1277,7 @@ export interface components {
             role: components["schemas"]["UserRole"];
             school?: string | null;
             username: string;
+            email_verified: boolean;
         };
         AnnouncementRow: {
             /** Format: int64 */
@@ -1703,6 +1736,7 @@ export interface components {
                 role: components["schemas"]["UserRole"];
                 school?: string | null;
                 username: string;
+                email_verified: boolean;
             }[];
             /** Format: int64 */
             page: number;
@@ -2066,6 +2100,7 @@ export interface components {
             password: string;
             school?: string | null;
             username: string;
+            email_code?: string | null;
         };
         RejudgeRequest: {
             /** Format: int64 */
@@ -2150,6 +2185,8 @@ export interface components {
             captcha_enabled: boolean;
             name: string;
             registration_enabled: boolean;
+            email_verification_required: boolean;
+            mail_configured: boolean;
         };
         SpjUploadResponse: {
             compiled: boolean;
@@ -2380,6 +2417,7 @@ export interface components {
             captcha_enabled?: boolean | null;
             name?: string | null;
             registration_enabled?: boolean | null;
+            email_verification_required?: boolean | null;
         };
         UpdateTagRequest: {
             color?: string | null;
@@ -2398,9 +2436,49 @@ export interface components {
             role: components["schemas"]["UserRole"];
             school?: string | null;
             username: string;
+            email_verified: boolean;
         };
         /** @enum {string} */
         UserRole: "user" | "teacher" | "admin";
+        /** @enum {string} */
+        EmailPurpose: "register";
+        SendEmailCodeRequest: {
+            email: string;
+            purpose?: components["schemas"]["EmailPurpose"];
+            captcha_id?: string | null;
+            captcha_code?: string | null;
+            locale?: string | null;
+        };
+        SendEmailCodeResponse: {
+            /** Format: int32 */
+            cooldown_seconds: number;
+            /** Format: int32 */
+            expires_in_seconds: number;
+        };
+        EmailSendLogRow: {
+            /** Format: int64 */
+            id: number;
+            email_masked: string;
+            email_domain: string;
+            purpose: string;
+            provider_id: string;
+            provider_kind: string;
+            status: string;
+            provider_msg_id?: string | null;
+            error_message?: string | null;
+            client_ip?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PaginatedResponse_EmailSendLogRow: {
+            items: components["schemas"]["EmailSendLogRow"][];
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -4537,6 +4615,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PublicUserProfile"];
+                };
+            };
+        };
+    };
+    send_email_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendEmailCodeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendEmailCodeResponse"];
+                };
+            };
+        };
+    };
+    admin_list_email_logs: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                provider_id?: string | null;
+                purpose?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_EmailSendLogRow"];
                 };
             };
         };

@@ -3508,6 +3508,115 @@
           }
         }
       }
+    },
+    "/api/v1/auth/email-code": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "send_email_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEmailCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendEmailCodeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/email-logs": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_email_logs",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "provider_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_EmailSendLogRow"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3557,7 +3666,8 @@
           "role",
           "is_active",
           "must_change_password",
-          "created_at"
+          "created_at",
+          "email_verified"
         ],
         "properties": {
           "created_at": {
@@ -3598,6 +3708,9 @@
           },
           "username": {
             "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
           }
         }
       },
@@ -5201,7 +5314,8 @@
                 "role",
                 "is_active",
                 "must_change_password",
-                "created_at"
+                "created_at",
+                "email_verified"
               ],
               "properties": {
                 "created_at": {
@@ -5242,6 +5356,9 @@
                 },
                 "username": {
                   "type": "string"
+                },
+                "email_verified": {
+                  "type": "boolean"
                 }
               }
             }
@@ -6492,6 +6609,12 @@
           },
           "username": {
             "type": "string"
+          },
+          "email_code": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -6769,7 +6892,9 @@
         "required": [
           "name",
           "registration_enabled",
-          "captcha_enabled"
+          "captcha_enabled",
+          "email_verification_required",
+          "mail_configured"
         ],
         "properties": {
           "captcha_enabled": {
@@ -6779,6 +6904,12 @@
             "type": "string"
           },
           "registration_enabled": {
+            "type": "boolean"
+          },
+          "email_verification_required": {
+            "type": "boolean"
+          },
+          "mail_configured": {
             "type": "boolean"
           }
         }
@@ -7703,6 +7834,12 @@
               "boolean",
               "null"
             ]
+          },
+          "email_verification_required": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
       },
@@ -7750,7 +7887,8 @@
           "email",
           "nickname",
           "role",
-          "must_change_password"
+          "must_change_password",
+          "email_verified"
         ],
         "properties": {
           "email": {
@@ -7777,6 +7915,9 @@
           },
           "username": {
             "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
           }
         }
       },
@@ -7787,6 +7928,151 @@
           "teacher",
           "admin"
         ]
+      },
+      "EmailPurpose": {
+        "type": "string",
+        "enum": [
+          "register"
+        ]
+      },
+      "SendEmailCodeRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/EmailPurpose"
+          },
+          "captcha_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "captcha_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SendEmailCodeResponse": {
+        "type": "object",
+        "required": [
+          "cooldown_seconds",
+          "expires_in_seconds"
+        ],
+        "properties": {
+          "cooldown_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "EmailSendLogRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "email_masked",
+          "email_domain",
+          "purpose",
+          "provider_id",
+          "provider_kind",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "email_masked": {
+            "type": "string"
+          },
+          "email_domain": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "provider_id": {
+            "type": "string"
+          },
+          "provider_kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "provider_msg_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_ip": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PaginatedResponse_EmailSendLogRow": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailSendLogRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
       }
     }
   }

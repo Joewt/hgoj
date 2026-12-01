@@ -82,6 +82,7 @@ async fn main() -> Result<()> {
                 CreateUserInput {
                     username: &username,
                     email: &email,
+                    email_verified: true,
                     password_hash: &hash,
                     nickname: &nickname,
                     school: None,
