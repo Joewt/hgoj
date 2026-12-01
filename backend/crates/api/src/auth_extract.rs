@@ -139,10 +139,10 @@ pub fn verify_csrf(headers: &HeaderMap, session: &SessionRow) -> Result<(), AppE
 }
 
 /// Require an authenticated active user (and enforce `must_change_password` unless explicitly exempted).
-pub fn require_user<'a>(
-    ctx: &'a SessionContext,
+pub fn require_user(
+    ctx: &SessionContext,
     allow_must_change_password: bool,
-) -> Result<(&'a SessionRow, &'a UserRow), AppError> {
+) -> Result<(&SessionRow, &UserRow), AppError> {
     let session = ctx
         .session
         .as_ref()
@@ -164,9 +164,7 @@ pub fn require_user<'a>(
     Ok((session, user))
 }
 
-pub fn require_admin<'a>(
-    ctx: &'a SessionContext,
-) -> Result<(&'a SessionRow, &'a UserRow), AppError> {
+pub fn require_admin(ctx: &SessionContext) -> Result<(&SessionRow, &UserRow), AppError> {
     let (session, user) = require_user(ctx, false)?;
     if !user.role.is_admin() {
         return Err(AppError::forbidden("forbidden", "仅管理员可执行此操作"));
@@ -174,9 +172,7 @@ pub fn require_admin<'a>(
     Ok((session, user))
 }
 
-pub fn require_teacher_or_admin<'a>(
-    ctx: &'a SessionContext,
-) -> Result<(&'a SessionRow, &'a UserRow), AppError> {
+pub fn require_teacher_or_admin(ctx: &SessionContext) -> Result<(&SessionRow, &UserRow), AppError> {
     let (session, user) = require_user(ctx, false)?;
     if !user.role.is_teacher_or_admin() {
         return Err(AppError::forbidden(

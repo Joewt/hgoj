@@ -558,8 +558,10 @@ pub async fn compute_scoreboard(
                     cell.solved = true;
                     let mins = (sub.queued_at - contest.start_at).num_minutes().max(0);
                     cell.ac_time_min = Some(mins);
-                    if !first_blood_seen.contains_key(&sub.problem_id) {
-                        first_blood_seen.insert(sub.problem_id, sub.user_id);
+                    if let std::collections::hash_map::Entry::Vacant(slot) =
+                        first_blood_seen.entry(sub.problem_id)
+                    {
+                        slot.insert(sub.user_id);
                         cell.first_blood = true;
                     }
                 } else if !matches!(

@@ -183,7 +183,7 @@ int main(){ std::cout<<"1   2\n"; }"#,
         // 4. CE
         let res = env.run_job(1001, LANG_CPP, "int main( { bad syntax", 1000, 65536, None);
         assert_eq!(res.result, JudgeResult::CompileError);
-        assert!(res.compile_output.as_deref().unwrap_or("").len() > 0);
+        assert!(!res.compile_output.as_deref().unwrap_or("").is_empty());
 
         // 5. TLE (CPU spin)
         let res = env.run_job(

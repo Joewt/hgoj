@@ -186,6 +186,14 @@ impl SeccompProgram {
 
     /// Install the compiled BPF program inside the forked child (async-signal-safe).
     /// Caller MUST have already called `prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)`.
+    ///
+    /// # Safety
+    ///
+    /// Must be called in the forked child after `prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)`
+    /// succeeded and before `execve`; the filter is installed with
+    /// `SECCOMP_MODE_FILTER` and cannot be removed for the lifetime of the process.
+    /// The BPF program must be built from `Self::for_language` so its jump offsets
+    /// stay within the `u8` range expected by the kernel verifier.
     pub unsafe fn install(&self) -> libc::c_int {
         let prog = SockFprog {
             len: self.insns.len() as u16,

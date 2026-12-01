@@ -9,6 +9,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- **CI 后端任务持续失败（`HGOJ v2 CI`）**：`cargo clippy --workspace --all-targets -- -D warnings` 被 Rust 1.100 的 lint 判定失败（`hgoj-sandbox` / `hgoj-db` / `hgoj-api` / `hgoj-judge` 共 22 处），失败后单测与沙箱回归步骤被整体跳过；已逐项修正（`div_ceil`、`HashMap` `Entry` API、`is_empty`、复杂元组类型别名、`Default` 实现、生命周期省略、`zip` 冗余 `into_iter`、`while let` + `break`、嵌套 `if` 合并、`unsafe fn` 的 `# Safety` 文档等）。本地以 CI 同版本 Rust 1.100 复跑 `cargo fmt --check`、`cargo clippy`、`cargo test --workspace --lib` 与 `sandbox_regression` 回归全部通过。
+
+### Changed
+- **清理失效的 CI 触发配置**：工作流更名为 `HGOJ CI`，移除不存在的 `main` 分支与遗留 `refactor/**` 触发；补充 `permissions: contents: read` 与同 ref 并发取消；`Deploy Frontend to Cloudflare` 同步移除无效的 `main` 分支触发。
+
 ---
 
 ## [3.2.1] - 2026-11-30

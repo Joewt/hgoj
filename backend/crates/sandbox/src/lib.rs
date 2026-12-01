@@ -119,6 +119,8 @@ pub struct SpjOutcome {
     pub message: Option<String>,
 }
 
+// Mirrors `linux::run_spj`: the checker invocation is naturally 8 parameters.
+#[allow(clippy::too_many_arguments)]
 pub fn run_spj(
     config: &SandboxConfig,
     spj_bin: &std::path::Path,

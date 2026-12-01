@@ -169,6 +169,13 @@ impl PreparedLandlock {
 
     /// Enforce Landlock ruleset on the current process (async-signal-safe).
     /// Returns `0` on success or graceful skip if kernel lacks Landlock support.
+    ///
+    /// # Safety
+    ///
+    /// Must be called in the forked, single-threaded child after
+    /// `prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0)` succeeded and before `execve`.
+    /// Only async-signal-safe syscalls are issued, and the restriction is
+    /// irreversible for the calling process once Landlock returns successfully.
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     pub unsafe fn enforce(&self) -> libc::c_int {
         // Probe kernel Landlock ABI version

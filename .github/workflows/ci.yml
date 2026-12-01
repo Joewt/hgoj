@@ -1,9 +1,17 @@
-name: HGOJ v2 CI
+name: HGOJ CI
 
 on:
   push:
-    branches: [main, master, "refactor/**"]
+    branches: [master]
   pull_request:
+
+permissions:
+  contents: read
+
+# Superseded runs on the same ref are useless once a newer commit lands.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   backend:

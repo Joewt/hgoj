@@ -308,7 +308,7 @@ impl RedisBus {
 
         let mut alive = Vec::new();
         let mut stale = Vec::new();
-        for (id, val) in members.into_iter().zip(vals.into_iter()) {
+        for (id, val) in members.into_iter().zip(vals) {
             if val.is_some() {
                 alive.push(id);
             } else {
@@ -366,7 +366,7 @@ impl RedisBus {
 
         let mut map = HashMap::new();
         let mut stale = Vec::new();
-        for (id, val) in members.into_iter().zip(vals.into_iter()) {
+        for (id, val) in members.into_iter().zip(vals) {
             match val.and_then(|s| serde_json::from_str::<JudgeNodeRuntime>(&s).ok()) {
                 Some(rt) => {
                     map.insert(id, rt);

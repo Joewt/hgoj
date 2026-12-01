@@ -12,6 +12,12 @@ pub struct TelemetryCollector {
     prev_cpu: Mutex<Option<PrevCpu>>,
 }
 
+impl Default for TelemetryCollector {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TelemetryCollector {
     pub fn new() -> Self {
         Self {

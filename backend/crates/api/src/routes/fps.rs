@@ -211,7 +211,8 @@ pub async fn admin_import_fps(
     verify_csrf(&headers, session)?;
 
     let mut xml_bytes: Option<Vec<u8>> = None;
-    while let Some(field) = multipart
+    // Only the first multipart field carries the FPS XML payload.
+    if let Some(field) = multipart
         .next_field()
         .await
         .map_err(|e| AppError::bad_request("validation_error", e.to_string()))?
@@ -221,7 +222,6 @@ pub async fn admin_import_fps(
             .await
             .map_err(|e| AppError::bad_request("validation_error", e.to_string()))?;
         xml_bytes = Some(data.to_vec());
-        break;
     }
 
     let bytes = xml_bytes.ok_or_else(|| AppError::validation("请上传 FPS XML 文件", None))?;

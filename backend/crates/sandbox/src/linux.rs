@@ -10,6 +10,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 const PTRACE_O_TRACESYSGOOD: libc::c_long = 0x0000_0001;
+/// `NT_PRSTATUS` note type used by `PTRACE_GETREGSET` to fetch general registers
+/// on architectures without `PTRACE_GETREGS` (aarch64).
+#[cfg(target_arch = "aarch64")]
 const NT_PRSTATUS: libc::c_int = 1;
 
 pub fn run_sandboxed(config: &SandboxConfig, req: &RunRequest) -> Result<RunOutcome, SandboxError> {
@@ -90,7 +93,7 @@ pub fn run_sandboxed(config: &SandboxConfig, req: &RunRequest) -> Result<RunOutc
             }
 
             // CPU limit (seconds): soft = ceil(ms/1000) + 1, hard = soft + 1
-            let cpu_sec = ((req.time_limit_ms.max(100) as u64) + 999) / 1000 + 1;
+            let cpu_sec = (req.time_limit_ms.max(100) as u64).div_ceil(1000) + 1;
             let rlim_cpu = libc::rlimit {
                 rlim_cur: cpu_sec,
                 rlim_max: cpu_sec + 1,
@@ -177,16 +180,15 @@ pub fn run_sandboxed(config: &SandboxConfig, req: &RunRequest) -> Result<RunOutc
             let alarm_sec = (cpu_sec + 1).min(300) as libc::c_uint;
             libc::alarm(alarm_sec);
 
-            if config.use_ptrace {
-                if libc::ptrace(
+            if config.use_ptrace
+                && libc::ptrace(
                     libc::PTRACE_TRACEME,
                     0,
                     std::ptr::null_mut::<libc::c_void>(),
                     std::ptr::null_mut::<libc::c_void>(),
                 ) != 0
-                {
-                    libc::_exit(125);
-                }
+            {
+                libc::_exit(125);
             }
 
             // Enforce thread-wide seccomp-bpf filter right before execve
@@ -453,6 +455,9 @@ fn monitor_child(
     Ok(outcome)
 }
 
+// The SPJ checker needs the sandbox config plus four paths and a timeout;
+// grouping them would only obscure the call sites.
+#[allow(clippy::too_many_arguments)]
 pub fn run_spj(
     config: &SandboxConfig,
     spj_bin: &Path,
