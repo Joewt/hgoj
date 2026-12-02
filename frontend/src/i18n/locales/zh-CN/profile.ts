@@ -35,8 +35,6 @@ export default {
     alt: '{name} 的头像',
   },
   home: {
-    selfBanner: '这是你的公开主页，其他人看到的就是这个样子。积分余额、提交记录等私密信息仅在个人中心可见。',
-    enterCenter: '进入个人中心',
     editProfile: '编辑资料',
     joinedAt: '{date} 加入',
     solvedRank: '解题全站 #{rank}',
@@ -125,10 +123,6 @@ export default {
     nicknameHelp: '显示在主页、排行榜与评论区。',
     nicknameRequired: '请输入昵称',
     avatar: '头像',
-    avatarCravatar: '头像根据账号邮箱从 Cravatar（兼容 Gravatar）自动获取，前往 cravatar.cn 使用同一邮箱上传后约 10 分钟生效。',
-    avatarGravatar: '头像根据账号邮箱从 Gravatar 自动获取，前往 gravatar.com 使用同一邮箱上传后约 10 分钟生效。',
-    avatarNone: '站点未启用外部头像服务，当前显示系统默认头像。',
-    avatarPrivacy: '头像服务只会收到邮箱的哈希值，不会收到邮箱原文。',
     avatarGo: '前往设置头像',
     accountInfo: '账号信息',
     username: '用户名',
@@ -146,7 +140,6 @@ export default {
     passwordTitle: '修改密码',
     passwordHint: '修改后其他设备上的登录会话将全部注销。',
     emailTitle: '绑定邮箱',
-    emailChangeLater: '换绑邮箱将在后续版本提供',
   },
   edit: {
     title: '编辑资料',

@@ -35,8 +35,6 @@ export default {
     alt: "{name}'s avatar",
   },
   home: {
-    selfBanner: 'This is your public profile — exactly what others see. Private data such as your points balance and submissions lives in your Personal Center.',
-    enterCenter: 'Open Personal Center',
     editProfile: 'Edit profile',
     joinedAt: 'Joined {date}',
     solvedRank: 'Solved rank #{rank}',
@@ -125,10 +123,6 @@ export default {
     nicknameHelp: 'Shown on your profile, ranklists and comments.',
     nicknameRequired: 'Please enter a nickname',
     avatar: 'Avatar',
-    avatarCravatar: 'Your avatar is fetched from Cravatar (Gravatar compatible) using your account email. Upload one at cravatar.cn with the same email; it takes about 10 minutes to show up.',
-    avatarGravatar: 'Your avatar is fetched from Gravatar using your account email. Upload one at gravatar.com with the same email; it takes about 10 minutes to show up.',
-    avatarNone: 'External avatars are disabled on this site; a default avatar is shown.',
-    avatarPrivacy: 'The avatar service only receives a hash of your email, never the address itself.',
     avatarGo: 'Set up avatar',
     accountInfo: 'Account',
     username: 'Username',
@@ -146,7 +140,6 @@ export default {
     passwordTitle: 'Change password',
     passwordHint: 'All sessions on other devices will be signed out after the change.',
     emailTitle: 'Email',
-    emailChangeLater: 'Changing email will be available in a future release',
   },
   edit: {
     title: 'Edit Profile',

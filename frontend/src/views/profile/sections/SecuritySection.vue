@@ -87,7 +87,6 @@ async function submit() {
           <el-tag size="small" effect="plain" :type="auth.user.email_verified ? 'success' : 'warning'">
             {{ auth.user.email_verified ? t('profile.settings.verified') : t('profile.settings.unverified') }}
           </el-tag>
-          <span class="hint inline">{{ t('profile.security.emailChangeLater') }}</span>
         </el-descriptions-item>
       </el-descriptions>
     </div>
