@@ -2,6 +2,8 @@ export default {
   header: {
     contestLink: '← Contest #{id} / {label}',
   },
+  emailVerificationRequired:
+    'Please verify your email in Profile Settings before submitting public problems or running custom tests (+1 bonus point).',
   tabs: {
     statement: 'Statement',
     discussion: 'Discussion',

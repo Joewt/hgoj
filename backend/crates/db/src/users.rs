@@ -1,6 +1,6 @@
 use crate::models::UserRow;
 use hgoj_domain::UserRole;
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 
 pub struct CreateUserInput<'a> {
     pub username: &'a str,
@@ -47,6 +47,57 @@ pub async fn exists_by_email(pool: &PgPool, email: &str) -> Result<bool, sqlx::E
             .fetch_one(pool)
             .await?;
     Ok(exists)
+}
+
+pub async fn exists_by_email_excluding_user(
+    pool: &PgPool,
+    email: &str,
+    exclude_user_id: i64,
+) -> Result<bool, sqlx::Error> {
+    let (exists,): (bool,) =
+        sqlx::query_as("SELECT EXISTS(SELECT 1 FROM users WHERE email = $1::citext AND id <> $2)")
+            .bind(email)
+            .bind(exclude_user_id)
+            .fetch_one(pool)
+            .await?;
+    Ok(exists)
+}
+
+pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<UserRow>, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        SELECT
+            id, username::text AS username, email::text AS email,
+            email_verified, email_verified_at, password_hash,
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+        FROM users
+        WHERE email = $1::citext
+        LIMIT 1
+        "#,
+    )
+    .bind(email)
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn mark_email_verified_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: i64,
+) -> Result<Option<UserRow>, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        UPDATE users
+        SET email_verified = true, email_verified_at = now()
+        WHERE id = $1 AND email_verified = false
+        RETURNING
+            id, username::text AS username, email::text AS email,
+            email_verified, email_verified_at, password_hash,
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+        "#,
+    )
+    .bind(user_id)
+    .fetch_optional(&mut **tx)
+    .await
 }
 
 pub async fn exists_by_username(pool: &PgPool, username: &str) -> Result<bool, sqlx::Error> {
@@ -175,13 +226,27 @@ pub async fn update_user_admin(
     id: i64,
     role: Option<UserRole>,
     is_active: Option<bool>,
+    email: Option<&str>,
+    email_verified: Option<bool>,
 ) -> Result<Option<UserRow>, sqlx::Error> {
     sqlx::query_as::<_, UserRow>(
         r#"
         UPDATE users
         SET
             role = COALESCE($2, role),
-            is_active = COALESCE($3, is_active)
+            is_active = COALESCE($3, is_active),
+            email = COALESCE($4::citext, email),
+            email_verified = CASE
+                WHEN $5 IS NOT NULL THEN $5
+                WHEN $4 IS NOT NULL THEN false
+                ELSE email_verified
+            END,
+            email_verified_at = CASE
+                WHEN $5 = true THEN now()
+                WHEN $5 = false THEN NULL
+                WHEN $4 IS NOT NULL THEN NULL
+                ELSE email_verified_at
+            END
         WHERE id = $1
         RETURNING
             id, username::text AS username, email::text AS email,
@@ -192,6 +257,8 @@ pub async fn update_user_admin(
     .bind(id)
     .bind(role)
     .bind(is_active)
+    .bind(email)
+    .bind(email_verified)
     .fetch_optional(pool)
     .await
 }

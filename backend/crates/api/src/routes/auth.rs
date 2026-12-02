@@ -17,16 +17,17 @@ use axum::Json;
 use chrono::{Duration as ChronoDuration, Utc};
 use hgoj_db::email_logs::{insert_email_send_log, InsertEmailSendLog};
 use hgoj_db::models::{LanguageRow, SiteSettings, UserRow};
+use hgoj_db::points::{apply_ledger_entry_tx, get_points_config, LedgerEntryInput};
 use hgoj_db::sessions::{
     consume_captcha, delete_all_user_sessions, delete_session, rotate_session_for_user,
     save_captcha, StoredCaptcha,
 };
 use hgoj_db::settings::{get_site_settings, list_languages};
 use hgoj_db::users::{
-    create_user, exists_by_email, exists_by_username, find_by_login, touch_last_login,
-    update_password, CreateUserInput,
+    create_user, exists_by_email, exists_by_username, find_by_email, find_by_id, find_by_login,
+    mark_email_verified_tx, touch_last_login, update_password, CreateUserInput,
 };
-use hgoj_domain::{AppError, CaptchaProvider, UserRole};
+use hgoj_domain::{AppError, CaptchaProvider, PointReason, UserRole};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -99,8 +100,8 @@ pub struct CaptchaResponse {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct SendEmailCodeRequest {
-    pub email: String,
-    #[serde(default = "default_register_purpose")]
+    /// Required for `reset_password`; optional for `verify_email` (server uses authenticated user's email).
+    pub email: Option<String>,
     pub purpose: EmailPurpose,
     pub captcha_id: Option<String>,
     pub captcha_code: Option<String>,
@@ -108,14 +109,33 @@ pub struct SendEmailCodeRequest {
     pub locale: Option<String>,
 }
 
-fn default_register_purpose() -> EmailPurpose {
-    EmailPurpose::Register
-}
-
 #[derive(Debug, Serialize, ToSchema)]
 pub struct SendEmailCodeResponse {
     pub cooldown_seconds: u32,
     pub expires_in_seconds: u32,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct VerifyEmailRequest {
+    pub code: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct VerifyEmailResponse {
+    pub user: UserInfo,
+    pub points_awarded: i32,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct ConfirmPasswordResetRequest {
+    pub email: String,
+    pub code: String,
+    pub new_password: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ConfirmPasswordResetResponse {
+    pub ok: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -128,7 +148,6 @@ pub struct RegisterRequest {
     pub captcha_id: Option<String>,
     pub captcha_code: Option<String>,
     pub turnstile_token: Option<String>,
-    pub email_code: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -309,9 +328,6 @@ pub async fn send_email_code(
     verify_csrf(&headers, session)?;
 
     let site = load_site_settings(&state).await?;
-    if req.purpose == EmailPurpose::Register && !site.registration_enabled {
-        return Err(AppError::forbidden("forbidden", "当前站点未开放注册").into());
-    }
 
     verify_human_verification(
         &state,
@@ -325,21 +341,64 @@ pub async fn send_email_code(
     )
     .await?;
 
-    let email = req.email.trim();
-    let Some(domain) = extract_email_domain(email) else {
-        return Err(AppError::validation("邮箱格式不正确", None).into());
-    };
-    if email.len() > 128 {
-        return Err(AppError::validation("邮箱长度不能超过 128 个字符", None).into());
-    }
-
-    if req.purpose == EmailPurpose::Register && exists_by_email(&state.pool, email).await? {
-        return Err(AppError::Conflict {
-            code: "email_already_registered",
-            message: "该邮箱已被注册".into(),
+    let (target_email, domain) = match req.purpose {
+        EmailPurpose::VerifyEmail => {
+            let (_sess, user) = require_user(&ctx, true)?;
+            if user.email_verified {
+                return Err(AppError::Conflict {
+                    code: "email_already_verified",
+                    message: "当前邮箱已完成验证，无需重复验证".into(),
+                }
+                .into());
+            }
+            if let Some(raw) = req
+                .email
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                if !raw.eq_ignore_ascii_case(&user.email) {
+                    return Err(AppError::validation("邮箱与当前账号绑定邮箱不一致", None).into());
+                }
+            }
+            let target = user.email.trim().to_string();
+            let Some(domain) = extract_email_domain(&target) else {
+                return Err(
+                    AppError::validation("当前账号邮箱格式不正确，请联系管理员修改", None).into(),
+                );
+            };
+            (target, domain)
         }
-        .into());
-    }
+        EmailPurpose::ResetPassword => {
+            let raw = req.email.as_deref().map(str::trim).unwrap_or("");
+            let Some(raw_domain) = extract_email_domain(raw) else {
+                return Err(AppError::validation("邮箱格式不正确", None).into());
+            };
+            if raw.len() > 128 {
+                return Err(AppError::validation("邮箱长度不能超过 128 个字符", None).into());
+            }
+            let user = find_by_email(&state.pool, raw).await?.ok_or_else(|| {
+                AppError::bad_request("password_reset_unavailable", "未找到该邮箱对应的可用账号")
+            })?;
+            if !user.is_active {
+                return Err(AppError::bad_request(
+                    "password_reset_unavailable",
+                    "未找到该邮箱对应的可用账号",
+                )
+                .into());
+            }
+            if !user.email_verified {
+                return Err(AppError::bad_request(
+                    "email_not_verified",
+                    "该邮箱尚未验证，无法用于找回密码，请联系管理员重置",
+                )
+                .into());
+            }
+            let domain = extract_email_domain(&user.email).unwrap_or(raw_domain);
+            (user.email, domain)
+        }
+    };
+    let email = target_email.as_str();
 
     // Layer 2 & 3 per-email cooldown (60s) and daily cap (5/day)
     if !state.email_otp.acquire_cooldown(req.purpose, email).await {
@@ -475,21 +534,17 @@ pub async fn register(
         return Err(AppError::forbidden("forbidden", "当前站点未开放注册").into());
     }
 
-    // When email verification is enabled, human verification was already enforced
-    // when sending the email code, so we only verify here when email verification is off.
-    if !site.email_verification_required {
-        verify_human_verification(
-            &state,
-            &site,
-            &session.id,
-            &ip,
-            "register",
-            req.captcha_id.as_deref(),
-            req.captcha_code.as_deref(),
-            req.turnstile_token.as_deref(),
-        )
-        .await?;
-    }
+    verify_human_verification(
+        &state,
+        &site,
+        &session.id,
+        &ip,
+        "register",
+        req.captcha_id.as_deref(),
+        req.captcha_code.as_deref(),
+        req.turnstile_token.as_deref(),
+    )
+    .await?;
 
     let username = req.username.trim();
     let email = req.email.trim();
@@ -523,38 +578,13 @@ pub async fn register(
         .into());
     }
 
-    let email_verified = if site.email_verification_required {
-        let code = req
-            .email_code
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| AppError::bad_request("email_code_invalid", "请输入邮箱验证码"))?;
-        state
-            .email_otp
-            .verify_and_consume(EmailPurpose::Register, email, code)
-            .await
-            .map_err(|e| match e {
-                OtpVerifyError::InvalidCode => {
-                    AppError::bad_request("email_code_invalid", "邮箱验证码不正确")
-                }
-                OtpVerifyError::ExpiredOrMissing => AppError::bad_request(
-                    "email_code_expired",
-                    "邮箱验证码已过期或错误次数过多，请重新获取",
-                ),
-            })?;
-        true
-    } else {
-        false
-    };
-
     let password_hash = hash_password(&req.password)?;
     let user = create_user(
         &state.pool,
         CreateUserInput {
             username,
             email,
-            email_verified,
+            email_verified: false,
             password_hash: &password_hash,
             nickname,
             school: req
@@ -722,6 +752,172 @@ pub async fn change_password(
         build_session_cookie(&new_session.id, state.cookie_secure),
     );
     Ok(resp)
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/verify-email",
+    tag = "Auth",
+    request_body = VerifyEmailRequest,
+    responses((status = 200, body = VerifyEmailResponse))
+)]
+pub async fn verify_email(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<VerifyEmailRequest>,
+) -> ApiResult<Json<VerifyEmailResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_user(&ctx, true)?;
+    verify_csrf(&headers, session)?;
+
+    if user.email_verified {
+        return Err(AppError::Conflict {
+            code: "email_already_verified",
+            message: "当前邮箱已完成验证，无需重复验证".into(),
+        }
+        .into());
+    }
+
+    state
+        .email_otp
+        .verify_and_consume(EmailPurpose::VerifyEmail, &user.email, &req.code)
+        .await
+        .map_err(|e| match e {
+            OtpVerifyError::InvalidCode => {
+                AppError::bad_request("email_code_invalid", "邮箱验证码不正确")
+            }
+            OtpVerifyError::ExpiredOrMissing => AppError::bad_request(
+                "email_code_expired",
+                "邮箱验证码已过期或错误次数过多，请重新获取",
+            ),
+        })?;
+
+    let points_cfg = get_points_config(&state.pool).await?;
+    let mut tx = state
+        .pool
+        .begin()
+        .await
+        .map_err(|e| AppError::Internal(format!("verify email tx begin: {e}")))?;
+
+    let marked = mark_email_verified_tx(&mut tx, user.id).await?;
+    let mut points_awarded = 0;
+    if marked.is_some() && points_cfg.enabled && points_cfg.email_verified_bonus > 0 {
+        let idem_key = format!("email_verify:{}", user.id);
+        if let Some(applied) = apply_ledger_entry_tx(
+            &mut tx,
+            LedgerEntryInput {
+                user_id: user.id,
+                delta_balance: points_cfg.email_verified_bonus,
+                delta_lifetime: points_cfg.email_verified_bonus,
+                reason: PointReason::EmailVerified,
+                ref_type: Some("user"),
+                ref_id: Some(user.id),
+                idempotency_key: Some(&idem_key),
+                operator_id: None,
+                note: "",
+                strict_balance_check: false,
+            },
+        )
+        .await?
+        {
+            points_awarded = applied.delta_balance;
+        }
+    }
+
+    tx.commit()
+        .await
+        .map_err(|e| AppError::Internal(format!("verify email tx commit: {e}")))?;
+
+    let fresh = find_by_id(&state.pool, user.id)
+        .await?
+        .unwrap_or_else(|| user.clone());
+    let site = load_site_settings(&state).await?;
+
+    Ok(Json(VerifyEmailResponse {
+        user: UserInfo::with_site(&fresh, &site),
+        points_awarded,
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/auth/password-reset",
+    tag = "Auth",
+    request_body = ConfirmPasswordResetRequest,
+    responses((status = 200, body = ConfirmPasswordResetResponse))
+)]
+pub async fn confirm_password_reset(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<ConfirmPasswordResetRequest>,
+) -> ApiResult<Json<ConfirmPasswordResetResponse>> {
+    let ip = client_ip(&headers);
+    state
+        .rate_limiter
+        .check(&format!("pwd_reset_ip:{}", ip), 5, Duration::from_secs(60))
+        .await?;
+
+    let ctx = load_session_context(&state, &headers).await?;
+    let session = ctx
+        .session
+        .as_ref()
+        .ok_or_else(|| AppError::forbidden("csrf_invalid", "缺少有效会话，请刷新页面"))?;
+    verify_csrf(&headers, session)?;
+
+    let email = req.email.trim();
+    if email.len() > 128 || extract_email_domain(email).is_none() {
+        return Err(AppError::validation("邮箱格式不正确", None).into());
+    }
+
+    state
+        .rate_limiter
+        .check(
+            &format!("pwd_reset_email:{}", email.to_ascii_lowercase()),
+            5,
+            Duration::from_secs(60),
+        )
+        .await?;
+
+    // Validate new password strength before consuming OTP so users don't burn a valid code on typo.
+    validate_password_strength(&req.new_password)?;
+
+    let user = find_by_email(&state.pool, email).await?.ok_or_else(|| {
+        AppError::bad_request("password_reset_unavailable", "未找到该邮箱对应的可用账号")
+    })?;
+    if !user.is_active {
+        return Err(AppError::bad_request(
+            "password_reset_unavailable",
+            "未找到该邮箱对应的可用账号",
+        )
+        .into());
+    }
+    if !user.email_verified {
+        return Err(AppError::bad_request(
+            "email_not_verified",
+            "该邮箱尚未验证，无法用于找回密码，请联系管理员重置",
+        )
+        .into());
+    }
+
+    state
+        .email_otp
+        .verify_and_consume(EmailPurpose::ResetPassword, &user.email, &req.code)
+        .await
+        .map_err(|e| match e {
+            OtpVerifyError::InvalidCode => {
+                AppError::bad_request("email_code_invalid", "邮箱验证码不正确")
+            }
+            OtpVerifyError::ExpiredOrMissing => AppError::bad_request(
+                "email_code_expired",
+                "邮箱验证码已过期或错误次数过多，请重新获取",
+            ),
+        })?;
+
+    let new_hash = hash_password(&req.new_password)?;
+    update_password(&state.pool, user.id, &new_hash, false).await?;
+    delete_all_user_sessions(&state.pool, user.id).await?;
+
+    Ok(Json(ConfirmPasswordResetResponse { ok: true }))
 }
 
 #[allow(clippy::too_many_arguments)]

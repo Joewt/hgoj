@@ -21,6 +21,7 @@ export default {
     firstAcHard: 'Hard First AC',
     dailyFirstAcBonus: 'Daily First AC Bonus',
     dailyPracticeCap: 'Daily Practice Cap (UTC+8)',
+    emailVerifiedBonus: 'Email Verification Bonus (Once)',
     contestParticipationBonus: 'Completion Bonus (Official & Score > 0)',
     contestGoldBonus: 'Gold Medal Bonus',
     contestSilverBonus: 'Silver Medal Bonus',

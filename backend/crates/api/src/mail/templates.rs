@@ -12,43 +12,80 @@ pub fn render_verification_email(
         .map(|l| l.to_ascii_lowercase().starts_with("en"))
         .unwrap_or(false);
 
-    let (subject, html_body, text_body) = if is_en {
-        let subject = format!("[{}] Email Verification Code: {}", site_name, code);
-        let text_body = format!(
-            "Your {} verification code is: {}\n\nThis code is valid for {} minutes. If you did not request this, please ignore this email.",
-            site_name, code, expires_minutes
-        );
-        let html_body = format!(
-            r#"<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:10px;color:#111827;">
-  <h2 style="margin:0 0 12px;font-size:20px;">{site} Email Verification</h2>
-  <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">Use the verification code below to complete your registration:</p>
-  <div style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;padding:16px;background:#f3f4f6;border-radius:8px;color:#1d4ed8;margin:0 0 16px;">{code}</div>
-  <p style="margin:0;font-size:13px;color:#6b7280;">This code expires in {mins} minutes. If you did not initiate this request, you can safely ignore this message.</p>
-</div>"#,
-            site = escape_html(site_name),
-            code = escape_html(code),
-            mins = expires_minutes
-        );
-        (subject, html_body, text_body)
-    } else {
-        let subject = format!("[{}] 邮箱验证码：{}", site_name, code);
-        let text_body = format!(
-            "您正在注册 {} 账号，邮箱验证码为：{}\n\n验证码 {} 分钟内有效，请勿泄露给他人。如非本人操作，请忽略此邮件。",
-            site_name, code, expires_minutes
-        );
-        let html_body = format!(
-            r#"<div style="font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:10px;color:#111827;">
-  <h2 style="margin:0 0 12px;font-size:20px;">{site} 邮箱验证</h2>
-  <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">您正在进行账号注册，请使用以下验证码完成邮箱验证：</p>
-  <div style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;padding:16px;background:#f3f4f6;border-radius:8px;color:#1d4ed8;margin:0 0 16px;">{code}</div>
-  <p style="margin:0;font-size:13px;color:#6b7280;">验证码 {mins} 分钟内有效，请勿向他人泄露。如非本人操作，请忽略本邮件。</p>
-</div>"#,
-            site = escape_html(site_name),
-            code = escape_html(code),
-            mins = expires_minutes
-        );
-        (subject, html_body, text_body)
+    let (subject, heading, lead, text_body, footer) = match (purpose, is_en) {
+        (EmailPurpose::VerifyEmail, true) => (
+            format!("[{}] Email Verification Code: {}", site_name, code),
+            format!("{} Email Verification", escape_html(site_name)),
+            "Enter the verification code below in your Profile Settings to verify your email address:",
+            format!(
+                "Your {} email verification code is: {}\n\nEnter it in Profile Settings to complete verification. This code is valid for {} minutes. Do not share it with anyone. If you did not request this, please ignore this email.",
+                site_name, code, expires_minutes
+            ),
+            format!(
+                "This code expires in {} minutes. Do not share it with anyone. If you did not initiate this request, you can safely ignore this message.",
+                expires_minutes
+            ),
+        ),
+        (EmailPurpose::VerifyEmail, false) => (
+            format!("[{}] 邮箱验证验证码：{}", site_name, code),
+            format!("{} 邮箱验证", escape_html(site_name)),
+            "请在个人中心输入以下验证码完成邮箱验证：",
+            format!(
+                "您正在验证 {} 账号绑定的邮箱，验证码为：{}\n\n请在个人中心输入此验证码完成验证。验证码 {} 分钟内有效，请勿泄露给他人。如非本人操作，请忽略此邮件。",
+                site_name, code, expires_minutes
+            ),
+            format!(
+                "验证码 {} 分钟内有效，请勿向他人泄露。如非本人操作，请忽略本邮件。",
+                expires_minutes
+            ),
+        ),
+        (EmailPurpose::ResetPassword, true) => (
+            format!("[{}] Password Reset Code: {}", site_name, code),
+            format!("{} Password Reset", escape_html(site_name)),
+            "You are requesting to reset your password. Use the verification code below to continue:",
+            format!(
+                "Your {} password reset verification code is: {}\n\nThis code is valid for {} minutes. Never share this code with anyone. If you did not request a password reset, please ignore this email.",
+                site_name, code, expires_minutes
+            ),
+            format!(
+                "This code expires in {} minutes. Never share this code with anyone. If you did not request a password reset, please ignore this email.",
+                expires_minutes
+            ),
+        ),
+        (EmailPurpose::ResetPassword, false) => (
+            format!("[{}] 重置密码验证码：{}", site_name, code),
+            format!("{} 重置密码", escape_html(site_name)),
+            "您正在进行找回密码操作，请使用以下验证码完成密码重置：",
+            format!(
+                "您正在重置 {} 账号密码，验证码为：{}\n\n验证码 {} 分钟内有效，切勿泄露给他人。如非本人操作，请忽略此邮件。",
+                site_name, code, expires_minutes
+            ),
+            format!(
+                "验证码 {} 分钟内有效，切勿向他人泄露。如非本人操作，请忽略本邮件。",
+                expires_minutes
+            ),
+        ),
     };
+
+    let font_family = if is_en {
+        "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif"
+    } else {
+        "-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif"
+    };
+
+    let html_body = format!(
+        r#"<div style="font-family:{font};max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:10px;color:#111827;">
+  <h2 style="margin:0 0 12px;font-size:20px;">{heading}</h2>
+  <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">{lead}</p>
+  <div style="font-size:28px;font-weight:700;letter-spacing:6px;text-align:center;padding:16px;background:#f3f4f6;border-radius:8px;color:#1d4ed8;margin:0 0 16px;">{code}</div>
+  <p style="margin:0;font-size:13px;color:#6b7280;">{footer}</p>
+</div>"#,
+        font = font_family,
+        heading = heading,
+        lead = lead,
+        code = escape_html(code),
+        footer = footer,
+    );
 
     EmailMessage {
         to: to.to_string(),
@@ -66,4 +103,63 @@ fn escape_html(input: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renders_verify_email_templates_bilingual() {
+        let zh = render_verification_email(
+            "HGOJ",
+            "alice@hgoj.ac",
+            "123456",
+            10,
+            Some("zh-CN"),
+            EmailPurpose::VerifyEmail,
+        );
+        assert_eq!(zh.subject, "[HGOJ] 邮箱验证验证码：123456");
+        assert!(zh.text_body.contains("个人中心"));
+        assert!(zh.html_body.contains("123456"));
+        assert_eq!(zh.tag.as_deref(), Some("hgoj-verify_email"));
+
+        let en = render_verification_email(
+            "HGOJ",
+            "alice@hgoj.ac",
+            "123456",
+            10,
+            Some("en-US"),
+            EmailPurpose::VerifyEmail,
+        );
+        assert_eq!(en.subject, "[HGOJ] Email Verification Code: 123456");
+        assert!(en.text_body.contains("Profile Settings"));
+        assert!(en.html_body.contains("123456"));
+    }
+
+    #[test]
+    fn renders_reset_password_templates_bilingual() {
+        let zh = render_verification_email(
+            "HGOJ",
+            "bob@hgoj.ac",
+            "654321",
+            10,
+            Some("zh-CN"),
+            EmailPurpose::ResetPassword,
+        );
+        assert_eq!(zh.subject, "[HGOJ] 重置密码验证码：654321");
+        assert!(zh.text_body.contains("切勿泄露"));
+        assert_eq!(zh.tag.as_deref(), Some("hgoj-reset_password"));
+
+        let en = render_verification_email(
+            "HGOJ",
+            "bob@hgoj.ac",
+            "654321",
+            10,
+            Some("en-US"),
+            EmailPurpose::ResetPassword,
+        );
+        assert_eq!(en.subject, "[HGOJ] Password Reset Code: 654321");
+        assert!(en.text_body.contains("password reset"));
+    }
 }

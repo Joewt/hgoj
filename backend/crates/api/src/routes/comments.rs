@@ -1,6 +1,6 @@
 use crate::auth_extract::{
     client_ip, load_session_context, require_admin, require_teacher_or_admin, require_user,
-    verify_csrf,
+    require_verified_email, verify_csrf,
 };
 use crate::error::ApiResult;
 use crate::state::AppState;
@@ -23,6 +23,7 @@ use hgoj_db::comments::{
 };
 use hgoj_db::points::get_points_config;
 use hgoj_db::sessions::session_has_contest_access;
+use hgoj_db::settings::get_site_settings;
 use hgoj_domain::{
     business_day_window_utc, evaluate_capabilities, evaluate_comment_content, AppError,
     CommentConfig, CommentModerationMode, CommentReportReason, CommentSort, CommentStatus,
@@ -242,9 +243,12 @@ pub async fn list_comments(
     };
 
     let (user_lifetime_points, mute_until, mute_reason, can_comment) = if let Some(u) = viewer {
-        let caps = evaluate_capabilities(&points_cfg, u.lifetime_points, u.role);
-        let active_mute = u.comment_muted_until.filter(|&until| until > Utc::now());
+        let site = get_site_settings(&state.pool).await?;
         let is_staff = u.role.is_teacher_or_admin();
+        let email_restricted = site.email_verification_required && !u.email_verified && !is_staff;
+        let caps = evaluate_capabilities(&points_cfg, u.lifetime_points, u.role)
+            .with_email_restriction(email_restricted);
+        let active_mute = u.comment_muted_until.filter(|&until| until > Utc::now());
         let writable_mode = cfg.enabled
             && (is_staff || cfg.moderation_mode != CommentModerationMode::Readonly)
             && (target.can_manage || !target.locked);
@@ -359,6 +363,8 @@ pub async fn post_comment(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let cfg = get_comment_config(&state.pool).await?;
     let is_staff = user.role.is_teacher_or_admin();
@@ -543,6 +549,8 @@ pub async fn patch_comment(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let cfg = get_comment_config(&state.pool).await?;
     let is_staff = user.role.is_teacher_or_admin();
@@ -677,6 +685,8 @@ pub async fn like_comment(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let cfg = get_comment_config(&state.pool).await?;
     if !cfg.enabled {
@@ -729,6 +739,8 @@ pub async fn report_comment_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let cfg = get_comment_config(&state.pool).await?;
     if !cfg.enabled {

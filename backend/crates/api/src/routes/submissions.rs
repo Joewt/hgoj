@@ -1,4 +1,6 @@
-use crate::auth_extract::{client_ip, load_session_context, require_user, verify_csrf};
+use crate::auth_extract::{
+    client_ip, load_session_context, require_user, require_verified_email, verify_csrf,
+};
 use crate::error::ApiResult;
 use crate::state::AppState;
 use axum::extract::{Path, Query, State};
@@ -10,7 +12,7 @@ use chrono::{DateTime, Utc};
 use futures_util::stream::{self, Stream};
 use hgoj_db::models::SubmissionDetailRow;
 use hgoj_db::problems::get_problem_by_id;
-use hgoj_db::settings::get_language_by_id;
+use hgoj_db::settings::{get_language_by_id, get_site_settings};
 use hgoj_db::submissions::{
     create_submission as db_create_submission, get_submission_detail, get_submission_source,
     list_submissions as db_list_submissions, CreateSubmissionInput, ListSubmissionsFilter,
@@ -228,6 +230,13 @@ pub async fn create_submission(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+
+    // Practice (non-contest) submissions require verified email when enabled;
+    // contest submissions are fully exempted to support intranet contests and batch accounts.
+    if req.contest_id.is_none() {
+        let site = get_site_settings(&state.pool).await?;
+        require_verified_email(user, &site)?;
+    }
 
     state
         .rate_limiter

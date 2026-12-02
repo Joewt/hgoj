@@ -363,13 +363,17 @@ pub async fn get_user_points_summary(
     let cfg = get_points_config(pool)
         .await
         .map_err(|e| AppError::Internal(format!("load points config: {e}")))?;
-    let user_row: Option<(i32, i32)> =
-        sqlx::query_as("SELECT points_balance, lifetime_points FROM users WHERE id = $1")
-            .bind(user_id)
-            .fetch_optional(pool)
-            .await
-            .map_err(|e| AppError::Internal(format!("load user points: {e}")))?;
-    let (points_balance, lifetime_points) =
+    let site = crate::settings::get_site_settings(pool)
+        .await
+        .map_err(|e| AppError::Internal(format!("load site settings: {e}")))?;
+    let user_row: Option<(i32, i32, bool)> = sqlx::query_as(
+        "SELECT points_balance, lifetime_points, email_verified FROM users WHERE id = $1",
+    )
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| AppError::Internal(format!("load user points: {e}")))?;
+    let (points_balance, lifetime_points, email_verified) =
         user_row.ok_or_else(|| AppError::not_found("用户不存在"))?;
 
     let (day_label, day_start_utc) = business_day_window_utc(Utc::now());
@@ -396,6 +400,9 @@ pub async fn get_user_points_summary(
             .await
             .map_err(|e| AppError::Internal(format!("check daily bonus: {e}")))?;
 
+    let email_restricted =
+        site.email_verification_required && !email_verified && !role.is_teacher_or_admin();
+
     Ok(MyPointsSummaryResponse {
         enabled: cfg.enabled,
         points_balance,
@@ -405,7 +412,8 @@ pub async fn get_user_points_summary(
         daily_practice_cap: cfg.daily_practice_cap,
         daily_bonus_claimed,
         daily_first_ac_bonus: cfg.daily_first_ac_bonus,
-        capabilities: evaluate_capabilities(&cfg, lifetime_points, role),
+        capabilities: evaluate_capabilities(&cfg, lifetime_points, role)
+            .with_email_restriction(email_restricted),
     })
 }
 

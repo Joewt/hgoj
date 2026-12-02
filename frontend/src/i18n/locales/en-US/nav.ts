@@ -8,6 +8,7 @@ export default {
   login: 'Sign in',
   logout: 'Sign out',
   register: 'Sign up',
+  forgotPassword: 'Reset password',
   profile: 'Profile',
   userProfile: 'User profile',
   myHome: 'My Profile',

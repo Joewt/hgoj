@@ -25,6 +25,8 @@ export default {
     mutedUntil: 'Muted until: {time}',
     pointsRequired:
       'Commenting requires at least {required} Lifetime EXP (current: {current}; earn EXP via first Accepted public problems).',
+    emailVerificationRequired:
+      'Please verify your email before posting comments, upvoting, or reporting (verify to earn +1 point).',
     viewPoints: 'View EXP progress',
   },
   composer: {

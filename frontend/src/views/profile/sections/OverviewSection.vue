@@ -63,6 +63,21 @@ onMounted(load)
   <section>
     <SectionHeader :title="greeting" :description="formatDate(new Date())" />
 
+    <el-alert
+      v-if="auth.user && !auth.user.email_verified"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="unverified-alert"
+    >
+      <template #title>
+        <span>{{ t('profile.security.unverifiedBanner') }}</span>
+        <router-link to="/profile/security" class="verify-link">
+          {{ t('profile.security.goVerify') }} →
+        </router-link>
+      </template>
+    </el-alert>
+
     <div v-loading="loading && !summary" class="kpi-grid">
       <div class="surface-card kpi">
         <div class="k">{{ t('profile.dashboard.balance') }}</div>
@@ -162,6 +177,18 @@ onMounted(load)
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
   margin-bottom: var(--space-4);
+}
+.unverified-alert {
+  margin-bottom: var(--space-4);
+}
+.verify-link {
+  margin-left: var(--space-2);
+  color: var(--brand-primary);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+.verify-link:hover {
+  text-decoration: underline;
 }
 .kpi {
   display: flex;

@@ -8,6 +8,7 @@ export default {
   login: '登录',
   logout: '退出登录',
   register: '注册',
+  forgotPassword: '找回密码',
   profile: '个人中心',
   userProfile: '用户主页',
   myHome: '我的主页',

@@ -514,6 +514,14 @@ onMounted(fetchComments)
       </div>
 
       <div
+        v-else-if="auth.isEmailRestricted && !listData.target_locked && listData.moderation_mode !== 'readonly'"
+        class="cs-notice"
+      >
+        <span>{{ t('comments.notices.emailVerificationRequired') }}</span>
+        <router-link to="/profile/security" class="cs-link">{{ t('profile.security.goVerify') }}</router-link>
+      </div>
+
+      <div
         v-else-if="!listData.can_comment && !listData.target_locked && listData.moderation_mode !== 'readonly'"
         class="cs-notice"
       >

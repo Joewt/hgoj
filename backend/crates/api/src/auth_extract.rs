@@ -1,7 +1,7 @@
 use crate::security::constant_time_eq;
 use crate::state::AppState;
 use axum::http::{header, HeaderMap, HeaderValue};
-use hgoj_db::models::{SessionRow, UserRow};
+use hgoj_db::models::{SessionRow, SiteSettings, UserRow};
 use hgoj_db::sessions::{create_session, find_valid_session, SESSION_TTL_DAYS};
 use hgoj_db::users::find_by_id;
 use hgoj_domain::AppError;
@@ -183,6 +183,19 @@ pub fn require_teacher_or_admin(ctx: &SessionContext) -> Result<(&SessionRow, &U
     Ok((session, user))
 }
 
+/// Enforce verified-email restriction for regular users when `site.email_verification_required` is enabled.
+/// Teachers and Admins are always exempted.
+pub fn require_verified_email(user: &UserRow, site: &SiteSettings) -> Result<(), AppError> {
+    if site.email_verification_required && !user.email_verified && !user.role.is_teacher_or_admin()
+    {
+        return Err(AppError::forbidden(
+            "email_verification_required",
+            "请先在个人中心验证邮箱后再执行此操作",
+        ));
+    }
+    Ok(())
+}
+
 pub fn client_ip(headers: &HeaderMap) -> String {
     if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
         if let Some(first) = xff.split(',').next() {
@@ -199,4 +212,64 @@ pub fn client_ip(headers: &HeaderMap) -> String {
         }
     }
     "127.0.0.1".to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::Utc;
+    use hgoj_domain::UserRole;
+
+    fn sample_user(role: UserRole, email_verified: bool) -> UserRow {
+        UserRow {
+            id: 1,
+            username: "tester".to_string(),
+            email: "tester@hgoj.ac".to_string(),
+            email_verified,
+            email_verified_at: email_verified.then(Utc::now),
+            password_hash: String::new(),
+            nickname: "Tester".to_string(),
+            school: None,
+            role,
+            is_active: true,
+            must_change_password: false,
+            rating: 1500,
+            max_rating: 1500,
+            rated_contest_count: 0,
+            points_balance: 0,
+            lifetime_points: 0,
+            comment_muted_until: None,
+            comment_mute_reason: String::new(),
+            bio: None,
+            created_at: Utc::now(),
+            last_login_at: None,
+        }
+    }
+
+    #[test]
+    fn require_verified_email_respects_toggle_status_and_role() {
+        let mut site = SiteSettings {
+            email_verification_required: false,
+            ..Default::default()
+        };
+
+        let unverified_user = sample_user(UserRole::User, false);
+        assert!(require_verified_email(&unverified_user, &site).is_ok());
+
+        site.email_verification_required = true;
+        let err = require_verified_email(&unverified_user, &site).unwrap_err();
+        match err {
+            AppError::Forbidden { code, .. } => assert_eq!(code, "email_verification_required"),
+            other => panic!("unexpected error: {other:?}"),
+        }
+
+        let verified_user = sample_user(UserRole::User, true);
+        assert!(require_verified_email(&verified_user, &site).is_ok());
+
+        let unverified_teacher = sample_user(UserRole::Teacher, false);
+        assert!(require_verified_email(&unverified_teacher, &site).is_ok());
+
+        let unverified_admin = sample_user(UserRole::Admin, false);
+        assert!(require_verified_email(&unverified_admin, &site).is_ok());
+    }
 }

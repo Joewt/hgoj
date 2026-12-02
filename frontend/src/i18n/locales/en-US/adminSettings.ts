@@ -7,7 +7,9 @@ export default {
     captchaProvider: 'Human verification for sign-in / sign-up',
     captchaProviderHint:
       'Mutually exclusive: disabled, image captcha, or Cloudflare Turnstile. When enabled, it protects sign-in, sign-up, and sending email verification codes.',
-    emailVerificationRequired: 'Require email verification on sign-up',
+    emailVerificationRequired: 'Restrict unverified email accounts',
+    emailVerificationRequiredHint:
+      'Sign-up no longer requires an email code and starts unverified. When enabled, unverified standard users must verify their email in Profile Settings (+1 point) before practice submissions/runs, comments, profile edits, or problem lists (active contests are always exempted). Password recovery always requires a verified email.',
     ranklistExcludeStaff: 'Exclude admins and teachers from global ranklists',
     ranklistExcludeStaffHint: 'When enabled, both practice and rating leaderboards only include standard student accounts (User role).',
     avatarProvider: 'Avatar source',

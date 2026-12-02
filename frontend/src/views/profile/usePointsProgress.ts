@@ -32,6 +32,7 @@ export function reasonTagType(reason: PointReason): 'success' | 'warning' | 'dan
   switch (reason) {
     case 'problem_first_ac':
     case 'daily_first_ac':
+    case 'email_verified':
     case 'historical_backfill':
       return 'success'
     case 'contest_participation':

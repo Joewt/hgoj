@@ -10,7 +10,33 @@
 ## [Unreleased]
 
 ### Planned
-- 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
+- 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
+
+---
+
+## [3.9.2] - 2026-12-02
+
+> 需求文档：[`docs/releases/v3.9.2/PRD.md`](docs/releases/v3.9.2/PRD.md) ｜ 技术设计：[`docs/releases/v3.9.2/DESIGN.md`](docs/releases/v3.9.2/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.9.2/RELEASE_NOTES.md`](docs/releases/v3.9.2/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移 `0012_email_verify_points.sql`**：幂等追加 `point_reason` 枚举值 `'email_verified'`，刻意不改动任何历史用户的邮箱或验证状态。
+- **个人中心邮箱验证与 `+1` 终生幂等积分激励**：
+  - 新增 `POST /api/v1/auth/verify-email`，原子消费 `verify_email` 场景 6 位 OTP，在事务内标记 `email_verified = true` 并通过 `PointReason::EmailVerified` 与 `idempotency_key = "email_verify:{user_id}"` 发放默认 `+1` 可用积分与 `+1` 累计成长值（每账号终生仅可领取一次；`PointsConfig.email_verified_bonus` 可在后台积分管理配置）。
+  - 个人中心「账号安全」（`/profile/security`）新增邮箱验证表单（含人机验证、60s 倒计时发码与积分反馈），「概览」与「基本资料」新增未验证提示条与快捷跳转。
+- **已验证邮箱自助找回密码**：
+  - `EmailPurpose` 重构为 `VerifyEmail | ResetPassword`，分场景中英文双语渲染邮件模板；`POST /api/v1/auth/email-code` 支持登录态 `verify_email` 与仅限已验证激活邮箱的 `reset_password`（未验证邮箱明确返回 `400 email_not_verified`）。
+  - 新增 `POST /api/v1/auth/password-reset`（CSRF + IP/邮箱频控 + 密码强度前置校验 + 消费 OTP + 重置密码并注销全部旧会话）。
+  - 前端新增 `/forgot-password`（`ForgotPasswordView.vue`）并在登录页增加「忘记密码？」入口。
+- **管理员修改用户邮箱**：
+  - 扩展 `PATCH /api/v1/admin/users/{id}` 支持可选修改 `email` 与 `email_verified`（跨用户大小写不敏感唯一性冲突返回 `409 email_already_registered`，默认改邮后重置为未验证并清理旧邮箱残留 OTP）。
+  - 管理端「用户管理」邮箱列展示「已验证 / 未验证」状态标签，并新增「修改邮箱」弹窗。
+
+### Changed
+- **注册流程零阻力化**：`POST /api/v1/auth/register` 与前端 `RegisterView.vue` 移除邮箱验证码步骤，统一走站点当前人机验证策略，自助注册新账号默认 `email_verified = false`。
+- **未验证邮箱运行时限制与比赛全量豁免**：
+  - 新增 `require_verified_email` 守卫（受 `site.email_verification_required` 控制，`Teacher`/`Admin` 豁免），拦截未验证普通用户的公开题提交、非比赛自测、评论发表/编辑/点赞/举报、修改个人资料、题单管理与收藏（统一返回 `403 email_verification_required`，同步联动 `PointsCapabilities` 与 `CommentListResponse.can_comment`），并在前端评论区、基本资料与公开题编辑器补充引导提示。
+  - 比赛核心链路（加入私有赛、赛内提交、`POST /api/v1/runs` 携带有效赛中 `contest_id` 自测）全量豁免；批量生成比赛账号改为默认 `email_verified = false`，避免占位邮箱被用于触发找回密码。
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 同步至 `3.9.2`。
 
 ---
 

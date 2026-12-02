@@ -265,8 +265,8 @@ mod tests {
             subject: "[HGOJ] 邮箱验证码：123456".to_string(),
             html_body: "<p>验证码：<b>123456</b></p>".to_string(),
             text_body: "验证码：123456".to_string(),
-            purpose: EmailPurpose::Register,
-            tag: Some("hgoj-register".to_string()),
+            purpose: EmailPurpose::VerifyEmail,
+            tag: Some("hgoj-verify_email".to_string()),
         };
         let built = provider.build_message(&msg).expect("should build MIME");
         let raw = String::from_utf8_lossy(&built.formatted()).to_string();
@@ -357,7 +357,7 @@ mod tests {
             subject: "[HGOJ] Email Verification Code: 654321".to_string(),
             html_body: "<p>654321</p>".to_string(),
             text_body: "Your code is 654321".to_string(),
-            purpose: EmailPurpose::Register,
+            purpose: EmailPurpose::VerifyEmail,
             tag: None,
         };
 

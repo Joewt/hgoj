@@ -11,13 +11,15 @@ use utoipa::ToSchema;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum EmailPurpose {
-    Register,
+    VerifyEmail,
+    ResetPassword,
 }
 
 impl EmailPurpose {
     pub fn as_str(&self) -> &'static str {
         match self {
-            EmailPurpose::Register => "register",
+            EmailPurpose::VerifyEmail => "verify_email",
+            EmailPurpose::ResetPassword => "reset_password",
         }
     }
 }

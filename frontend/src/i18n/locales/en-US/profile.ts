@@ -140,6 +140,26 @@ export default {
     passwordTitle: 'Change password',
     passwordHint: 'All sessions on other devices will be signed out after the change.',
     emailTitle: 'Email',
+    unverifiedBanner:
+      'Your email is not verified yet. Verify it to unlock full features, enable password recovery, and earn +1 point.',
+    settingsRestrictedHint:
+      'Editing your public profile requires a verified email on this site. Please verify your email first.',
+    goVerify: 'Verify email',
+    verifyHint:
+      'Verify your email address to lift unverified restrictions, enable self-service password recovery, and earn +1 bonus point (once per account).',
+    codeLabel: 'Email verification code',
+    codePlaceholder: 'Enter 6-digit email code',
+    sendCode: 'Send code',
+    resendCountdown: 'Retry in {seconds}s',
+    codeSent: 'Verification code sent to your email. Valid for 10 minutes.',
+    sendCodeFailed: 'Failed to send verification code',
+    captchaRequiredFirst: 'Please enter the image captcha first',
+    turnstileRequiredFirst: 'Please complete the human verification before requesting a code',
+    codeRequired: 'Please enter the 6-digit email verification code',
+    verifyButton: 'Verify email',
+    verifySuccess: 'Email verified successfully',
+    verifySuccessWithPoints: 'Email verified! You earned +{points} bonus point(s).',
+    verifyFailed: 'Failed to verify email',
   },
   edit: {
     title: 'Edit Profile',

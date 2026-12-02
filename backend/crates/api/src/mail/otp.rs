@@ -92,6 +92,11 @@ impl EmailOtpStore {
         map.remove(&key);
     }
 
+    pub async fn clear_otp(&self, purpose: EmailPurpose, email: &str) {
+        let key = Self::otp_key(purpose, email);
+        self.delete_raw(&key).await;
+    }
+
     /// Generate a cryptographic 6-digit OTP, store its salted SHA-256 hash with 10-min TTL,
     /// and return the plaintext code for delivery.
     pub async fn issue_code(&self, purpose: EmailPurpose, email: &str) -> String {
@@ -235,14 +240,22 @@ mod tests {
     async fn test_otp_issue_verify_and_consume() {
         let store = EmailOtpStore::new(None);
         let code = store
-            .issue_code(EmailPurpose::Register, "Alice@QQ.com")
+            .issue_code(EmailPurpose::VerifyEmail, "Alice@QQ.com")
             .await;
         assert_eq!(code.len(), 6);
+
+        // Isolated by purpose namespace
+        assert_eq!(
+            store
+                .verify_and_consume(EmailPurpose::ResetPassword, "alice@qq.com", &code)
+                .await,
+            Err(OtpVerifyError::ExpiredOrMissing)
+        );
 
         // Wrong code decrements attempts
         assert_eq!(
             store
-                .verify_and_consume(EmailPurpose::Register, "alice@qq.com", "000000")
+                .verify_and_consume(EmailPurpose::VerifyEmail, "alice@qq.com", "000000")
                 .await,
             Err(OtpVerifyError::InvalidCode)
         );
@@ -250,7 +263,7 @@ mod tests {
         // Correct code succeeds and consumes
         assert_eq!(
             store
-                .verify_and_consume(EmailPurpose::Register, "alice@qq.com", &code)
+                .verify_and_consume(EmailPurpose::VerifyEmail, "alice@qq.com", &code)
                 .await,
             Ok(())
         );
@@ -258,40 +271,42 @@ mod tests {
         // Replay fails
         assert_eq!(
             store
-                .verify_and_consume(EmailPurpose::Register, "alice@qq.com", &code)
+                .verify_and_consume(EmailPurpose::VerifyEmail, "alice@qq.com", &code)
                 .await,
             Err(OtpVerifyError::ExpiredOrMissing)
         );
     }
 
     #[tokio::test]
-    async fn test_otp_max_attempts_lockout_and_cooldown() {
+    async fn test_otp_max_attempts_lockout_cooldown_and_clear() {
         let store = EmailOtpStore::new(None);
         assert!(
             store
-                .acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac")
+                .acquire_cooldown(EmailPurpose::ResetPassword, "u@hgoj.ac")
                 .await
         );
         assert!(
             !store
-                .acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac")
+                .acquire_cooldown(EmailPurpose::ResetPassword, "u@hgoj.ac")
                 .await
         );
         store
-            .clear_cooldown(EmailPurpose::Register, "u@hgoj.ac")
+            .clear_cooldown(EmailPurpose::ResetPassword, "u@hgoj.ac")
             .await;
         assert!(
             store
-                .acquire_cooldown(EmailPurpose::Register, "u@hgoj.ac")
+                .acquire_cooldown(EmailPurpose::ResetPassword, "u@hgoj.ac")
                 .await
         );
 
-        let code = store.issue_code(EmailPurpose::Register, "u@hgoj.ac").await;
+        let code = store
+            .issue_code(EmailPurpose::ResetPassword, "u@hgoj.ac")
+            .await;
         let wrong = if code == "111111" { "222222" } else { "111111" };
         for _ in 0..(OTP_MAX_ATTEMPTS - 1) {
             assert_eq!(
                 store
-                    .verify_and_consume(EmailPurpose::Register, "u@hgoj.ac", wrong)
+                    .verify_and_consume(EmailPurpose::ResetPassword, "u@hgoj.ac", wrong)
                     .await,
                 Err(OtpVerifyError::InvalidCode)
             );
@@ -299,14 +314,28 @@ mod tests {
         // 5th wrong attempt invalidates the OTP
         assert_eq!(
             store
-                .verify_and_consume(EmailPurpose::Register, "u@hgoj.ac", wrong)
+                .verify_and_consume(EmailPurpose::ResetPassword, "u@hgoj.ac", wrong)
                 .await,
             Err(OtpVerifyError::ExpiredOrMissing)
         );
         // Even correct code now fails
         assert_eq!(
             store
-                .verify_and_consume(EmailPurpose::Register, "u@hgoj.ac", &code)
+                .verify_and_consume(EmailPurpose::ResetPassword, "u@hgoj.ac", &code)
+                .await,
+            Err(OtpVerifyError::ExpiredOrMissing)
+        );
+
+        // clear_otp deletes pending code
+        let c2 = store
+            .issue_code(EmailPurpose::VerifyEmail, "u@hgoj.ac")
+            .await;
+        store
+            .clear_otp(EmailPurpose::VerifyEmail, "u@hgoj.ac")
+            .await;
+        assert_eq!(
+            store
+                .verify_and_consume(EmailPurpose::VerifyEmail, "u@hgoj.ac", &c2)
                 .await,
             Err(OtpVerifyError::ExpiredOrMissing)
         );

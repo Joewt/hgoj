@@ -35,6 +35,7 @@ const cfg = reactive<PointsConfig>({
   contest_gold_bonus: 50,
   contest_silver_bonus: 30,
   contest_bronze_bonus: 15,
+  email_verified_bonus: 1,
   comment_min_lifetime_points: 10,
   solution_min_lifetime_points: 50,
   bounty_min_lifetime_points: 100,
@@ -54,6 +55,7 @@ const reasonOptions: PointReason[] = [
   'daily_first_ac',
   'contest_participation',
   'contest_medal',
+  'email_verified',
   'historical_backfill',
   'admin_grant',
   'admin_spend',
@@ -222,6 +224,7 @@ function reasonTagType(reason: PointReason): 'success' | 'warning' | 'danger' | 
   switch (reason) {
     case 'problem_first_ac':
     case 'daily_first_ac':
+    case 'email_verified':
     case 'historical_backfill':
       return 'success'
     case 'contest_participation':
@@ -298,6 +301,9 @@ onMounted(fetchConfig)
                 </el-form-item>
                 <el-form-item :label="t('adminPoints.fields.dailyPracticeCap')">
                   <el-input-number v-model="cfg.daily_practice_cap" :min="0" :max="100000" class="w-full" />
+                </el-form-item>
+                <el-form-item :label="t('adminPoints.fields.emailVerifiedBonus')">
+                  <el-input-number v-model="cfg.email_verified_bonus" :min="0" :max="1000" class="w-full" />
                 </el-form-item>
               </div>
             </div>
