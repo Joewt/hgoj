@@ -137,6 +137,7 @@ jobs:
           SSH_USER: ${{ secrets.DEMO_SSH_USER }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_MIRROR: ${{ vars.GHCR_MIRROR || 'ghcr.hgoj.ac' }}
           IMAGE_TAG: demo-${{ github.sha }}
           SKIP_SEED: ${{ inputs.skip_seed == true && '1' || '0' }}
         run: |
@@ -159,7 +160,7 @@ jobs:
             -o ConnectTimeout=25 \
             -o "ProxyCommand=${SSH_PROXY}" \
             "${SSH_USER}@${SSH_HOST}" \
-            "bash /opt/hgoj-demo/deploy-demo-remote.sh '$GHCR_USER' '$IMAGE_TAG' '$SKIP_SEED'"
+            "GHCR_MIRROR='$GHCR_MIRROR' bash /opt/hgoj-demo/deploy-demo-remote.sh '$GHCR_USER' '$IMAGE_TAG' '$SKIP_SEED'"
 
   verify:
     name: End-to-End Smoke Verification

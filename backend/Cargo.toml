@@ -48,3 +48,6 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 hgoj-domain = { path = "crates/domain" }
 hgoj-db = { path = "crates/db" }
 hgoj-sandbox = { path = "crates/sandbox" }
+
+[profile.release]
+strip = "symbols"

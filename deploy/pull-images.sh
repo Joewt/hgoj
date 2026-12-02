@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# 从南京大学 GHCR 镜像站拉取 HGOJ 生产镜像并打回 ghcr.io 标签。
+# 从自建香港 GHCR 镜像反代（ghcr.hgoj.ac，位于 joe-dev）拉取 HGOJ 生产镜像并打回 ghcr.io 标签。
 # 原因：GitHub Container Registry 的 blob CDN（pkg-containers.githubusercontent.com）
-# 在中国大陆服务器上不可达，但 ghcr.nju.edu.cn 可以代理并缓存镜像层。
+# 在中国大陆服务器上不可达；ghcr.hgoj.ac 通过香港中转流式代理 ghcr.io 与 blob CDN（支持 Range 续传）。
 #
-# 前置：docker login ghcr.nju.edu.cn -u <github-user> --password-stdin
-# 用法：./deploy/pull-images.sh <version-tag>   # 例如 ./deploy/pull-images.sh v3.2.1
+# 前置：docker login ghcr.hgoj.ac -u <github-user> --password-stdin
+# 用法：./deploy/pull-images.sh <version-tag>   # 例如 ./deploy/pull-images.sh v3.9.2
 set -euo pipefail
 
-TAG="${1:?version tag required (e.g. v3.2.1)}"
-MIRROR="${GHCR_MIRROR:-ghcr.nju.edu.cn}"
+TAG="${1:?version tag required (e.g. v3.9.2)}"
+MIRROR="${GHCR_MIRROR:-ghcr.hgoj.ac}"
 OWNER="${GHCR_OWNER:-joewt}"
 
 pull_and_tag() {

@@ -270,6 +270,7 @@ jobs:
           SSH_VIA_CLOUDFLARED: ${{ vars.PROD_SSH_VIA_CLOUDFLARED || 'true' }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_MIRROR: ${{ vars.GHCR_MIRROR || 'ghcr.hgoj.ac' }}
           IMAGE_TAG: ${{ needs.validate.outputs.version_tag }}
           WORKFLOW_SHA: ${{ github.sha }}
         run: |
@@ -310,7 +311,7 @@ jobs:
 
           printf '%s\n' "$GHCR_TOKEN" | ssh "${SSH_OPTS[@]}" \
             "${SSH_USER}@${SSH_HOST}" \
-            "bash /opt/hgoj/deploy-prod-remote.sh '$GHCR_USER' '$IMAGE_TAG'"
+            "GHCR_MIRROR='$GHCR_MIRROR' bash /opt/hgoj/deploy-prod-remote.sh '$GHCR_USER' '$IMAGE_TAG'"
 
   verify:
     name: End-to-End Production Smoke Verification
