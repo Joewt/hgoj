@@ -10,8 +10,30 @@
 ## [Unreleased]
 
 ### Planned
-- **v3.9.0 个人主页与个人中心重构**（开发中，代码已实现待验收）：公开主页 `/users/:id` 参考 GitHub / LeetCode 改为左栏身份信息（邮箱头像 Cravatar/Gravatar + 默认图案头像、个性签名、徽章、常用语言）+ 右侧 Tab（难度进度环、提交热力图、Rating 段位曲线、最近通过、已解题目）；个人中心 `/profile/*` 改为左侧分组菜单 + 右侧功能区（概览 / 我的提交 / 我的题单 / 积分与成长 / 基本资料 / 账号安全），`/change-password` 保留重定向；新增迁移 `0011` 与 `GET /users/{id}/activity`。详见 [`docs/releases/v3.9.0/PRD.md`](docs/releases/v3.9.0/PRD.md)。
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
+
+---
+
+## [3.9.0] - 2026-12-02
+
+> 需求文档：[`docs/releases/v3.9.0/PRD.md`](docs/releases/v3.9.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.9.0/DESIGN.md`](docs/releases/v3.9.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.9.0/RELEASE_NOTES.md`](docs/releases/v3.9.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移 `0011_profile_avatar_bio.sql`**：`users` 表新增 `bio varchar(160)`、`settings` 表写入 `site.avatar_provider = "cravatar"` 默认配置、`submissions` 表新增 `(user_id, queued_at)` 复合索引。
+- **邮箱哈希头像与个性签名**：
+  - 后端新增 `AvatarProvider`（`cravatar` / `gravatar` / `none`）与 SHA-256 `avatar_url` 计算（`d=404`），不暴露邮箱原文；管理端系统设置支持切换头像来源。
+  - `PATCH /api/v1/users/me` 支持更新个性签名（≤160 字符），复用评论敏感词库防绕过筛查（`screen_profile_text`）。
+  - 前端新增 `UserAvatar.vue` 与本地确定性 5×5 `Identicon.vue`（底层常驻默认图案 + `onload` 淡入无白闪）。
+- **提交活跃热力图与公开主页聚合接口**：
+  - 新增 `GET /api/v1/users/{id}/activity`（支持 `?year=`、排除隐藏题、`Asia/Shanghai` 分桶、连续提交天数、Redis 10 分钟缓存）。
+  - `PublicUserProfile` 新增 `avatar_url`、`bio`、`problem_stats`、`language_stats`；`UserInfo` 新增 `avatar_url`、`bio`。
+- **GitHub / LeetCode 风格公开主页（`/users/:id`）**：左栏身份信息（头像、签名、徽章、常用语言）+ 右侧三标签页（概览含 `DifficultyRing` / `ActivityHeatmap` / Rating 小卡 / 最近通过、竞赛 Rating 含段位背景着色的 `RatingChart`、已解题目含搜索与排序）。
+- **左侧分组菜单个人中心（`/profile/*`）**：独立子路由（概览 / 我的提交 / 我的题单 / 积分与成长 / 基本资料 / 账号安全），移动端自动切换为顶部吸顶横向标签栏；支持两级页面标题、`StatusView` `?username=` 与 `ProblemListsView` `?tab=personal` 深链。
+
+### Changed
+- **修改密码并入个人中心**：原 `/change-password` 保留并重定向至 `/profile/security`，强制改密守卫目标同步更新；删除旧单文件 `UserProfileView.vue` 与 `ChangePasswordView.vue`；顶栏用户下拉菜单接入头像并更新入口。
+- **大库个人主页全站排名性能优化**：新增 `get_all_user_global_ranks` + Redis Hash O(1) 缓存 `hgoj:ranklist:global_ranks:{ex}`（单飞锁 + 60s TTL + `invalidate_ranklists` 联动）、`get_user_submission_stats` 改走 `user_problem_status` Index Only Scan、`get_public_user` 并行 `tokio::try_join!`。
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 同步至 `3.9.0`。
 
 ---
 
