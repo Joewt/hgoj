@@ -5,8 +5,9 @@ import Identicon from '@/components/Identicon.vue'
 import { failedAvatarUrls as failedUrls } from '@/utils/avatar'
 
 /**
- * User avatar: renders the server-provided Gravatar-compatible `avatar_url` (d=404) and falls back
- * to a deterministic local identicon when the URL is absent or fails to load.
+ * User avatar: always renders the instant local identicon underneath and fades in the
+ * server-provided Gravatar-compatible `avatar_url` (d=404) only after it loads, avoiding
+ * any blank flash while waiting for 404 fallback.
  */
 const props = withDefaults(
   defineProps<{
@@ -21,35 +22,44 @@ const props = withDefaults(
 const { t } = useI18n()
 
 const failed = ref(false)
+const loaded = ref(false)
 watch(
   () => props.url,
   (u) => {
     failed.value = !!u && failedUrls.has(u)
+    loaded.value = false
   },
   { immediate: true },
 )
 
-const showImage = computed(() => !!props.url && !failed.value)
+const tryImage = computed(() => !!props.url && !failed.value)
 const label = computed(() => t('profile.avatar.alt', { name: props.name || props.username }))
+
+function onLoad() {
+  loaded.value = true
+}
 
 function onError() {
   if (props.url) failedUrls.add(props.url)
   failed.value = true
+  loaded.value = false
 }
 </script>
 
 <template>
   <span class="user-avatar" :class="`size-${size}`" role="img" :aria-label="label">
+    <Identicon :seed="username" />
     <img
-      v-if="showImage"
+      v-if="tryImage"
       :src="url ?? undefined"
+      :class="{ visible: loaded }"
       alt=""
       loading="lazy"
       decoding="async"
       referrerpolicy="no-referrer"
+      @load="onLoad"
       @error="onError"
     />
-    <Identicon v-else :seed="username" />
   </span>
 </template>
 
@@ -64,10 +74,17 @@ function onError() {
   background: var(--bg-subtle);
 }
 .user-avatar img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.user-avatar img.visible {
+  opacity: 1;
 }
 .size-xs { width: 24px; height: 24px; }
 .size-sm { width: 32px; height: 32px; }

@@ -47,5 +47,6 @@ export default {
     balanceAfter: '变动后余额',
     reference: '关联对象',
     note: '备注',
+    time: '时间',
   },
 }

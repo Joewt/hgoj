@@ -30,13 +30,13 @@ const auth = useAuthStore()
 
     <div class="center-grid">
       <ProfileNav />
-      <main class="center-main">
+      <div class="center-main">
         <router-view v-slot="{ Component, route: r }">
           <keep-alive :include="['SubmissionsSection', 'PointsSection']">
             <component :is="Component" :key="r.name" />
           </keep-alive>
         </router-view>
-      </main>
+      </div>
     </div>
   </div>
 </template>

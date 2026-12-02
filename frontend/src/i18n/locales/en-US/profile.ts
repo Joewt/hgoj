@@ -12,6 +12,7 @@ export default {
     title: 'Contest Rating History ({count})',
     contest: 'Contest',
     change: 'Change',
+    time: 'Time',
     chartHint: 'Hover over points to inspect contest rank and rating delta',
     current: 'Current',
     max: 'Max',

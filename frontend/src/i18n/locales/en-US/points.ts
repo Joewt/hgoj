@@ -47,5 +47,6 @@ export default {
     balanceAfter: 'Balance After',
     reference: 'Reference',
     note: 'Note',
+    time: 'Time',
   },
 }

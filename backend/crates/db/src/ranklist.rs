@@ -524,6 +524,64 @@ pub async fn get_user_global_ranks(
     Ok((solved_rank.map(|(r,)| r), rating_rank.map(|(r,)| r)))
 }
 
+/// Compute `(user_id, global_solved_rank, global_rating_rank)` for every active ranked user in one
+/// pass so the API layer can populate a Redis hash cache (`hgoj:ranklist:global_ranks:{ex}`) and
+/// serve `GET /api/v1/users/{id}` in O(1) without rescanning `submissions` per request.
+pub async fn get_all_user_global_ranks(
+    pool: &PgPool,
+    exclude_staff: bool,
+) -> Result<Vec<(i64, Option<i32>, Option<i32>)>, sqlx::Error> {
+    sqlx::query_as(
+        r#"
+        WITH solved_agg AS (
+            SELECT ups.user_id, COUNT(*)::bigint AS solved_count
+            FROM user_problem_status ups
+            JOIN problems p ON p.id = ups.problem_id
+            WHERE ups.status = 'solved' AND p.is_visible = true
+            GROUP BY ups.user_id
+        ),
+        sub_agg AS (
+            SELECT s.user_id, COUNT(*)::bigint AS submission_count
+            FROM submissions s
+            JOIN problems p ON p.id = s.problem_id
+            WHERE p.is_visible = true
+            GROUP BY s.user_id
+        ),
+        solved_ranked AS (
+            SELECT
+                u.id AS user_id,
+                RANK() OVER (
+                    ORDER BY COALESCE(sa.solved_count, 0) DESC, COALESCE(sub.submission_count, 0) ASC
+                )::int AS rank
+            FROM users u
+            LEFT JOIN solved_agg sa ON sa.user_id = u.id
+            LEFT JOIN sub_agg sub ON sub.user_id = u.id
+            WHERE u.is_active = true
+              AND (NOT $1 OR u.role = 'user')
+              AND (COALESCE(sa.solved_count, 0) > 0 OR COALESCE(sub.submission_count, 0) > 0)
+        ),
+        rating_ranked AS (
+            SELECT
+                u.id AS user_id,
+                RANK() OVER (ORDER BY u.rating DESC)::int AS rank
+            FROM users u
+            WHERE u.is_active = true
+              AND u.rated_contest_count > 0
+              AND (NOT $1 OR u.role = 'user')
+        )
+        SELECT
+            COALESCE(sr.user_id, rr.user_id) AS user_id,
+            sr.rank AS solved_rank,
+            rr.rank AS rating_rank
+        FROM solved_ranked sr
+        FULL OUTER JOIN rating_ranked rr ON rr.user_id = sr.user_id
+        "#,
+    )
+    .bind(exclude_staff)
+    .fetch_all(pool)
+    .await
+}
+
 #[derive(Debug, sqlx::FromRow)]
 struct RatedContestReplayRow {
     id: i64,

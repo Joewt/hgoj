@@ -264,6 +264,45 @@ pub async fn stats_submissions(
     Ok(Json(trend))
 }
 
+const GLOBAL_RANKS_CACHE_TTL_SECS: u64 = 60;
+
+async fn load_user_global_ranks_cached(
+    state: &AppState,
+    user_id: i64,
+    exclude_staff: bool,
+) -> Result<(Option<i32>, Option<i32>), sqlx::Error> {
+    if !state.redis.is_redis_enabled() {
+        return hgoj_db::ranklist::get_user_global_ranks(&state.pool, user_id, exclude_staff).await;
+    }
+    if let Some(hit) = state
+        .redis
+        .get_global_user_rank(exclude_staff, user_id)
+        .await
+    {
+        return Ok(hit);
+    }
+    // Singleflight per replica so a cache miss under load only runs one full-table rank pass.
+    let _guard = state.redis.global_ranks_refresh_lock.lock().await;
+    if let Some(hit) = state
+        .redis
+        .get_global_user_rank(exclude_staff, user_id)
+        .await
+    {
+        return Ok(hit);
+    }
+    let all = hgoj_db::ranklist::get_all_user_global_ranks(&state.pool, exclude_staff).await?;
+    let mine = all
+        .iter()
+        .find(|&&(uid, _, _)| uid == user_id)
+        .map(|&(_, sr, rr)| (sr, rr))
+        .unwrap_or((None, None));
+    state
+        .redis
+        .set_global_user_ranks(exclude_staff, &all, GLOBAL_RANKS_CACHE_TTL_SECS)
+        .await;
+    Ok(mine)
+}
+
 #[utoipa::path(
     get,
     path = "/api/v1/users/{id}",
@@ -277,24 +316,28 @@ pub async fn get_public_user(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<PublicUserProfile>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let user = find_by_id(&state.pool, id)
-        .await?
-        .ok_or_else(|| AppError::not_found("用户不存在"))?;
-    let (total_submissions, accepted_submissions, solved_problem_ids) =
-        get_user_submission_stats(&state.pool, user.id).await?;
-    let site = get_site_settings(&state.pool).await?;
-    let (global_solved_rank, global_rating_rank) =
-        hgoj_db::ranklist::get_user_global_ranks(&state.pool, user.id, site.ranklist_exclude_staff)
-            .await?;
+    let (user_opt, site) =
+        tokio::try_join!(find_by_id(&state.pool, id), get_site_settings(&state.pool))?;
+    let user = user_opt.ok_or_else(|| AppError::not_found("用户不存在"))?;
+
+    // Red line 1: home page aggregates never count hidden problems, regardless of viewer.
+    let (
+        (total_submissions, accepted_submissions, solved_problem_ids),
+        (global_solved_rank, global_rating_rank),
+        problem_stats,
+        language_stats,
+    ) = tokio::try_join!(
+        get_user_submission_stats(&state.pool, user.id),
+        load_user_global_ranks_cached(&state, user.id, site.ranklist_exclude_staff),
+        get_user_problem_stats(&state.pool, None, Some(user.id), false),
+        get_user_language_stats(&state.pool, user.id, false, 5),
+    )?;
 
     let show_private_balance = ctx
         .user
         .as_ref()
         .map(|v| v.id == user.id || v.role.is_admin())
         .unwrap_or(false);
-    // Red line 1: home page aggregates never count hidden problems, regardless of viewer.
-    let problem_stats = get_user_problem_stats(&state.pool, None, Some(user.id), false).await?;
-    let language_stats = get_user_language_stats(&state.pool, user.id, false, 5).await?;
     let avatar = hgoj_domain::avatar_url(site.avatar_provider, &user.email);
 
     Ok(Json(PublicUserProfile {
