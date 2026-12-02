@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { api, extractApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
@@ -9,8 +9,10 @@ import { useLocaleStore } from '@/stores/locale'
 import { maskEmail } from '@/utils/avatar'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 import SectionHeader from '../SectionHeader.vue'
+import PasskeyManager from './PasskeyManager.vue'
 
 const { t } = useI18n()
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const localeStore = useLocaleStore()
@@ -175,6 +177,11 @@ onMounted(() => {
   if (auth.user && !auth.user.email_verified) {
     refreshCaptcha()
   }
+  if (route.hash === '#passkeys') {
+    void nextTick(() => {
+      document.getElementById('passkeys')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
 })
 
 onBeforeUnmount(() => {
@@ -273,6 +280,8 @@ onBeforeUnmount(() => {
         </el-form>
       </div>
     </div>
+
+    <PasskeyManager v-if="auth.user" />
 
     <div class="block">
       <h3 class="block-title">{{ t('profile.security.passwordTitle') }}</h3>

@@ -51,5 +51,13 @@ export default {
     comment_edit_expired: '已超过评论可编辑时间窗口',
     already_reported: '你已举报过该评论',
     report_rate_limited: '今日举报次数已达上限',
+    passkey_not_configured: '服务端尚未配置通行密钥域名（WEBAUTHN_RP_ID / WEBAUTHN_RP_ORIGINS）',
+    passkey_not_enabled: '当前站点未启用通行密钥功能',
+    email_not_verified_for_passkey: '请先完成邮箱验证后再添加通行密钥',
+    passkey_bind_ticket_invalid: '绑定授权已过期或无效，请重新验证密码与邮箱验证码',
+    passkey_challenge_expired: '通行密钥验证已超时或失效，请重试',
+    passkey_limit_reached: '每个账号最多绑定 10 个通行密钥，请先删除不再使用的密钥',
+    passkey_verification_failed: '通行密钥校验失败，请重试或改用账号密码登录',
+    passkey_already_registered: '该通行密钥已绑定，请勿重复添加',
   },
 }

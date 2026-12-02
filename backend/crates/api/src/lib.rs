@@ -3,6 +3,7 @@ pub mod error;
 pub mod judge_hub;
 pub mod mail;
 pub mod openapi;
+pub mod passkey;
 pub mod redis_bus;
 pub mod routes;
 pub mod security;

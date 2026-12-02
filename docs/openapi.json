@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.9.2"
+    "version": "3.10.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -2315,7 +2315,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SiteSettings"
+                  "$ref": "#/components/schemas/AdminSiteSettings"
                 }
               }
             }
@@ -2343,7 +2343,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SiteSettings"
+                  "$ref": "#/components/schemas/AdminSiteSettings"
                 }
               }
             }
@@ -2611,6 +2611,103 @@
         }
       }
     },
+    "/api/v1/admin/users/{id}/passkeys": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_user_passkeys",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserPasskeysResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_clear_user_passkeys",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClearPasskeysResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/passkeys/{passkey_id}": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_delete_user_passkey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "passkey_id",
+            "in": "path",
+            "description": "Passkey ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      }
+    },
     "/api/v1/admin/users/{id}/reset-password": {
       "post": {
         "tags": [
@@ -2827,6 +2924,231 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthMeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys": {
+      "get": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "list_my_passkeys",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys/bind-ticket": {
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "create_passkey_bind_ticket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyBindTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyBindTicketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys/login/finish": {
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "finish_passkey_login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyLoginFinishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthMeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys/login/start": {
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "start_passkey_login",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys/register/finish": {
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "finish_passkey_register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRegisterFinishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys/register/start": {
+      "post": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "start_passkey_register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyRegisterStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkeys/{id}": {
+      "delete": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "delete_my_passkey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Passkey ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Passkeys"
+        ],
+        "operationId": "rename_my_passkey",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Passkey ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenamePasskeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyItem"
                 }
               }
             }
@@ -5520,6 +5842,19 @@
           }
         }
       },
+      "AdminClearPasskeysResponse": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "AdminCommentItem": {
         "type": "object",
         "required": [
@@ -5747,6 +6082,80 @@
           }
         }
       },
+      "AdminSiteSettings": {
+        "type": "object",
+        "required": [
+          "name",
+          "registration_enabled",
+          "captcha_enabled",
+          "captcha_provider",
+          "turnstile_configured",
+          "email_verification_required",
+          "mail_configured",
+          "ranklist_exclude_staff",
+          "avatar_provider",
+          "passkey_enabled",
+          "passkey_configured",
+          "passkey_active",
+          "passkey_rp_origins"
+        ],
+        "properties": {
+          "avatar_provider": {
+            "$ref": "#/components/schemas/AvatarProvider"
+          },
+          "captcha_enabled": {
+            "type": "boolean"
+          },
+          "captcha_provider": {
+            "$ref": "#/components/schemas/CaptchaProvider"
+          },
+          "email_verification_required": {
+            "type": "boolean"
+          },
+          "mail_configured": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "passkey_active": {
+            "type": "boolean"
+          },
+          "passkey_configured": {
+            "type": "boolean"
+          },
+          "passkey_enabled": {
+            "type": "boolean"
+          },
+          "passkey_rp_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "passkey_rp_origins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ranklist_exclude_staff": {
+            "type": "boolean"
+          },
+          "registration_enabled": {
+            "type": "boolean"
+          },
+          "turnstile_configured": {
+            "type": "boolean"
+          },
+          "turnstile_site_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AdminUpdateUserRequest": {
         "type": "object",
         "properties": {
@@ -5791,6 +6200,7 @@
           "role",
           "is_active",
           "must_change_password",
+          "passkey_count",
           "created_at"
         ],
         "properties": {
@@ -5824,6 +6234,10 @@
           "nickname": {
             "type": "string"
           },
+          "passkey_count": {
+            "type": "integer",
+            "format": "int64"
+          },
           "role": {
             "$ref": "#/components/schemas/UserRole"
           },
@@ -5835,6 +6249,20 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "AdminUserPasskeysResponse": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PasskeyItem"
+            }
           }
         }
       },
@@ -7765,7 +8193,8 @@
         "type": "string",
         "enum": [
           "verify_email",
-          "reset_password"
+          "reset_password",
+          "add_passkey"
         ]
       },
       "EmailSendLogRow": {
@@ -8859,6 +9288,7 @@
                 "role",
                 "is_active",
                 "must_change_password",
+                "passkey_count",
                 "created_at"
               ],
               "properties": {
@@ -8891,6 +9321,10 @@
                 },
                 "nickname": {
                   "type": "string"
+                },
+                "passkey_count": {
+                  "type": "integer",
+                  "format": "int64"
                 },
                 "role": {
                   "$ref": "#/components/schemas/UserRole"
@@ -9696,6 +10130,184 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PasskeyBindTicketRequest": {
+        "type": "object",
+        "required": [
+          "password",
+          "email_code"
+        ],
+        "properties": {
+          "email_code": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
+      "PasskeyBindTicketResponse": {
+        "type": "object",
+        "required": [
+          "bind_ticket",
+          "expires_in_seconds"
+        ],
+        "properties": {
+          "bind_ticket": {
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "PasskeyChallengeResponse": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "options"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string"
+          },
+          "options": {
+            "description": "WebAuthn PublicKeyCredentialCreationOptions / PublicKeyCredentialRequestOptions envelope."
+          }
+        }
+      },
+      "PasskeyItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider_name",
+          "backup_eligible",
+          "backup_state",
+          "transports",
+          "device_os",
+          "device_browser",
+          "created_at"
+        ],
+        "properties": {
+          "aaguid": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "backup_eligible": {
+            "type": "boolean"
+          },
+          "backup_state": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "device_browser": {
+            "type": "string"
+          },
+          "device_os": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider_name": {
+            "type": "string"
+          },
+          "transports": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PasskeyListResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "max_count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PasskeyItem"
+            }
+          },
+          "max_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PasskeyLoginFinishRequest": {
+        "type": "object",
+        "required": [
+          "challenge_id",
+          "credential"
+        ],
+        "properties": {
+          "challenge_id": {
+            "type": "string"
+          },
+          "credential": {
+            "description": "WebAuthn assertion credential JSON returned by the browser authenticator."
+          }
+        }
+      },
+      "PasskeyRegisterFinishRequest": {
+        "type": "object",
+        "required": [
+          "bind_ticket",
+          "challenge_id",
+          "credential"
+        ],
+        "properties": {
+          "bind_ticket": {
+            "type": "string"
+          },
+          "challenge_id": {
+            "type": "string"
+          },
+          "credential": {
+            "description": "WebAuthn registration credential JSON returned by the browser authenticator."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PasskeyRegisterStartRequest": {
+        "type": "object",
+        "required": [
+          "bind_ticket"
+        ],
+        "properties": {
+          "bind_ticket": {
+            "type": "string"
           }
         }
       },
@@ -11102,6 +11714,17 @@
           }
         }
       },
+      "RenamePasskeyRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "ReorderProblemListItemsRequest": {
         "type": "object",
         "required": [
@@ -11709,6 +12332,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "passkey_active": {
+            "type": "boolean"
+          },
+          "passkey_configured": {
+            "type": "boolean"
+          },
+          "passkey_enabled": {
+            "type": "boolean"
           },
           "ranklist_exclude_staff": {
             "type": "boolean"
@@ -12753,6 +13385,12 @@
           "name": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "passkey_enabled": {
+            "type": [
+              "boolean",
               "null"
             ]
           },

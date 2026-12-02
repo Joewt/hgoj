@@ -223,6 +223,7 @@ mod tests {
     fn sample_user(role: UserRole, email_verified: bool) -> UserRow {
         UserRow {
             id: 1,
+            webauthn_user_id: uuid::Uuid::new_v4(),
             username: "tester".to_string(),
             email: "tester@hgoj.ac".to_string(),
             email_verified,

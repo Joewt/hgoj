@@ -532,6 +532,21 @@ impl RedisBus {
         }
     }
 
+    pub async fn get_del_kv(&self, key: &str) -> Option<Option<String>> {
+        let mut conn = self.conn.clone()?;
+        match redis::cmd("GETDEL")
+            .arg(key)
+            .query_async::<Option<String>>(&mut conn)
+            .await
+        {
+            Ok(val) => Some(val),
+            Err(e) => {
+                warn!(error = %e, key = %key, "Redis get_del_kv failed");
+                None
+            }
+        }
+    }
+
     pub async fn ttl_kv(&self, key: &str) -> Option<i64> {
         let mut conn = self.conn.clone()?;
         match conn.ttl::<_, i64>(key).await {

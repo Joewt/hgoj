@@ -3,10 +3,12 @@ use hgoj_domain::{JudgeCaseDetail, JudgeResult, ScoringRule, SubmissionStatus, U
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct UserRow {
     pub id: i64,
+    pub webauthn_user_id: Uuid,
     pub username: String,
     pub email: String,
     pub email_verified: bool,
@@ -217,6 +219,25 @@ pub struct ClaimedJudgeJob {
     pub queued_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, sqlx::FromRow)]
+pub struct UserPasskeyRow {
+    pub id: i64,
+    pub user_id: i64,
+    pub credential_id: String,
+    pub passkey_json: Json<serde_json::Value>,
+    pub name: String,
+    pub aaguid: Option<String>,
+    pub provider_name: String,
+    pub backup_eligible: bool,
+    pub backup_state: bool,
+    pub transports: Vec<String>,
+    pub device_os: String,
+    pub device_browser: String,
+    pub created_ip: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub last_used_at: Option<DateTime<Utc>>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct SiteSettings {
     pub name: String,
@@ -235,6 +256,16 @@ pub struct SiteSettings {
     pub ranklist_exclude_staff: bool,
     #[serde(default)]
     pub avatar_provider: hgoj_domain::AvatarProvider,
+    #[serde(default = "default_passkey_enabled")]
+    pub passkey_enabled: bool,
+    #[serde(default)]
+    pub passkey_configured: bool,
+    #[serde(default)]
+    pub passkey_active: bool,
+}
+
+fn default_passkey_enabled() -> bool {
+    true
 }
 
 impl Default for SiteSettings {
@@ -250,6 +281,9 @@ impl Default for SiteSettings {
             mail_configured: false,
             ranklist_exclude_staff: false,
             avatar_provider: hgoj_domain::AvatarProvider::Cravatar,
+            passkey_enabled: true,
+            passkey_configured: false,
+            passkey_active: false,
         }
     }
 }

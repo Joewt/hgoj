@@ -366,5 +366,49 @@ echo "   SSE streaming verified through Nginx for #$SSE_SID (non-buffered, finis
 
 echo ""
 echo "=================================================================="
-echo "  ✅ ALL FULL-SCALE DOCKER COMPOSE TESTS PASSED (Suites A - F)!"
+echo "  Suite G: Passkey (WebAuthn) Guardrails & Admin API"
+echo "=================================================================="
+PK_SETTINGS=$(curl -sf -b "$ADMIN_JAR" "$BASE_URL/api/v1/admin/settings")
+echo "$PK_SETTINGS" | grep -q '"passkey_configured"'
+echo "$PK_SETTINGS" | grep -q '"passkey_active"'
+PK_MY=$(curl -sf -b "$USER_E_JAR" "$BASE_URL/api/v1/auth/passkeys")
+echo "$PK_MY" | grep -q '"max_count":10'
+
+# Non-admin must be rejected from admin passkey endpoints
+PK_FORBID=$(curl -s -o /dev/null -w '%{http_code}' -b "$USER_E_JAR" "$BASE_URL/api/v1/admin/users/1/passkeys")
+[ "$PK_FORBID" = "403" ]
+
+# Admin can inspect and clear passkeys for a user
+PK_ADMIN_LIST=$(curl -sf -b "$ADMIN_JAR" "$BASE_URL/api/v1/admin/users/1/passkeys")
+echo "$PK_ADMIN_LIST" | grep -q '"items":'
+PK_ADMIN_CLEAR=$(curl -sf -b "$ADMIN_JAR" -X DELETE \
+  -H "X-CSRF-Token: $CSRF" -H "Origin: $BASE_URL" \
+  "$BASE_URL/api/v1/admin/users/1/passkeys")
+echo "$PK_ADMIN_CLEAR" | grep -q '"deleted":'
+
+if echo "$PK_SETTINGS" | grep -q '"passkey_configured":false'; then
+  PK_UNCFG_CODE=$(curl -s -o /tmp/pk_uncfg.json -w '%{http_code}' -b "$ADMIN_JAR" -X PATCH \
+    -H "Content-Type: application/json" -H "X-CSRF-Token: $CSRF" -H "Origin: $BASE_URL" \
+    -d '{"passkey_enabled":true}' "$BASE_URL/api/v1/admin/settings")
+  [ "$PK_UNCFG_CODE" = "400" ]
+  grep -q 'passkey_not_configured' /tmp/pk_uncfg.json
+  echo "   Passkey unconfigured guard verified (400 passkey_not_configured)!"
+else
+  # Unverified regular user must be blocked with 403 email_not_verified_for_passkey
+  PK_UNVER_CODE=$(curl -s -o /tmp/pk_unver.json -w '%{http_code}' -b "$USER_E_JAR" -X POST \
+    -H "Content-Type: application/json" -H "X-CSRF-Token: $CSRF_E" -H "Origin: $BASE_URL" \
+    -d '{"password":"WrongPassword123","email_code":"000000"}' \
+    "$BASE_URL/api/v1/auth/passkeys/bind-ticket")
+  [ "$PK_UNVER_CODE" = "403" ]
+  grep -q 'email_not_verified_for_passkey' /tmp/pk_unver.json
+  PK_LOGIN_START=$(curl -sf -b "$USER_E_JAR" -X POST \
+    -H "X-CSRF-Token: $CSRF_E" -H "Origin: $BASE_URL" \
+    "$BASE_URL/api/v1/auth/passkeys/login/start")
+  echo "$PK_LOGIN_START" | grep -q '"challenge_id"'
+  echo "   Passkey active guards (unverified 403 + discoverable login start) verified!"
+fi
+
+echo ""
+echo "=================================================================="
+echo "  ✅ ALL FULL-SCALE DOCKER COMPOSE TESTS PASSED (Suites A - G)!"
 echo "=================================================================="

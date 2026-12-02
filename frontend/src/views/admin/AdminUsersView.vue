@@ -2,7 +2,7 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Key, Plus, Download, Message } from '@element-plus/icons-vue'
+import { Key, Plus, Download, Message, Lock } from '@element-plus/icons-vue'
 import {
   api,
   extractApiError,
@@ -10,6 +10,7 @@ import {
   type GeneratedUserCredential,
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import UserPasskeysDialog from './components/UserPasskeysDialog.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -39,6 +40,21 @@ const editEmailForm = reactive({
   email: '',
   email_verified: false,
 })
+
+const passkeysDialogVisible = ref(false)
+const passkeysTarget = ref<AdminUserItem | null>(null)
+
+function openPasskeysDialog(row: AdminUserItem) {
+  passkeysTarget.value = row
+  passkeysDialogVisible.value = true
+}
+
+function handlePasskeysChanged(payload: { userId: number; count: number }) {
+  const row = items.value.find((u) => u.id === payload.userId)
+  if (row) {
+    row.passkey_count = payload.count
+  }
+}
 
 function openEditEmailDialog(row: AdminUserItem) {
   editEmailTarget.value = row
@@ -256,6 +272,20 @@ onMounted(fetchUsers)
               </el-select>
             </template>
           </el-table-column>
+          <el-table-column :label="t('adminUsers.table.passkeys')" width="96" align="center">
+            <template #default="{ row }">
+              <el-button
+                v-if="row.passkey_count > 0"
+                link
+                type="primary"
+                size="small"
+                @click="openPasskeysDialog(row)"
+              >
+                <span class="tabular-nums">{{ row.passkey_count }}</span>
+              </el-button>
+              <span v-else class="muted-count tabular-nums">0</span>
+            </template>
+          </el-table-column>
           <el-table-column :label="t('adminUsers.table.active')" width="84" align="center">
             <template #default="{ row }">
               <el-switch
@@ -264,9 +294,12 @@ onMounted(fetchUsers)
               />
             </template>
           </el-table-column>
-          <el-table-column :label="t('common.fields.actions')" width="224" align="right">
+          <el-table-column :label="t('common.fields.actions')" width="316" align="right">
             <template #default="{ row }">
               <div class="action-group">
+                <el-button size="small" :icon="Lock" @click="openPasskeysDialog(row)">
+                  {{ t('adminUsers.actions.passkeys') }}
+                </el-button>
                 <el-button size="small" :icon="Message" @click="openEditEmailDialog(row)">
                   {{ t('adminUsers.actions.editEmail') }}
                 </el-button>
@@ -361,6 +394,12 @@ onMounted(fetchUsers)
         </el-button>
       </template>
     </el-dialog>
+
+    <UserPasskeysDialog
+      v-model="passkeysDialogVisible"
+      :user="passkeysTarget"
+      @changed="handlePasskeysChanged"
+    />
   </div>
 </template>
 
@@ -375,5 +414,6 @@ onMounted(fetchUsers)
 .email-cell { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .action-group { display: inline-flex; align-items: center; gap: var(--space-2); }
 .muted-email { color: var(--text-secondary); font-size: var(--fs-sm); }
+.muted-count { color: var(--text-tertiary); font-size: var(--fs-xs); }
 .dialog-hint { width: 100%; margin-top: var(--space-1); font-size: var(--fs-xs); color: var(--text-secondary); line-height: var(--lh-normal); }
 </style>

@@ -14,7 +14,20 @@ export default {
     ranklistExcludeStaffHint: '开启后，全站刷题榜与竞赛 Rating 榜仅统计普通学生用户（User 角色）。',
     avatarProvider: '用户头像来源',
     avatarProviderHint: '根据用户邮箱哈希（SHA-256）从 Gravatar 兼容服务加载头像，未设置时显示本地默认图案头像；外部服务只会收到邮箱哈希。国内访问建议使用 Cravatar。',
+    passkeyEnabled: '启用通行密钥（Passkey / WebAuthn）登录',
+    passkeyEnabledHint:
+      '开启后，登录页展示通行密钥一键登录入口（豁免人机验证），已验证邮箱的用户可在个人中心绑定多设备通行密钥。',
   },
+  passkeySectionTitle: '通行密钥（Passkey）运行环境',
+  passkeyStatusConfigured: '环境变量已就绪',
+  passkeyStatusUnconfigured: '未配置环境变量',
+  passkeyRpIdLabel: 'RP ID',
+  passkeyOriginsLabel: '允许来源（Origins）',
+  passkeyNotConfiguredWarning:
+    '后端尚未配置 WEBAUTHN_RP_ID 与 WEBAUTHN_RP_ORIGINS 环境变量，通行密钥功能已自动降级隐藏。请在部署环境中配置并重启 API 后再启用。',
+  passkeyRpIdImmutableTip:
+    '运维提醒：用户绑定通行密钥后切勿更改 WEBAUTHN_RP_ID，否则历史已绑定的通行密钥将全部失效。',
+  manageMyPasskeys: '管理我的通行密钥',
   captchaModes: {
     none: '不启用',
     image: '图形验证码',

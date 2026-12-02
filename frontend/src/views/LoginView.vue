@@ -3,8 +3,10 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { Key } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { isPasskeySupported, isUserCancelledPasskeyError } from '@/utils/passkey'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 
 const { t } = useI18n()
@@ -13,6 +15,9 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const loading = ref(false)
+const passkeyLoading = ref(false)
+const passkeySupported = isPasskeySupported()
+const showPasskeyLogin = computed(() => Boolean(auth.site.passkey_active) && passkeySupported)
 const captchaImg = ref('')
 const turnstileRef = ref<InstanceType<typeof TurnstileWidget> | null>(null)
 const form = reactive({
@@ -73,6 +78,27 @@ async function handleSubmit() {
     await resetHumanVerification()
   } finally {
     loading.value = false
+  }
+}
+
+async function handlePasskeyLogin() {
+  passkeyLoading.value = true
+  try {
+    const res = await auth.loginWithPasskey()
+    ElMessage.success(t('auth.login.success'))
+    if (res.user?.must_change_password) {
+      router.push('/profile/security')
+    } else {
+      const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/problems'
+      router.push(redirect)
+    }
+  } catch (e: unknown) {
+    if (isUserCancelledPasskeyError(e)) {
+      return
+    }
+    ElMessage.error(e instanceof Error ? e.message : t('auth.login.passkeyFailed'))
+  } finally {
+    passkeyLoading.value = false
   }
 }
 
@@ -142,10 +168,26 @@ onMounted(async () => {
           />
         </el-form-item>
 
-        <el-button type="primary" native-type="submit" :loading="loading" class="submit-btn">
+        <el-button type="primary" native-type="submit" :loading="loading" :disabled="passkeyLoading" class="submit-btn">
           {{ t('auth.login.submit') }}
         </el-button>
       </el-form>
+
+      <div v-if="showPasskeyLogin" class="passkey-section">
+        <div class="passkey-divider">
+          <span>{{ t('auth.login.orDivider') }}</span>
+        </div>
+        <el-button
+          class="passkey-btn"
+          :icon="Key"
+          :loading="passkeyLoading"
+          :disabled="loading"
+          @click="handlePasskeyLogin"
+        >
+          {{ t('auth.login.passkeyButton') }}
+        </el-button>
+        <p class="passkey-hint">{{ t('auth.login.passkeyHint') }}</p>
+      </div>
 
       <div v-if="auth.site.registration_enabled" class="auth-footer">
         <span>{{ t('auth.login.noAccount') }}</span>
@@ -202,6 +244,39 @@ onMounted(async () => {
 .submit-btn {
   width: 100%;
   margin-top: var(--space-2);
+}
+
+.passkey-section {
+  margin-top: var(--space-4);
+}
+
+.passkey-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+
+.passkey-divider::before,
+.passkey-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border-default);
+}
+
+.passkey-btn {
+  width: 100%;
+}
+
+.passkey-hint {
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: var(--lh-normal);
 }
 
 .auth-footer {

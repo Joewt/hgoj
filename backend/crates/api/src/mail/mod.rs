@@ -13,6 +13,7 @@ use utoipa::ToSchema;
 pub enum EmailPurpose {
     VerifyEmail,
     ResetPassword,
+    AddPasskey,
 }
 
 impl EmailPurpose {
@@ -20,6 +21,7 @@ impl EmailPurpose {
         match self {
             EmailPurpose::VerifyEmail => "verify_email",
             EmailPurpose::ResetPassword => "reset_password",
+            EmailPurpose::AddPasskey => "add_passkey",
         }
     }
 }

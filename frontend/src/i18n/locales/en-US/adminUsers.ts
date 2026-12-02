@@ -5,6 +5,7 @@ export default {
   batchButton: 'Batch create accounts',
   table: {
     active: 'Active',
+    passkeys: 'Passkeys',
   },
   roles: {
     user: 'User',
@@ -14,6 +15,24 @@ export default {
   actions: {
     editEmail: 'Edit email',
     resetPassword: 'Reset password',
+    passkeys: 'Passkeys',
+  },
+  passkeys: {
+    title: 'User Passkeys — {username}',
+    empty: 'This user has no registered passkeys',
+    count: '{count} passkey(s)',
+    clearAll: 'Clear all',
+    deleteConfirm: 'Delete passkey "{name}" for {username}?',
+    clearConfirm: 'Clear all {count} passkey(s) for {username}? Password sign-in will remain unaffected.',
+    deleted: 'Passkey deleted',
+    cleared: 'Cleared {count} passkey(s)',
+    loadFailed: 'Failed to load passkeys',
+    deleteFailed: 'Failed to delete passkey',
+    clearFailed: 'Failed to clear passkeys',
+    colName: 'Name / Provider',
+    colEnv: 'Environment',
+    colSync: 'Sync',
+    colTime: 'Created / Last used',
   },
   editEmail: {
     title: 'Edit user email',
