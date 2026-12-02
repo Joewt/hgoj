@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.9.2`（已发布：邮箱验证流程重构——取消注册期邮箱验证码、默认未验证、个人中心补验并奖励终生幂等 `+1` 积分；未验证普通用户公开写操作受限且比赛核心链路全量豁免、批量比赛账号默认 `email_verified = false`；管理员修改用户邮箱与验证状态；仅限已验证邮箱的自助找回密码 `/forgot-password` 与全会话注销；迁移 `0012_email_verify_points.sql` 不改动存量用户数据；继承 `v3.9.1` – `v3.1.0`）。
+  - **当前代码基线**：`v3.10.0`（已发布：通行密钥 Passkey / WebAuthn 登录与多设备管理——基于纯 Rust `webauthn-rs 0.6.2` 与 `@simplewebauthn/browser 14.0.0`，通过 `WEBAUTHN_RP_*` 环境变量显式区分环境并自动降级；登录页显式区分账密与通行密钥弹窗登录且豁免人机验证；仅限已验证邮箱并需密码 + `add_passkey` 邮箱验证码换取 5 分钟可重试票据绑定；AAGUID/UA 来源自动识别与重命名解绑；管理后台开关与用户通行密钥运维；迁移 `0013_passkeys.sql` 不改动存量邮箱数据；继承 `v3.9.2` – `v3.1.0`）。
   - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 
 ---
@@ -23,10 +23,10 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.9.2/PRD.md`](docs/releases/v3.9.2/PRD.md)
-   - 技术设计：[`docs/releases/v3.9.2/DESIGN.md`](docs/releases/v3.9.2/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.9.2/TASKS.md`](docs/releases/v3.9.2/TASKS.md)
-   - 发布说明：[`docs/releases/v3.9.2/RELEASE_NOTES.md`](docs/releases/v3.9.2/RELEASE_NOTES.md)
+   - 需求文档：[`docs/releases/v3.10.0/PRD.md`](docs/releases/v3.10.0/PRD.md)
+   - 技术设计：[`docs/releases/v3.10.0/DESIGN.md`](docs/releases/v3.10.0/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.10.0/TASKS.md`](docs/releases/v3.10.0/TASKS.md)
+   - 发布说明：[`docs/releases/v3.10.0/RELEASE_NOTES.md`](docs/releases/v3.10.0/RELEASE_NOTES.md)
    - 前端设计系统规范：[`frontend/src/styles/README.md`](frontend/src/styles/README.md)
    - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
 
@@ -37,7 +37,7 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0013 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0014 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
@@ -49,7 +49,8 @@ backend/
 │   ├── 0009_points_ledger.sql            # 双轨积分 users.{points_balance,lifetime_points}、point_ledger 幂等账本与默认配置
 │   ├── 0010_comments_moderation.sql      # 多态楼中楼评论、点赞、举报、敏感词库、用户禁言与风控配置
 │   ├── 0011_profile_avatar_bio.sql       # users.bio 个性签名、site.avatar_provider=cravatar、submissions(user_id,queued_at) 索引
-│   └── 0012_email_verify_points.sql      # point_reason 追加 'email_verified'（不改动存量用户邮箱数据）
+│   ├── 0012_email_verify_points.sql      # point_reason 追加 'email_verified'（不改动存量用户邮箱数据）
+│   └── 0013_passkeys.sql                 # users.webauthn_user_id、user_passkeys 表、site.passkey_enabled（不改动存量邮箱）
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）

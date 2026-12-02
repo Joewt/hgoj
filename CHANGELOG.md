@@ -14,6 +14,28 @@
 
 ---
 
+## [3.10.0] - 2026-12-02
+
+> 需求文档：[`docs/releases/v3.10.0/PRD.md`](docs/releases/v3.10.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.10.0/DESIGN.md`](docs/releases/v3.10.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.10.0/RELEASE_NOTES.md`](docs/releases/v3.10.0/RELEASE_NOTES.md)
+
+### Added
+- **数据库迁移 `0013_passkeys.sql`**：`users` 表新增唯一不透明句柄 `webauthn_user_id`（不改动存量邮箱数据）；新增 `user_passkeys` 表及索引；幂等写入 `site.passkey_enabled = true`。
+- **后端纯 Rust WebAuthn 服务与 Redis 状态存储（`webauthn-rs 0.6.2`，零 OpenSSL）**：
+  - 新增 `passkey/{config,store,metadata}.rs`：显式解析 `WEBAUTHN_RP_ID` / `WEBAUTHN_RP_ORIGINS` / `WEBAUTHN_RP_NAME`（未配置静默关闭、非法配置启动 Fail-Fast）；强制签发 Discoverable (`residentKey: required`) 注册选项与非 Conditional UI 弹窗认证选项；基于 Redis `GETDEL`（含内存回退）实现 Challenge 原子单次消费与绑定 Session 的 5 分钟可重试 `bind_ticket`；内置常见 FIDO2 AAGUID 映射并支持从 `authenticatorData` / CBOR `attestationObject` 提取 AAGUID 及 User-Agent 解析。
+  - `EmailPurpose` 新增 `add_passkey` 场景与中英文双语模板；`POST /api/v1/auth/email-code` 接入 `add_passkey` 并硬校验 `user.email_verified == true`（无角色豁免）与 `passkey_active == true`；管理员改邮时同步清理旧邮箱 `add_passkey` OTP。
+  - 新增 11 个 Passkey 路由：`POST /api/v1/auth/passkeys/{bind-ticket,register/start,register/finish,login/start,login/finish}`、`GET /api/v1/auth/passkeys`、`PATCH/DELETE /api/v1/auth/passkeys/{id}` 及管理端 `GET/DELETE /api/v1/admin/users/{id}/passkeys`、`DELETE /api/v1/admin/users/{id}/passkeys/{passkey_id}`。
+  - `SiteSettings` 新增 `passkey_enabled` / `passkey_configured` / `passkey_active`；管理端设置升级为 `AdminSiteSettings`（附加只读 `passkey_rp_id` / `passkey_rp_origins`）并支持启停 `passkey_enabled`（未配置环境变量时返回 `400 passkey_not_configured`）；`AdminUserItem` 新增 `passkey_count`。
+- **前端双通道登录、个人中心多设备管理与管理后台运维（`@simplewebauthn/browser 14.0.0`）**：
+  - 登录页（`LoginView.vue`）显式区分账密登录与「使用通行密钥登录」，豁免人机验证，适配 Apple 密码 / 1Password / Windows Hello / 硬件密钥，静默处理弹窗取消。
+  - 个人中心「账号安全」（`PasskeyManager.vue` / `SecuritySection.vue`，支持 `#passkeys` 定位）新增通行密钥管理：未验证邮箱锁定引导、密码 + `add_passkey` 邮箱验证码两步防误耗绑定、来源/云同步/环境/使用时间展示、重命名与二次确认解绑（单账号上限 10 个）。
+  - 管理后台「站点设置」展示环境变量状态、总开关、RP ID 不可变提醒与管理员本人快捷绑定入口；「用户管理」新增通行密钥数量列与 `UserPasskeysDialog.vue`（查看、单删、一键清空）。
+  - 同步补齐 `zh-CN` / `en-US` 五组命名空间语言包与 8 个 Passkey 稳定错误码映射，更新 `deploy/.env.prod.example`、`deploy/docker-compose.{yml,prod.yml,demo-prod.yml}` 透传 `WEBAUTHN_RP_*`，并在 `scripts/full-compose-test.sh` 补充 Suite G。
+
+### Changed
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json`、`frontend/src/api/schema.d.ts` 同步至 `3.10.0`。
+
+---
+
 ## [3.9.2] - 2026-12-02
 
 > 需求文档：[`docs/releases/v3.9.2/PRD.md`](docs/releases/v3.9.2/PRD.md) ｜ 技术设计：[`docs/releases/v3.9.2/DESIGN.md`](docs/releases/v3.9.2/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.9.2/RELEASE_NOTES.md`](docs/releases/v3.9.2/RELEASE_NOTES.md)

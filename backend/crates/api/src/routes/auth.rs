@@ -170,6 +170,8 @@ pub fn enrich_site_settings(state: &AppState, mut site: SiteSettings) -> SiteSet
     site.mail_configured = state.mailer.has_external_provider();
     site.turnstile_configured = state.turnstile.is_configured();
     site.turnstile_site_key = state.turnstile.site_key().map(ToOwned::to_owned);
+    site.passkey_configured = state.passkey.is_some();
+    site.passkey_active = site.passkey_configured && site.passkey_enabled;
     site
 }
 
@@ -396,6 +398,30 @@ pub async fn send_email_code(
             }
             let domain = extract_email_domain(&user.email).unwrap_or(raw_domain);
             (user.email, domain)
+        }
+        EmailPurpose::AddPasskey => {
+            let (_sess, user) = require_user(&ctx, true)?;
+            if !site.passkey_active {
+                return Err(AppError::bad_request(
+                    "passkey_not_enabled",
+                    "当前站点未启用通行密钥功能",
+                )
+                .into());
+            }
+            if !user.email_verified {
+                return Err(AppError::forbidden(
+                    "email_not_verified_for_passkey",
+                    "请先完成邮箱验证后再添加通行密钥",
+                )
+                .into());
+            }
+            let target = user.email.trim().to_string();
+            let Some(domain) = extract_email_domain(&target) else {
+                return Err(
+                    AppError::validation("当前账号邮箱格式不正确，请联系管理员修改", None).into(),
+                );
+            };
+            (target, domain)
         }
     };
     let email = target_email.as_str();

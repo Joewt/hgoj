@@ -5,6 +5,7 @@ pub mod contests;
 pub mod extras;
 pub mod fps;
 pub mod judges;
+pub mod passkeys;
 pub mod points;
 pub mod problem_lists;
 pub mod problems;
@@ -63,6 +64,32 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/password", patch(auth::change_password))
+        // Passkeys (WebAuthn / FIDO2)
+        .route(
+            "/api/v1/auth/passkeys/bind-ticket",
+            post(passkeys::create_passkey_bind_ticket),
+        )
+        .route(
+            "/api/v1/auth/passkeys/register/start",
+            post(passkeys::start_passkey_register),
+        )
+        .route(
+            "/api/v1/auth/passkeys/register/finish",
+            post(passkeys::finish_passkey_register),
+        )
+        .route(
+            "/api/v1/auth/passkeys/login/start",
+            post(passkeys::start_passkey_login),
+        )
+        .route(
+            "/api/v1/auth/passkeys/login/finish",
+            post(passkeys::finish_passkey_login),
+        )
+        .route("/api/v1/auth/passkeys", get(passkeys::list_my_passkeys))
+        .route(
+            "/api/v1/auth/passkeys/{id}",
+            patch(passkeys::rename_my_passkey).delete(passkeys::delete_my_passkey),
+        )
         // Users, Ranklist & Announcements
         .route("/api/v1/users/me", patch(extras::update_my_profile))
         .route("/api/v1/users/{id}", get(extras::get_public_user))
@@ -335,6 +362,14 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/users/{id}/reset-password",
             post(extras::admin_reset_user_password),
+        )
+        .route(
+            "/api/v1/admin/users/{id}/passkeys",
+            get(passkeys::admin_list_user_passkeys).delete(passkeys::admin_clear_user_passkeys),
+        )
+        .route(
+            "/api/v1/admin/users/{id}/passkeys/{passkey_id}",
+            delete(passkeys::admin_delete_user_passkey),
         )
         .route(
             "/api/v1/admin/announcements",

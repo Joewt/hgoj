@@ -14,7 +14,20 @@ export default {
     ranklistExcludeStaffHint: 'When enabled, both practice and rating leaderboards only include standard student accounts (User role).',
     avatarProvider: 'Avatar source',
     avatarProviderHint: 'Avatars are loaded from a Gravatar-compatible service using a SHA-256 hash of the user email; users without one get a local default avatar. The service only receives the email hash. Cravatar is recommended for mainland China.',
+    passkeyEnabled: 'Enable Passkey (WebAuthn) sign-in',
+    passkeyEnabledHint:
+      'When enabled, the sign-in page shows a passwordless Passkey button (captcha-free), and users with verified emails can register multiple passkeys in Profile Security.',
   },
+  passkeySectionTitle: 'Passkey (WebAuthn) Environment',
+  passkeyStatusConfigured: 'Configured',
+  passkeyStatusUnconfigured: 'Not configured',
+  passkeyRpIdLabel: 'RP ID',
+  passkeyOriginsLabel: 'Allowed Origins',
+  passkeyNotConfiguredWarning:
+    'WEBAUTHN_RP_ID and WEBAUTHN_RP_ORIGINS are not configured on the backend, so Passkeys are automatically hidden. Configure them and restart the API before enabling.',
+  passkeyRpIdImmutableTip:
+    'Operations note: Never change WEBAUTHN_RP_ID after users have registered passkeys, or all existing passkeys will stop working.',
+  manageMyPasskeys: 'Manage my passkeys',
   captchaModes: {
     none: 'Disabled',
     image: 'Image captcha',

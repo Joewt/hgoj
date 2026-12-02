@@ -5,6 +5,7 @@ pub mod custom_runs;
 pub mod email_logs;
 pub mod judges;
 pub mod models;
+pub mod passkeys;
 pub mod plagiarism;
 pub mod points;
 pub mod problem_lists;

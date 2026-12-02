@@ -7,6 +7,7 @@ import {
   type Schemas,
   type UserInfo,
 } from '@/api/client'
+import { runPasskeyAuthentication } from '@/utils/passkey'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<UserInfo | null>(null)
@@ -22,6 +23,9 @@ export const useAuthStore = defineStore('auth', () => {
     mail_configured: false,
     ranklist_exclude_staff: false,
     avatar_provider: 'cravatar',
+    passkey_enabled: true,
+    passkey_configured: false,
+    passkey_active: false,
   })
   const initialized = ref(false)
 
@@ -63,6 +67,34 @@ export const useAuthStore = defineStore('auth', () => {
     const { data, error } = await api.POST('/api/v1/auth/login', { body: payload })
     if (error || !data) {
       throw new Error(extractApiError(error, 'auth.login.failed'))
+    }
+    user.value = data.user ?? null
+    csrfToken.value = data.csrf_token
+    site.value = data.site
+    return data
+  }
+
+  async function loginWithPasskey() {
+    if (!csrfToken.value) {
+      await fetchMe()
+    }
+    const { data: startData, error: startError } = await api.POST(
+      '/api/v1/auth/passkeys/login/start',
+    )
+    if (startError || !startData) {
+      throw new Error(extractApiError(startError, 'auth.login.passkeyFailed'))
+    }
+
+    const credential = await runPasskeyAuthentication(startData.options)
+
+    const { data, error } = await api.POST('/api/v1/auth/passkeys/login/finish', {
+      body: {
+        challenge_id: startData.challenge_id,
+        credential,
+      },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'auth.login.passkeyFailed'))
     }
     user.value = data.user ?? null
     csrfToken.value = data.csrf_token
@@ -117,6 +149,7 @@ export const useAuthStore = defineStore('auth', () => {
     isEmailRestricted,
     fetchMe,
     login,
+    loginWithPasskey,
     register,
     logout,
     changePassword,

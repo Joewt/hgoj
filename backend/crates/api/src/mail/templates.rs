@@ -65,6 +65,32 @@ pub fn render_verification_email(
                 expires_minutes
             ),
         ),
+        (EmailPurpose::AddPasskey, true) => (
+            format!("[{}] Add Passkey Verification Code: {}", site_name, code),
+            format!("{} Add Passkey", escape_html(site_name)),
+            "You are adding a new passkey to your account. Enter the verification code below in Profile Security to authorize this action:",
+            format!(
+                "Your {} verification code for adding a passkey is: {}\n\nThis code is valid for {} minutes. Never share this code with anyone. If you did not request this, please change your password immediately.",
+                site_name, code, expires_minutes
+            ),
+            format!(
+                "This code expires in {} minutes. Never share it with anyone. If you did not initiate this request, please secure your account immediately.",
+                expires_minutes
+            ),
+        ),
+        (EmailPurpose::AddPasskey, false) => (
+            format!("[{}] 添加通行密钥验证码：{}", site_name, code),
+            format!("{} 添加通行密钥", escape_html(site_name)),
+            "您正在为账号绑定新的通行密钥（Passkey），请在个人中心安全设置中输入以下验证码完成授权：",
+            format!(
+                "您正在为 {} 账号添加通行密钥，验证码为：{}\n\n验证码 {} 分钟内有效，切勿泄露给他人。如非本人操作，请立即修改密码并检查账号安全。",
+                site_name, code, expires_minutes
+            ),
+            format!(
+                "验证码 {} 分钟内有效，切勿向他人泄露。如非本人操作，请立即修改账号密码。",
+                expires_minutes
+            ),
+        ),
     };
 
     let font_family = if is_en {
@@ -161,5 +187,31 @@ mod tests {
         );
         assert_eq!(en.subject, "[HGOJ] Password Reset Code: 654321");
         assert!(en.text_body.contains("password reset"));
+    }
+
+    #[test]
+    fn renders_add_passkey_templates_bilingual() {
+        let zh = render_verification_email(
+            "HGOJ",
+            "carol@hgoj.ac",
+            "246810",
+            10,
+            Some("zh-CN"),
+            EmailPurpose::AddPasskey,
+        );
+        assert_eq!(zh.subject, "[HGOJ] 添加通行密钥验证码：246810");
+        assert!(zh.text_body.contains("通行密钥"));
+        assert_eq!(zh.tag.as_deref(), Some("hgoj-add_passkey"));
+
+        let en = render_verification_email(
+            "HGOJ",
+            "carol@hgoj.ac",
+            "246810",
+            10,
+            Some("en-US"),
+            EmailPurpose::AddPasskey,
+        );
+        assert_eq!(en.subject, "[HGOJ] Add Passkey Verification Code: 246810");
+        assert!(en.text_body.contains("passkey"));
     }
 }

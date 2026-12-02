@@ -51,5 +51,16 @@ export default {
     comment_edit_expired: 'The edit window for this comment has expired.',
     already_reported: 'You have already reported this comment.',
     report_rate_limited: 'You have reached the daily report limit.',
+    passkey_not_configured:
+      'Passkeys are not configured on the server (WEBAUTHN_RP_ID / WEBAUTHN_RP_ORIGINS).',
+    passkey_not_enabled: 'Passkey authentication is currently disabled on this site.',
+    email_not_verified_for_passkey: 'Please verify your email address before adding a passkey.',
+    passkey_bind_ticket_invalid:
+      'Binding authorization has expired or is invalid; please re-verify.',
+    passkey_challenge_expired: 'Passkey challenge has expired or is invalid; please try again.',
+    passkey_limit_reached: 'You can register at most 10 passkeys per account.',
+    passkey_verification_failed:
+      'Passkey verification failed; please try again or sign in with password.',
+    passkey_already_registered: 'This passkey is already registered.',
   },
 }

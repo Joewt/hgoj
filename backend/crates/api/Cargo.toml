@@ -47,4 +47,5 @@ tracing-subscriber = { workspace = true }
 utoipa = { workspace = true }
 utoipa-scalar = { workspace = true }
 uuid = { workspace = true }
+webauthn-rs = { workspace = true }
 zip = { workspace = true }

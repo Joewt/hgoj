@@ -852,6 +852,38 @@ export interface paths {
         patch: operations["admin_update_user"];
         trace?: never;
     };
+    "/api/v1/admin/users/{id}/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_user_passkeys"];
+        put?: never;
+        post?: never;
+        delete: operations["admin_clear_user_passkeys"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/passkeys/{passkey_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_delete_user_passkey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{id}/reset-password": {
         parameters: {
             query?: never;
@@ -978,6 +1010,118 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_my_passkeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/bind-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_passkey_bind_ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/login/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["finish_passkey_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/login/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_passkey_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/register/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["finish_passkey_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/register/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_passkey_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/passkeys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_my_passkey"];
+        options?: never;
+        head?: never;
+        patch: operations["rename_my_passkey"];
         trace?: never;
     };
     "/api/v1/auth/password": {
@@ -1838,6 +1982,10 @@ export interface components {
             hours?: number | null;
             reason?: string;
         };
+        AdminClearPasskeysResponse: {
+            /** Format: int64 */
+            deleted: number;
+        };
         AdminCommentItem: {
             /** Format: int64 */
             author_id: number;
@@ -1907,6 +2055,23 @@ export interface components {
             user_id: number;
             username: string;
         };
+        AdminSiteSettings: {
+            avatar_provider: components["schemas"]["AvatarProvider"];
+            captcha_enabled: boolean;
+            captcha_provider: components["schemas"]["CaptchaProvider"];
+            email_verification_required: boolean;
+            mail_configured: boolean;
+            name: string;
+            passkey_active: boolean;
+            passkey_configured: boolean;
+            passkey_enabled: boolean;
+            passkey_rp_id?: string | null;
+            passkey_rp_origins: string[];
+            ranklist_exclude_staff: boolean;
+            registration_enabled: boolean;
+            turnstile_configured: boolean;
+            turnstile_site_key?: string | null;
+        };
         AdminUpdateUserRequest: {
             email?: string | null;
             email_verified?: boolean | null;
@@ -1925,9 +2090,14 @@ export interface components {
             last_login_at?: string | null;
             must_change_password: boolean;
             nickname: string;
+            /** Format: int64 */
+            passkey_count: number;
             role: components["schemas"]["UserRole"];
             school?: string | null;
             username: string;
+        };
+        AdminUserPasskeysResponse: {
+            items: components["schemas"]["PasskeyItem"][];
         };
         AnnouncementRow: {
             /** Format: int64 */
@@ -2487,7 +2657,7 @@ export interface components {
             content_md: string;
         };
         /** @enum {string} */
-        EmailPurpose: "verify_email" | "reset_password";
+        EmailPurpose: "verify_email" | "reset_password" | "add_passkey";
         EmailSendLogRow: {
             client_ip?: string | null;
             /** Format: date-time */
@@ -2820,6 +2990,8 @@ export interface components {
                 last_login_at?: string | null;
                 must_change_password: boolean;
                 nickname: string;
+                /** Format: int64 */
+                passkey_count: number;
                 role: components["schemas"]["UserRole"];
                 school?: string | null;
                 username: string;
@@ -3058,6 +3230,55 @@ export interface components {
             page_size: number;
             /** Format: int64 */
             total: number;
+        };
+        PasskeyBindTicketRequest: {
+            email_code: string;
+            password: string;
+        };
+        PasskeyBindTicketResponse: {
+            bind_ticket: string;
+            /** Format: int32 */
+            expires_in_seconds: number;
+        };
+        PasskeyChallengeResponse: {
+            challenge_id: string;
+            /** @description WebAuthn PublicKeyCredentialCreationOptions / PublicKeyCredentialRequestOptions envelope. */
+            options: unknown;
+        };
+        PasskeyItem: {
+            aaguid?: string | null;
+            backup_eligible: boolean;
+            backup_state: boolean;
+            /** Format: date-time */
+            created_at: string;
+            device_browser: string;
+            device_os: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            last_used_at?: string | null;
+            name: string;
+            provider_name: string;
+            transports: string[];
+        };
+        PasskeyListResponse: {
+            items: components["schemas"]["PasskeyItem"][];
+            max_count: number;
+        };
+        PasskeyLoginFinishRequest: {
+            challenge_id: string;
+            /** @description WebAuthn assertion credential JSON returned by the browser authenticator. */
+            credential: unknown;
+        };
+        PasskeyRegisterFinishRequest: {
+            bind_ticket: string;
+            challenge_id: string;
+            /** @description WebAuthn registration credential JSON returned by the browser authenticator. */
+            credential: unknown;
+            name?: string | null;
+        };
+        PasskeyRegisterStartRequest: {
+            bind_ticket: string;
         };
         /**
          * @description How time penalty is computed across solved problems.
@@ -3481,6 +3702,9 @@ export interface components {
             /** Format: int64 */
             requeued_count: number;
         };
+        RenamePasskeyRequest: {
+            name: string;
+        };
         ReorderProblemListItemsRequest: {
             items: components["schemas"]["ProblemListItemInput"][];
         };
@@ -3652,6 +3876,9 @@ export interface components {
             email_verification_required: boolean;
             mail_configured?: boolean;
             name: string;
+            passkey_active?: boolean;
+            passkey_configured?: boolean;
+            passkey_enabled?: boolean;
             ranklist_exclude_staff?: boolean;
             registration_enabled: boolean;
             turnstile_configured?: boolean;
@@ -3914,6 +4141,7 @@ export interface components {
             captcha_provider?: null | components["schemas"]["CaptchaProvider"];
             email_verification_required?: boolean | null;
             name?: string | null;
+            passkey_enabled?: boolean | null;
             ranklist_exclude_staff?: boolean | null;
             registration_enabled?: boolean | null;
         };
@@ -5465,7 +5693,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SiteSettings"];
+                    "application/json": components["schemas"]["AdminSiteSettings"];
                 };
             };
         };
@@ -5488,7 +5716,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SiteSettings"];
+                    "application/json": components["schemas"]["AdminSiteSettings"];
                 };
             };
         };
@@ -5651,6 +5879,72 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AdminUserItem"];
                 };
+            };
+        };
+    };
+    admin_list_user_passkeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserPasskeysResponse"];
+                };
+            };
+        };
+    };
+    admin_clear_user_passkeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminClearPasskeysResponse"];
+                };
+            };
+        };
+    };
+    admin_delete_user_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: number;
+                /** @description Passkey ID */
+                passkey_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -5817,6 +6111,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthMeResponse"];
+                };
+            };
+        };
+    };
+    list_my_passkeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyListResponse"];
+                };
+            };
+        };
+    };
+    create_passkey_bind_ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyBindTicketRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyBindTicketResponse"];
+                };
+            };
+        };
+    };
+    finish_passkey_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyLoginFinishRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMeResponse"];
+                };
+            };
+        };
+    };
+    start_passkey_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyChallengeResponse"];
+                };
+            };
+        };
+    };
+    finish_passkey_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyRegisterFinishRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyItem"];
+                };
+            };
+        };
+    };
+    start_passkey_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyRegisterStartRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyChallengeResponse"];
+                };
+            };
+        };
+    };
+    delete_my_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Passkey ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    rename_my_passkey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Passkey ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenamePasskeyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyItem"];
                 };
             };
         };

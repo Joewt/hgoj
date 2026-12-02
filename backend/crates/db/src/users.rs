@@ -1,6 +1,7 @@
 use crate::models::UserRow;
 use hgoj_domain::UserRole;
 use sqlx::{PgPool, Postgres, Transaction};
+use uuid::Uuid;
 
 pub struct CreateUserInput<'a> {
     pub username: &'a str,
@@ -24,7 +25,7 @@ pub async fn create_user(
         )
         VALUES ($1, $2, $3, CASE WHEN $3 THEN now() ELSE NULL END, $4, $5, $6, $7)
         RETURNING
-            id, username::text AS username, email::text AS email,
+            id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
             nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
         "#,
@@ -67,7 +68,7 @@ pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<UserRow>
     sqlx::query_as::<_, UserRow>(
         r#"
         SELECT
-            id, username::text AS username, email::text AS email,
+            id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
             nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
         FROM users
@@ -90,7 +91,7 @@ pub async fn mark_email_verified_tx(
         SET email_verified = true, email_verified_at = now()
         WHERE id = $1 AND email_verified = false
         RETURNING
-            id, username::text AS username, email::text AS email,
+            id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
             nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
         "#,
@@ -113,7 +114,7 @@ pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<UserRow>, sqlx:
     sqlx::query_as::<_, UserRow>(
         r#"
         SELECT
-            id, username::text AS username, email::text AS email,
+            id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
             nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
         FROM users
@@ -125,6 +126,25 @@ pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<UserRow>, sqlx:
     .await
 }
 
+pub async fn find_by_webauthn_user_id(
+    pool: &PgPool,
+    webauthn_user_id: Uuid,
+) -> Result<Option<UserRow>, sqlx::Error> {
+    sqlx::query_as::<_, UserRow>(
+        r#"
+        SELECT
+            id, webauthn_user_id, username::text AS username, email::text AS email,
+            email_verified, email_verified_at, password_hash,
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+        FROM users
+        WHERE webauthn_user_id = $1
+        "#,
+    )
+    .bind(webauthn_user_id)
+    .fetch_optional(pool)
+    .await
+}
+
 pub async fn find_by_login(
     pool: &PgPool,
     identifier: &str,
@@ -132,7 +152,7 @@ pub async fn find_by_login(
     sqlx::query_as::<_, UserRow>(
         r#"
         SELECT
-            id, username::text AS username, email::text AS email,
+            id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
             nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
         FROM users
@@ -201,7 +221,7 @@ pub async fn list_users(
     let items = sqlx::query_as::<_, UserRow>(
         r#"
         SELECT
-            id, username::text AS username, email::text AS email,
+            id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
             nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
         FROM users
@@ -249,7 +269,7 @@ pub async fn update_user_admin(
             END
         WHERE id = $1
         RETURNING
-            id, username::text AS username, email::text AS email,
+            id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
             nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
         "#,
@@ -276,7 +296,7 @@ pub async fn update_user_profile(
         SET nickname = $2, school = $3, bio = $4
         WHERE id = $1
         RETURNING
-            id, username::text AS username, email::text AS email,
+            id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
             nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
         "#,

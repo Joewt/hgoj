@@ -77,6 +77,21 @@ async fn main() -> Result<()> {
     let turnstile = std::sync::Arc::new(hgoj_api::turnstile::TurnstileVerifier::from_config(
         turnstile_config,
     )?);
+    let passkey = match hgoj_api::passkey::config::WebAuthnConfig::from_env()? {
+        Some(cfg) => {
+            let svc = hgoj_api::passkey::config::WebAuthnService::from_config(cfg)?;
+            info!(
+                rp_id = %svc.rp_id(),
+                origins = ?svc.rp_origins(),
+                "WebAuthn / Passkey service initialized"
+            );
+            Some(std::sync::Arc::new(svc))
+        }
+        None => {
+            info!("WebAuthn / Passkey disabled (WEBAUTHN_RP_ID / WEBAUTHN_RP_ORIGINS not set)");
+            None
+        }
+    };
 
     let redis = RedisBus::connect(redis_url).await;
     let state = AppState::new(
@@ -89,6 +104,7 @@ async fn main() -> Result<()> {
         sim_threshold,
         mailer,
         turnstile,
+        passkey,
     );
     state.spawn_background_services();
 

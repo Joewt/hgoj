@@ -1,8 +1,8 @@
 use crate::mail::EmailPurpose;
 use crate::redis_bus::ClusterRollingMetrics;
 use crate::routes::{
-    admin, auth, comments, contests, extras, fps, judges, points, problem_lists, problems,
-    ranklist, runs, submissions, taxonomy_admin,
+    admin, auth, comments, contests, extras, fps, judges, passkeys, points, problem_lists,
+    problems, ranklist, runs, submissions, taxonomy_admin,
 };
 use hgoj_db::announcements::AnnouncementRow;
 use hgoj_db::comments::{
@@ -48,7 +48,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.9.2",
+        version = "3.10.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -64,6 +64,14 @@ use utoipa::OpenApi;
         auth::login,
         auth::logout,
         auth::change_password,
+        passkeys::create_passkey_bind_ticket,
+        passkeys::start_passkey_register,
+        passkeys::finish_passkey_register,
+        passkeys::start_passkey_login,
+        passkeys::finish_passkey_login,
+        passkeys::list_my_passkeys,
+        passkeys::rename_my_passkey,
+        passkeys::delete_my_passkey,
         extras::stats_overview,
         extras::stats_submissions,
         extras::get_public_user,
@@ -156,6 +164,9 @@ use utoipa::OpenApi;
         extras::admin_batch_generate_users,
         extras::admin_update_user,
         extras::admin_reset_user_password,
+        passkeys::admin_list_user_passkeys,
+        passkeys::admin_delete_user_passkey,
+        passkeys::admin_clear_user_passkeys,
         extras::admin_list_announcements,
         extras::admin_create_announcement,
         extras::admin_update_announcement,
@@ -347,6 +358,17 @@ use utoipa::OpenApi;
         auth::RegisterRequest,
         auth::LoginRequest,
         auth::ChangePasswordRequest,
+        passkeys::PasskeyItem,
+        passkeys::PasskeyBindTicketRequest,
+        passkeys::PasskeyBindTicketResponse,
+        passkeys::PasskeyRegisterStartRequest,
+        passkeys::PasskeyChallengeResponse,
+        passkeys::PasskeyRegisterFinishRequest,
+        passkeys::PasskeyLoginFinishRequest,
+        passkeys::PasskeyListResponse,
+        passkeys::RenamePasskeyRequest,
+        passkeys::AdminUserPasskeysResponse,
+        passkeys::AdminClearPasskeysResponse,
         runs::CreateCustomRunRequest,
         runs::CreateCustomRunResponse,
         fps::ImportedProblemSummary,
@@ -370,6 +392,7 @@ use utoipa::OpenApi;
         extras::CreateAnnouncementRequest,
         extras::UpdateAnnouncementRequest,
         extras::UpdateSiteSettingsRequest,
+        extras::AdminSiteSettings,
         extras::BatchGenerateUsersRequest,
         extras::GeneratedUserCredential,
         extras::BatchGenerateUsersResponse,

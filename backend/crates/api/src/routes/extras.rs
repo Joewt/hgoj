@@ -18,6 +18,7 @@ use hgoj_db::announcements::{
 use hgoj_db::comments::list_enabled_sensitive_word_rules;
 use hgoj_db::models::ProblemStatsResponse;
 use hgoj_db::models::{SiteSettings, UserRow};
+use hgoj_db::passkeys::{count_passkeys_by_user_ids, count_user_passkeys};
 use hgoj_db::problems::get_user_problem_stats;
 use hgoj_db::profile::{get_user_activity_days, get_user_language_stats, UserLanguageStat};
 use hgoj_db::sessions::delete_all_user_sessions;
@@ -126,12 +127,13 @@ pub struct AdminUserItem {
     pub role: UserRole,
     pub is_active: bool,
     pub must_change_password: bool,
+    pub passkey_count: i64,
     pub created_at: DateTime<Utc>,
     pub last_login_at: Option<DateTime<Utc>>,
 }
 
-impl From<UserRow> for AdminUserItem {
-    fn from(u: UserRow) -> Self {
+impl AdminUserItem {
+    pub fn from_row(u: UserRow, passkey_count: i64) -> Self {
         Self {
             id: u.id,
             username: u.username,
@@ -142,9 +144,16 @@ impl From<UserRow> for AdminUserItem {
             role: u.role,
             is_active: u.is_active,
             must_change_password: u.must_change_password,
+            passkey_count,
             created_at: u.created_at,
             last_login_at: u.last_login_at,
         }
+    }
+}
+
+impl From<UserRow> for AdminUserItem {
+    fn from(u: UserRow) -> Self {
+        Self::from_row(u, 0)
     }
 }
 
@@ -202,6 +211,52 @@ pub struct UpdateSiteSettingsRequest {
     pub email_verification_required: Option<bool>,
     pub ranklist_exclude_staff: Option<bool>,
     pub avatar_provider: Option<AvatarProvider>,
+    pub passkey_enabled: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct AdminSiteSettings {
+    pub name: String,
+    pub registration_enabled: bool,
+    pub captcha_enabled: bool,
+    pub captcha_provider: CaptchaProvider,
+    pub turnstile_configured: bool,
+    pub turnstile_site_key: Option<String>,
+    pub email_verification_required: bool,
+    pub mail_configured: bool,
+    pub ranklist_exclude_staff: bool,
+    pub avatar_provider: AvatarProvider,
+    pub passkey_enabled: bool,
+    pub passkey_configured: bool,
+    pub passkey_active: bool,
+    pub passkey_rp_id: Option<String>,
+    pub passkey_rp_origins: Vec<String>,
+}
+
+impl AdminSiteSettings {
+    pub fn from_site_and_state(site: SiteSettings, state: &AppState) -> Self {
+        Self {
+            name: site.name,
+            registration_enabled: site.registration_enabled,
+            captcha_enabled: site.captcha_enabled,
+            captcha_provider: site.captcha_provider,
+            turnstile_configured: site.turnstile_configured,
+            turnstile_site_key: site.turnstile_site_key,
+            email_verification_required: site.email_verification_required,
+            mail_configured: site.mail_configured,
+            ranklist_exclude_staff: site.ranklist_exclude_staff,
+            avatar_provider: site.avatar_provider,
+            passkey_enabled: site.passkey_enabled,
+            passkey_configured: site.passkey_configured,
+            passkey_active: site.passkey_active,
+            passkey_rp_id: state.passkey.as_ref().map(|s| s.rp_id().to_string()),
+            passkey_rp_origins: state
+                .passkey
+                .as_ref()
+                .map(|s| s.rp_origins().to_vec())
+                .unwrap_or_default(),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -606,8 +661,17 @@ pub async fn admin_list_users(
     )
     .await?;
 
+    let user_ids: Vec<i64> = rows.iter().map(|u| u.id).collect();
+    let passkey_counts = count_passkeys_by_user_ids(&state.pool, &user_ids).await?;
+
     Ok(Json(PaginatedResponse {
-        items: rows.into_iter().map(AdminUserItem::from).collect(),
+        items: rows
+            .into_iter()
+            .map(|u| {
+                let count = passkey_counts.get(&u.id).copied().unwrap_or(0);
+                AdminUserItem::from_row(u, count)
+            })
+            .collect(),
         total,
         page,
         page_size,
@@ -687,6 +751,10 @@ pub async fn admin_update_user(
             .email_otp
             .clear_otp(EmailPurpose::ResetPassword, &target.email)
             .await;
+        state
+            .email_otp
+            .clear_otp(EmailPurpose::AddPasskey, &target.email)
+            .await;
     }
 
     if !updated.is_active {
@@ -694,7 +762,8 @@ pub async fn admin_update_user(
     }
     state.redis.invalidate_ranklists().await;
 
-    Ok(Json(AdminUserItem::from(updated)))
+    let passkey_count = count_user_passkeys(&state.pool, updated.id).await?;
+    Ok(Json(AdminUserItem::from_row(updated, passkey_count)))
 }
 
 #[utoipa::path(
@@ -851,16 +920,16 @@ pub async fn admin_delete_announcement(
     get,
     path = "/api/v1/admin/settings",
     tag = "Admin",
-    responses((status = 200, body = SiteSettings))
+    responses((status = 200, body = AdminSiteSettings))
 )]
 pub async fn admin_get_settings(
     State(state): State<AppState>,
     headers: HeaderMap,
-) -> ApiResult<Json<SiteSettings>> {
+) -> ApiResult<Json<AdminSiteSettings>> {
     let ctx = load_session_context(&state, &headers).await?;
     let (_session, _admin) = require_admin(&ctx)?;
     let cfg = load_site_settings(&state).await?;
-    Ok(Json(cfg))
+    Ok(Json(AdminSiteSettings::from_site_and_state(cfg, &state)))
 }
 
 #[utoipa::path(
@@ -868,13 +937,13 @@ pub async fn admin_get_settings(
     path = "/api/v1/admin/settings",
     tag = "Admin",
     request_body = UpdateSiteSettingsRequest,
-    responses((status = 200, body = SiteSettings))
+    responses((status = 200, body = AdminSiteSettings))
 )]
 pub async fn admin_update_settings(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<UpdateSiteSettingsRequest>,
-) -> ApiResult<Json<SiteSettings>> {
+) -> ApiResult<Json<AdminSiteSettings>> {
     let ctx = load_session_context(&state, &headers).await?;
     let (session, _admin) = require_admin(&ctx)?;
     verify_csrf(&headers, session)?;
@@ -911,6 +980,14 @@ pub async fn admin_update_settings(
         .into());
     }
 
+    if req.passkey_enabled == Some(true) && state.passkey.is_none() {
+        return Err(AppError::bad_request(
+            "passkey_not_configured",
+            "服务端尚未配置通行密钥域名（WEBAUTHN_RP_ID / WEBAUTHN_RP_ORIGINS）",
+        )
+        .into());
+    }
+
     let updated = update_site_settings(
         &state.pool,
         req.name.as_deref().map(str::trim).filter(|s| !s.is_empty()),
@@ -919,12 +996,16 @@ pub async fn admin_update_settings(
         req.email_verification_required,
         req.ranklist_exclude_staff,
         req.avatar_provider,
+        req.passkey_enabled,
     )
     .await?;
     if req.ranklist_exclude_staff.is_some() {
         state.redis.invalidate_ranklists().await;
     }
-    Ok(Json(enrich_site_settings(&state, updated)))
+    let enriched = enrich_site_settings(&state, updated);
+    Ok(Json(AdminSiteSettings::from_site_and_state(
+        enriched, &state,
+    )))
 }
 
 #[utoipa::path(

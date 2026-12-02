@@ -5,6 +5,7 @@ export default {
   batchButton: '批量生成账号',
   table: {
     active: '启用',
+    passkeys: '通行密钥',
   },
   roles: {
     user: 'User',
@@ -14,6 +15,24 @@ export default {
   actions: {
     editEmail: '修改邮箱',
     resetPassword: '重置密码',
+    passkeys: '通行密钥',
+  },
+  passkeys: {
+    title: '用户通行密钥 — {username}',
+    empty: '该用户尚未绑定任何通行密钥',
+    count: '共 {count} 个通行密钥',
+    clearAll: '一键清空全部',
+    deleteConfirm: '确定删除用户 {username} 的通行密钥「{name}」？',
+    clearConfirm: '确定清空用户 {username} 的全部 {count} 个通行密钥？清空后该用户仍可通过密码登录。',
+    deleted: '已删除该通行密钥',
+    cleared: '已清空 {count} 个通行密钥',
+    loadFailed: '加载通行密钥列表失败',
+    deleteFailed: '删除通行密钥失败',
+    clearFailed: '清空通行密钥失败',
+    colName: '名称 / 来源',
+    colEnv: '绑定环境',
+    colSync: '同步状态',
+    colTime: '创建 / 最近使用',
   },
   editEmail: {
     title: '修改用户邮箱',

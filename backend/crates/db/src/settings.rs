@@ -117,6 +117,11 @@ pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Erro
                     cfg.avatar_provider = p;
                 }
             }
+            "site.passkey_enabled" => {
+                if let Some(b) = v.as_bool() {
+                    cfg.passkey_enabled = b;
+                }
+            }
             _ => {}
         }
     }
@@ -127,6 +132,7 @@ pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Erro
     Ok(cfg)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn update_site_settings(
     pool: &PgPool,
     name: Option<&str>,
@@ -135,6 +141,7 @@ pub async fn update_site_settings(
     email_verification_required: Option<bool>,
     ranklist_exclude_staff: Option<bool>,
     avatar_provider: Option<AvatarProvider>,
+    passkey_enabled: Option<bool>,
 ) -> Result<SiteSettings, sqlx::Error> {
     if let Some(p) = avatar_provider {
         sqlx::query(
@@ -215,6 +222,18 @@ pub async fn update_site_settings(
             "#,
         )
         .bind(serde_json::json!(ex))
+        .execute(pool)
+        .await?;
+    }
+    if let Some(pk) = passkey_enabled {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.passkey_enabled', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(pk))
         .execute(pool)
         .await?;
     }
