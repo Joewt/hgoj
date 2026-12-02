@@ -12,6 +12,7 @@ pub mod problem_lists;
 pub mod problems;
 pub mod profile;
 pub mod ranklist;
+pub mod search;
 pub mod sessions;
 pub mod settings;
 pub mod submissions;

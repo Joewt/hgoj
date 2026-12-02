@@ -165,8 +165,11 @@ async function fetchLedger() {
 }
 
 function handleLedgerFilter() {
-  ledgerPage.value = 1
-  fetchLedger()
+  if (ledgerPage.value === 1) {
+    fetchLedger()
+  } else {
+    ledgerPage.value = 1
+  }
 }
 
 async function searchUsers(q: string) {

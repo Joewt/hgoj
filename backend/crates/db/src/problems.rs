@@ -1,4 +1,5 @@
 use crate::models::{DifficultyProgressItem, ProblemRow, ProblemStatsResponse, ProblemSummaryRow};
+use crate::search::like_pattern;
 use crate::taxonomy::{
     get_default_bank_id, is_problem_favorited, load_banks_map, load_tags_for_problems,
     replace_problem_tags_tx,
@@ -151,7 +152,7 @@ pub async fn list_problems(
 ) -> Result<(Vec<ProblemSummaryRow>, i64), sqlx::Error> {
     let offset = (filter.page - 1).max(0) * filter.page_size;
     let trimmed_q = filter.query.map(str::trim).filter(|s| !s.is_empty());
-    let pattern = trimmed_q.map(|q| format!("%{}%", q));
+    let pattern = trimmed_q.map(like_pattern);
     let effective_status = if filter.viewer_user_id.is_some() {
         filter.status
     } else {
@@ -298,7 +299,7 @@ pub async fn pick_random_problem(
     exclude_solved: bool,
 ) -> Result<Option<i64>, sqlx::Error> {
     let trimmed_q = filter.query.map(str::trim).filter(|s| !s.is_empty());
-    let pattern = trimmed_q.map(|q| format!("%{}%", q));
+    let pattern = trimmed_q.map(like_pattern);
     let effective_status = if filter.viewer_user_id.is_some() {
         filter.status
     } else {

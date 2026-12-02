@@ -128,13 +128,19 @@ async function fetchRating() {
 }
 
 function handlePracticeFilter() {
-  practicePage.value = 1
-  fetchPractice()
+  if (practicePage.value === 1) {
+    fetchPractice()
+  } else {
+    practicePage.value = 1
+  }
 }
 
 function handleRatingFilter() {
-  ratingPage.value = 1
-  fetchRating()
+  if (ratingPage.value === 1) {
+    fetchRating()
+  } else {
+    ratingPage.value = 1
+  }
 }
 
 function resetPracticeFilters() {

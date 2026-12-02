@@ -9,13 +9,23 @@
 
 ## [Unreleased]
 
-### Fixed
-- **提交状态页用户搜索无效**：`/status` 的“用户名”筛选此前只做精确用户名匹配，输入部分用户名（如 `stud`）或昵称（如 `Administrator`）返回空列表；现改为用户名 / 昵称的不区分大小写子串匹配（`GET /api/v1/submissions` 的 `username` 参数同步调整），并补齐该输入框清空后自动刷新列表的行为。
-
 ### Planned
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 - 前后端性能：Element Plus 按需引入与 `manualChunks` 拆包，压缩首屏入口包体积。
 - TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；Element Plus 按需引入与拆包优化。
+
+---
+
+## [3.11.2] - 2026-12-02
+
+> 需求文档：[`docs/releases/v3.11.2/PRD.md`](docs/releases/v3.11.2/PRD.md) ｜ 技术设计：[`docs/releases/v3.11.2/DESIGN.md`](docs/releases/v3.11.2/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.11.2/TASKS.md`](docs/releases/v3.11.2/TASKS.md) ｜ 发布说明：[`docs/releases/v3.11.2/RELEASE_NOTES.md`](docs/releases/v3.11.2/RELEASE_NOTES.md)
+
+### Fixed
+- **提交状态页用户搜索无效**：`/status` 的“用户名”筛选此前只做精确用户名匹配，输入部分用户名（如 `stud`）或昵称（如 `Administrator`）返回空列表；现改为用户名 / 昵称的不区分大小写子串匹配（`GET /api/v1/submissions` 的 `username` 参数同步调整），并补齐该输入框清空后自动刷新列表的行为。
+- **搜索关键词未转义 LIKE 通配符**：新增 `hgoj_db::search::like_pattern`，统一转义 `\`、`%`、`_`；修复题库搜索 `%` 返回全部题目、用户管理搜索 `_` 返回全部用户等问题（题目/用户/积分流水/评论/敏感词/比赛/提交 8 处）。
+- **搜索框清空不刷新**：管理端「用户管理」与提交状态页的搜索框点击清除（✕）后立即按无关键词条件重新加载列表。
+- **搜索重复请求**：从第 N 页（N > 1）发起搜索时重复请求两次；现统一为“重置页码 → 分页 watcher 拉取”，覆盖管理端用户/题目/评论/积分流水、排行榜、题库列表与提交状态页。
+- **比赛榜单搜索空态与人数**：排行榜搜索或学校筛选无结果时改为“没有匹配的选手”，筛选生效时“正式选手共 N 人”使用筛选后的数量。
 
 ---
 

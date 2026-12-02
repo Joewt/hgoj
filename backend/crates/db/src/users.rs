@@ -1,4 +1,5 @@
 use crate::models::UserRow;
+use crate::search::like_pattern;
 use hgoj_domain::UserRole;
 use sqlx::{PgPool, Postgres, Transaction};
 use uuid::Uuid;
@@ -203,7 +204,7 @@ pub async fn list_users(
     page_size: i64,
 ) -> Result<(Vec<UserRow>, i64), sqlx::Error> {
     let offset = (page - 1).max(0) * page_size;
-    let pattern = q.map(|s| format!("%{}%", s.trim()));
+    let pattern = q.map(|s| like_pattern(s.trim()));
 
     let (total,): (i64,) = sqlx::query_as(
         r#"

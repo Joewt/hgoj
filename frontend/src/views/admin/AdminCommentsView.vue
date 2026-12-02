@@ -496,15 +496,25 @@ function isPermanentUntil(iso: string): boolean {
   return new Date(iso).getUTCFullYear() >= 9000
 }
 
-watch(queueFilter, () => {
-  queuePage.value = 1
-  fetchQueue()
-})
+function applyQueueFilter() {
+  if (queuePage.value === 1) {
+    fetchQueue()
+  } else {
+    queuePage.value = 1
+  }
+}
+
+function applyAllFilter() {
+  if (allPage.value === 1) {
+    fetchAllComments()
+  } else {
+    allPage.value = 1
+  }
+}
+
+watch(queueFilter, applyQueueFilter)
 watch(queuePage, fetchQueue)
-watch([allStatus, allTargetType], () => {
-  allPage.value = 1
-  fetchAllComments()
-})
+watch([allStatus, allTargetType], applyAllFilter)
 watch(allPage, fetchAllComments)
 watch(activeTab, (tab) => {
   if (tab === 'queue') fetchQueue()
@@ -633,8 +643,8 @@ onMounted(fetchQueue)
                 :prefix-icon="Search"
                 :placeholder="t('adminComments.filters.searchPlaceholder')"
                 style="width: 210px"
-                @keyup.enter="() => { allPage = 1; fetchAllComments() }"
-                @clear="() => { allPage = 1; fetchAllComments() }"
+                @keyup.enter="applyAllFilter"
+                @clear="applyAllFilter"
               />
               <el-input
                 v-model="allIp"
@@ -642,8 +652,8 @@ onMounted(fetchQueue)
                 clearable
                 :placeholder="t('adminComments.filters.ipPlaceholder')"
                 style="width: 145px"
-                @keyup.enter="() => { allPage = 1; fetchAllComments() }"
-                @clear="() => { allPage = 1; fetchAllComments() }"
+                @keyup.enter="applyAllFilter"
+                @clear="applyAllFilter"
               />
               <el-select
                 v-model="allTargetType"

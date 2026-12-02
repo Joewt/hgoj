@@ -94,8 +94,11 @@ async function fetchStatus(silent = false) {
 }
 
 function handleFilter() {
-  page.value = 1
-  fetchStatus()
+  if (page.value === 1) {
+    fetchStatus()
+  } else {
+    page.value = 1
+  }
 }
 
 function resetFilters() {
@@ -145,11 +148,12 @@ onBeforeUnmount(() => {
           </div>
           <el-input
             v-model="filterUsername"
-            :placeholder="t('common.fields.username')"
+            :placeholder="t('status.filters.usernamePlaceholder')"
             clearable
             size="small"
             class="filter-user"
             @keyup.enter="handleFilter"
+            @clear="handleFilter"
           />
           <el-select
             v-model="filterResult"

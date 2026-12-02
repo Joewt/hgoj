@@ -1,4 +1,5 @@
 use crate::points::{apply_ledger_entry_tx, LedgerEntryInput};
+use crate::search::like_pattern;
 use chrono::{DateTime, Duration, Utc};
 use hgoj_domain::{
     normalize_sensitive_word, AppError, CommentConfig, CommentModerationMode, CommentReportReason,
@@ -1294,7 +1295,7 @@ pub async fn admin_list_comments(
         .q
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .map(|s| format!("%{s}%"));
+        .map(like_pattern);
     let ip_exact = filter.client_ip.map(|s| s.trim()).filter(|s| !s.is_empty());
 
     let (total,): (i64,) = sqlx::query_as(
@@ -1783,7 +1784,7 @@ pub async fn list_sensitive_words(
     let pattern = q
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .map(|s| format!("%{s}%"));
+        .map(like_pattern);
     sqlx::query_as::<_, SensitiveWordRow>(
         r#"
         SELECT id, word, normalized, action, category, is_enabled, created_at
