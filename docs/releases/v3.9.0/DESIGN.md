@@ -235,11 +235,11 @@ html.dark { --heat-0: #1e293b; --heat-1: #14532d; --heat-2: #15803d; --heat-3: #
 
 ```ts
 menu:     { groupMine, groupSettings, overview, submissions, lists, points, settings, security, publicHome, navLabel },
-home:     { selfBanner, enterCenter, editProfile, joinedAt, solvedRank, ratingRank, languages, tabs: { overview, rating, solved } },
+home:     { editProfile, joinedAt, solvedRank, ratingRank, languages, tabs: { overview, rating, solved } },
 overview: { solveProgress, submitStats, acceptRate, recentAc, viewAll, ratingCurrent, ratingMax, ratingContests },
 activity: { title, titleYear, pastYear, activeDays, maxStreak, currentStreak, less, more, cell },
 dashboard:{ greeting: { morning, afternoon, evening }, balance, lifetime, todayPractice, streak, todo, todoHint, capabilities, recentSubs },
-settings: { bio, bioHelp, avatar, avatarFromCravatar, avatarFromGravatar, avatarDefault, accountInfo, unsavedConfirm, ... },
+settings: { bio, bioHelp, avatar, avatarGo, accountInfo, unsavedConfirm, ... },
 security: { title, password, email, emailChangeLater },
 avatar:   { alt },
 ```

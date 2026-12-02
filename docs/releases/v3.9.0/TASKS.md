@@ -28,7 +28,7 @@
 
 ## 阶段 3：公开主页 `/users/:id`
 - [x] `views/user-home/`：外壳、左侧身份栏、3 个 Tab（`?tab=`）
-- [x] 本人提示条 + 编辑资料入口；手机布局
+- [x] 本人编辑资料入口；手机布局
 - [x] 删除 `UserProfileView.vue`
 
 ## 阶段 4：个人中心 `/profile/*`

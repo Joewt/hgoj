@@ -114,13 +114,6 @@ watch(userId, load, { immediate: true })
     <EmptyState v-else-if="notFound" variant="no-result" :title="t('profile.home.notFound')" description="" />
 
     <template v-else-if="profile">
-      <div v-if="isSelf" class="self-banner">
-        <span>{{ t('profile.home.selfBanner') }}</span>
-        <router-link to="/profile/overview">
-          <el-button size="small">{{ t('profile.home.enterCenter') }}</el-button>
-        </router-link>
-      </div>
-
       <div class="home-grid">
         <UserHomeAside :profile="profile" :is-self="isSelf" />
 
@@ -159,20 +152,6 @@ watch(userId, load, { immediate: true })
 </template>
 
 <style scoped>
-.self-banner {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-5);
-  border-radius: var(--radius-md);
-  background: var(--accent-blue-bg);
-  font-size: var(--fs-sm);
-}
-.self-banner a {
-  margin-left: auto;
-  flex: none;
-}
 .home-grid {
   display: grid;
   grid-template-columns: var(--profile-aside-width) minmax(0, 1fr);
@@ -234,13 +213,6 @@ watch(userId, load, { immediate: true })
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
-  }
-  .self-banner {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .self-banner a {
-    margin-left: 0;
   }
 }
 </style>

@@ -41,14 +41,14 @@ const rules = computed<FormRules>(() => ({
   nickname: [{ required: true, whitespace: true, message: t('profile.settings.nicknameRequired'), trigger: 'blur' }],
 }))
 
-const avatarHint = computed(() => {
+const avatarUrl = computed(() => {
   switch (auth.site.avatar_provider) {
     case 'gravatar':
-      return { text: t('profile.settings.avatarGravatar'), url: 'https://gravatar.com' }
+      return 'https://gravatar.com'
     case 'none':
-      return { text: t('profile.settings.avatarNone'), url: null }
+      return null
     default:
-      return { text: t('profile.settings.avatarCravatar'), url: 'https://cravatar.cn' }
+      return 'https://cravatar.cn'
   }
 })
 
@@ -130,13 +130,9 @@ onBeforeRouteLeave(async () => {
         <div class="label">{{ t('profile.settings.avatar') }}</div>
         <div class="avatar-box">
           <UserAvatar :url="auth.user.avatar_url" :username="auth.user.username" :name="auth.user.nickname" size="xl" />
-          <div class="help">
-            <p>{{ avatarHint.text }}</p>
-            <p v-if="avatarHint.url">{{ t('profile.settings.avatarPrivacy') }}</p>
-            <a v-if="avatarHint.url" :href="avatarHint.url" target="_blank" rel="noopener noreferrer">
-              {{ t('profile.settings.avatarGo') }} ↗
-            </a>
-          </div>
+          <a v-if="avatarUrl" :href="avatarUrl" target="_blank" rel="noopener noreferrer" class="avatar-link">
+            {{ t('profile.settings.avatarGo') }} ↗
+          </a>
         </div>
       </div>
     </div>
@@ -203,6 +199,14 @@ onBeforeRouteLeave(async () => {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+.avatar-link {
+  font-size: var(--fs-xs);
+  color: var(--brand-primary);
+  text-decoration: none;
+}
+.avatar-link:hover {
+  text-decoration: underline;
 }
 .email {
   margin-right: var(--space-2);
