@@ -7,6 +7,7 @@ import { cpp } from '@codemirror/lang-cpp'
 import { java } from '@codemirror/lang-java'
 import { python } from '@codemirror/lang-python'
 import { go } from '@codemirror/lang-go'
+import { rust } from '@codemirror/lang-rust'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { useThemeStore } from '@/stores/theme'
 
@@ -48,6 +49,8 @@ function langExtension(code: string) {
       return python()
     case 'go':
       return go()
+    case 'rust':
+      return rust()
     default:
       return cpp()
   }

@@ -9,15 +9,15 @@ members = [
 ]
 
 [workspace.package]
-version = "3.10.1"
+version = "3.10.2"
 edition = "2021"
 license = "Apache-2.0"
 
 [workspace.dependencies]
 anyhow = "1"
-argon2 = "0.5"
+argon2 = "0.6"
 axum = { version = "0.8", features = ["multipart", "macros", "ws"] }
-base64 = "0.22"
+base64 = "0.23"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive"] }
 futures-util = "0.3"
@@ -25,26 +25,26 @@ hex = "0.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1", "tokio1-rustls-tls"] }
 libc = "0.2"
-rand = "0.8"
-redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+rand = "0.10"
+redis = { version = "1.8", features = ["tokio-comp", "connection-manager"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "form"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-sha2 = "0.10"
-sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "chrono", "json", "migrate", "ipnetwork", "uuid"] }
+sha2 = "0.11"
+sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres", "chrono", "json", "migrate", "ipnetwork", "uuid"] }
 subtle = "2.6"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
-tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
-tower-http = { version = "0.6", features = ["trace", "limit", "set-header", "cors"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+tower-http = { version = "0.7", features = ["trace", "limit", "set-header", "cors"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-utoipa = { version = "5", features = ["axum_extras", "chrono"] }
-utoipa-scalar = { version = "0.3", features = ["axum"] }
+utoipa = { version = "6", features = ["axum_extras", "chrono"] }
+utoipa-scalar = { version = "0.4", features = ["axum"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation", "conditional-ui", "danger-credential-internals"] }
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 hgoj-domain = { path = "crates/domain" }
 hgoj-db = { path = "crates/db" }

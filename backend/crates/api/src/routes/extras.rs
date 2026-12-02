@@ -35,7 +35,7 @@ use hgoj_domain::{
     CaptchaProvider, GrowthLevelInfo, PaginatedResponse, ProfileTextScreen, UserRole,
     BIO_MAX_CHARS,
 };
-use rand::Rng;
+use rand::RngExt;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -788,9 +788,9 @@ pub async fn admin_reset_user_password(
 
     const CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let temp_pwd: String = {
-        let mut rng = rand::thread_rng();
+        let mut rng = rand::rng();
         (0..12)
-            .map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char)
+            .map(|_| CHARS[rng.random_range(0..CHARS.len())] as char)
             .collect()
     };
 
@@ -1097,9 +1097,9 @@ pub async fn admin_batch_generate_users(
         let email = format!("{}@{}", username, domain);
         let nickname = username.clone();
         let plain_pwd: String = {
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
             (0..10)
-                .map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char)
+                .map(|_| CHARS[rng.random_range(0..CHARS.len())] as char)
                 .collect()
         };
         let hash = hash_password(&plain_pwd)?;

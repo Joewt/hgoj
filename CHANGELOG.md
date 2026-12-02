@@ -12,6 +12,29 @@
 ### Planned
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 - 前后端性能：Element Plus 按需引入与 `manualChunks` 拆包，压缩首屏入口包体积。
+- 前端工具链大版本升级（Vite 8 / TypeScript 7 / vue-tsc 3 / vue-router 5 / Pinia 4 / markdown-it 15 / openapi-fetch 0.17），peer 兼容性已在 `docs/releases/v3.10.2/DESIGN.md` 第 5 节核对。
+
+---
+
+## [3.10.2] - 2026-12-02
+
+> 需求文档：[`docs/releases/v3.10.2/PRD.md`](docs/releases/v3.10.2/PRD.md) ｜ 技术设计：[`docs/releases/v3.10.2/DESIGN.md`](docs/releases/v3.10.2/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.10.2/TASKS.md`](docs/releases/v3.10.2/TASKS.md) ｜ 发布说明：[`docs/releases/v3.10.2/RELEASE_NOTES.md`](docs/releases/v3.10.2/RELEASE_NOTES.md)
+
+### Added
+- **内置 Rust 判题语言（迁移 `0014_rust_language.sql`）**：`languages` 追加 `id = 21 / code = rust / extension = rs / enabled = true / sort_order = 25`（`ON CONFLICT DO NOTHING`，不覆盖管理端启停）；`hgoj-domain` 新增 `LANG_RUST` 规格（`rustc --edition 2021 -O -o Main Main.rs`、`./Main`、`VmPeak` 内存口径、30s 编译上限、`max_procs = 1`）；`hgoj-judge` 自检增加 `/usr/bin/rustc` 探测，未装 rustc 的节点不会声明支持 `language_id = 21`；`deploy/Dockerfile.judge` 安装 Debian `rustc`（路径与编译期 Landlock 放行的 `/usr` 一致）；前端 `CodeEditor.vue` 新增 `@codemirror/lang-rust` 高亮；`sandbox_regression` 增加 Rust A+B 用例；沙箱 ptrace 系统调用白名单（`crates/sandbox/src/syscalls.rs`）在 x86_64 / aarch64 两份列表中补充 `poll` / `ppoll` / `pselect6` / `sched_getaffinity`（Rust std 启动必需，只读且不削弱隔离，seccomp denylist 未改动）。
+- **CI 依赖审计门禁**：`backend` job 通过 `taiki-e/install-action` 安装 `cargo-audit` 并执行 `cargo audit`；`frontend-and-contract` job 执行 `pnpm audit --prod --audit-level moderate`（仅运行时依赖）；CI apt 安装列表补 `rustc` 以覆盖沙箱回归。
+
+### Changed
+- **后端依赖升到当前稳定主版本**：`sqlx 0.8.6 → 0.9.1`、`redis 0.27.6 → 1.8.3`、`utoipa 5.5.0 → 6.0.0`、`utoipa-scalar 0.3.0 → 0.4.0`、`zip 2.6.1 → 9.9.0`、`reqwest 0.12.28 → 0.13.5`、`rand 0.8.8 → 0.10.4`、`argon2 0.5.3 → 0.6.0`、`tower-http 0.6.11 → 0.7.1`、`tokio-tungstenite 0.26.2 → 0.30.0`、`base64 0.22.1 → 0.23.1`、`sha2 0.10.9 → 0.11.3`；`Cargo.lock` 内 `libsqlite3-sys 0.30.1 → 0.40.0`。
+  - 配套代码迁移：`rand` 改为 `rng()` / `random_range` / `Rng`（9 个文件）；`argon2` 改用 `password_hash::phc::PasswordHash` 与内置 `getrandom` 盐（存量 PHC 哈希兼容）；`sqlx 0.9` 对 8 处「静态常量 + 白名单分支」动态 SQL 显式 `AssertSqlSafe` 并逐条审计；`reqwest 0.13` 特性 `rustls-tls → rustls` 并补 `form`。
+- **前端 `katex 0.16.47 → 0.19.1`**：修复 GHSA-238p-pmpm-9mq7（原型链污染绕过 trust 限制），`renderToString` 与样式表路径未变，构建与类型检查零改动通过。
+- **`scripts/export-openapi.sh`**：优先调用 `frontend/node_modules/.bin/openapi-typescript`，避免 `pnpm exec` 触发 install 状态校验（node_modules 由非默认 store 链接时必现 `ERR_PNPM_UNEXPECTED_STORE`）。
+- **`AGENTS.md`**：新增第 9 条红线「依赖安全与版本新鲜度」——引入依赖直接用最新稳定主版本、跨主版本升级须成组验证、审计告警处置规则、判题语言改动边界；同步更新技术栈版本、当前基线、文档地图、迁移列表与审计命令。
+- **OpenAPI 产物**：由 utoipa 6 重新生成 `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`，路径（122）与 schema（205）数量不变，差异仅为空 `description` 省略、union 成员顺序与 `info.version`。
+
+### Security
+- 关闭 GitHub Dependabot 全部 7 条 open 告警（`zip` ×3、`katex` ×2、`minimatch` ×2 中，运行时依赖已升级到修复版本；`minimatch 9.0.9` 仅存在于 `vue-tsc` 的 devDependency 链路，随前端工具链批次升级，已登记为风险）。
+- `cargo audit`：0 vulnerability（`libsqlite3-sys` 的 RUSTSEC-2026-0459 已通过 0.40.0 消除），保留 1 条 `chrono` unmaintained 警告并在发布说明登记。
 
 ---
 

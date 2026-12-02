@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.10.1"
+    "version": "3.10.2"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -44,7 +44,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -72,7 +71,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -103,9 +101,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       },
       "patch": {
@@ -137,7 +133,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -163,10 +158,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/CommentStatus"
                 },
                 {
-                  "$ref": "#/components/schemas/CommentStatus"
+                  "type": "null"
                 }
               ]
             }
@@ -189,10 +184,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/CommentTargetType"
                 },
                 {
-                  "$ref": "#/components/schemas/CommentTargetType"
+                  "type": "null"
                 }
               ]
             }
@@ -270,7 +265,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -300,7 +294,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -320,7 +313,6 @@
         "operationId": "admin_get_comment_config",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -348,7 +340,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -368,7 +359,6 @@
         "operationId": "admin_list_muted_users",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -398,9 +388,7 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
-          }
+          "200": {}
         }
       }
     },
@@ -423,9 +411,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
-          }
+          "200": {}
         }
       }
     },
@@ -450,7 +436,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -481,7 +466,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -512,9 +496,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
-          }
+          "200": {}
         }
       },
       "patch": {
@@ -546,7 +528,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -587,9 +568,7 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "description": ""
-          }
+          "200": {}
         }
       }
     },
@@ -639,7 +618,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -667,7 +645,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -698,9 +675,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       },
       "patch": {
@@ -732,7 +707,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -764,7 +738,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -796,7 +769,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -828,7 +800,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -883,7 +854,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -922,9 +892,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       }
     },
@@ -958,7 +926,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -993,7 +960,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1025,7 +991,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1104,7 +1069,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1124,7 +1088,6 @@
         "operationId": "admin_list_judge_tokens",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1155,7 +1118,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1186,9 +1148,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       }
     },
@@ -1213,7 +1173,6 @@
         "operationId": "admin_judges_overview",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1243,9 +1202,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       }
     },
@@ -1277,9 +1234,7 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       }
     },
@@ -1312,7 +1267,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1332,7 +1286,6 @@
         "operationId": "admin_list_languages",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1377,7 +1330,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1447,7 +1399,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1480,7 +1431,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1500,7 +1450,6 @@
         "operationId": "admin_backfill_points",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1530,7 +1479,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1560,7 +1508,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1580,7 +1527,6 @@
         "operationId": "admin_get_points_config",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1608,7 +1554,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1657,10 +1602,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/PointReason"
                 },
                 {
-                  "$ref": "#/components/schemas/PointReason"
+                  "type": "null"
                 }
               ]
             }
@@ -1692,7 +1637,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1712,7 +1656,6 @@
         "operationId": "admin_list_problem_banks",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1743,7 +1686,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1774,9 +1716,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       },
       "patch": {
@@ -1808,7 +1748,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -1974,7 +1913,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2002,7 +1940,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2032,7 +1969,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2052,7 +1988,6 @@
         "operationId": "admin_import_fps",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2083,9 +2018,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       },
       "patch": {
@@ -2117,7 +2050,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2174,7 +2106,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2206,7 +2137,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2236,7 +2166,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2291,7 +2220,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2311,7 +2239,6 @@
         "operationId": "admin_get_settings",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2339,7 +2266,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2359,7 +2285,6 @@
         "operationId": "admin_list_tags",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2390,7 +2315,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2421,9 +2345,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       },
       "patch": {
@@ -2455,7 +2377,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2492,10 +2413,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/UserRole"
                 },
                 {
-                  "$ref": "#/components/schemas/UserRole"
+                  "type": "null"
                 }
               ]
             }
@@ -2527,7 +2448,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2557,7 +2477,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2599,7 +2518,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2631,7 +2549,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2661,7 +2578,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2702,9 +2618,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       }
     },
@@ -2728,7 +2642,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2774,7 +2687,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2806,7 +2718,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2826,7 +2737,6 @@
         "operationId": "create_captcha",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2856,7 +2766,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2886,7 +2795,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2905,9 +2813,7 @@
         ],
         "operationId": "logout",
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       }
     },
@@ -2919,7 +2825,6 @@
         "operationId": "auth_me",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2939,7 +2844,6 @@
         "operationId": "list_my_passkeys",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2969,7 +2873,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -2999,7 +2902,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3019,7 +2921,6 @@
         "operationId": "start_passkey_login",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3049,7 +2950,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3079,7 +2979,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3110,9 +3009,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       },
       "patch": {
@@ -3144,7 +3041,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3174,7 +3070,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3204,7 +3099,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3234,7 +3128,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3264,7 +3157,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3307,10 +3199,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/CommentSort"
                 },
                 {
-                  "$ref": "#/components/schemas/CommentSort"
+                  "type": "null"
                 }
               ]
             }
@@ -3342,7 +3234,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3370,7 +3261,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3400,7 +3290,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3431,9 +3320,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": ""
-          }
+          "200": {}
         }
       },
       "patch": {
@@ -3465,7 +3352,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3497,7 +3383,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3539,7 +3424,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3595,7 +3479,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3637,7 +3520,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3695,7 +3577,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3727,7 +3608,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3768,9 +3648,7 @@
           "required": true
         },
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       }
     },
@@ -3794,7 +3672,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3838,7 +3715,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -3918,7 +3794,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4071,7 +3946,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4091,7 +3965,6 @@
         "operationId": "health",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4111,7 +3984,6 @@
         "operationId": "get_languages",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4140,10 +4012,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/PointReason"
                 },
                 {
-                  "$ref": "#/components/schemas/PointReason"
+                  "type": "null"
                 }
               ]
             }
@@ -4175,7 +4047,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4195,7 +4066,6 @@
         "operationId": "get_my_points_summary",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4215,7 +4085,6 @@
         "operationId": "list_public_problem_banks",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4244,10 +4113,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/ProblemListKind"
                 },
                 {
-                  "$ref": "#/components/schemas/ProblemListKind"
+                  "type": "null"
                 }
               ]
             }
@@ -4277,7 +4146,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4308,7 +4176,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4340,7 +4207,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4369,9 +4235,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       },
       "patch": {
@@ -4403,7 +4267,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4445,7 +4308,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4487,7 +4349,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4528,9 +4389,7 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": ""
-          }
+          "204": {}
         }
       }
     },
@@ -4688,7 +4547,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4811,7 +4669,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4844,7 +4701,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4876,7 +4732,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4908,7 +4763,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4938,7 +4792,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4970,7 +4823,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -4996,10 +4848,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/PracticeRankScope"
                 },
                 {
-                  "$ref": "#/components/schemas/PracticeRankScope"
+                  "type": "null"
                 }
               ]
             }
@@ -5011,10 +4863,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/PracticeRankSort"
                 },
                 {
-                  "$ref": "#/components/schemas/PracticeRankSort"
+                  "type": "null"
                 }
               ]
             }
@@ -5068,7 +4920,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5136,7 +4987,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5166,7 +5016,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5198,7 +5047,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5243,7 +5091,6 @@
         "operationId": "get_site",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5263,7 +5110,6 @@
         "operationId": "stats_overview",
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5297,7 +5143,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5397,10 +5242,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/SubmissionStatus"
                 },
                 {
-                  "$ref": "#/components/schemas/SubmissionStatus"
+                  "type": "null"
                 }
               ]
             }
@@ -5412,10 +5257,10 @@
             "schema": {
               "oneOf": [
                 {
-                  "type": "null"
+                  "$ref": "#/components/schemas/JudgeResult"
                 },
                 {
-                  "$ref": "#/components/schemas/JudgeResult"
+                  "type": "null"
                 }
               ]
             }
@@ -5447,7 +5292,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5475,7 +5319,6 @@
         },
         "responses": {
           "201": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5507,7 +5350,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5564,7 +5406,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5597,7 +5438,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5630,7 +5470,6 @@
         },
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5662,7 +5501,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5707,7 +5545,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -5739,7 +5576,6 @@
         ],
         "responses": {
           "200": {
-            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -6180,10 +6016,10 @@
           "role": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/UserRole"
               },
               {
-                "$ref": "#/components/schemas/UserRole"
+                "type": "null"
               }
             ]
           }
@@ -6328,10 +6164,10 @@
           "user": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/UserInfo"
               },
               {
-                "$ref": "#/components/schemas/UserInfo"
+                "type": "null"
               }
             ]
           }
@@ -7650,10 +7486,10 @@
           "rule_config": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ContestRuleConfig"
               },
               {
-                "$ref": "#/components/schemas/ContestRuleConfig"
+                "type": "null"
               }
             ]
           },
@@ -7769,10 +7605,10 @@
           "kind": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ProblemListKind"
               },
               {
-                "$ref": "#/components/schemas/ProblemListKind"
+                "type": "null"
               }
             ]
           },
@@ -7792,10 +7628,10 @@
           "visibility": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ProblemListVisibility"
               },
               {
-                "$ref": "#/components/schemas/ProblemListVisibility"
+                "type": "null"
               }
             ]
           }
@@ -7988,10 +7824,10 @@
           "result": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/JudgeResult"
               },
               {
-                "$ref": "#/components/schemas/JudgeResult"
+                "type": "null"
               }
             ]
           },
@@ -8070,10 +7906,10 @@
           "result": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/JudgeResult"
               },
               {
-                "$ref": "#/components/schemas/JudgeResult"
+                "type": "null"
               }
             ]
           },
@@ -9915,10 +9751,10 @@
                 "bank": {
                   "oneOf": [
                     {
-                      "type": "null"
+                      "$ref": "#/components/schemas/ProblemBankBrief"
                     },
                     {
-                      "$ref": "#/components/schemas/ProblemBankBrief"
+                      "type": "null"
                     }
                   ]
                 },
@@ -10092,10 +9928,10 @@
                 "result": {
                   "oneOf": [
                     {
-                      "type": "null"
+                      "$ref": "#/components/schemas/JudgeResult"
                     },
                     {
-                      "$ref": "#/components/schemas/JudgeResult"
+                      "type": "null"
                     }
                   ]
                 },
@@ -10737,10 +10573,10 @@
           "my_row": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/PracticeRanklistItem"
               },
               {
-                "$ref": "#/components/schemas/PracticeRanklistItem"
+                "type": "null"
               }
             ]
           },
@@ -10910,10 +10746,10 @@
           "bank": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ProblemBankBrief"
               },
               {
-                "$ref": "#/components/schemas/ProblemBankBrief"
+                "type": "null"
               }
             ]
           },
@@ -11129,10 +10965,10 @@
           "bank": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ProblemBankBrief"
               },
               {
-                "$ref": "#/components/schemas/ProblemBankBrief"
+                "type": "null"
               }
             ]
           },
@@ -11302,10 +11138,10 @@
           "bank": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ProblemBankBrief"
               },
               {
-                "$ref": "#/components/schemas/ProblemBankBrief"
+                "type": "null"
               }
             ]
           },
@@ -11610,10 +11446,10 @@
           "my_row": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/RatingRanklistItem"
               },
               {
-                "$ref": "#/components/schemas/RatingRanklistItem"
+                "type": "null"
               }
             ]
           },
@@ -11990,20 +11826,20 @@
           "medal_cutoffs": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/MedalCutoffs"
               },
               {
-                "$ref": "#/components/schemas/MedalCutoffs"
+                "type": "null"
               }
             ]
           },
           "my_row": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ScoreboardRow"
               },
               {
-                "$ref": "#/components/schemas/ScoreboardRow"
+                "type": "null"
               }
             ]
           },
@@ -12089,10 +11925,10 @@
           "medal": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/MedalKind"
               },
               {
-                "$ref": "#/components/schemas/MedalKind"
+                "type": "null"
               }
             ]
           },
@@ -12525,10 +12361,10 @@
           "result": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/JudgeResult"
               },
               {
-                "$ref": "#/components/schemas/JudgeResult"
+                "type": "null"
               }
             ]
           },
@@ -12612,10 +12448,10 @@
           "result": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/JudgeResult"
               },
               {
-                "$ref": "#/components/schemas/JudgeResult"
+                "type": "null"
               }
             ]
           },
@@ -12628,10 +12464,10 @@
           "stage": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/JudgeStage"
               },
               {
-                "$ref": "#/components/schemas/JudgeStage"
+                "type": "null"
               }
             ]
           },
@@ -12772,10 +12608,10 @@
           "result": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/JudgeResult"
               },
               {
-                "$ref": "#/components/schemas/JudgeResult"
+                "type": "null"
               }
             ]
           },
@@ -13055,20 +12891,20 @@
           "rule_config": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ContestRuleConfig"
               },
               {
-                "$ref": "#/components/schemas/ContestRuleConfig"
+                "type": "null"
               }
             ]
           },
           "scoring_rule": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ScoringRule"
               },
               {
-                "$ref": "#/components/schemas/ScoringRule"
+                "type": "null"
               }
             ]
           },
@@ -13184,10 +13020,10 @@
           "visibility": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/ProblemListVisibility"
               },
               {
-                "$ref": "#/components/schemas/ProblemListVisibility"
+                "type": "null"
               }
             ]
           }
@@ -13326,10 +13162,10 @@
           "action": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/SensitiveWordAction"
               },
               {
-                "$ref": "#/components/schemas/SensitiveWordAction"
+                "type": "null"
               }
             ]
           },
@@ -13353,10 +13189,10 @@
           "avatar_provider": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/AvatarProvider"
               },
               {
-                "$ref": "#/components/schemas/AvatarProvider"
+                "type": "null"
               }
             ]
           },
@@ -13369,10 +13205,10 @@
           "captcha_provider": {
             "oneOf": [
               {
-                "type": "null"
+                "$ref": "#/components/schemas/CaptchaProvider"
               },
               {
-                "$ref": "#/components/schemas/CaptchaProvider"
+                "type": "null"
               }
             ]
           },

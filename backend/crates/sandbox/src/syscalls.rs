@@ -121,6 +121,12 @@ fn base_syscalls() -> Vec<i64> {
         libc::SYS_tgkill,
         libc::SYS_sigaltstack,
         libc::SYS_prctl,
+        // poll(2) family: Rust std sanitises the stdio fds and probes readiness at startup.
+        libc::SYS_poll,
+        libc::SYS_ppoll,
+        libc::SYS_pselect6,
+        // glibc/Rust runtime CPU-count probe (read-only affinity mask).
+        libc::SYS_sched_getaffinity,
     ]
 }
 
@@ -174,6 +180,11 @@ fn base_syscalls() -> Vec<i64> {
         libc::SYS_tgkill,
         libc::SYS_sigaltstack,
         libc::SYS_prctl,
+        // aarch64 has no separate poll(2): libc/libstd map it onto ppoll.
+        libc::SYS_ppoll,
+        libc::SYS_pselect6,
+        // glibc/Rust runtime CPU-count probe (read-only affinity mask).
+        libc::SYS_sched_getaffinity,
     ]
 }
 

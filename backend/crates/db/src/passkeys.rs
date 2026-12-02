@@ -37,7 +37,7 @@ pub async fn create_passkey(
         RETURNING {PASSKEY_COLUMNS}
         "#
     );
-    sqlx::query_as::<_, UserPasskeyRow>(&sql)
+    sqlx::query_as::<_, UserPasskeyRow>(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(input.user_id)
         .bind(input.credential_id)
         .bind(sqlx::types::Json(input.passkey_json))
@@ -66,7 +66,7 @@ pub async fn list_user_passkeys(
         ORDER BY created_at DESC, id DESC
         "#
     );
-    sqlx::query_as::<_, UserPasskeyRow>(&sql)
+    sqlx::query_as::<_, UserPasskeyRow>(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(user_id)
         .fetch_all(pool)
         .await
@@ -112,7 +112,7 @@ pub async fn find_passkey_by_credential_id(
         WHERE credential_id = $1
         "#
     );
-    sqlx::query_as::<_, UserPasskeyRow>(&sql)
+    sqlx::query_as::<_, UserPasskeyRow>(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(credential_id)
         .fetch_optional(pool)
         .await
@@ -159,7 +159,7 @@ pub async fn rename_user_passkey(
         RETURNING {PASSKEY_COLUMNS}
         "#
     );
-    sqlx::query_as::<_, UserPasskeyRow>(&sql)
+    sqlx::query_as::<_, UserPasskeyRow>(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(id)
         .bind(user_id)
         .bind(name)

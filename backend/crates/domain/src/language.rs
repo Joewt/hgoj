@@ -35,6 +35,7 @@ pub const LANG_CPP: i16 = 1;
 pub const LANG_JAVA: i16 = 3;
 pub const LANG_PYTHON: i16 = 6;
 pub const LANG_GO: i16 = 17;
+pub const LANG_RUST: i16 = 21;
 
 impl LanguageSpec {
     pub fn by_id(id: i16) -> Option<Self> {
@@ -135,6 +136,28 @@ impl LanguageSpec {
                 compile_time_limit_sec: 30,
                 relaxed_as: true,
                 max_procs: 32,
+            }),
+            LANG_RUST => Some(Self {
+                id: LANG_RUST,
+                code: "rust",
+                name: "Rust",
+                source_file: "Main.rs",
+                compile_cmd: Some(&[
+                    "/usr/bin/rustc",
+                    "--edition",
+                    "2021",
+                    "-O",
+                    "-o",
+                    "Main",
+                    "Main.rs",
+                ]),
+                run_cmd: &["./Main"],
+                memory_mode: MemoryMeasureMode::VmPeak,
+                time_bonus_ms: 0,
+                memory_bonus_kb: 0,
+                compile_time_limit_sec: 30,
+                relaxed_as: false,
+                max_procs: 1,
             }),
             _ => None,
         }

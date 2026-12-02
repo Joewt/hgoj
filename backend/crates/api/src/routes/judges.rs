@@ -21,7 +21,7 @@ use hgoj_db::problems::{get_problem_by_id, update_problem_testdata_sha256};
 use hgoj_domain::{
     AppError, JudgeControlCommand, JudgeNodeMetrics, JudgeNodeStatus, RunningJobSnapshot,
 };
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
 use std::time::Duration;
@@ -504,7 +504,7 @@ pub async fn admin_create_judge_token(
     }
 
     let mut random_bytes = [0u8; 24];
-    rand::rngs::OsRng.fill_bytes(&mut random_bytes);
+    rand::rng().fill_bytes(&mut random_bytes);
     let raw_token = format!("hgoj_j_{}", hex::encode(random_bytes));
     let prefix = raw_token.chars().take(14).collect::<String>();
     let hash = sha256_hex(&raw_token);

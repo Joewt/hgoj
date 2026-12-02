@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     default-jdk-headless \
     golang-go \
+    rustc \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1536 -s /sbin/nologin judge \
