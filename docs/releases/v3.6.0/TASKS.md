@@ -1,6 +1,6 @@
 # HGOJ v3.6.0 分阶段实施清单（TASKS）
 
-> **版本**：`v3.6.0` ｜ **状态**：开发完成（待合并）
+> **版本**：`v3.6.0` ｜ **状态**：已发布（2026-12-01）
 > **建议分支**：`feat/v3.6.0-points-ledger`
 > **需求文档**：[`PRD.md`](PRD.md) ｜ **技术设计**：[`DESIGN.md`](DESIGN.md) ｜ **发布说明**：[`RELEASE_NOTES.md`](RELEASE_NOTES.md)
 
