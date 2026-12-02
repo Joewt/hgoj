@@ -87,13 +87,29 @@ onMounted(async () => {
       <h1>{{ t('auth.register.title') }}</h1>
       <p class="sub">{{ t('auth.register.subtitle', { site: auth.site.name }) }}</p>
 
-      <el-form label-position="top" @submit.prevent="handleSubmit">
+      <el-alert
+        v-if="auth.initialized && !auth.site.registration_enabled"
+        :title="t('auth.register.closed')"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
+
+      <el-form v-else label-position="top" @submit.prevent="handleSubmit">
         <el-form-item :label="t('auth.register.username')">
-          <el-input v-model="form.username" :placeholder="t('auth.register.usernamePlaceholder')" />
+          <el-input
+            v-model="form.username"
+            autocomplete="username"
+            :placeholder="t('auth.register.usernamePlaceholder')"
+          />
         </el-form-item>
 
         <el-form-item :label="t('auth.register.email')">
-          <el-input v-model="form.email" :placeholder="t('auth.register.emailPlaceholder')" />
+          <el-input
+            v-model="form.email"
+            autocomplete="email"
+            :placeholder="t('auth.register.emailPlaceholder')"
+          />
         </el-form-item>
 
         <el-form-item :label="t('auth.register.nickname')">
@@ -109,6 +125,7 @@ onMounted(async () => {
             v-model="form.password"
             type="password"
             show-password
+            autocomplete="new-password"
             :placeholder="t('auth.register.passwordPlaceholder')"
           />
         </el-form-item>
@@ -150,7 +167,8 @@ onMounted(async () => {
       </el-form>
 
       <div class="auth-footer">
-        {{ t('auth.register.haveAccount') }}<router-link to="/login">{{ t('auth.register.loginNow') }}</router-link>
+        <span>{{ t('auth.register.haveAccount') }}</span>
+        <router-link to="/login">{{ t('auth.register.loginNow') }}</router-link>
       </div>
     </div>
   </div>
@@ -169,7 +187,7 @@ onMounted(async () => {
 .auth-card {
   width: 100%;
   max-width: 420px;
-  padding: var(--space-7);
+  padding: var(--space-8);
 }
 
 .auth-card h1 {
@@ -186,12 +204,15 @@ onMounted(async () => {
 
 .captcha-row {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
   width: 100%;
 }
 
 .captcha-img {
+  display: block;
   height: 32px;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-default);
   cursor: pointer;
@@ -203,8 +224,11 @@ onMounted(async () => {
 }
 
 .auth-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1);
   margin-top: var(--space-4);
-  text-align: center;
   font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
@@ -213,5 +237,18 @@ onMounted(async () => {
   color: var(--brand-primary);
   text-decoration: none;
   font-weight: var(--fw-medium);
+}
+
+.auth-footer a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 639.98px) {
+  .auth-wrap {
+    padding: var(--space-4);
+  }
+  .auth-card {
+    padding: var(--space-5);
+  }
 }
 </style>
