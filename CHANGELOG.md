@@ -14,6 +14,25 @@
 
 ---
 
+## [3.9.1] - 2026-12-02
+
+> 小版本规则调优：沿用 [`v3.6.0`](docs/releases/v3.6.0/PRD.md) 双轨积分架构，按 PATCH 规范记录于本变更日志；无数据库迁移、无 API 契约变更。
+
+### Changed
+- **成长等级积分曲线调优（延缓升级、阶梯递增，对标 1 个月 Lv.2 / 4 年 Lv.6）**：
+  - 上调 7 级成长等级（`Lv.0` – `Lv.6`）累计成长值门槛并加大高阶档位增量梯度（前后端 `hgoj-domain::growth_level_for` 与 `frontend/src/constants/pointsLevels.ts` 同步更新）：
+    - `Lv.0 见习`：`0 – 149`（原 `0 – 9`）
+    - `Lv.1 新手`：`150 – 599`（原 `10 – 49`，升级增量 `+150`，约 1 周常规刷题）
+    - `Lv.2 进阶`：`600 – 1,999`（原 `50 – 199`，升级增量 `+450`，约 1 个月常规刷题）
+    - `Lv.3 熟练`：`2,000 – 5,499`（原 `200 – 499`，升级增量 `+1,400`，约 1 学期）
+    - `Lv.4 精英`：`5,500 – 13,999`（原 `500 – 1,199`，升级增量 `+3,500`，约 1 学年）
+    - `Lv.5 大师`：`14,000 – 35,999`（原 `1,200 – 2,999`，升级增量 `+8,500`，约 2 年）
+    - `Lv.6 传奇`：`>= 36,000`（原 `>= 3,000`，升级增量 `+22,000`，约 4 年）
+  - 成长等级由 `users.lifetime_points` 动态实时计算，升级后存量用户自动按新曲线映射，不影响已发放积分账本及社区能力门槛配置（`comment_min_lifetime_points` 等仍由管理员独立配置）。
+- **版本号与契约同步**：`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs`、`docs/openapi.json` 同步至 `3.9.1`。
+
+---
+
 ## [3.9.0] - 2026-12-02
 
 > 需求文档：[`docs/releases/v3.9.0/PRD.md`](docs/releases/v3.9.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.9.0/DESIGN.md`](docs/releases/v3.9.0/DESIGN.md) ｜ 发布说明：[`docs/releases/v3.9.0/RELEASE_NOTES.md`](docs/releases/v3.9.0/RELEASE_NOTES.md)
