@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.11.0"
+    "version": "3.11.1"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -5191,6 +5191,7 @@
           {
             "name": "username",
             "in": "query",
+            "description": "Optional username or nickname: case-insensitive substring match.",
             "required": false,
             "schema": {
               "type": [

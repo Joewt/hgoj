@@ -292,6 +292,8 @@ jobs:
             -o StrictHostKeyChecking=no
             -o UserKnownHostsFile=/dev/null
             -o ConnectTimeout=25
+            -o ServerAliveInterval=30
+            -o ServerAliveCountMax=20
           )
           SCP_OPTS=("${SSH_OPTS[@]}")
 
