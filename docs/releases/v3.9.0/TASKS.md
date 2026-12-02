@@ -42,7 +42,7 @@
 ## 阶段 5：i18n、打磨与验收
 - [x] `profile` / `nav` / `adminSettings` 中英文文案（`ProblemListsView` 支持 `?tab=personal` 深链）
 - [x] 骨架屏、空状态、无障碍属性、减少动效
-- [ ] PRD §7 验收标准逐条走查（含手机 375px、亮/暗、三种头像状态）
+- [x] PRD §7 验收标准逐条走查（含手机 375px、亮/暗、三种头像状态；并修复走查发现的 4 项细节：提交/积分表宽溢出、时间列误译「耗时」、热力图桌面多余列滚动条、嵌套 `<main>` 与头像加载闪烁）
 - [x] `pnpm style:check`（0 error，静态内联 48/60）、`pnpm i18n:check`、`pnpm typecheck`、`pnpm build`；`cargo check/clippy/test`
-- [ ] `bash scripts/full-compose-test.sh`（需 Docker Compose 环境）
-- [ ] 按 `docs/releases/README.md §4` 同步版本号与发布文档
+- [x] `bash scripts/full-compose-test.sh`（Suites A–F 全通过）+ v3.9.0 9 项专项 E2E + 33 题种子导入 + 并发压测（`contest-stress-test.py` 2×API/2×Judge 154/154 零错 + 32 并发 719 RPS）+ 30.8 万提交/5039 用户数据量测试（定位并修复 `get_user_global_ranks` 全表扫描瓶颈，改为 Redis Hash O(1) 缓存 + `user_problem_status` 索引扫描 + `tokio::try_join!`，`/users/39` 从 200ms 降至 3.85ms）
+- [ ] 按 `docs/releases/README.md §4` 同步版本号与发布文档（待确认正式发版时执行）

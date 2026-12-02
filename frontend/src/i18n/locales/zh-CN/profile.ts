@@ -12,6 +12,7 @@ export default {
     title: '竞赛 Rating 走势 ({count} 场)',
     contest: '比赛',
     change: '变化',
+    time: '时间',
     chartHint: '悬停数据点查看各场竞赛排名与 Rating 涨跌',
     current: '当前',
     max: '最高',

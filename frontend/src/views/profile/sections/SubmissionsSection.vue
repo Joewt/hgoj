@@ -115,35 +115,35 @@ onMounted(async () => {
 
     <div class="surface-card table-card scroll-x">
       <el-table v-loading="loading" :data="items" size="small" class="w-full">
-        <el-table-column :label="t('common.fields.id')" width="90">
+        <el-table-column :label="t('common.fields.id')" width="76">
           <template #default="{ row }">
             <router-link :to="`/submissions/${row.id}`" class="link mono">#{{ row.id }}</router-link>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.fields.problem')" min-width="200">
+        <el-table-column :label="t('common.fields.problem')" min-width="150" show-overflow-tooltip>
           <template #default="{ row }">
             <router-link :to="`/problems/${row.problem_id}`" class="link">
               {{ row.problem_id }} {{ row.problem_title }}
             </router-link>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.fields.result')" width="150">
+        <el-table-column :label="t('common.fields.result')" width="132">
           <template #default="{ row }">
             <ResultBadge :status="row.status" :result="row.result" :masked="row.is_masked" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.fields.language')" width="110" prop="language_name" />
-        <el-table-column :label="t('common.fields.time')" width="90" align="right">
+        <el-table-column :label="t('common.fields.language')" width="84" prop="language_name" />
+        <el-table-column :label="t('common.fields.time')" width="78" align="right">
           <template #default="{ row }">
             <span class="tabular-nums text-xs">{{ row.time_ms != null ? `${row.time_ms} ms` : '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.fields.memory')" width="100" align="right">
+        <el-table-column :label="t('common.fields.memory')" width="84" align="right">
           <template #default="{ row }">
             <span class="tabular-nums text-xs">{{ formatMem(row.memory_kb) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.fields.submittedAt')" width="170">
+        <el-table-column :label="t('common.fields.submittedAt')" width="152">
           <template #default="{ row }">
             <span class="tabular-nums text-xs">{{ formatDateTime(row.queued_at) }}</span>
           </template>

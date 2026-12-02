@@ -83,8 +83,10 @@ const grid = computed(() => {
     }
     cursor.setDate(cursor.getDate() + 1)
   }
-  // Drop a month label that would collide with the next one (first partial week)
-  const filtered = months.filter((m, i) => i === months.length - 1 || months[i + 1].col - m.col >= 3)
+  // Drop a month label that would collide with the next one or overflow past the last column
+  const filtered = months.filter(
+    (m, i) => (i === months.length - 1 ? col - m.col >= 2 : months[i + 1].col - m.col >= 3),
+  )
   return { cells, months: filtered, cols: col }
 })
 
@@ -137,7 +139,7 @@ onMounted(scrollToEnd)
           v-for="m in grid.months"
           :key="`m-${m.col}`"
           class="mlabel"
-          :style="{ gridColumn: `${m.col + 1} / span 3` }"
+          :style="{ gridColumn: m.col + 1 }"
         >{{ m.label }}</span>
         <span
           v-for="w in weekdayLabels"
@@ -214,7 +216,7 @@ onMounted(scrollToEnd)
 .heatmap-grid {
   --cell: var(--heat-cell-size);
   display: grid;
-  grid-template-columns: var(--space-8);
+  grid-template-columns: 26px;
   grid-auto-columns: var(--cell);
   grid-template-rows: var(--space-4) repeat(7, var(--cell));
   gap: var(--heat-cell-gap);
@@ -224,6 +226,8 @@ onMounted(scrollToEnd)
 }
 .mlabel {
   grid-row: 1;
+  width: 0;
+  overflow: visible;
   white-space: nowrap;
   line-height: var(--space-4);
 }

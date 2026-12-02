@@ -143,33 +143,33 @@ loadSummary()
       <h3 class="block-title">{{ t('points.ledgerTitle') }}</h3>
       <div class="scroll-x">
         <el-table v-loading="ledgerLoading" :data="ledgerItems" size="small" class="w-full">
-          <el-table-column :label="t('points.columns.reason')" width="150">
+          <el-table-column :label="t('points.columns.reason')" width="124">
             <template #default="{ row }">
               <el-tag size="small" :type="reasonTagType(row.reason)" effect="plain">
                 {{ t(`points.reasons.${row.reason}`) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column :label="t('points.columns.deltaBalance')" width="100" align="right">
+          <el-table-column :label="t('points.columns.deltaBalance')" width="82" align="right">
             <template #default="{ row }">
               <span :class="['mono tabular-nums delta', row.delta_balance > 0 ? 'pos' : row.delta_balance < 0 ? 'neg' : '']">
                 {{ formatDelta(row.delta_balance) }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('points.columns.deltaLifetime')" width="100" align="right">
+          <el-table-column :label="t('points.columns.deltaLifetime')" width="82" align="right">
             <template #default="{ row }">
               <span :class="['mono tabular-nums delta', row.delta_lifetime > 0 ? 'pos' : row.delta_lifetime < 0 ? 'neg' : '']">
                 {{ formatDelta(row.delta_lifetime) }}
               </span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('points.columns.balanceAfter')" width="100" align="right">
+          <el-table-column :label="t('points.columns.balanceAfter')" width="82" align="right">
             <template #default="{ row }">
               <span class="mono tabular-nums">{{ row.balance_after }}</span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('points.columns.reference')" width="100">
+          <el-table-column :label="t('points.columns.reference')" width="76">
             <template #default="{ row }">
               <router-link v-if="row.ref_type === 'problem' && row.ref_id" :to="`/problems/${row.ref_id}`" class="ref-link mono">
                 P{{ row.ref_id }}
@@ -180,8 +180,8 @@ loadSummary()
               <span v-else class="muted">-</span>
             </template>
           </el-table-column>
-          <el-table-column prop="note" :label="t('points.columns.note')" min-width="180" show-overflow-tooltip />
-          <el-table-column :label="t('common.fields.time')" width="160">
+          <el-table-column prop="note" :label="t('points.columns.note')" min-width="120" show-overflow-tooltip />
+          <el-table-column :label="t('points.columns.time')" width="150">
             <template #default="{ row }">
               <span class="tabular-nums text-xs">{{ formatDateTime(row.created_at) }}</span>
             </template>

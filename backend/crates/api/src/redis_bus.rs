@@ -7,8 +7,9 @@ use redis::aio::ConnectionManager;
 use redis::AsyncCommands;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, Mutex};
 use tracing::{debug, info, warn};
 use utoipa::ToSchema;
 
@@ -60,6 +61,7 @@ pub struct RedisBus {
     pub run_tx: broadcast::Sender<CustomRunEvent>,
     pub control_tx: broadcast::Sender<JudgeControlCommand>,
     pub judge_event_tx: broadcast::Sender<String>,
+    pub global_ranks_refresh_lock: Arc<Mutex<()>>,
 }
 
 impl RedisBus {
@@ -103,6 +105,7 @@ impl RedisBus {
             run_tx,
             control_tx,
             judge_event_tx,
+            global_ranks_refresh_lock: Arc::new(Mutex::new(())),
         }
     }
 
@@ -553,14 +556,85 @@ impl RedisBus {
         let _: Result<i64, _> = conn.del(&keys).await;
     }
 
+    /// O(1) lookup of `(global_solved_rank, global_rating_rank)` from the Redis hash populated by
+    /// `set_global_user_ranks`. Returns `None` on cache miss or Redis unavailability; `Some(ranks)`
+    /// on cache hit (including `(None, None)` for unranked users via sentinel field `_`).
+    pub async fn get_global_user_rank(
+        &self,
+        exclude_staff: bool,
+        user_id: i64,
+    ) -> Option<(Option<i32>, Option<i32>)> {
+        let mut conn = self.conn.clone()?;
+        let key = format!(
+            "hgoj:ranklist:global_ranks:{}",
+            if exclude_staff { "1" } else { "0" }
+        );
+        let res: Result<Vec<Option<String>>, _> = redis::cmd("HMGET")
+            .arg(&key)
+            .arg("_")
+            .arg(user_id.to_string())
+            .query_async(&mut conn)
+            .await;
+        let vals = match res {
+            Ok(v) if v.len() == 2 => v,
+            Ok(_) => return None,
+            Err(e) => {
+                warn!(error = %e, key = %key, "Redis get_global_user_rank failed");
+                return None;
+            }
+        };
+        // Sentinel missing => hash expired / not populated yet
+        vals[0].as_ref()?;
+        let Some(encoded) = vals[1].as_deref() else {
+            return Some((None, None));
+        };
+        let mut parts = encoded.split(',');
+        let solved = parts.next().and_then(|s| s.parse::<i32>().ok());
+        let rating = parts.next().and_then(|s| s.parse::<i32>().ok());
+        Some((solved, rating))
+    }
+
+    /// Atomically populate the Redis hash `hgoj:ranklist:global_ranks:{ex}` for O(1) profile rank lookups.
+    pub async fn set_global_user_ranks(
+        &self,
+        exclude_staff: bool,
+        ranks: &[(i64, Option<i32>, Option<i32>)],
+        ttl_secs: u64,
+    ) {
+        let Some(mut conn) = self.conn.clone() else {
+            return;
+        };
+        let key = format!(
+            "hgoj:ranklist:global_ranks:{}",
+            if exclude_staff { "1" } else { "0" }
+        );
+        let mut pipe = redis::pipe();
+        pipe.atomic().del(&key).hset(&key, "_", "1");
+        for chunk in ranks.chunks(1000) {
+            let mut cmd = redis::cmd("HSET");
+            cmd.arg(&key);
+            for &(uid, sr, rr) in chunk {
+                let s_str = sr.map(|v| v.to_string()).unwrap_or_default();
+                let r_str = rr.map(|v| v.to_string()).unwrap_or_default();
+                cmd.arg(uid.to_string()).arg(format!("{s_str},{r_str}"));
+            }
+            pipe.add_command(cmd);
+        }
+        pipe.expire(&key, ttl_secs.max(1) as i64);
+        if let Err(e) = pipe.query_async::<()>(&mut conn).await {
+            warn!(error = %e, key = %key, "Redis set_global_user_ranks failed");
+        }
+    }
+
     /// Invalidate all global practice & rating ranklist cache keys.
     pub async fn invalidate_ranklists(&self) {
         let Some(mut conn) = self.conn.clone() else {
             return;
         };
-        let mut keys = Vec::with_capacity(24);
+        let mut keys = Vec::with_capacity(26);
         for ex in ["0", "1"] {
             keys.push(format!("hgoj:ranklist:rating:{ex}"));
+            keys.push(format!("hgoj:ranklist:global_ranks:{ex}"));
             for scope in ["all", "day", "week", "month", "year"] {
                 for sort in ["solved", "weighted"] {
                     keys.push(format!("hgoj:ranklist:practice:{scope}:{sort}:{ex}"));

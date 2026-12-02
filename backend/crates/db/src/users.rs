@@ -241,11 +241,11 @@ pub async fn get_user_submission_stats(
 
     let solved_rows: Vec<(i64,)> = sqlx::query_as(
         r#"
-        SELECT DISTINCT s.problem_id
-        FROM submissions s
-        JOIN problems p ON p.id = s.problem_id
-        WHERE s.user_id = $1 AND s.result = 'accepted' AND p.is_visible = true
-        ORDER BY s.problem_id ASC
+        SELECT ups.problem_id
+        FROM user_problem_status ups
+        JOIN problems p ON p.id = ups.problem_id
+        WHERE ups.user_id = $1 AND ups.status = 'solved' AND p.is_visible = true
+        ORDER BY ups.problem_id ASC
         "#,
     )
     .bind(user_id)

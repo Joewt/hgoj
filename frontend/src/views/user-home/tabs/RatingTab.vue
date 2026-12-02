@@ -59,7 +59,7 @@ function tierColor(r: number) {
               </span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('common.fields.time')" width="170">
+          <el-table-column :label="t('profile.rating.time')" width="160">
             <template #default="{ row }">
               <span class="tabular-nums text-xs">{{ formatDateTime(row.calculated_at) }}</span>
             </template>
