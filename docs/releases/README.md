@@ -28,6 +28,7 @@
 | **v3.10.2** | 已发布 | 2026-12-02 | PATCH 安全加固：后端 12 个直接依赖升到当前稳定主版本（`sqlx 0.9` / `redis 1.8` / `utoipa 6` / `zip 9` / `reqwest 0.13` / `rand 0.10` 等）+ 前端 `katex 0.19`，清零 Dependabot 与 RustSec 告警；内置 Rust 判题语言；CI 新增 `cargo audit` 与 `pnpm audit` 门禁；`AGENTS.md` 增加依赖新鲜度红线 | `0014` | [PRD](v3.10.2/PRD.md) · [技术设计](v3.10.2/DESIGN.md) · [实施清单](v3.10.2/TASKS.md) · [发布说明](v3.10.2/RELEASE_NOTES.md) |
 | **v3.11.0** | 已发布 | 2026-12-02 | 前端工具链大版本升级（Vite 8/rolldown、vue-tsc 3、TypeScript 6、vue-router 5、Pinia 4、markdown-it 15、openapi-fetch 0.17、cf rc.7）+ 部署拉镜像超时 `PULL_TIMEOUT` 180s→900s（修复 v3.10.2 生产/演示部署失败）；清除最后 2 条 dev 依赖告警 | 无新增 | [PRD](v3.11.0/PRD.md) · [技术设计](v3.11.0/DESIGN.md) · [实施清单](v3.11.0/TASKS.md) · [发布说明](v3.11.0/RELEASE_NOTES.md) |
 | **v3.11.1** | 已发布 | 2026-12-02 | PATCH：`PULL_TIMEOUT` 900s→1800s（judge 镜像 519MB 在 0.58MB/s 链路下拉不完）+ 部署 SSH 会话保活（修复演示部署 12 分钟后隧道断开）；功能与 v3.11.0 一致 | 无新增 | [PRD](v3.11.1/PRD.md) · [技术设计](v3.11.1/DESIGN.md) · [实施清单](v3.11.1/TASKS.md) · [发布说明](v3.11.1/RELEASE_NOTES.md) |
+| **v3.11.2** | 已发布 | 2026-12-02 | PATCH：提交状态页用户名/昵称模糊搜索、全站搜索 LIKE 通配符转义（`%`/`_`/`\`）、搜索框清空即时刷新、搜索重复请求收敛、比赛榜单空态与人数修正 | 无新增 | [PRD](v3.11.2/PRD.md) · [技术设计](v3.11.2/DESIGN.md) · [实施清单](v3.11.2/TASKS.md) · [发布说明](v3.11.2/RELEASE_NOTES.md) |
 
 > 历史版本 `v1.0`、`v1.1`、`v2.0.0` 为早期 Go + MySQL + C 判题核心实现，保留于对应 Git Tag；自 **v3.0.0** 起采用本规范统一管理。
 

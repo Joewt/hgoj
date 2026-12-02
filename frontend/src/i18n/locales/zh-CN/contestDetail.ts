@@ -64,6 +64,7 @@ export default {
     penaltyTime: '总罚时',
     finishTime: '完赛用时',
     empty: '暂无评测提交',
+    emptyNoMatch: '没有匹配的选手',
     searchPlaceholder: '搜索昵称 / 用户名 / 学校',
     allSchools: '全部学校 / 学院',
     officialOnly: '仅看正式选手',

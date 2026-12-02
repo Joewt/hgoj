@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.11.1`（PATCH：部署链路修复——`PULL_TIMEOUT` 900s→1800s、部署 SSH 会话 keepalive；功能与 `v3.11.0` 一致。`v3.11.0` 为 MINOR：前端工具链整体升到当前稳定主版本——`vite 8.4`（rolldown）、`vue-tsc 3.3`、`typescript 6.0.3`（TS 7 待 vue-tsc 适配）、`vue-router 5.6`、`pinia 4.1`、`markdown-it 15`、`openapi-fetch 0.17`、`cf rc.7`；部署脚本 `PULL_TIMEOUT` 180s→900s 修复大镜像拉取超时；`minimatch 9.0.9` 残留 dev 告警清除；无数据库迁移、无 API 契约变更；继承 `v3.10.2` – `v3.1.0`）。
+  - **当前代码基线**：`v3.11.2`（PATCH：搜索可用性修复——提交状态页用户名/昵称模糊搜索、全站 LIKE 通配符转义（`%`/`_`/`\`）、搜索框清空即时刷新、搜索重复请求收敛、比赛榜单空态与人数修正；无数据库迁移、无破坏性 API 变更。上一版 `v3.11.1` 为部署链路修复：`PULL_TIMEOUT` 900s→1800s、部署 SSH 会话 keepalive。`v3.11.0` 为 MINOR：前端工具链整体升到当前稳定主版本——`vite 8.4`（rolldown）、`vue-tsc 3.3`、`typescript 6.0.3`（TS 7 待 vue-tsc 适配）、`vue-router 5.6`、`pinia 4.1`、`markdown-it 15`、`openapi-fetch 0.17`、`cf rc.7`；部署脚本 `PULL_TIMEOUT` 180s→900s 修复大镜像拉取超时；`minimatch 9.0.9` 残留 dev 告警清除；无数据库迁移、无 API 契约变更；继承 `v3.10.2` – `v3.1.0`）。
   - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）。
 
 ---
@@ -23,11 +23,12 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.11.0/PRD.md`](docs/releases/v3.11.0/PRD.md)
-   - 技术设计：[`docs/releases/v3.11.0/DESIGN.md`](docs/releases/v3.11.0/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.11.0/TASKS.md`](docs/releases/v3.11.0/TASKS.md)
-   - 发布说明：[`docs/releases/v3.11.0/RELEASE_NOTES.md`](docs/releases/v3.11.0/RELEASE_NOTES.md)
-   - 上一版（依赖安全升级与 Rust 判题）：[`docs/releases/v3.10.2/PRD.md`](docs/releases/v3.10.2/PRD.md)
+   - 需求文档：[`docs/releases/v3.11.2/PRD.md`](docs/releases/v3.11.2/PRD.md)
+   - 技术设计：[`docs/releases/v3.11.2/DESIGN.md`](docs/releases/v3.11.2/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.11.2/TASKS.md`](docs/releases/v3.11.2/TASKS.md)
+   - 发布说明：[`docs/releases/v3.11.2/RELEASE_NOTES.md`](docs/releases/v3.11.2/RELEASE_NOTES.md)
+   - 上一版（部署链路修复）：[`docs/releases/v3.11.1/PRD.md`](docs/releases/v3.11.1/PRD.md)
+   - 依赖安全升级与 Rust 判题：[`docs/releases/v3.10.2/PRD.md`](docs/releases/v3.10.2/PRD.md)
    - 前端设计系统规范：[`frontend/src/styles/README.md`](frontend/src/styles/README.md)
    - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
 

@@ -1,4 +1,5 @@
 use crate::contests::{compute_scoreboard, get_contest_by_id};
+use crate::search::like_pattern;
 use crate::submissions::FinishedSubmissionMeta;
 use chrono::{DateTime, Utc};
 use hgoj_domain::{
@@ -469,10 +470,7 @@ pub async fn admin_list_point_ledger(
     page_size: i64,
 ) -> Result<(Vec<AdminPointLedgerItem>, i64), sqlx::Error> {
     let offset = (page - 1).max(0) * page_size;
-    let pattern = q
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| format!("%{}%", s));
+    let pattern = q.map(str::trim).filter(|s| !s.is_empty()).map(like_pattern);
 
     let (total,): (i64,) = sqlx::query_as(
         r#"

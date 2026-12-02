@@ -64,6 +64,7 @@ export default {
     penaltyTime: 'Penalty',
     finishTime: 'Finish Time',
     empty: 'No submissions yet',
+    emptyNoMatch: 'No matching contestants',
     searchPlaceholder: 'Search nickname / username / school',
     allSchools: 'All schools',
     officialOnly: 'Official only',

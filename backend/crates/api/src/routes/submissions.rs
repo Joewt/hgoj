@@ -109,6 +109,7 @@ pub struct ListSubmissionsQuery {
     /// Optional keyword: exact submission ID (with optional '#') or username/nickname/problem title match.
     pub q: Option<String>,
     pub user_id: Option<i64>,
+    /// Optional username or nickname: case-insensitive substring match.
     pub username: Option<String>,
     pub problem_id: Option<i64>,
     pub contest_id: Option<i64>,

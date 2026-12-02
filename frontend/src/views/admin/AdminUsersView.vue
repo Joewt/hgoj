@@ -215,6 +215,14 @@ async function resetPassword(row: AdminUserItem) {
   }
 }
 
+function applySearch() {
+  if (page.value === 1) {
+    fetchUsers()
+  } else {
+    page.value = 1
+  }
+}
+
 watch(page, fetchUsers)
 onMounted(fetchUsers)
 </script>
@@ -227,8 +235,8 @@ onMounted(fetchUsers)
         <p class="sub">{{ t('adminUsers.subtitle') }}</p>
       </div>
       <div class="cluster">
-        <el-input v-model="q" :placeholder="t('adminUsers.searchPlaceholder')" clearable style="width: 240px" @keyup.enter="page = 1; fetchUsers()" />
-        <el-button @click="page = 1; fetchUsers()">{{ t('common.actions.search') }}</el-button>
+        <el-input v-model="q" :placeholder="t('adminUsers.searchPlaceholder')" clearable style="width: 240px" @keyup.enter="applySearch" @clear="applySearch" />
+        <el-button @click="applySearch">{{ t('common.actions.search') }}</el-button>
         <el-button type="primary" :icon="Plus" @click="openBatchDialog">{{ t('adminUsers.batchButton') }}</el-button>
       </div>
     </div>

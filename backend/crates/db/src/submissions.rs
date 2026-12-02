@@ -1,4 +1,5 @@
 use crate::models::{ClaimedJudgeJob, SubmissionDetailRow};
+use crate::search::like_pattern;
 use chrono::{DateTime, Utc};
 use hgoj_domain::{JudgeCaseDetail, JudgeResult, SubmissionStatus};
 use sqlx::types::Json;
@@ -574,8 +575,14 @@ pub async fn list_submissions(
     let pattern = if exact_id.is_some() {
         None
     } else {
-        trimmed_q.map(|q| format!("%{}%", q))
+        trimmed_q.map(like_pattern)
     };
+    // Username box accepts partial usernames or nicknames, matching the UI expectation.
+    let username_pattern = filter
+        .username
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(like_pattern);
 
     let (total,): (i64,) = sqlx::query_as(
         r#"
@@ -585,7 +592,7 @@ pub async fn list_submissions(
         JOIN problems p ON p.id = s.problem_id
         WHERE ($1 OR p.is_visible = true OR s.user_id = $2)
           AND ($3::bigint IS NULL OR s.user_id = $3)
-          AND ($4::text IS NULL OR u.username = $4::citext)
+          AND ($4::text IS NULL OR u.username::text ILIKE $4 OR u.nickname ILIKE $4)
           AND ($5::bigint IS NULL OR s.problem_id = $5)
           AND ($6::bigint IS NULL OR s.contest_id = $6)
           AND ($7::smallint IS NULL OR s.language_id = $7)
@@ -603,7 +610,7 @@ pub async fn list_submissions(
     .bind(filter.include_hidden_problems)
     .bind(filter.viewer_user_id)
     .bind(filter.user_id)
-    .bind(filter.username)
+    .bind(username_pattern.as_deref())
     .bind(filter.problem_id)
     .bind(filter.contest_id)
     .bind(filter.language_id)
@@ -655,7 +662,7 @@ pub async fn list_submissions(
         LEFT JOIN contests c ON c.id = s.contest_id
         WHERE ($1 OR p.is_visible = true OR s.user_id = $2)
           AND ($3::bigint IS NULL OR s.user_id = $3)
-          AND ($4::text IS NULL OR u.username = $4::citext)
+          AND ($4::text IS NULL OR u.username::text ILIKE $4 OR u.nickname ILIKE $4)
           AND ($5::bigint IS NULL OR s.problem_id = $5)
           AND ($6::bigint IS NULL OR s.contest_id = $6)
           AND ($7::smallint IS NULL OR s.language_id = $7)
@@ -675,7 +682,7 @@ pub async fn list_submissions(
     .bind(filter.include_hidden_problems)
     .bind(filter.viewer_user_id)
     .bind(filter.user_id)
-    .bind(filter.username)
+    .bind(username_pattern.as_deref())
     .bind(filter.problem_id)
     .bind(filter.contest_id)
     .bind(filter.language_id)

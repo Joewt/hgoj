@@ -124,8 +124,11 @@ async function fetchList() {
 }
 
 function handleFilterChange() {
-  page.value = 1
-  fetchList()
+  if (page.value === 1) {
+    fetchList()
+  } else {
+    page.value = 1
+  }
 }
 
 function onSelectionChange(rows: ProblemSummary[]) {

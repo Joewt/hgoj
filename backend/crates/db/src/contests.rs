@@ -1,4 +1,5 @@
 use crate::models::{ProblemRow, UserRow};
+use crate::search::like_pattern;
 use chrono::{DateTime, Utc};
 use hgoj_domain::{
     compute_scoreboard_pure, ContestRuleConfig, JudgeResult, MedalCutoffs, ScoreboardComputeParams,
@@ -198,7 +199,7 @@ pub async fn list_contests(
 ) -> Result<(Vec<ContestRow>, i64), sqlx::Error> {
     let offset = (page - 1).max(0) * page_size;
     let trimmed_q = query.map(str::trim).filter(|s| !s.is_empty());
-    let pattern = trimmed_q.map(|q| format!("%{}%", q));
+    let pattern = trimmed_q.map(like_pattern);
     let exact_id = trimmed_q.and_then(|q| {
         q.trim_start_matches(['#', 'C', 'c'])
             .parse::<i64>()

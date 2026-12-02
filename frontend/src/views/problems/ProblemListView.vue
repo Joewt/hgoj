@@ -184,7 +184,11 @@ async function fetchProblems() {
 }
 
 function applyFilters(resetPage = true) {
-  if (resetPage) page.value = 1
+  if (resetPage && page.value !== 1) {
+    // The page watcher below performs the route sync and refresh.
+    page.value = 1
+    return
+  }
   syncRouteQuery()
   fetchProblems()
 }

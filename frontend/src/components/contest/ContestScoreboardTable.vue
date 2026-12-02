@@ -61,6 +61,20 @@ const useSeconds = computed(
   () => (props.scoreboard?.rule_config.time_precision ?? props.contest.rule_config.time_precision) === 'second',
 )
 
+const hasResultFilter = computed(() => !!searchQ.value.trim() || !!selectedSchool.value)
+
+const emptyTitle = computed(() =>
+  hasResultFilter.value
+    ? t('contestDetail.scoreboard.emptyNoMatch')
+    : t('contestDetail.scoreboard.empty'),
+)
+
+const summaryCount = computed(() =>
+  hasResultFilter.value
+    ? (props.scoreboard?.rows.length ?? 0)
+    : (props.scoreboard?.total_official_count ?? 0),
+)
+
 const canDrillDown = computed(() => {
   if (props.canManage) return true
   if (props.contest.hide_other_submissions) return false
@@ -409,7 +423,7 @@ function rankText(row: ScoreboardRow): string {
             </tr>
             <tr v-if="scoreboard.problem_stats.length > 0" class="stats-row">
               <td colspan="2" class="left stats-label sticky-col sticky-rank">
-                {{ t('contestDetail.scoreboard.problemStatsSummary', { count: scoreboard.total_official_count }) }}
+                {{ t('contestDetail.scoreboard.problemStatsSummary', { count: summaryCount }) }}
               </td>
               <td colspan="2" class="stats-spacer" />
               <td v-for="st in scoreboard.problem_stats" :key="st.problem_id" class="stat-cell">
@@ -511,7 +525,7 @@ function rankText(row: ScoreboardRow): string {
                 :colspan="scoreboard.problems.length + (canManage && scoreboard.is_manager_live_view ? 5 : 4)"
                 class="empty-row"
               >
-                <EmptyState compact :title="t('contestDetail.scoreboard.empty')" description="" />
+                <EmptyState compact :title="emptyTitle" description="" />
               </td>
             </tr>
           </tbody>
