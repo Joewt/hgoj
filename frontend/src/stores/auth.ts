@@ -35,6 +35,14 @@ export const useAuthStore = defineStore('auth', () => {
   const isTeacherOrAdmin = computed(
     () => user.value?.role === 'admin' || user.value?.role === 'teacher',
   )
+  const isEmailRestricted = computed(() =>
+    Boolean(
+      site.value.email_verification_required &&
+        user.value &&
+        !user.value.email_verified &&
+        user.value.role === 'user',
+    ),
+  )
 
   async function fetchMe() {
     const { data, error } = await api.GET('/api/v1/auth/me')
@@ -106,6 +114,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoggedIn,
     isAdmin,
     isTeacherOrAdmin,
+    isEmailRestricted,
     fetchMe,
     login,
     register,

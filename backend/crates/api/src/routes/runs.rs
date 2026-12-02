@@ -1,5 +1,6 @@
 use crate::auth_extract::{
-    load_session_context, require_teacher_or_admin, require_user, verify_csrf,
+    load_session_context, require_teacher_or_admin, require_user, require_verified_email,
+    verify_csrf,
 };
 use crate::error::ApiResult;
 use crate::state::AppState;
@@ -12,7 +13,7 @@ use futures_util::stream::{self, Stream};
 use hgoj_db::contests::{can_manage_contest, get_contest_by_id};
 use hgoj_db::custom_runs::{create_custom_run, get_custom_run, CustomRunRow};
 use hgoj_db::plagiarism::{list_plagiarism_matches, PlagiarismMatchRow};
-use hgoj_db::settings::get_language_by_id;
+use hgoj_db::settings::{get_language_by_id, get_site_settings};
 use hgoj_domain::{AppError, CustomRunEvent, DispatchHint, JudgeJobType, SubmissionStatus};
 use serde::{Deserialize, Serialize};
 use std::convert::Infallible;
@@ -28,6 +29,9 @@ pub struct CreateCustomRunRequest {
     pub source: String,
     #[serde(default)]
     pub input_text: String,
+    /// Optional active contest context. When valid (user has access and contest is running),
+    /// unverified-email restriction is exempted so contestants can self-test during contests.
+    pub contest_id: Option<i64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -59,6 +63,29 @@ pub async fn create_run(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+
+    if let Some(cid) = req.contest_id {
+        let contest = get_contest_by_id(&state.pool, cid, user.role.is_admin(), Some(user.id))
+            .await?
+            .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+        if !crate::routes::contests::user_has_contest_access(&contest, Some(user), Some(session)) {
+            return Err(
+                AppError::forbidden("contest_password_required", "该比赛需要密码验证").into(),
+            );
+        }
+        let now = Utc::now();
+        if !can_manage_contest(&contest, user) {
+            if now < contest.start_at {
+                return Err(AppError::forbidden("contest_not_started", "比赛尚未开始").into());
+            }
+            if now > contest.end_at {
+                return Err(AppError::forbidden("contest_ended", "比赛已结束").into());
+            }
+        }
+    } else {
+        let site = get_site_settings(&state.pool).await?;
+        require_verified_email(user, &site)?;
+    }
 
     state
         .rate_limiter

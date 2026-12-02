@@ -1,15 +1,20 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { api, extractApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { useLocaleStore } from '@/stores/locale'
 import { maskEmail } from '@/utils/avatar'
+import TurnstileWidget from '@/components/TurnstileWidget.vue'
 import SectionHeader from '../SectionHeader.vue'
 
 const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
+const localeStore = useLocaleStore()
+
 const formRef = ref<FormInstance>()
 const loading = ref(false)
 const form = reactive({ old_password: '', new_password: '', confirm_password: '' })
@@ -28,6 +33,126 @@ const rules = computed<FormRules>(() => ({
 
 const maskedEmail = computed(() => maskEmail(auth.user?.email ?? ''))
 
+// Email verification state
+const isImageCaptcha = computed(() => auth.captchaProvider === 'image')
+const isTurnstile = computed(() => auth.captchaProvider === 'turnstile')
+const turnstileSiteKey = computed(() => auth.site.turnstile_site_key ?? '')
+const captchaImg = ref('')
+const turnstileRef = ref<InstanceType<typeof TurnstileWidget> | null>(null)
+const sendingCode = ref(false)
+const verifyingEmail = ref(false)
+const cooldown = ref(0)
+let cooldownTimer: ReturnType<typeof setInterval> | null = null
+
+const verifyForm = reactive({
+  code: '',
+  captcha_id: '',
+  captcha_code: '',
+  turnstile_token: '',
+})
+
+const sendCodeDisabled = computed(
+  () => cooldown.value > 0 || (isTurnstile.value && !verifyForm.turnstile_token),
+)
+
+function startCooldown(seconds: number) {
+  cooldown.value = seconds
+  if (cooldownTimer) clearInterval(cooldownTimer)
+  cooldownTimer = setInterval(() => {
+    if (cooldown.value <= 1) {
+      cooldown.value = 0
+      if (cooldownTimer) {
+        clearInterval(cooldownTimer)
+        cooldownTimer = null
+      }
+    } else {
+      cooldown.value -= 1
+    }
+  }, 1000)
+}
+
+async function refreshCaptcha() {
+  if (!isImageCaptcha.value || auth.user?.email_verified) return
+  const { data } = await api.POST('/api/v1/auth/captcha')
+  if (data) {
+    verifyForm.captcha_id = data.captcha_id
+    captchaImg.value = `data:image/png;base64,${data.png_base64}`
+    verifyForm.captcha_code = ''
+  }
+}
+
+async function resetHumanVerification() {
+  if (isImageCaptcha.value) {
+    await refreshCaptcha()
+  } else if (isTurnstile.value) {
+    verifyForm.turnstile_token = ''
+    turnstileRef.value?.reset()
+  }
+}
+
+async function handleSendEmailCode() {
+  if (isImageCaptcha.value && !verifyForm.captcha_code.trim()) {
+    ElMessage.warning(t('profile.security.captchaRequiredFirst'))
+    return
+  }
+  if (isTurnstile.value && !verifyForm.turnstile_token) {
+    ElMessage.warning(t('profile.security.turnstileRequiredFirst'))
+    return
+  }
+  sendingCode.value = true
+  try {
+    const { data, error } = await api.POST('/api/v1/auth/email-code', {
+      body: {
+        purpose: 'verify_email',
+        captcha_id: isImageCaptcha.value ? verifyForm.captcha_id : undefined,
+        captcha_code: isImageCaptcha.value ? verifyForm.captcha_code : undefined,
+        turnstile_token: isTurnstile.value ? verifyForm.turnstile_token : undefined,
+        locale: localeStore.locale,
+      },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'profile.security.sendCodeFailed'))
+    }
+    ElMessage.success(t('profile.security.codeSent'))
+    startCooldown(data.cooldown_seconds || 60)
+    await resetHumanVerification()
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : t('profile.security.sendCodeFailed'))
+    await resetHumanVerification()
+  } finally {
+    sendingCode.value = false
+  }
+}
+
+async function handleVerifyEmail() {
+  if (!verifyForm.code.trim()) {
+    ElMessage.warning(t('profile.security.codeRequired'))
+    return
+  }
+  verifyingEmail.value = true
+  try {
+    const { data, error } = await api.POST('/api/v1/auth/verify-email', {
+      body: { code: verifyForm.code.trim() },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'profile.security.verifyFailed'))
+    }
+    auth.user = data.user
+    verifyForm.code = ''
+    if (data.points_awarded > 0) {
+      ElMessage.success(
+        t('profile.security.verifySuccessWithPoints', { points: data.points_awarded }),
+      )
+    } else {
+      ElMessage.success(t('profile.security.verifySuccess'))
+    }
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : t('profile.security.verifyFailed'))
+  } finally {
+    verifyingEmail.value = false
+  }
+}
+
 async function submit() {
   if (!formRef.value) return
   const ok = await formRef.value.validate().catch(() => false)
@@ -45,6 +170,19 @@ async function submit() {
     loading.value = false
   }
 }
+
+onMounted(() => {
+  if (auth.user && !auth.user.email_verified) {
+    refreshCaptcha()
+  }
+})
+
+onBeforeUnmount(() => {
+  if (cooldownTimer) {
+    clearInterval(cooldownTimer)
+    cooldownTimer = null
+  }
+})
 </script>
 
 <template>
@@ -59,6 +197,82 @@ async function submit() {
       :title="t('auth.changePassword.mustChange')"
       class="force-alert"
     />
+
+    <div v-if="auth.user" class="block">
+      <h3 class="block-title">{{ t('profile.security.emailTitle') }}</h3>
+      <el-descriptions :column="1" border>
+        <el-descriptions-item :label="t('profile.settings.email')">
+          <span class="email">{{ maskedEmail }}</span>
+          <el-tag size="small" effect="plain" :type="auth.user.email_verified ? 'success' : 'warning'">
+            {{ auth.user.email_verified ? t('profile.settings.verified') : t('profile.settings.unverified') }}
+          </el-tag>
+        </el-descriptions-item>
+      </el-descriptions>
+
+      <div v-if="!auth.user.email_verified" class="surface-card verify-card">
+        <p class="verify-hint">{{ t('profile.security.verifyHint') }}</p>
+        <el-form label-position="top" class="verify-form" @submit.prevent="handleVerifyEmail">
+          <el-form-item v-if="isImageCaptcha" :label="t('auth.login.captcha')">
+            <div class="captcha-row">
+              <el-input
+                v-model="verifyForm.captcha_code"
+                :placeholder="t('auth.login.captchaPlaceholder')"
+              />
+              <img
+                v-if="captchaImg"
+                :src="captchaImg"
+                alt="captcha"
+                class="captcha-img"
+                :title="t('auth.login.captchaRefresh')"
+                @click="refreshCaptcha"
+              />
+            </div>
+          </el-form-item>
+
+          <el-form-item v-else-if="isTurnstile" :label="t('auth.turnstile.label')">
+            <TurnstileWidget
+              v-if="turnstileSiteKey"
+              ref="turnstileRef"
+              v-model="verifyForm.turnstile_token"
+              :site-key="turnstileSiteKey"
+              action="email_code"
+            />
+            <el-alert
+              v-else
+              :title="t('auth.turnstile.notConfigured')"
+              type="warning"
+              :closable="false"
+              show-icon
+            />
+          </el-form-item>
+
+          <el-form-item :label="t('profile.security.codeLabel')">
+            <div class="code-row">
+              <el-input
+                v-model="verifyForm.code"
+                maxlength="6"
+                :placeholder="t('profile.security.codePlaceholder')"
+              />
+              <el-button
+                :loading="sendingCode"
+                :disabled="sendCodeDisabled"
+                @click="handleSendEmailCode"
+              >
+                {{
+                  cooldown > 0
+                    ? t('profile.security.resendCountdown', { seconds: cooldown })
+                    : t('profile.security.sendCode')
+                }}
+              </el-button>
+            </div>
+          </el-form-item>
+
+          <el-button type="primary" native-type="submit" :loading="verifyingEmail">
+            {{ t('profile.security.verifyButton') }}
+          </el-button>
+        </el-form>
+      </div>
+    </div>
 
     <div class="block">
       <h3 class="block-title">{{ t('profile.security.passwordTitle') }}</h3>
@@ -77,18 +291,6 @@ async function submit() {
           {{ t('auth.changePassword.submit') }}
         </el-button>
       </el-form>
-    </div>
-
-    <div v-if="auth.user" class="block">
-      <h3 class="block-title">{{ t('profile.security.emailTitle') }}</h3>
-      <el-descriptions :column="1" border>
-        <el-descriptions-item :label="t('profile.settings.email')">
-          <span class="email">{{ maskedEmail }}</span>
-          <el-tag size="small" effect="plain" :type="auth.user.email_verified ? 'success' : 'warning'">
-            {{ auth.user.email_verified ? t('profile.settings.verified') : t('profile.settings.unverified') }}
-          </el-tag>
-        </el-descriptions-item>
-      </el-descriptions>
     </div>
   </section>
 </template>
@@ -110,14 +312,33 @@ async function submit() {
   font-size: var(--fs-xs);
   color: var(--text-secondary);
 }
-.hint.inline {
-  display: inline;
-  margin: 0 0 0 var(--space-2);
-}
-.pwd-form {
+.pwd-form,
+.verify-form {
   max-width: 420px;
 }
 .email {
   margin-right: var(--space-2);
+}
+.verify-card {
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+.verify-hint {
+  margin: 0 0 var(--space-4);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  line-height: var(--lh-normal);
+}
+.captcha-row,
+.code-row {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+.captcha-img {
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  cursor: pointer;
 }
 </style>

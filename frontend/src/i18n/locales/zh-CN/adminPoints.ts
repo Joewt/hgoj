@@ -21,6 +21,7 @@ export default {
     firstAcHard: '困难题首 AC',
     dailyFirstAcBonus: '每日首 AC 打卡奖励',
     dailyPracticeCap: '每日刷题积分上限（UTC+8）',
+    emailVerifiedBonus: '邮箱验证奖励（终生一次）',
     contestParticipationBonus: '完赛基础奖励（正式且得分 > 0）',
     contestGoldBonus: '金牌附加奖励',
     contestSilverBonus: '银牌附加奖励',

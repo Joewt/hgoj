@@ -48,7 +48,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.9.1",
+        version = "3.9.2",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -58,6 +58,8 @@ use utoipa::OpenApi;
         auth::auth_me,
         auth::create_captcha,
         auth::send_email_code,
+        auth::verify_email,
+        auth::confirm_password_reset,
         auth::register,
         auth::login,
         auth::logout,
@@ -338,6 +340,10 @@ use utoipa::OpenApi;
         auth::CaptchaResponse,
         auth::SendEmailCodeRequest,
         auth::SendEmailCodeResponse,
+        auth::VerifyEmailRequest,
+        auth::VerifyEmailResponse,
+        auth::ConfirmPasswordResetRequest,
+        auth::ConfirmPasswordResetResponse,
         auth::RegisterRequest,
         auth::LoginRequest,
         auth::ChangePasswordRequest,

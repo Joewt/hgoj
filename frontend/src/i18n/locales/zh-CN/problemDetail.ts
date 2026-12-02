@@ -2,6 +2,7 @@ export default {
   header: {
     contestLink: '← 比赛 #{id} / {label}',
   },
+  emailVerificationRequired: '请先在个人中心验证邮箱后再提交公开题代码或运行在线自测（验证可获 +1 积分）',
   tabs: {
     statement: '题面',
     discussion: '讨论',

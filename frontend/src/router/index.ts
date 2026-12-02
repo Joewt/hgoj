@@ -141,6 +141,12 @@ const router = createRouter({
           component: () => import('@/views/RegisterView.vue'),
         },
         {
+          path: 'forgot-password',
+          name: 'forgot-password',
+          meta: { titleKey: 'nav.forgotPassword' },
+          component: () => import('@/views/ForgotPasswordView.vue'),
+        },
+        {
           path: 'change-password',
           name: 'change-password',
           redirect: FORCE_PASSWORD_PATH,

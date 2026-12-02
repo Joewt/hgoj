@@ -33,6 +33,7 @@ export default {
     daily_first_ac: 'Daily First AC Bonus',
     contest_participation: 'Contest Completion',
     contest_medal: 'Contest Medal Bonus',
+    email_verified: 'Email Verification Bonus',
     historical_backfill: 'Historical AC Backfill',
     admin_grant: 'Admin Bonus',
     admin_spend: 'Points Redemption',

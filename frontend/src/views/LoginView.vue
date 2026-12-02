@@ -94,6 +94,14 @@ onMounted(async () => {
         </el-form-item>
 
         <el-form-item :label="t('auth.login.password')">
+          <template #label>
+            <div class="pwd-label-row">
+              <span>{{ t('auth.login.password') }}</span>
+              <router-link to="/forgot-password" class="forgot-link">
+                {{ t('auth.login.forgotPassword') }}
+              </router-link>
+            </div>
+          </template>
           <el-input
             v-model="form.password"
             type="password"
@@ -198,5 +206,23 @@ onMounted(async () => {
   color: var(--brand-primary);
   text-decoration: none;
   font-weight: 500;
+}
+
+.pwd-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.forgot-link {
+  font-size: var(--fs-xs);
+  color: var(--brand-primary);
+  text-decoration: none;
+  font-weight: var(--fw-medium);
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
 }
 </style>

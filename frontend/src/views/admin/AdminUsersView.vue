@@ -2,15 +2,17 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Key, Plus, Download } from '@element-plus/icons-vue'
+import { Key, Plus, Download, Message } from '@element-plus/icons-vue'
 import {
   api,
   extractApiError,
   type AdminUserItem,
   type GeneratedUserCredential,
 } from '@/api/client'
+import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
+const auth = useAuthStore()
 
 const loading = ref(false)
 const items = ref<AdminUserItem[]>([])
@@ -29,6 +31,55 @@ const batchForm = reactive({
   school: '',
   email_domain: 'contest.hgoj.local',
 })
+
+const editEmailDialogVisible = ref(false)
+const editEmailSaving = ref(false)
+const editEmailTarget = ref<AdminUserItem | null>(null)
+const editEmailForm = reactive({
+  email: '',
+  email_verified: false,
+})
+
+function openEditEmailDialog(row: AdminUserItem) {
+  editEmailTarget.value = row
+  editEmailForm.email = row.email
+  editEmailForm.email_verified = false
+  editEmailDialogVisible.value = true
+}
+
+async function handleSaveEmail() {
+  const target = editEmailTarget.value
+  if (!target) return
+  const nextEmail = editEmailForm.email.trim()
+  if (!nextEmail || !nextEmail.includes('@')) {
+    ElMessage.warning(t('adminUsers.editEmail.invalidEmail'))
+    return
+  }
+  editEmailSaving.value = true
+  try {
+    const { data, error } = await api.PATCH('/api/v1/admin/users/{id}', {
+      params: { path: { id: target.id } },
+      body: {
+        email: nextEmail,
+        email_verified: editEmailForm.email_verified,
+      },
+    })
+    if (error || !data) {
+      throw new Error(extractApiError(error, 'adminUsers.messages.emailFailed'))
+    }
+    target.email = data.email
+    target.email_verified = data.email_verified
+    editEmailDialogVisible.value = false
+    ElMessage.success(t('adminUsers.messages.emailUpdated'))
+    if (auth.user?.id === target.id) {
+      await auth.fetchMe()
+    }
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : t('adminUsers.messages.emailFailed'))
+  } finally {
+    editEmailSaving.value = false
+  }
+}
 
 function openBatchDialog() {
   generatedUsers.value = []
@@ -174,7 +225,24 @@ onMounted(fetchUsers)
           </el-table-column>
           <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
           <el-table-column prop="nickname" :label="t('common.fields.nickname')" width="140" />
-          <el-table-column prop="email" :label="t('common.fields.email')" min-width="180" />
+          <el-table-column prop="email" :label="t('common.fields.email')" min-width="230">
+            <template #default="{ row }">
+              <div class="email-cell">
+                <span class="truncate">{{ row.email }}</span>
+                <el-tag
+                  size="small"
+                  effect="plain"
+                  :type="row.email_verified ? 'success' : 'warning'"
+                >
+                  {{
+                    row.email_verified
+                      ? t('profile.settings.verified')
+                      : t('profile.settings.unverified')
+                  }}
+                </el-tag>
+              </div>
+            </template>
+          </el-table-column>
           <el-table-column :label="t('common.fields.role')" width="135">
             <template #default="{ row }">
               <el-select
@@ -196,9 +264,16 @@ onMounted(fetchUsers)
               />
             </template>
           </el-table-column>
-          <el-table-column :label="t('common.fields.actions')" width="130" align="right">
+          <el-table-column :label="t('common.fields.actions')" width="224" align="right">
             <template #default="{ row }">
-              <el-button size="small" :icon="Key" @click="resetPassword(row)">{{ t('adminUsers.actions.resetPassword') }}</el-button>
+              <div class="action-group">
+                <el-button size="small" :icon="Message" @click="openEditEmailDialog(row)">
+                  {{ t('adminUsers.actions.editEmail') }}
+                </el-button>
+                <el-button size="small" :icon="Key" @click="resetPassword(row)">
+                  {{ t('adminUsers.actions.resetPassword') }}
+                </el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
@@ -254,6 +329,38 @@ onMounted(fetchUsers)
         <el-button type="primary" :loading="batchSaving" @click="handleBatchGenerate">{{ t('adminUsers.batch.generateNow') }}</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="editEmailDialogVisible"
+      :title="t('adminUsers.editEmail.title')"
+      width="460px"
+    >
+      <el-form v-if="editEmailTarget" label-position="top" @submit.prevent="handleSaveEmail">
+        <el-form-item :label="t('common.fields.username')">
+          <span class="mono">{{ editEmailTarget.username }}</span>
+        </el-form-item>
+        <el-form-item :label="t('adminUsers.editEmail.currentEmail')">
+          <span class="muted-email">{{ editEmailTarget.email }}</span>
+        </el-form-item>
+        <el-form-item :label="t('adminUsers.editEmail.newEmail')">
+          <el-input
+            v-model="editEmailForm.email"
+            maxlength="128"
+            :placeholder="t('adminUsers.editEmail.newEmailPlaceholder')"
+          />
+        </el-form-item>
+        <el-form-item :label="t('adminUsers.editEmail.markVerified')">
+          <el-switch v-model="editEmailForm.email_verified" />
+          <div class="dialog-hint">{{ t('adminUsers.editEmail.markVerifiedHint') }}</div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editEmailDialogVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="editEmailSaving" @click="handleSaveEmail">
+          {{ t('common.actions.saveChanges') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -265,4 +372,8 @@ onMounted(fetchUsers)
 .pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.email-cell { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.action-group { display: inline-flex; align-items: center; gap: var(--space-2); }
+.muted-email { color: var(--text-secondary); font-size: var(--fs-sm); }
+.dialog-hint { width: 100%; margin-top: var(--space-1); font-size: var(--fs-xs); color: var(--text-secondary); line-height: var(--lh-normal); }
 </style>

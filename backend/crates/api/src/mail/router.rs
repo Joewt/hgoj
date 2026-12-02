@@ -233,7 +233,7 @@ mod tests {
             subject: "Verify".to_string(),
             html_body: "<p>123456</p>".to_string(),
             text_body: "123456".to_string(),
-            purpose: EmailPurpose::Register,
+            purpose: EmailPurpose::VerifyEmail,
             tag: None,
         }
     }

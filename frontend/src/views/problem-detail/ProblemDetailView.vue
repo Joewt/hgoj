@@ -34,6 +34,7 @@ const contestLabel = computed(() =>
   typeof route.params.label === 'string' ? route.params.label : null,
 )
 const problemId = computed(() => (problem.value ? problem.value.id : Number(route.params.id || 0)))
+const isPracticeEmailRestricted = computed(() => auth.isEmailRestricted && !contestId.value)
 
 const loading = ref(true)
 const submitting = ref(false)
@@ -222,6 +223,7 @@ async function handleCustomRun() {
         language_id: selectedLangId.value,
         source: sourceCode.value,
         input_text: customInput.value,
+        contest_id: contestId.value ?? undefined,
       },
     })
     if (error || !data) {
@@ -432,6 +434,13 @@ onBeforeUnmount(() => {
           @submit="handleSubmit"
         />
 
+        <div v-if="isPracticeEmailRestricted" class="email-restrict-bar">
+          <span>{{ t('problemDetail.emailVerificationRequired') }}</span>
+          <router-link to="/profile/security" class="verify-link">
+            {{ t('profile.security.goVerify') }} →
+          </router-link>
+        </div>
+
         <div class="editor-body">
           <CodeEditor
             :model-value="sourceCode"
@@ -504,6 +513,26 @@ onBeforeUnmount(() => {
 .editor-body { flex: 1; min-height: 0; overflow: hidden; }
 .mobile-sticky-submit { display: none; }
 .btn-icon { margin-right: var(--space-1); }
+.email-restrict-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-default);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.verify-link {
+  flex: none;
+  color: var(--brand-primary);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+.verify-link:hover {
+  text-decoration: underline;
+}
 
 @media (max-width: 1023.98px) {
   .problem-workspace { display: block; height: auto; padding: var(--space-3); overflow: visible; }

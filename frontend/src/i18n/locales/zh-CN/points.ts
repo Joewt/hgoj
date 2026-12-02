@@ -33,6 +33,7 @@ export default {
     daily_first_ac: '每日首 AC 打卡',
     contest_participation: '正式比赛完赛奖',
     contest_medal: '正式比赛奖牌奖',
+    email_verified: '邮箱验证奖励',
     historical_backfill: '历史首 AC 补发',
     admin_grant: '管理员奖励',
     admin_spend: '积分核销 / 兑换',

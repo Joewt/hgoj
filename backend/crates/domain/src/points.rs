@@ -12,6 +12,7 @@ pub enum PointReason {
     DailyFirstAc,
     ContestParticipation,
     ContestMedal,
+    EmailVerified,
     HistoricalBackfill,
     AdminGrant,
     AdminSpend,
@@ -34,10 +35,16 @@ pub struct PointsConfig {
     pub contest_gold_bonus: i32,
     pub contest_silver_bonus: i32,
     pub contest_bronze_bonus: i32,
+    #[serde(default = "default_email_verified_bonus")]
+    pub email_verified_bonus: i32,
     // Reserved community capability gates for v3.7.0 (pure lifetime_points thresholds)
     pub comment_min_lifetime_points: i32,
     pub solution_min_lifetime_points: i32,
     pub bounty_min_lifetime_points: i32,
+}
+
+fn default_email_verified_bonus() -> i32 {
+    1
 }
 
 impl Default for PointsConfig {
@@ -55,6 +62,7 @@ impl Default for PointsConfig {
             contest_gold_bonus: 50,
             contest_silver_bonus: 30,
             contest_bronze_bonus: 15,
+            email_verified_bonus: default_email_verified_bonus(),
             comment_min_lifetime_points: 10,
             solution_min_lifetime_points: 50,
             bounty_min_lifetime_points: 100,
@@ -76,6 +84,7 @@ struct PartialPointsConfig {
     contest_gold_bonus: Option<i32>,
     contest_silver_bonus: Option<i32>,
     contest_bronze_bonus: Option<i32>,
+    email_verified_bonus: Option<i32>,
     comment_min_lifetime_points: Option<i32>,
     solution_min_lifetime_points: Option<i32>,
     bounty_min_lifetime_points: Option<i32>,
@@ -121,6 +130,9 @@ impl PointsConfig {
             if let Some(v) = p.contest_bronze_bonus {
                 cfg.contest_bronze_bonus = v;
             }
+            if let Some(v) = p.email_verified_bonus {
+                cfg.email_verified_bonus = v;
+            }
             if let Some(v) = p.comment_min_lifetime_points {
                 cfg.comment_min_lifetime_points = v;
             }
@@ -156,6 +168,7 @@ impl PointsConfig {
             self.contest_gold_bonus,
             self.contest_silver_bonus,
             self.contest_bronze_bonus,
+            self.email_verified_bonus,
         ];
         if bounded_1k.iter().any(|&v| !(0..=1000).contains(&v)) {
             return Err(AppError::validation(
@@ -242,6 +255,19 @@ pub fn evaluate_capabilities(
     }
 }
 
+impl PointsCapabilities {
+    /// Apply verified-email restriction (when `site.email_verification_required` is enabled and a
+    /// regular user's email is unverified).
+    pub fn with_email_restriction(mut self, restricted: bool) -> Self {
+        if restricted {
+            self.can_comment = false;
+            self.can_post_solution = false;
+            self.can_create_bounty = false;
+        }
+        self
+    }
+}
+
 /// Compute UTC+8 (Asia/Shanghai) business day label `YYYY-MM-DD` and day-start timestamp in UTC.
 pub fn business_day_window_utc(now: DateTime<Utc>) -> (String, DateTime<Utc>) {
     let tz = FixedOffset::east_opt(8 * 3600).expect("valid UTC+8 offset");
@@ -309,6 +335,34 @@ mod tests {
 
         let teacher = evaluate_capabilities(&cfg, 0, UserRole::Teacher);
         assert!(teacher.can_comment && teacher.can_post_solution && teacher.can_create_bounty);
+
+        let restricted = u2.with_email_restriction(true);
+        assert!(!restricted.can_comment);
+        assert!(!restricted.can_post_solution);
+        assert!(!restricted.can_create_bounty);
+    }
+
+    #[test]
+    fn email_verified_reason_and_bonus_config() {
+        let json = serde_json::to_string(&PointReason::EmailVerified).unwrap();
+        assert_eq!(json, "\"email_verified\"");
+        let parsed: PointReason = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, PointReason::EmailVerified);
+
+        let default_cfg = PointsConfig::default();
+        assert_eq!(default_cfg.email_verified_bonus, 1);
+
+        let overlaid = PointsConfig::from_json_with_defaults(&serde_json::json!({
+            "email_verified_bonus": 5
+        }));
+        assert_eq!(overlaid.email_verified_bonus, 5);
+        assert!(overlaid.validate().is_ok());
+
+        let mut invalid = overlaid;
+        invalid.email_verified_bonus = -1;
+        assert!(invalid.validate().is_err());
+        invalid.email_verified_bonus = 1001;
+        assert!(invalid.validate().is_err());
     }
 
     #[test]

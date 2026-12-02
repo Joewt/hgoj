@@ -1,5 +1,8 @@
-use crate::auth_extract::{load_session_context, require_admin, require_user, verify_csrf};
+use crate::auth_extract::{
+    load_session_context, require_admin, require_user, require_verified_email, verify_csrf,
+};
 use crate::error::ApiResult;
+use crate::mail::{extract_email_domain, EmailPurpose};
 use crate::routes::auth::{enrich_site_settings, load_site_settings, UserInfo};
 use crate::routes::contests::PageQuery;
 use crate::security::hash_password;
@@ -23,8 +26,8 @@ use hgoj_db::settings::{
     DailySubmissionStat, StatsOverview,
 };
 use hgoj_db::users::{
-    count_admins, find_by_id, get_user_submission_stats, list_users, update_password,
-    update_user_admin, update_user_profile,
+    count_admins, exists_by_email_excluding_user, find_by_id, get_user_submission_stats,
+    list_users, update_password, update_user_admin, update_user_profile,
 };
 use hgoj_domain::{
     activity_streaks, growth_level_for, screen_profile_text, AppError, AvatarProvider,
@@ -157,6 +160,8 @@ pub struct ListUsersQuery {
 pub struct AdminUpdateUserRequest {
     pub role: Option<UserRole>,
     pub is_active: Option<bool>,
+    pub email: Option<String>,
+    pub email_verified: Option<bool>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -480,6 +485,8 @@ pub async fn update_my_profile(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let nickname = req.nickname.trim();
     if nickname.is_empty() || nickname.chars().count() > 64 {
@@ -524,7 +531,6 @@ pub async fn update_my_profile(
         .await?
         .ok_or_else(|| AppError::not_found("用户不存在"))?;
 
-    let site = get_site_settings(&state.pool).await?;
     Ok(Json(UserInfo::with_site(&updated, &site)))
 }
 
@@ -640,9 +646,48 @@ pub async fn admin_update_user(
         return Err(AppError::bad_request("forbidden", "至少需保留一名管理员").into());
     }
 
-    let updated = update_user_admin(&state.pool, id, req.role, req.is_active)
-        .await?
-        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+    let (next_email, next_verified) = if let Some(ref raw) = req.email {
+        let trimmed = raw.trim();
+        if trimmed.len() > 128 || extract_email_domain(trimmed).is_none() {
+            return Err(AppError::validation("邮箱格式不正确", None).into());
+        }
+        if !trimmed.eq_ignore_ascii_case(&target.email) {
+            if exists_by_email_excluding_user(&state.pool, trimmed, id).await? {
+                return Err(AppError::Conflict {
+                    code: "email_already_registered",
+                    message: "该邮箱已被注册".into(),
+                }
+                .into());
+            }
+            (Some(trimmed), Some(req.email_verified.unwrap_or(false)))
+        } else {
+            (None, req.email_verified)
+        }
+    } else {
+        (None, req.email_verified)
+    };
+
+    let updated = update_user_admin(
+        &state.pool,
+        id,
+        req.role,
+        req.is_active,
+        next_email,
+        next_verified,
+    )
+    .await?
+    .ok_or_else(|| AppError::not_found("用户不存在"))?;
+
+    if next_email.is_some() {
+        state
+            .email_otp
+            .clear_otp(EmailPurpose::VerifyEmail, &target.email)
+            .await;
+        state
+            .email_otp
+            .clear_otp(EmailPurpose::ResetPassword, &target.email)
+            .await;
+    }
 
     if !updated.is_active {
         delete_all_user_sessions(&state.pool, updated.id).await?;
@@ -982,7 +1027,7 @@ pub async fn admin_batch_generate_users(
             hgoj_db::users::CreateUserInput {
                 username: &username,
                 email: &email,
-                email_verified: true,
+                email_verified: false,
                 password_hash: &hash,
                 nickname: &nickname,
                 school,

@@ -54,6 +54,11 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/me", get(auth::auth_me))
         .route("/api/v1/auth/captcha", post(auth::create_captcha))
         .route("/api/v1/auth/email-code", post(auth::send_email_code))
+        .route("/api/v1/auth/verify-email", post(auth::verify_email))
+        .route(
+            "/api/v1/auth/password-reset",
+            post(auth::confirm_password_reset),
+        )
         .route("/api/v1/auth/register", post(auth::register))
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/logout", post(auth::logout))

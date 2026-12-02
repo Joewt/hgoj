@@ -101,6 +101,25 @@ onBeforeRouteLeave(async () => {
   <section v-if="auth.user">
     <SectionHeader :title="t('profile.menu.settings')" />
 
+    <el-alert
+      v-if="!auth.user.email_verified"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="unverified-alert"
+    >
+      <template #title>
+        <span>{{
+          auth.isEmailRestricted
+            ? t('profile.security.settingsRestrictedHint')
+            : t('profile.security.unverifiedBanner')
+        }}</span>
+        <router-link to="/profile/security" class="verify-link">
+          {{ t('profile.security.goVerify') }} →
+        </router-link>
+      </template>
+    </el-alert>
+
     <div class="form-grid block">
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="profile-form" @submit.prevent="save">
         <el-form-item :label="t('common.fields.nickname')" prop="nickname">
@@ -121,7 +140,12 @@ onBeforeRouteLeave(async () => {
         <el-form-item :label="t('common.fields.school')" prop="school">
           <el-input v-model="form.school" maxlength="128" />
         </el-form-item>
-        <el-button type="primary" native-type="submit" :loading="saving" :disabled="!dirty">
+        <el-button
+          type="primary"
+          native-type="submit"
+          :loading="saving"
+          :disabled="!dirty || auth.isEmailRestricted"
+        >
           {{ t('common.actions.saveChanges') }}
         </el-button>
       </el-form>
@@ -163,6 +187,18 @@ onBeforeRouteLeave(async () => {
 <style scoped>
 .block {
   margin-bottom: var(--space-8);
+}
+.unverified-alert {
+  margin-bottom: var(--space-5);
+}
+.verify-link {
+  margin-left: var(--space-2);
+  color: var(--brand-primary);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+.verify-link:hover {
+  text-decoration: underline;
 }
 .block-title {
   margin: 0 0 var(--space-3);

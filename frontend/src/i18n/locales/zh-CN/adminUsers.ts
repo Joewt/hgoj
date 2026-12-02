@@ -12,7 +12,17 @@ export default {
     admin: 'Admin',
   },
   actions: {
+    editEmail: '修改邮箱',
     resetPassword: '重置密码',
+  },
+  editEmail: {
+    title: '修改用户邮箱',
+    currentEmail: '当前邮箱',
+    newEmail: '新邮箱地址',
+    newEmailPlaceholder: "输入新邮箱，如 student{'@'}example.edu",
+    markVerified: '同时标记为已验证',
+    markVerifiedHint: '关闭时，修改邮箱后将自动重置为未验证状态，用户需在个人中心重新验证。',
+    invalidEmail: '请输入有效的邮箱地址',
   },
   batch: {
     title: '批量生成比赛/考试账号',
@@ -44,5 +54,7 @@ export default {
     disabled: '账号已禁用并注销会话',
     resetFailed: '重置失败',
     tempPasswordCopied: '临时密码已复制',
+    emailUpdated: '用户邮箱已更新',
+    emailFailed: '修改邮箱失败',
   },
 }

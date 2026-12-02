@@ -134,6 +134,7 @@ async function handleSave() {
         />
         <el-form-item :label="t('adminSettings.fields.emailVerificationRequired')">
           <el-switch v-model="form.email_verification_required" />
+          <div class="field-hint">{{ t('adminSettings.fields.emailVerificationRequiredHint') }}</div>
         </el-form-item>
         <el-alert
           v-if="!mailConfigured"

@@ -12,7 +12,18 @@ export default {
     admin: 'Admin',
   },
   actions: {
+    editEmail: 'Edit email',
     resetPassword: 'Reset password',
+  },
+  editEmail: {
+    title: 'Edit user email',
+    currentEmail: 'Current email',
+    newEmail: 'New email address',
+    newEmailPlaceholder: "Enter new email, e.g. student{'@'}example.edu",
+    markVerified: 'Mark as verified',
+    markVerifiedHint:
+      'When off, changing the email resets it to unverified so the user must verify the new address in Profile Settings.',
+    invalidEmail: 'Please enter a valid email address',
   },
   batch: {
     title: 'Batch create contest / exam accounts',
@@ -44,5 +55,7 @@ export default {
     disabled: 'Account disabled and sessions revoked',
     resetFailed: 'Failed to reset the password',
     tempPasswordCopied: 'Temporary password copied',
+    emailUpdated: 'User email updated',
+    emailFailed: 'Failed to update user email',
   },
 }

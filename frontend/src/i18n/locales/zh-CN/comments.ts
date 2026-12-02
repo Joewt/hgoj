@@ -21,6 +21,7 @@ export default {
     mutedPermanent: '永久禁言',
     mutedUntil: '解封时间：{time}',
     pointsRequired: '发表评论需要累计成长值达到 {required}（当前 {current}，可通过公开题首次 AC 获取）',
+    emailVerificationRequired: '请先完成邮箱验证后再参与评论、点赞与举报（验证可获 +1 积分）',
     viewPoints: '查看成长值进度',
   },
   composer: {

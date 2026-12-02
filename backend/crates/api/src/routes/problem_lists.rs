@@ -1,4 +1,6 @@
-use crate::auth_extract::{load_session_context, require_user, verify_csrf};
+use crate::auth_extract::{
+    load_session_context, require_user, require_verified_email, verify_csrf,
+};
 use crate::error::ApiResult;
 use crate::state::AppState;
 use axum::extract::{Path, Query, State};
@@ -13,6 +15,7 @@ use hgoj_db::problem_lists::{
     ProblemListDetail, ProblemListItemUpsert, ProblemListSummaryRow, UpdateProblemListInput,
 };
 use hgoj_db::problems::get_problem_by_id;
+use hgoj_db::settings::get_site_settings;
 use hgoj_domain::{AppError, ProblemListKind, ProblemListVisibility};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -191,6 +194,8 @@ pub async fn create_problem_list_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let title = req.title.trim();
     if title.is_empty() || title.chars().count() > 80 {
@@ -290,6 +295,8 @@ pub async fn update_problem_list_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let existing = get_problem_list_summary(&state.pool, id, Some(user.id), user.role.is_admin())
         .await?
@@ -363,6 +370,8 @@ pub async fn delete_problem_list_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let existing = get_problem_list_summary(&state.pool, id, Some(user.id), user.role.is_admin())
         .await?
@@ -396,6 +405,8 @@ pub async fn add_problem_list_items_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let existing = get_problem_list_summary(&state.pool, id, Some(user.id), user.role.is_admin())
         .await?
@@ -460,6 +471,8 @@ pub async fn remove_problem_list_item_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let existing = get_problem_list_summary(&state.pool, id, Some(user.id), user.role.is_admin())
         .await?
@@ -490,6 +503,8 @@ pub async fn reorder_problem_list_items_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let existing = get_problem_list_summary(&state.pool, id, Some(user.id), user.role.is_admin())
         .await?
@@ -538,6 +553,8 @@ pub async fn favorite_problem_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let problem = get_problem_by_id(&state.pool, problem_id, user.role.is_admin()).await?;
     if problem.is_none() {
@@ -567,6 +584,8 @@ pub async fn unfavorite_problem_route(
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, false)?;
     verify_csrf(&headers, session)?;
+    let site = get_site_settings(&state.pool).await?;
+    require_verified_email(user, &site)?;
 
     let (is_favorited, list_id) =
         set_problem_favorite(&state.pool, user.id, problem_id, false).await?;

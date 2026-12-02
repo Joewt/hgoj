@@ -996,6 +996,22 @@ export interface paths {
         patch: operations["change_password"];
         trace?: never;
     };
+    "/api/v1/auth/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirm_password_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/register": {
         parameters: {
             query?: never;
@@ -1006,6 +1022,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["verify_email"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1876,6 +1908,8 @@ export interface components {
             username: string;
         };
         AdminUpdateUserRequest: {
+            email?: string | null;
+            email_verified?: boolean | null;
             is_active?: boolean | null;
             role?: null | components["schemas"]["UserRole"];
         };
@@ -2144,6 +2178,14 @@ export interface components {
         CommentStatus: "published" | "pending_review" | "hidden_by_reports" | "deleted_by_author" | "deleted_by_admin";
         /** @enum {string} */
         CommentTargetType: "problem" | "contest";
+        ConfirmPasswordResetRequest: {
+            code: string;
+            email: string;
+            new_password: string;
+        };
+        ConfirmPasswordResetResponse: {
+            ok: boolean;
+        };
         ContestDetailResponse: {
             can_manage: boolean;
             contest: components["schemas"]["ContestRow"];
@@ -2295,6 +2337,12 @@ export interface components {
             title: string;
         };
         CreateCustomRunRequest: {
+            /**
+             * Format: int64
+             * @description Optional active contest context. When valid (user has access and contest is running),
+             *     unverified-email restriction is exempted so contestants can self-test during contests.
+             */
+            contest_id?: number | null;
             input_text?: string;
             /** Format: int32 */
             language_id: number;
@@ -2439,7 +2487,7 @@ export interface components {
             content_md: string;
         };
         /** @enum {string} */
-        EmailPurpose: "register";
+        EmailPurpose: "verify_email" | "reset_password";
         EmailSendLogRow: {
             client_ip?: string | null;
             /** Format: date-time */
@@ -3069,7 +3117,7 @@ export interface components {
          * @description Append-only ledger reason taxonomy (extensible for future community/bounty/shop flows).
          * @enum {string}
          */
-        PointReason: "problem_first_ac" | "daily_first_ac" | "contest_participation" | "contest_medal" | "historical_backfill" | "admin_grant" | "admin_spend" | "admin_penalty" | "plagiarism_clawback" | "contest_dq_clawback";
+        PointReason: "problem_first_ac" | "daily_first_ac" | "contest_participation" | "contest_medal" | "email_verified" | "historical_backfill" | "admin_grant" | "admin_spend" | "admin_penalty" | "plagiarism_clawback" | "contest_dq_clawback";
         PointsCapabilities: {
             /** Format: int32 */
             bounty_min_points: number;
@@ -3098,6 +3146,8 @@ export interface components {
             daily_first_ac_bonus: number;
             /** Format: int32 */
             daily_practice_cap: number;
+            /** Format: int32 */
+            email_verified_bonus?: number;
             enabled: boolean;
             /** Format: int32 */
             first_ac_easy: number;
@@ -3415,7 +3465,6 @@ export interface components {
             captcha_code?: string | null;
             captcha_id?: string | null;
             email: string;
-            email_code?: string | null;
             nickname: string;
             password: string;
             school?: string | null;
@@ -3559,9 +3608,10 @@ export interface components {
         SendEmailCodeRequest: {
             captcha_code?: string | null;
             captcha_id?: string | null;
-            email: string;
+            /** @description Required for `reset_password`; optional for `verify_email` (server uses authenticated user's email). */
+            email?: string | null;
             locale?: string | null;
-            purpose?: components["schemas"]["EmailPurpose"];
+            purpose: components["schemas"]["EmailPurpose"];
             turnstile_token?: string | null;
         };
         SendEmailCodeResponse: {
@@ -3957,6 +4007,14 @@ export interface components {
         };
         /** @enum {string} */
         UserRole: "user" | "teacher" | "admin";
+        VerifyEmailRequest: {
+            code: string;
+        };
+        VerifyEmailResponse: {
+            /** Format: int32 */
+            points_awarded: number;
+            user: components["schemas"]["UserInfo"];
+        };
     };
     responses: never;
     parameters: never;
@@ -5786,6 +5844,29 @@ export interface operations {
             };
         };
     };
+    confirm_password_reset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPasswordResetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmPasswordResetResponse"];
+                };
+            };
+        };
+    };
     register: {
         parameters: {
             query?: never;
@@ -5805,6 +5886,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthMeResponse"];
+                };
+            };
+        };
+    };
+    verify_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerifyEmailResponse"];
                 };
             };
         };
