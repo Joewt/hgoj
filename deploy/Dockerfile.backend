@@ -9,8 +9,8 @@ COPY backend/crates ./crates
 RUN --mount=type=cache,id=hgoj-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,id=hgoj-cargo-target,target=/app/target,sharing=locked \
     cargo build --release -p hgoj-api --bins && \
-    cp /app/target/release/hgoj-api /usr/local/bin/hgoj-api && \
-    cp /app/target/release/hgoj-admin /usr/local/bin/hgoj-admin
+    mkdir -p /out && \
+    cp /app/target/release/hgoj-api /app/target/release/hgoj-admin /out/
 
 FROM debian:trixie-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -21,11 +21,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=builder /usr/local/bin/hgoj-api /usr/local/bin/hgoj-api
-COPY --from=builder /usr/local/bin/hgoj-admin /usr/local/bin/hgoj-admin
-COPY backend/migrations /app/migrations
-
 RUN mkdir -p /data/problems
+COPY backend/migrations /app/migrations
+COPY --from=builder /out/ /usr/local/bin/
+
 EXPOSE 8080
 HEALTHCHECK --interval=5s --timeout=3s --start-period=10s --retries=10 \
     CMD curl -sf http://127.0.0.1:8080/api/v1/health || exit 1

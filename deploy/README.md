@@ -37,7 +37,7 @@ API 与判题机通过内网 `ws://api:8080/api/v1/internal/judge/ws` 通信；�
 2. **生产前端（`frontend`）**：执行 `pnpm i18n:check` + `pnpm cf:build`，发布 Cloudflare Worker `hgoj-web`（`API_UPSTREAM=https://api.hgoj.ac`）；
 3. **版本镜像（`backend-images`）**：构建并推送固定版本号标签的镜像 `ghcr.io/joewt/hgoj-api:vX.Y.Z` 与 `ghcr.io/joewt/hgoj-judge:vX.Y.Z`（不使用 `:latest`），并复用 registry `buildcache`；
 4. **生产后端（`deploy-backend`）**：通过 SSH 同步 `deploy/docker-compose.prod.yml` 与 `deploy/deploy-prod-remote.sh` 到 `joe-dev-tx-shanghai:/opt/hgoj/` 并执行远端升级：
-   - 通过 `ghcr.nju.edu.cn` 拉取 `vX.Y.Z` 镜像并打回 `ghcr.io/joewt/...:vX.Y.Z`（`postgres`/`redis` 仅在本地缺失时拉取，避免无谓重启数据库）；
+   - 通过自建香港 GHCR 反代 `ghcr.hgoj.ac`（异常时自动回退 `ghcr.nju.edu.cn`）拉取 `vX.Y.Z` 镜像并打回 `ghcr.io/joewt/...:vX.Y.Z`（`postgres`/`redis` 仅在本地缺失时拉取，避免无谓重启数据库）；
    - 升级前自动 `pg_dump` 备份到 `/opt/hgoj/backup/hgoj-pre-<tag>-<ts>.sql.gz`（保留最近 10 份）；
    - 更新 `/opt/hgoj/.env` 中 `HGOJ_IMAGE_TAG=vX.Y.Z` 并 `docker compose -p hgoj -f docker-compose.prod.yml --env-file .env up -d --remove-orphans`；
    - 校验本机 `127.0.0.1:8080/api/v1/health` 与 `hgoj-judge-1` 均处于 `healthy`；
@@ -48,19 +48,19 @@ API 与判题机通过内网 `ws://api:8080/api/v1/internal/judge/ws` 通信；�
 > - CI 后端部署默认复用 `joe-dev-tx-shanghai` 现成的部署 SSH 通道（优先读取 `PROD_SSH_*`，未配置时回退 `DEMO_SSH_*`；如需直连 SSH，可配置仓库变量 `PROD_SSH_VIA_CLOUDFLARED=false` 与 `PROD_SSH_PORT`）；
 > - 基础镜像（`postgres:18-alpine`、`redis:7-alpine`、`caddy:2-alpine`）可按需通过 `.github/workflows/images.yml` 手动触发同步到 `ghcr.io/joewt/hgoj-mirror/`。
 
-> GHCR 包默认私有。服务器手动拉取需要执行一次 `docker login ghcr.nju.edu.cn`（GitHub 账号 + 具备读包权限的 token），**不要**把 token 写进仓库。
+> 如 GHCR 包为私有，服务器手动拉取前可执行 `docker login ghcr.hgoj.ac`（GitHub 账号 + 具备读包权限的 token），**不要**把 token 写进仓库。
 
 ### 中国大陆拉取注意
 
-`ghcr.io` 的 manifest 可以访问，但镜像层 CDN `pkg-containers.githubusercontent.com` 在腾讯云上海不可达，
-直接 `docker pull ghcr.io/...` 会长时间停在 `Pulling fs layer`。手动拉取请使用南京大学镜像站：
+`ghcr.io` 的 manifest 可以访问，但镜像层 CDN `pkg-containers.githubusercontent.com` 在腾讯云上海不可达，直接 `docker pull ghcr.io/...` 会长时间停在 `Pulling fs layer`。
+已在香港中转机 `joe-dev` 上通过 Caddy 搭建自用流式反代 `ghcr.hgoj.ac`（仅放行 `joewt/*` 命名空间，改写 `Www-Authenticate` realm 并将 blob `307` 重定向代理到 `/_blobs/*` 以原生支持 HTTP Range 续传）；手动拉取命令：
 
 ```bash
-docker login ghcr.nju.edu.cn -u <github-user> --password-stdin   # 输入 GitHub token
-./deploy/pull-images.sh v3.2.1
+docker login ghcr.hgoj.ac -u <github-user> --password-stdin   # 输入 GitHub token（私有包需要）
+./deploy/pull-images.sh v3.9.2
 ```
 
-脚本会把镜像重新打上 `ghcr.io/joewt/...` 标签，Compose 无需改动。
+脚本会把镜像重新打上 `ghcr.io/joewt/...` 标签，Compose 无需改动。CI 远端部署脚本默认优先使用 `ghcr.hgoj.ac`（单镜像 180s 超时保护），异常时自动回退 `ghcr.nju.edu.cn`。
 
 ### Docker 29 注意事项
 
@@ -146,9 +146,9 @@ git push origin v3.2.2
 ### 手动在服务器升级
 
 ```bash
-docker login ghcr.nju.edu.cn -u <github-user>
-./deploy/pull-images.sh v3.2.2
-cd /opt/hgoj && sed -i 's/^HGOJ_IMAGE_TAG=.*/HGOJ_IMAGE_TAG=v3.2.2/' .env
+docker login ghcr.hgoj.ac -u <github-user>
+./deploy/pull-images.sh v3.9.2
+cd /opt/hgoj && sed -i 's/^HGOJ_IMAGE_TAG=.*/HGOJ_IMAGE_TAG=v3.9.2/' .env
 docker compose -p hgoj -f docker-compose.prod.yml --env-file .env up -d
 ```
 

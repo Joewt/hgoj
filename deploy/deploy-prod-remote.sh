@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Executed on joe-dev-tx-shanghai by .github/workflows/deploy-prod.yml
-# Stdin receives GHCR_TOKEN (for pulling private images via ghcr.nju.edu.cn).
+# Stdin receives GHCR_TOKEN (for pulling images via self-hosted HK mirror ghcr.hgoj.ac).
 # Usage: bash /opt/hgoj/deploy-prod-remote.sh <ghcr_user> <version_tag>
 set -euo pipefail
 
 GHCR_USER="${1:?ghcr_user required}"
 IMAGE_TAG="${2:?version_tag required (e.g. v3.2.1)}"
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/hgoj}"
-GHCR_MIRROR="${GHCR_MIRROR:-ghcr.nju.edu.cn}"
+GHCR_MIRROR="${GHCR_MIRROR:-ghcr.hgoj.ac}"
+GHCR_MIRROR_FALLBACK="${GHCR_MIRROR_FALLBACK:-ghcr.nju.edu.cn}"
 GHCR_OWNER="${GHCR_OWNER:-joewt}"
+PULL_TIMEOUT="${PULL_TIMEOUT:-180}"
 
 # Production images must always be pinned to a strict SemVer release tag.
 if [[ ! "$IMAGE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -45,31 +47,54 @@ POSTGRES_USER="$(read_env_var POSTGRES_USER hgoj)"
 POSTGRES_DB="$(read_env_var POSTGRES_DB hgoj)"
 PREV_TAG="$(read_env_var HGOJ_IMAGE_TAG "")"
 
-if [ -n "${GHCR_TOKEN:-}" ]; then
-  printf '%s' "$GHCR_TOKEN" | docker login "$GHCR_MIRROR" -u "$GHCR_USER" --password-stdin
-  trap 'docker logout "$GHCR_MIRROR" >/dev/null 2>&1 || true' EXIT
-fi
+DOCKER_CONFIG_DIR="$(mktemp -d /tmp/hgoj-docker-cfg.XXXXXX)"
+export DOCKER_CONFIG="$DOCKER_CONFIG_DIR"
+trap 'rm -rf "$DOCKER_CONFIG_DIR"' EXIT
 
-pull_and_tag() {
-  local src="$1" dst="$2"
-  echo "==> Pulling $src"
-  docker pull "$src"
-  docker tag "$src" "$dst"
-}
-
-ensure_base_image() {
-  local src="$1" dst="$2"
-  if docker image inspect "$dst" >/dev/null 2>&1; then
-    echo "==> Base image already present locally: $dst (skipping pull)"
-  else
-    pull_and_tag "$src" "$dst"
+login_mirror() {
+  local registry="$1"
+  if [ -n "${GHCR_TOKEN:-}" ]; then
+    printf '%s' "$GHCR_TOKEN" | timeout 30 docker login "$registry" -u "$GHCR_USER" --password-stdin
   fi
 }
 
-pull_and_tag "$GHCR_MIRROR/$GHCR_OWNER/hgoj-api:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-api:$IMAGE_TAG"
-pull_and_tag "$GHCR_MIRROR/$GHCR_OWNER/hgoj-judge:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-judge:$IMAGE_TAG"
-ensure_base_image "$GHCR_MIRROR/$GHCR_OWNER/hgoj-mirror/postgres:18-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/postgres:18-alpine"
-ensure_base_image "$GHCR_MIRROR/$GHCR_OWNER/hgoj-mirror/redis:7-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/redis:7-alpine"
+login_mirror "$GHCR_MIRROR" || echo "WARN: docker login to $GHCR_MIRROR failed; continuing to pull/fallback..." >&2
+
+pull_and_tag() {
+  local repo_and_tag="$1" dst="$2"
+  local primary="$GHCR_MIRROR/$repo_and_tag"
+  echo "==> Pulling $primary (timeout=${PULL_TIMEOUT}s)"
+  if timeout "$PULL_TIMEOUT" docker pull "$primary"; then
+    docker tag "$primary" "$dst"
+    return 0
+  fi
+
+  if [ -n "${GHCR_MIRROR_FALLBACK:-}" ] && [ "$GHCR_MIRROR_FALLBACK" != "$GHCR_MIRROR" ]; then
+    local fallback="$GHCR_MIRROR_FALLBACK/$repo_and_tag"
+    echo "WARN: Pull from $primary failed or timed out; falling back to $fallback..." >&2
+    login_mirror "$GHCR_MIRROR_FALLBACK" || true
+    timeout "$PULL_TIMEOUT" docker pull "$fallback"
+    docker tag "$fallback" "$dst"
+    return 0
+  fi
+
+  echo "ERROR: Failed to pull $primary" >&2
+  return 1
+}
+
+ensure_base_image() {
+  local repo_and_tag="$1" dst="$2"
+  if docker image inspect "$dst" >/dev/null 2>&1; then
+    echo "==> Base image already present locally: $dst (skipping pull)"
+  else
+    pull_and_tag "$repo_and_tag" "$dst"
+  fi
+}
+
+pull_and_tag "$GHCR_OWNER/hgoj-api:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-api:$IMAGE_TAG"
+pull_and_tag "$GHCR_OWNER/hgoj-judge:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-judge:$IMAGE_TAG"
+ensure_base_image "$GHCR_OWNER/hgoj-mirror/postgres:18-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/postgres:18-alpine"
+ensure_base_image "$GHCR_OWNER/hgoj-mirror/redis:7-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/redis:7-alpine"
 
 # Create a pre-deploy PostgreSQL snapshot before API startup runs any SQL migrations.
 if docker inspect -f '{{.State.Running}}' hgoj-postgres-1 2>/dev/null | grep -q '^true$'; then
