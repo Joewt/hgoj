@@ -93,7 +93,7 @@ onMounted(async () => {
           <el-input v-model="form.identifier" autocomplete="username" :placeholder="t('auth.login.identifierPlaceholder')" />
         </el-form-item>
 
-        <el-form-item :label="t('auth.login.password')">
+        <el-form-item class="pwd-form-item" :label="t('auth.login.password')">
           <template #label>
             <div class="pwd-label-row">
               <span>{{ t('auth.login.password') }}</span>
@@ -142,13 +142,14 @@ onMounted(async () => {
           />
         </el-form-item>
 
-        <el-button type="primary" native-type="submit" :loading="loading" style="width: 100%; margin-top: 6px">
+        <el-button type="primary" native-type="submit" :loading="loading" class="submit-btn">
           {{ t('auth.login.submit') }}
         </el-button>
       </el-form>
 
       <div v-if="auth.site.registration_enabled" class="auth-footer">
-        {{ t('auth.login.noAccount') }}<router-link to="/register">{{ t('auth.login.registerNow') }}</router-link>
+        <span>{{ t('auth.login.noAccount') }}</span>
+        <router-link to="/register">{{ t('auth.login.registerNow') }}</router-link>
       </div>
     </div>
   </div>
@@ -157,47 +158,58 @@ onMounted(async () => {
 <style scoped>
 .auth-wrap {
   position: relative;
-  min-height: calc(100vh - 56px);
+  min-height: calc(100vh - var(--nav-height));
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: var(--space-6);
 }
 
 .auth-card {
   width: 100%;
-  max-width: 400px;
-  padding: 28px;
+  max-width: 420px;
+  padding: var(--space-8);
 }
 
 .auth-card h1 {
   margin: 0;
   font-size: var(--fs-2xl);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
 .sub {
-  margin: 6px 0 20px;
+  margin: var(--space-1) 0 var(--space-5);
   font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
 
 .captcha-row {
   display: flex;
-  gap: 10px;
+  align-items: center;
+  gap: var(--space-2);
   width: 100%;
 }
 
 .captcha-img {
+  display: block;
   height: 32px;
+  flex-shrink: 0;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-default);
   cursor: pointer;
 }
 
+.submit-btn {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
 .auth-footer {
-  margin-top: 16px;
-  text-align: center;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
   font-size: var(--fs-sm);
   color: var(--text-secondary);
 }
@@ -205,13 +217,22 @@ onMounted(async () => {
 .auth-footer a {
   color: var(--brand-primary);
   text-decoration: none;
-  font-weight: 500;
+  font-weight: var(--fw-medium);
+}
+
+.auth-footer a:hover {
+  text-decoration: underline;
+}
+
+.pwd-form-item :deep(.el-form-item__label) {
+  width: 100%;
 }
 
 .pwd-label-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
   width: 100%;
 }
 
@@ -224,5 +245,14 @@ onMounted(async () => {
 
 .forgot-link:hover {
   text-decoration: underline;
+}
+
+@media (max-width: 639.98px) {
+  .auth-wrap {
+    padding: var(--space-4);
+  }
+  .auth-card {
+    padding: var(--space-5);
+  }
 }
 </style>

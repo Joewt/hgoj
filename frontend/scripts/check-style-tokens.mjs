@@ -6,6 +6,7 @@
  *   E001 Color literal (#hex, rgb/rgba, hsl/hsla) outside tokens.css & allowed blocks
  *   E002 Bare font-size: Npx (must use var(--fs-*))
  *   E003 Bare non-zero border-radius Npx (must use var(--radius-*), 0, or 50%)
+ *   E004 Reference to an undefined CSS custom property var(--*)
  *   W001 Non-standard @media breakpoint width (warning only)
  *   M001 Total static inline `style="..."` count across templates > STYLE_INLINE_MAX (default 60)
  *
@@ -39,6 +40,8 @@ const NONZERO_PX_RE = /\b(?!0(?:\.0+)?px\b)\d+(?:\.\d+)?px\b/i
 const MEDIA_WIDTH_RE = /@media[^{]*\((?:max|min)-width\s*:\s*(\d+(?:\.\d+)?)px\)/gi
 // Static `style="..."` (preceded by whitespace, NOT `:style=` or `v-bind:style=`)
 const STATIC_INLINE_STYLE_RE = /(?<=[\s\n])style\s*=\s*"[^"]*"/g
+const CUSTOM_PROP_DECL_RE = /(--[a-zA-Z0-9_-]+)\s*:/g
+const CUSTOM_PROP_USE_RE = /var\(\s*(--[a-zA-Z0-9_-]+)/g
 
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -107,11 +110,32 @@ const warnings = []
 let staticInlineStyleCount = 0
 const inlineStyleByFile = new Map()
 
+const globalTokens = new Set()
+const stylesDir = path.join(SRC_DIR, 'styles')
+if (fs.existsSync(stylesDir)) {
+  for (const entry of fs.readdirSync(stylesDir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith('.css')) {
+      const css = fs.readFileSync(path.join(stylesDir, entry.name), 'utf8')
+      let dm
+      CUSTOM_PROP_DECL_RE.lastIndex = 0
+      while ((dm = CUSTOM_PROP_DECL_RE.exec(css)) !== null) {
+        globalTokens.add(dm[1])
+      }
+    }
+  }
+}
+
 for (const file of walk(SRC_DIR)) {
   const rel = path.relative(SRC_DIR, file).replace(/\\/g, '/')
   if (rel === 'styles/tokens.css') continue
 
   const raw = fs.readFileSync(file, 'utf8')
+  const localTokens = new Set()
+  let lm
+  CUSTOM_PROP_DECL_RE.lastIndex = 0
+  while ((lm = CUSTOM_PROP_DECL_RE.exec(raw)) !== null) {
+    localTokens.add(lm[1])
+  }
   const isCss = file.endsWith('.css')
   const { lines, regions } = isCss
     ? {
@@ -136,6 +160,15 @@ for (const file of walk(SRC_DIR)) {
     const trimmed = line.trim()
     if (trimmed.startsWith('/*') || trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('<!--')) {
       continue
+    }
+
+    CUSTOM_PROP_USE_RE.lastIndex = 0
+    let vm
+    while ((vm = CUSTOM_PROP_USE_RE.exec(line)) !== null) {
+      const token = vm[1]
+      if (!token.startsWith('--el-') && !globalTokens.has(token) && !localTokens.has(token)) {
+        errors.push(`${rel}:${idx + 1} E004 Undefined CSS custom property: ${token}`)
+      }
     }
 
     if (kind === 'template') {
