@@ -11,6 +11,21 @@
 
 ### Planned
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
+- 前后端性能：Element Plus 按需引入与 `manualChunks` 拆包，压缩首屏入口包体积。
+
+---
+
+## [3.10.1] - 2026-12-02
+
+> 需求文档：[`docs/releases/v3.10.1/PRD.md`](docs/releases/v3.10.1/PRD.md) ｜ 技术设计：[`docs/releases/v3.10.1/DESIGN.md`](docs/releases/v3.10.1/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.10.1/TASKS.md`](docs/releases/v3.10.1/TASKS.md) ｜ 发布说明：[`docs/releases/v3.10.1/RELEASE_NOTES.md`](docs/releases/v3.10.1/RELEASE_NOTES.md)
+
+### Fixed
+- **重置密码后无法直接登录、需登录页面刷新白屏、导航点击无反馈**：
+  - `POST /api/v1/auth/password-reset` 会注销该账号的全部会话，但前端仍持有旧 CSRF 令牌，跳转登录页后首次提交会返回 `403 csrf_invalid`「缺少有效会话，请刷新页面」。现改为重置成功后先重建匿名会话与 CSRF 令牌，再用 `router.replace('/login')` 跳转（`ForgotPasswordView.vue`）；`auth.login()` 命中 `csrf_invalid` 时自动重建会话并重试一次；API 客户端新增 `onSessionStale` 钩子，在 400/403 返回 `csrf_invalid`/`unauthorized` 时静默刷新会话（`api/client.ts`、`main.ts`）。
+  - 路由守卫中的 `await auth.fetchMe()` 改为 8 秒超时且异常不外抛（`stores/auth.ts`），网络异常或后端不可达时不再中断首次导航导致整站白屏；新增 `bootstrapFailed` 状态供页面提示。
+  - 新增 `utils/appFatal.ts`、`utils/navigationProgress.ts`：`router.onError` 对动态 import / chunk 加载失败先整页重载拉取最新资源（60 秒内仅一次），仍失败则渲染整页兜底错误页而非白屏；`vite:preloadError` 同样兜底；`App.vue` 新增首次导航占位与顶部导航进度条，弱网下点击导航即时可见反馈。
+  - `auth.logout()` 即使接口网络异常也会清理本地登录态，避免点击「退出登录」毫无反应。
+- **部署层静态资源缓存与 404 语义（`deploy/nginx/nginx.conf`）**：`index.html` 增加 `Cache-Control: no-cache`（发布后不再复用旧 HTML），`/assets/` 增加一年长缓存且文件缺失时返回真实 `404`。此前 SPA 回退会把 `index.html` 以 `200 text/html` 返回给已删除的 chunk 请求，浏览器因 MIME 类型不符拒绝执行模块脚本，进而导致刷新白屏。
 
 ---
 

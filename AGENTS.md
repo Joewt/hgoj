@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.10.0`（已发布：通行密钥 Passkey / WebAuthn 登录与多设备管理——基于纯 Rust `webauthn-rs 0.6.2` 与 `@simplewebauthn/browser 14.0.0`，通过 `WEBAUTHN_RP_*` 环境变量显式区分环境并自动降级；登录页显式区分账密与通行密钥弹窗登录且豁免人机验证；仅限已验证邮箱并需密码 + `add_passkey` 邮箱验证码换取 5 分钟可重试票据绑定；AAGUID/UA 来源自动识别与重命名解绑；管理后台开关与用户通行密钥运维；迁移 `0013_passkeys.sql` 不改动存量邮箱数据；继承 `v3.9.2` – `v3.1.0`）。
+  - **当前代码基线**：`v3.10.1`（PATCH 缺陷修复：重置密码后由前端重建匿名会话与 CSRF 再跳转登录页、API 客户端在 `csrf_invalid`/`unauthorized` 时静默自愈；路由守卫认证引导 8 秒超时且异常不外抛；`router.onError` / `vite:preloadError` 对 chunk 加载失败整页重载一次（60 秒防抖）后渲染整页错误页，配合启动占位与顶部导航进度条消除白屏与「点击无反应」；`deploy/nginx/nginx.conf` 为 `index.html` 加 `no-cache`、`/assets/` 长缓存且缺失返回真实 404；无数据库迁移、无 API 契约变更；继承 `v3.10.0` – `v3.1.0`）。
   - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 
 ---
@@ -23,10 +23,11 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.10.0/PRD.md`](docs/releases/v3.10.0/PRD.md)
-   - 技术设计：[`docs/releases/v3.10.0/DESIGN.md`](docs/releases/v3.10.0/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.10.0/TASKS.md`](docs/releases/v3.10.0/TASKS.md)
-   - 发布说明：[`docs/releases/v3.10.0/RELEASE_NOTES.md`](docs/releases/v3.10.0/RELEASE_NOTES.md)
+   - 需求文档：[`docs/releases/v3.10.1/PRD.md`](docs/releases/v3.10.1/PRD.md)
+   - 技术设计：[`docs/releases/v3.10.1/DESIGN.md`](docs/releases/v3.10.1/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.10.1/TASKS.md`](docs/releases/v3.10.1/TASKS.md)
+   - 发布说明：[`docs/releases/v3.10.1/RELEASE_NOTES.md`](docs/releases/v3.10.1/RELEASE_NOTES.md)
+   - 上一版（Passkey 通行密钥）：[`docs/releases/v3.10.0/PRD.md`](docs/releases/v3.10.0/PRD.md)
    - 前端设计系统规范：[`frontend/src/styles/README.md`](frontend/src/styles/README.md)
    - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
 

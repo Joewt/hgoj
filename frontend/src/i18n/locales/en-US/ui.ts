@@ -13,6 +13,14 @@ export default {
     resetFilters: 'Clear filters',
     retry: 'Retry',
   },
+  boot: {
+    loading: 'Loading page…',
+  },
+  crash: {
+    title: 'Failed to load this page',
+    desc: 'The network may be unstable, or the site has just been updated. Please reload the page and try again.',
+    reload: 'Reload',
+  },
   nav: {
     openMenu: 'Open navigation menu',
     closeMenu: 'Close navigation menu',
