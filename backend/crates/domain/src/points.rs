@@ -193,16 +193,18 @@ pub struct GrowthLevelInfo {
 }
 
 /// 7-tier growth level derived strictly from `lifetime_points` (spending balance never demotes level).
+/// Thresholds (v3.9.1+): 0 / 150 / 600 / 2000 / 5500 / 14000 / 36000
+/// Step increments:      +150 / +450 / +1400 / +3500 / +8500 / +22000
 pub fn growth_level_for(lifetime_points: i32) -> GrowthLevelInfo {
     let pts = lifetime_points.max(0);
     let (level, code, min_points, next_level_points) = match pts {
-        0..=9 => (0, "novice", 0, Some(10)),
-        10..=49 => (1, "apprentice", 10, Some(50)),
-        50..=199 => (2, "solver", 50, Some(200)),
-        200..=499 => (3, "specialist", 200, Some(500)),
-        500..=1199 => (4, "veteran", 500, Some(1200)),
-        1200..=2999 => (5, "master", 1200, Some(3000)),
-        _ => (6, "legend", 3000, None),
+        0..=149 => (0, "novice", 0, Some(150)),
+        150..=599 => (1, "apprentice", 150, Some(600)),
+        600..=1999 => (2, "solver", 600, Some(2000)),
+        2000..=5499 => (3, "specialist", 2000, Some(5500)),
+        5500..=13999 => (4, "veteran", 5500, Some(14000)),
+        14000..=35999 => (5, "master", 14000, Some(36000)),
+        _ => (6, "legend", 36000, None),
     };
     GrowthLevelInfo {
         level,
@@ -261,14 +263,33 @@ mod tests {
     fn growth_levels_cover_all_tiers() {
         assert_eq!(growth_level_for(-5).level, 0);
         assert_eq!(growth_level_for(0).code, "novice");
-        assert_eq!(growth_level_for(9).level, 0);
-        assert_eq!(growth_level_for(10).level, 1);
-        assert_eq!(growth_level_for(50).level, 2);
-        assert_eq!(growth_level_for(200).level, 3);
-        assert_eq!(growth_level_for(500).level, 4);
-        assert_eq!(growth_level_for(1200).level, 5);
-        assert_eq!(growth_level_for(3000).level, 6);
-        assert_eq!(growth_level_for(9999).next_level_points, None);
+        assert_eq!(growth_level_for(0).next_level_points, Some(150));
+        assert_eq!(growth_level_for(149).level, 0);
+        assert_eq!(growth_level_for(150).level, 1);
+        assert_eq!(growth_level_for(599).level, 1);
+        assert_eq!(growth_level_for(600).level, 2);
+        assert_eq!(growth_level_for(1999).level, 2);
+        assert_eq!(growth_level_for(2000).level, 3);
+        assert_eq!(growth_level_for(5499).level, 3);
+        assert_eq!(growth_level_for(5500).level, 4);
+        assert_eq!(growth_level_for(13999).level, 4);
+        assert_eq!(growth_level_for(14000).level, 5);
+        assert_eq!(growth_level_for(35999).level, 5);
+        assert_eq!(growth_level_for(36000).level, 6);
+        assert_eq!(growth_level_for(36000).code, "legend");
+        assert_eq!(growth_level_for(99999).next_level_points, None);
+
+        // Verify tier step increments are strictly increasing (steeper curve at higher tiers)
+        let thresholds = [0, 150, 600, 2000, 5500, 14000, 36000];
+        let mut prev_step = 0;
+        for pair in thresholds.windows(2) {
+            let step = pair[1] - pair[0];
+            assert!(
+                step > prev_step,
+                "expected strictly increasing step, got {step} <= {prev_step}"
+            );
+            prev_step = step;
+        }
     }
 
     #[test]

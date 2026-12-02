@@ -7,25 +7,28 @@ export interface GrowthLevelMeta {
   nextLevelPoints: number | null
 }
 
+/**
+ * 7-tier growth level thresholds (kept in sync with backend `growth_level_for` in `hgoj-domain`).
+ * Thresholds (v3.9.1+): 0 / 150 / 600 / 2000 / 5500 / 14000 / 36000
+ * Step increments:      +150 / +450 / +1400 / +3500 / +8500 / +22000
+ */
+export const GROWTH_LEVEL_TIERS: readonly GrowthLevelMeta[] = [
+  { level: 0, code: 'novice', labelKey: 'points.levels.novice', color: 'var(--level-0)', minPoints: 0, nextLevelPoints: 150 },
+  { level: 1, code: 'apprentice', labelKey: 'points.levels.apprentice', color: 'var(--level-1)', minPoints: 150, nextLevelPoints: 600 },
+  { level: 2, code: 'solver', labelKey: 'points.levels.solver', color: 'var(--level-2)', minPoints: 600, nextLevelPoints: 2000 },
+  { level: 3, code: 'specialist', labelKey: 'points.levels.specialist', color: 'var(--level-3)', minPoints: 2000, nextLevelPoints: 5500 },
+  { level: 4, code: 'veteran', labelKey: 'points.levels.veteran', color: 'var(--level-4)', minPoints: 5500, nextLevelPoints: 14000 },
+  { level: 5, code: 'master', labelKey: 'points.levels.master', color: 'var(--level-5)', minPoints: 14000, nextLevelPoints: 36000 },
+  { level: 6, code: 'legend', labelKey: 'points.levels.legend', color: 'var(--level-6)', minPoints: 36000, nextLevelPoints: null },
+] as const
+
 export function getGrowthLevel(lifetimePoints: number): GrowthLevelMeta {
   const pts = Math.max(0, lifetimePoints || 0)
-  if (pts < 10) {
-    return { level: 0, code: 'novice', labelKey: 'points.levels.novice', color: 'var(--level-0)', minPoints: 0, nextLevelPoints: 10 }
+  for (let i = GROWTH_LEVEL_TIERS.length - 1; i >= 0; i--) {
+    const tier = GROWTH_LEVEL_TIERS[i]
+    if (tier && pts >= tier.minPoints) {
+      return tier
+    }
   }
-  if (pts < 50) {
-    return { level: 1, code: 'apprentice', labelKey: 'points.levels.apprentice', color: 'var(--level-1)', minPoints: 10, nextLevelPoints: 50 }
-  }
-  if (pts < 200) {
-    return { level: 2, code: 'solver', labelKey: 'points.levels.solver', color: 'var(--level-2)', minPoints: 50, nextLevelPoints: 200 }
-  }
-  if (pts < 500) {
-    return { level: 3, code: 'specialist', labelKey: 'points.levels.specialist', color: 'var(--level-3)', minPoints: 200, nextLevelPoints: 500 }
-  }
-  if (pts < 1200) {
-    return { level: 4, code: 'veteran', labelKey: 'points.levels.veteran', color: 'var(--level-4)', minPoints: 500, nextLevelPoints: 1200 }
-  }
-  if (pts < 3000) {
-    return { level: 5, code: 'master', labelKey: 'points.levels.master', color: 'var(--level-5)', minPoints: 1200, nextLevelPoints: 3000 }
-  }
-  return { level: 6, code: 'legend', labelKey: 'points.levels.legend', color: 'var(--level-6)', minPoints: 3000, nextLevelPoints: null }
+  return GROWTH_LEVEL_TIERS[0]!
 }

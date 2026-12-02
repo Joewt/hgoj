@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.9.0`（已发布：个人主页与个人中心重构，新增迁移 `0011_profile_avatar_bio.sql`；公开主页 `/users/:id` 采用 GitHub / LeetCode 风格左栏身份信息 + 右侧概览/Rating/已解三 Tab，支持 Cravatar/Gravatar/本地 Identicon 邮箱哈希头像、160 字防绕过筛查个性签名、难度进度环与提交活跃热力图 `GET /api/v1/users/{id}/activity`；个人中心 `/profile/*` 采用左侧分组菜单 + 右侧 6 个独立子路由功能区并收拢修改密码；新增全站排名 Redis Hash O(1) 缓存 `hgoj:ranklist:global_ranks:{ex}` 与并行聚合优化；继承 `v3.8.0` – `v3.1.0`）。
+  - **当前代码基线**：`v3.9.1`（已发布：PATCH 调优成长等级积分曲线至 `0 / 150 / 600 / 2000 / 5500 / 14000 / 36000`，按约 1 个月 Lv.2 / 4 年 Lv.6 延缓高阶升级节奏；基于 `v3.9.0` 个人主页与个人中心重构，含迁移 `0011_profile_avatar_bio.sql`、GitHub / LeetCode 风格公开主页 `/users/:id`、Cravatar/Gravatar/本地 Identicon 邮箱哈希头像、160 字防绕过筛查个性签名、难度进度环与提交活跃热力图 `GET /api/v1/users/{id}/activity`、左侧分组菜单个人中心 `/profile/*`、全站排名 Redis Hash O(1) 缓存 `hgoj:ranklist:global_ranks:{ex}` 与并行聚合优化；继承 `v3.8.0` – `v3.1.0`）。
   - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、忘记密码/换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 
 ---
