@@ -1,6 +1,5 @@
 use crate::redis_bus::RedisBus;
-use rand::rngs::OsRng;
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -215,7 +214,7 @@ impl PasskeyStateStore {
 
 fn random_token_hex(byte_len: usize) -> String {
     let mut bytes = vec![0u8; byte_len];
-    OsRng.fill_bytes(&mut bytes);
+    rand::rng().fill_bytes(&mut bytes);
     hex::encode(bytes)
 }
 

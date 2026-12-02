@@ -1,7 +1,6 @@
 use crate::mail::EmailPurpose;
 use crate::redis_bus::RedisBus;
-use rand::rngs::OsRng;
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -102,7 +101,7 @@ impl EmailOtpStore {
     pub async fn issue_code(&self, purpose: EmailPurpose, email: &str) -> String {
         let code = generate_six_digit_code();
         let mut salt_bytes = [0u8; 16];
-        OsRng.fill_bytes(&mut salt_bytes);
+        rand::rng().fill_bytes(&mut salt_bytes);
         let salt = hex::encode(salt_bytes);
         let code_hash = hash_otp(&salt, &code);
 
@@ -219,7 +218,7 @@ impl EmailOtpStore {
 
 fn generate_six_digit_code() -> String {
     let mut bytes = [0u8; 4];
-    OsRng.fill_bytes(&mut bytes);
+    rand::rng().fill_bytes(&mut bytes);
     let n = u32::from_be_bytes(bytes) % 1_000_000;
     format!("{:06}", n)
 }

@@ -24,7 +24,7 @@ use hgoj_domain::{
     JudgeResult, JudgeToHub, RunningJobSnapshot, SubmissionDispatchPayload, SubmissionEvent,
     SubmissionStatus,
 };
-use rand::Rng;
+use rand::RngExt;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use std::collections::HashMap;
@@ -468,7 +468,7 @@ impl JudgeHub {
         // Cache-affinity scheduling without central locks:
         // replicas with a cached node claim at 0ms; non-cached replicas wait 25-45ms.
         if hint.problem_id.is_some() && hint.testdata_sha256.is_some() && !has_cache_hit {
-            let delay_ms = rand::thread_rng().gen_range(25..=45);
+            let delay_ms = rand::rng().random_range(25..=45);
             tokio::time::sleep(Duration::from_millis(delay_ms)).await;
         }
 

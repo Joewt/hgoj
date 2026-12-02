@@ -24,11 +24,19 @@ jobs:
       - name: Install judge compilers for Linux sandbox tests
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends gcc g++ python3 default-jdk-headless golang-go
+          sudo apt-get install -y --no-install-recommends gcc g++ python3 default-jdk-headless golang-go rustc
           sudo useradd -m -u 1536 -s /sbin/nologin judge || true
       - name: Format check
         working-directory: backend
         run: cargo fmt --all -- --check
+      - name: Install cargo-audit
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - name: RustSec audit
+        working-directory: backend
+        # Fails on any advisory affecting Cargo.lock (RUSTSEC / GitHub Advisory).
+        run: cargo audit
       - name: Clippy
         working-directory: backend
         run: cargo clippy --workspace --all-targets -- -D warnings
@@ -67,6 +75,10 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: pnpm install --frozen-lockfile
+      - name: Audit production dependencies
+        working-directory: frontend
+        # Dev-only tooling (vue-tsc/openapi-typescript) is excluded: it never ships.
+        run: pnpm audit --prod --audit-level moderate
       - name: Verify generated TS schema matches OpenAPI
         working-directory: frontend
         run: |

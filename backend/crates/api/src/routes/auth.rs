@@ -28,7 +28,7 @@ use hgoj_db::users::{
     mark_email_verified_tx, touch_last_login, update_password, CreateUserInput,
 };
 use hgoj_domain::{AppError, CaptchaProvider, PointReason, UserRole};
-use rand::RngCore;
+use rand::Rng;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 use tracing::warn;
@@ -262,7 +262,7 @@ pub async fn create_captcha(
     let (answer, png_base64) = generate_captcha_png()?;
 
     let mut id_bytes = [0u8; 12];
-    rand::thread_rng().fill_bytes(&mut id_bytes);
+    rand::rng().fill_bytes(&mut id_bytes);
     let captcha_id = hex::encode(id_bytes);
 
     let stored = StoredCaptcha {

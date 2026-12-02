@@ -727,7 +727,8 @@ pub async fn list_target_comments(
         "#
     );
 
-    let root_rows = sqlx::query_as::<_, RawCommentRow>(&sql)
+    // 动态片段仅来自静态常量/白名单分支，已人工审计无注入风险（sqlx 0.9 的 SqlSafeStr 要求显式声明）。
+    let root_rows = sqlx::query_as::<_, RawCommentRow>(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(target_type)
         .bind(target_id)
         .bind(is_admin)

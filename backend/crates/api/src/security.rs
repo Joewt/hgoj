@@ -1,10 +1,11 @@
-use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::password_hash::phc::PasswordHash;
+use argon2::password_hash::{PasswordHasher, PasswordVerifier};
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use hgoj_domain::AppError;
 use image::{ImageBuffer, Rgb};
-use rand::Rng;
+use rand::RngExt;
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Mutex;
@@ -19,10 +20,10 @@ fn argon2_instance() -> Result<Argon2<'static>, AppError> {
 }
 
 pub fn hash_password(password: &str) -> Result<String, AppError> {
-    let salt = SaltString::generate(&mut rand::rngs::OsRng);
     let argon2 = argon2_instance()?;
+    // `password-hash` 0.6 draws the salt from the OS RNG internally (`getrandom`).
     argon2
-        .hash_password(password.as_bytes(), &salt)
+        .hash_password(password.as_bytes())
         .map(|h| h.to_string())
         .map_err(|e| AppError::Internal(format!("password hash error: {}", e)))
 }
@@ -104,9 +105,9 @@ impl RateLimiter {
 /// Pure-Rust PNG captcha generator (zero system font dependencies).
 pub fn generate_captcha_png() -> Result<(String, String), AppError> {
     const ALPHABET: &[u8] = b"23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let code: String = (0..4)
-        .map(|_| ALPHABET[rng.gen_range(0..ALPHABET.len())] as char)
+        .map(|_| ALPHABET[rng.random_range(0..ALPHABET.len())] as char)
         .collect();
 
     let width = 140u32;
@@ -115,8 +116,8 @@ pub fn generate_captcha_png() -> Result<(String, String), AppError> {
 
     // Subtle background noise dots
     for _ in 0..120 {
-        let x = rng.gen_range(0..width);
-        let y = rng.gen_range(0..height);
+        let x = rng.random_range(0..width);
+        let y = rng.random_range(0..height);
         img.put_pixel(x, y, Rgb([195, 205, 222]));
     }
 
@@ -124,11 +125,11 @@ pub fn generate_captcha_png() -> Result<(String, String), AppError> {
     for (idx, ch) in code.chars().enumerate() {
         let glyph = bitmap_5x7(ch);
         let base_x = 16 + (idx as u32) * 29;
-        let base_y = rng.gen_range(5..12);
+        let base_y = rng.random_range(5..12);
         let color = Rgb([
-            rng.gen_range(20..70),
-            rng.gen_range(40..100),
-            rng.gen_range(120..210),
+            rng.random_range(20..70),
+            rng.random_range(40..100),
+            rng.random_range(120..210),
         ]);
         for (row_idx, row_bits) in glyph.iter().enumerate() {
             for col_idx in 0..5 {
@@ -149,8 +150,8 @@ pub fn generate_captcha_png() -> Result<(String, String), AppError> {
 
     // Add 3 subtle interference lines
     for _ in 0..3 {
-        let y0 = rng.gen_range(4..height - 4) as i32;
-        let y1 = rng.gen_range(4..height - 4) as i32;
+        let y0 = rng.random_range(4..height - 4) as i32;
+        let y1 = rng.random_range(4..height - 4) as i32;
         for x in 6..(width - 6) {
             let t = (x - 6) as f32 / (width - 12) as f32;
             let y = (y0 as f32 + (y1 - y0) as f32 * t).round() as u32;

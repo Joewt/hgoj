@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
-use hgoj_domain::language::{LANG_C, LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON};
+use hgoj_domain::language::{LANG_C, LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON, LANG_RUST};
 use hgoj_domain::{
     CustomRunDispatchPayload, CustomRunOutcome, HubToJudge, JudgeJobType, JudgeResult, JudgeStage,
     JudgeToHub, RunningJobSnapshot, SubmissionDispatchPayload, SubmissionJudgeOutcome,
@@ -10,7 +10,7 @@ use hgoj_judge::cache::TestdataCache;
 use hgoj_judge::runner::{execute_custom_run, execute_judge_job, JudgeRunnerConfig};
 use hgoj_judge::telemetry::TelemetryCollector;
 use hgoj_sandbox::SandboxConfig;
-use rand::Rng;
+use rand::RngExt;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -81,6 +81,7 @@ fn detect_supported_languages() -> Vec<i16> {
         (LANG_JAVA, &["/usr/bin/javac", "/usr/bin/java"]),
         (LANG_PYTHON, &["/usr/bin/python3"]),
         (LANG_GO, &["/usr/bin/go"]),
+        (LANG_RUST, &["/usr/bin/rustc"]),
     ];
     for &(id, bins) in checks {
         if bins.iter().all(|b| Path::new(b).exists()) {
@@ -268,7 +269,7 @@ async fn main() -> Result<()> {
                     }
                 }
                 runtime.cancel_all();
-                let jitter = rand::thread_rng().gen_range(0..=300);
+                let jitter = rand::rng().random_range(0..=300);
                 let sleep_dur = Duration::from_millis(backoff_ms + jitter);
                 backoff_ms = (backoff_ms * 2).min(5000);
                 tokio::select! {

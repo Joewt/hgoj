@@ -4,7 +4,7 @@
 
 #[cfg(target_os = "linux")]
 mod linux_tests {
-    use hgoj_domain::language::{LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON};
+    use hgoj_domain::language::{LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON, LANG_RUST};
     use hgoj_domain::{
         CustomRunDispatchPayload, JudgeResult, SubmissionDispatchPayload, SubmissionJudgeOutcome,
     };
@@ -388,6 +388,30 @@ func main() {
                 JudgeResult::Accepted,
                 "go err={:?}",
                 go_ac.runtime_output
+            );
+        }
+
+        if Path::new("/usr/bin/rustc").exists() {
+            let rust_ac = env.run_job(
+                3001,
+                LANG_RUST,
+                r#"use std::io::{self, Read};
+fn main() {
+    let mut s = String::new();
+    io::stdin().read_to_string(&mut s).unwrap();
+    let mut it = s.split_whitespace().map(|v| v.parse::<i64>().unwrap());
+    println!("{}", it.next().unwrap() + it.next().unwrap());
+}
+"#,
+                3000,
+                262144,
+                None,
+            );
+            assert_eq!(
+                rust_ac.result,
+                JudgeResult::Accepted,
+                "rust err={:?}",
+                rust_ac.runtime_output
             );
         }
     }

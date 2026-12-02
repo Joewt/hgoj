@@ -170,7 +170,7 @@ pub async fn list_problems(
         "#
     );
 
-    let (total,): (i64,) = sqlx::query_as(&count_sql)
+    let (total,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(count_sql.as_str()))
         .bind(filter.include_hidden)
         .bind(pattern.as_deref())
         .bind(trimmed_q)
@@ -229,7 +229,7 @@ pub async fn list_problems(
         "#
     );
 
-    let mut items = sqlx::query_as::<_, ProblemSummaryRow>(&list_sql)
+    let mut items = sqlx::query_as::<_, ProblemSummaryRow>(sqlx::AssertSqlSafe(list_sql.as_str()))
         .bind(filter.include_hidden)
         .bind(pattern.as_deref())
         .bind(trimmed_q)
@@ -320,7 +320,7 @@ pub async fn pick_random_problem(
         "#
     );
 
-    let row: Option<(i64,)> = sqlx::query_as(&sql)
+    let row: Option<(i64,)> = sqlx::query_as(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(filter.include_hidden)
         .bind(pattern.as_deref())
         .bind(trimmed_q)

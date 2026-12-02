@@ -6,11 +6,11 @@
 
 ## 1. 项目概览与当前版本状态
 
-- **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.8` + `utoipa` + `redis 0.27`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite + TypeScript + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。
+- **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 7 + TypeScript 5 + Element Plus + Pinia + CodeMirror 6 + `openapi-fetch`）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.10.1`（PATCH 缺陷修复：重置密码后由前端重建匿名会话与 CSRF 再跳转登录页、API 客户端在 `csrf_invalid`/`unauthorized` 时静默自愈；路由守卫认证引导 8 秒超时且异常不外抛；`router.onError` / `vite:preloadError` 对 chunk 加载失败整页重载一次（60 秒防抖）后渲染整页错误页，配合启动占位与顶部导航进度条消除白屏与「点击无反应」；`deploy/nginx/nginx.conf` 为 `index.html` 加 `no-cache`、`/assets/` 长缓存且缺失返回真实 404；无数据库迁移、无 API 契约变更；继承 `v3.10.0` – `v3.1.0`）。
-  - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
+  - **当前代码基线**：`v3.10.2`（PATCH 安全加固：依赖全面升到当前稳定主版本（`sqlx 0.9` / `redis 1.8` / `utoipa 6` / `zip 9` / `reqwest 0.13` / `rand 0.10` / `argon2 0.6` / `tower-http 0.7` / `tokio-tungstenite 0.30` / `base64 0.23` / `sha2 0.11` / `katex 0.19`），Dependabot 与 RustSec 告警清零；新增内置 **Rust 语言判题**（迁移 `0014`、判题镜像安装 `rustc`、前端 CodeMirror Rust 高亮）；CI 新增 `cargo audit` 与 `pnpm audit --prod` 门禁；`scripts/export-openapi.sh` 改用本地 `openapi-typescript` 二进制；无 API 契约变更（仅 utoipa 6 的序列化格式微调）；继承 `v3.10.1` – `v3.1.0`）。
+  - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化；**前端工具链大版本升级**（Vite 8 / TypeScript 7 / vue-tsc 3 / vue-router 5 / Pinia 4 / markdown-it 15 / openapi-fetch 0.17，见 `docs/releases/v3.10.2/DESIGN.md`）。
 
 ---
 
@@ -23,11 +23,11 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.10.1/PRD.md`](docs/releases/v3.10.1/PRD.md)
-   - 技术设计：[`docs/releases/v3.10.1/DESIGN.md`](docs/releases/v3.10.1/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.10.1/TASKS.md`](docs/releases/v3.10.1/TASKS.md)
-   - 发布说明：[`docs/releases/v3.10.1/RELEASE_NOTES.md`](docs/releases/v3.10.1/RELEASE_NOTES.md)
-   - 上一版（Passkey 通行密钥）：[`docs/releases/v3.10.0/PRD.md`](docs/releases/v3.10.0/PRD.md)
+   - 需求文档：[`docs/releases/v3.10.2/PRD.md`](docs/releases/v3.10.2/PRD.md)
+   - 技术设计：[`docs/releases/v3.10.2/DESIGN.md`](docs/releases/v3.10.2/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.10.2/TASKS.md`](docs/releases/v3.10.2/TASKS.md)
+   - 发布说明：[`docs/releases/v3.10.2/RELEASE_NOTES.md`](docs/releases/v3.10.2/RELEASE_NOTES.md)
+   - 上一版（白屏兜底与会话自愈）：[`docs/releases/v3.10.1/PRD.md`](docs/releases/v3.10.1/PRD.md)
    - 前端设计系统规范：[`frontend/src/styles/README.md`](frontend/src/styles/README.md)
    - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
 
@@ -38,7 +38,7 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0014 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0015 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
@@ -51,7 +51,8 @@ backend/
 │   ├── 0010_comments_moderation.sql      # 多态楼中楼评论、点赞、举报、敏感词库、用户禁言与风控配置
 │   ├── 0011_profile_avatar_bio.sql       # users.bio 个性签名、site.avatar_provider=cravatar、submissions(user_id,queued_at) 索引
 │   ├── 0012_email_verify_points.sql      # point_reason 追加 'email_verified'（不改动存量用户邮箱数据）
-│   └── 0013_passkeys.sql                 # users.webauthn_user_id、user_passkeys 表、site.passkey_enabled（不改动存量邮箱）
+│   ├── 0013_passkeys.sql                 # users.webauthn_user_id、user_passkeys 表、site.passkey_enabled（不改动存量邮箱）
+│   └── 0014_rust_language.sql            # languages 追加 Rust（id=21，默认启用），不改动已有语言行
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）
@@ -113,6 +114,11 @@ scripts/
    - 新增语言只允许「复制语言包目录 + 在 `i18n/registry.ts` 登记一条 + 在 `i18n/index.ts` 注册」，**不得改动业务组件**；后端返回的 `ErrorBody.code` 由 `errors.codes.*` 映射本地化。
    - 语言包中的字面 `@` 必须转义为 `{'@'}`（避免触发 `vue-i18n` linked message 语法报错）；提交前必须运行 `pnpm i18n:check`（已接入 CI）：静态扫描 `t()` / `labelKey` / `extractApiError` 使用的键并对 `zh-CN` / `en-US` 全部文案执行 `vue-i18n` 编译校验，杜绝键名外露与运行时编译异常。
 
+9. **依赖安全与版本新鲜度红线（v3.10.2+）**：
+   - 引入或升级依赖前，先查 crates.io / npm 上的当前稳定版本；**原则上直接采用最新稳定主版本**，不得为省事继续锁定已被新主版本取代的旧版本；跨主版本升级必须成组验证（`cargo check --workspace` + `cargo clippy -- -D warnings` + `cargo test --workspace` + `pnpm build`）。
+   - `cargo audit` 与 `pnpm audit --prod --audit-level moderate` 已接入 CI：出现 `vulnerability` 级别告警必须当版修复；确因无补丁（如 unmaintained 告警）无法修复的，须在当版 `RELEASE_NOTES.md` 登记风险、影响面与复核时间。
+   - 判题语言的新增/变更只允许改 `backend/crates/domain/src/language.rs`、对应迁移与判题镜像依赖，禁止在 `hgoj-judge` 内硬编码语言分支。
+
 ---
 
 ## 5. AI 开发与版本管理工作流
@@ -134,6 +140,10 @@ scripts/
 # 后端编译与单元测试
 cd backend && cargo check --workspace
 cd backend && cargo test --workspace
+
+# 依赖安全审计（CI 同款门禁，需先 cargo install cargo-audit）
+cd backend && cargo audit
+cd frontend && pnpm audit --prod --audit-level moderate
 
 # 导出 OpenAPI 并自动同步生成前端 TypeScript 类型
 ./scripts/export-openapi.sh

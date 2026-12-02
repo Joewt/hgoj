@@ -2076,7 +2076,7 @@ export interface components {
             email?: string | null;
             email_verified?: boolean | null;
             is_active?: boolean | null;
-            role?: null | components["schemas"]["UserRole"];
+            role?: components["schemas"]["UserRole"] | null;
         };
         AdminUserItem: {
             /** Format: date-time */
@@ -2115,7 +2115,7 @@ export interface components {
         AuthMeResponse: {
             csrf_token: string;
             site: components["schemas"]["SiteSettings"];
-            user?: null | components["schemas"]["UserInfo"];
+            user?: components["schemas"]["UserInfo"] | null;
         };
         /**
          * @description Gravatar-compatible avatar service used to resolve `avatar_url` from the account email.
@@ -2500,7 +2500,7 @@ export interface components {
             is_rated?: boolean;
             is_visible?: boolean;
             password?: string | null;
-            rule_config?: null | components["schemas"]["ContestRuleConfig"];
+            rule_config?: components["schemas"]["ContestRuleConfig"] | null;
             scoring_rule?: components["schemas"]["ScoringRule"];
             /** Format: date-time */
             start_at: string;
@@ -2538,12 +2538,12 @@ export interface components {
             cover_theme?: string | null;
             description?: string;
             is_featured?: boolean;
-            kind?: null | components["schemas"]["ProblemListKind"];
+            kind?: components["schemas"]["ProblemListKind"] | null;
             slug?: string | null;
             /** Format: int32 */
             sort_order?: number;
             title: string;
-            visibility?: null | components["schemas"]["ProblemListVisibility"];
+            visibility?: components["schemas"]["ProblemListVisibility"] | null;
         };
         CreateProblemRequest: {
             /** Format: int64 */
@@ -2600,7 +2600,7 @@ export interface components {
             id: number;
             /** Format: int32 */
             memory_kb?: number | null;
-            result?: null | components["schemas"]["JudgeResult"];
+            result?: components["schemas"]["JudgeResult"] | null;
             status: components["schemas"]["SubmissionStatus"];
             stderr_text?: string | null;
             stdout_text?: string | null;
@@ -2620,7 +2620,7 @@ export interface components {
             language_id: number;
             /** Format: int32 */
             memory_kb?: number | null;
-            result?: null | components["schemas"]["JudgeResult"];
+            result?: components["schemas"]["JudgeResult"] | null;
             status: components["schemas"]["SubmissionStatus"];
             stderr_text?: string | null;
             stdout_text?: string | null;
@@ -3160,7 +3160,7 @@ export interface components {
             items: {
                 /** Format: int32 */
                 accepted_count: number;
-                bank?: null | components["schemas"]["ProblemBankBrief"];
+                bank?: components["schemas"]["ProblemBankBrief"] | null;
                 /** Format: int64 */
                 bank_id?: number | null;
                 /** Format: int32 */
@@ -3216,7 +3216,7 @@ export interface components {
                 problem_title: string;
                 /** Format: date-time */
                 queued_at: string;
-                result?: null | components["schemas"]["JudgeResult"];
+                result?: components["schemas"]["JudgeResult"] | null;
                 status: components["schemas"]["SubmissionStatus"];
                 /** Format: int32 */
                 time_ms?: number | null;
@@ -3422,7 +3422,7 @@ export interface components {
         };
         PracticeRanklistResponse: {
             items: components["schemas"]["PracticeRanklistItem"][];
-            my_row?: null | components["schemas"]["PracticeRanklistItem"];
+            my_row?: components["schemas"]["PracticeRanklistItem"] | null;
             /** Format: int64 */
             page: number;
             /** Format: int64 */
@@ -3470,7 +3470,7 @@ export interface components {
             accepted_count: number;
             /** Format: date-time */
             added_at: string;
-            bank?: null | components["schemas"]["ProblemBankBrief"];
+            bank?: components["schemas"]["ProblemBankBrief"] | null;
             /** Format: int64 */
             bank_id?: number | null;
             /** Format: int32 */
@@ -3526,7 +3526,7 @@ export interface components {
         ProblemRow: {
             /** Format: int32 */
             accepted_count: number;
-            bank?: null | components["schemas"]["ProblemBankBrief"];
+            bank?: components["schemas"]["ProblemBankBrief"] | null;
             /** Format: int64 */
             bank_id?: number | null;
             /** Format: date-time */
@@ -3577,7 +3577,7 @@ export interface components {
         ProblemSummaryRow: {
             /** Format: int32 */
             accepted_count: number;
-            bank?: null | components["schemas"]["ProblemBankBrief"];
+            bank?: components["schemas"]["ProblemBankBrief"] | null;
             /** Format: int64 */
             bank_id?: number | null;
             /** Format: int32 */
@@ -3673,7 +3673,7 @@ export interface components {
         };
         RatingRanklistResponse: {
             items: components["schemas"]["RatingRanklistItem"][];
-            my_row?: null | components["schemas"]["RatingRanklistItem"];
+            my_row?: components["schemas"]["RatingRanklistItem"] | null;
             /** Format: int64 */
             page: number;
             /** Format: int64 */
@@ -3784,8 +3784,8 @@ export interface components {
             freeze_at?: string | null;
             is_frozen: boolean;
             is_manager_live_view: boolean;
-            medal_cutoffs?: null | components["schemas"]["MedalCutoffs"];
-            my_row?: null | components["schemas"]["ScoreboardRow"];
+            medal_cutoffs?: components["schemas"]["MedalCutoffs"] | null;
+            my_row?: components["schemas"]["ScoreboardRow"] | null;
             problem_stats: components["schemas"]["ScoreboardProblemStat"][];
             problems: components["schemas"]["ContestProblemRow"][];
             rows: components["schemas"]["ScoreboardRow"][];
@@ -3805,7 +3805,7 @@ export interface components {
             finish_time_sec?: number | null;
             is_disqualified: boolean;
             is_starred: boolean;
-            medal?: null | components["schemas"]["MedalKind"];
+            medal?: components["schemas"]["MedalKind"] | null;
             nickname: string;
             /** Format: int64 */
             penalty_min: number;
@@ -3931,7 +3931,7 @@ export interface components {
             problem_title: string;
             /** Format: date-time */
             queued_at: string;
-            result?: null | components["schemas"]["JudgeResult"];
+            result?: components["schemas"]["JudgeResult"] | null;
             runtime_output?: string | null;
             status: components["schemas"]["SubmissionStatus"];
             /** Format: int32 */
@@ -3952,9 +3952,9 @@ export interface components {
             memory_kb?: number | null;
             /** Format: double */
             pass_rate?: number | null;
-            result?: null | components["schemas"]["JudgeResult"];
+            result?: components["schemas"]["JudgeResult"] | null;
             runtime_output?: string | null;
-            stage?: null | components["schemas"]["JudgeStage"];
+            stage?: components["schemas"]["JudgeStage"] | null;
             status: components["schemas"]["SubmissionStatus"];
             /** Format: int32 */
             time_ms?: number | null;
@@ -3995,7 +3995,7 @@ export interface components {
             problem_title: string;
             /** Format: date-time */
             queued_at: string;
-            result?: null | components["schemas"]["JudgeResult"];
+            result?: components["schemas"]["JudgeResult"] | null;
             status: components["schemas"]["SubmissionStatus"];
             /** Format: int32 */
             time_ms?: number | null;
@@ -4074,8 +4074,8 @@ export interface components {
             is_visible?: boolean | null;
             /** @description Provide non-empty string to set/change password, empty string "" to clear password */
             password?: string | null;
-            rule_config?: null | components["schemas"]["ContestRuleConfig"];
-            scoring_rule?: null | components["schemas"]["ScoringRule"];
+            rule_config?: components["schemas"]["ContestRuleConfig"] | null;
+            scoring_rule?: components["schemas"]["ScoringRule"] | null;
             /** Format: date-time */
             start_at?: string | null;
             title?: string | null;
@@ -4101,7 +4101,7 @@ export interface components {
             /** Format: int32 */
             sort_order?: number | null;
             title?: string | null;
-            visibility?: null | components["schemas"]["ProblemListVisibility"];
+            visibility?: components["schemas"]["ProblemListVisibility"] | null;
         };
         UpdateProblemRequest: {
             /** Format: int64 */
@@ -4131,14 +4131,14 @@ export interface components {
             school?: string | null;
         };
         UpdateSensitiveWordRequest: {
-            action?: null | components["schemas"]["SensitiveWordAction"];
+            action?: components["schemas"]["SensitiveWordAction"] | null;
             category?: string | null;
             is_enabled?: boolean | null;
         };
         UpdateSiteSettingsRequest: {
-            avatar_provider?: null | components["schemas"]["AvatarProvider"];
+            avatar_provider?: components["schemas"]["AvatarProvider"] | null;
             captcha_enabled?: boolean | null;
-            captcha_provider?: null | components["schemas"]["CaptchaProvider"];
+            captcha_provider?: components["schemas"]["CaptchaProvider"] | null;
             email_verification_required?: boolean | null;
             name?: string | null;
             passkey_enabled?: boolean | null;
@@ -4346,9 +4346,9 @@ export interface operations {
     admin_list_comments_route: {
         parameters: {
             query?: {
-                status?: null | components["schemas"]["CommentStatus"];
+                status?: components["schemas"]["CommentStatus"] | null;
                 has_open_reports?: boolean | null;
-                target_type?: null | components["schemas"]["CommentTargetType"];
+                target_type?: components["schemas"]["CommentTargetType"] | null;
                 target_id?: number | null;
                 author_id?: number | null;
                 client_ip?: string | null;
@@ -5288,7 +5288,7 @@ export interface operations {
             query?: {
                 user_id?: number | null;
                 q?: string | null;
-                reason?: null | components["schemas"]["PointReason"];
+                reason?: components["schemas"]["PointReason"] | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -5813,7 +5813,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
-                role?: null | components["schemas"]["UserRole"];
+                role?: components["schemas"]["UserRole"] | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -6388,7 +6388,7 @@ export interface operations {
             query: {
                 target_type: components["schemas"]["CommentTargetType"];
                 target_id: number;
-                sort?: null | components["schemas"]["CommentSort"];
+                sort?: components["schemas"]["CommentSort"] | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -6844,7 +6844,7 @@ export interface operations {
     get_my_point_ledger: {
         parameters: {
             query?: {
-                reason?: null | components["schemas"]["PointReason"];
+                reason?: components["schemas"]["PointReason"] | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -6905,7 +6905,7 @@ export interface operations {
     list_problem_lists_route: {
         parameters: {
             query?: {
-                kind?: null | components["schemas"]["ProblemListKind"];
+                kind?: components["schemas"]["ProblemListKind"] | null;
                 featured?: boolean | null;
                 mine?: boolean | null;
             };
@@ -7273,8 +7273,8 @@ export interface operations {
     get_practice_ranklist: {
         parameters: {
             query?: {
-                scope?: null | components["schemas"]["PracticeRankScope"];
-                sort?: null | components["schemas"]["PracticeRankSort"];
+                scope?: components["schemas"]["PracticeRankScope"] | null;
+                sort?: components["schemas"]["PracticeRankSort"] | null;
                 q?: string | null;
                 school?: string | null;
                 page?: number | null;
@@ -7455,8 +7455,8 @@ export interface operations {
                 problem_id?: number | null;
                 contest_id?: number | null;
                 language_id?: number | null;
-                status?: null | components["schemas"]["SubmissionStatus"];
-                result?: null | components["schemas"]["JudgeResult"];
+                status?: components["schemas"]["SubmissionStatus"] | null;
+                result?: components["schemas"]["JudgeResult"] | null;
                 page?: number | null;
                 page_size?: number | null;
             };
