@@ -9,10 +9,26 @@
 
 ## [Unreleased]
 
+### Fixed
+- **提交状态页用户搜索无效**：`/status` 的“用户名”筛选此前只做精确用户名匹配，输入部分用户名（如 `stud`）或昵称（如 `Administrator`）返回空列表；现改为用户名 / 昵称的不区分大小写子串匹配（`GET /api/v1/submissions` 的 `username` 参数同步调整），并补齐该输入框清空后自动刷新列表的行为。
+
 ### Planned
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 - 前后端性能：Element Plus 按需引入与 `manualChunks` 拆包，压缩首屏入口包体积。
 - TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；Element Plus 按需引入与拆包优化。
+
+---
+
+## [3.11.1] - 2026-12-02
+
+> 需求文档：[`docs/releases/v3.11.1/PRD.md`](docs/releases/v3.11.1/PRD.md) ｜ 技术设计：[`docs/releases/v3.11.1/DESIGN.md`](docs/releases/v3.11.1/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.11.1/TASKS.md`](docs/releases/v3.11.1/TASKS.md) ｜ 发布说明：[`docs/releases/v3.11.1/RELEASE_NOTES.md`](docs/releases/v3.11.1/RELEASE_NOTES.md)
+
+### Fixed
+- **镜像拉取超时（v3.11.0 部署失败的根因）**：`PULL_TIMEOUT` 900s → **1800s**。实测 judge 镜像 519 MB 在 900s 整仍未拉完（端到端有效吞吐 ≈0.58 MB/s）；生产机直连国际网络仅 175 KB/s，故继续走 `ghcr.hgoj.ac` 中继并放宽超时。
+- **部署 SSH 会话中途断开**：`deploy-prod.yml` / `deploy-demo.yml` 的 `ssh` 增加 `ServerAliveInterval=30` 与 `ServerAliveCountMax=20`；此前演示部署在拉取约 12 分钟后被 Cloudflare Tunnel 对端断开（exit 255）。
+
+### Changed
+- 版本号 3.11.1（Cargo / `package.json` / `openapi.rs`），重新生成 `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`；无代码逻辑变更，功能与 `v3.11.0` 一致。
 
 ---
 

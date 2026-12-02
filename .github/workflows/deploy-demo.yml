@@ -158,6 +158,8 @@ jobs:
             -o StrictHostKeyChecking=no \
             -o UserKnownHostsFile=/dev/null \
             -o ConnectTimeout=25 \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=20 \
             -o "ProxyCommand=${SSH_PROXY}" \
             "${SSH_USER}@${SSH_HOST}" \
             "GHCR_MIRROR='$GHCR_MIRROR' bash /opt/hgoj-demo/deploy-demo-remote.sh '$GHCR_USER' '$IMAGE_TAG' '$SKIP_SEED'"

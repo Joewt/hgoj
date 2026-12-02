@@ -10,7 +10,7 @@ DEPLOY_DIR="${DEPLOY_DIR:-/opt/hgoj}"
 GHCR_MIRROR="${GHCR_MIRROR:-ghcr.hgoj.ac}"
 GHCR_MIRROR_FALLBACK="${GHCR_MIRROR_FALLBACK:-ghcr.nju.edu.cn}"
 GHCR_OWNER="${GHCR_OWNER:-joewt}"
-PULL_TIMEOUT="${PULL_TIMEOUT:-900}"
+PULL_TIMEOUT="${PULL_TIMEOUT:-1800}"
 
 # Production images must always be pinned to a strict SemVer release tag.
 if [[ ! "$IMAGE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then

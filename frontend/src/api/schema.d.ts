@@ -7451,6 +7451,7 @@ export interface operations {
                 /** @description Optional keyword: exact submission ID (with optional '#') or username/nickname/problem title match. */
                 q?: string | null;
                 user_id?: number | null;
+                /** @description Optional username or nickname: case-insensitive substring match. */
                 username?: string | null;
                 problem_id?: number | null;
                 contest_id?: number | null;
