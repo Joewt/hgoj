@@ -1,7 +1,7 @@
 # HGOJ v3.9.0 需求文档（PRD）：个人主页与个人中心重构
 
-> **版本**：`v3.9.0` ｜ **状态**：开发中（第二版方案已评审）
-> **配套文档**：[`DESIGN.md`](DESIGN.md) · [`TASKS.md`](TASKS.md) · 交互 Demo：[`demo/profile-demo.html`](demo/profile-demo.html)
+> **版本**：`v3.9.0` ｜ **状态**：已发布（2026-12-02）
+> **配套文档**：[`DESIGN.md`](DESIGN.md) · [`TASKS.md`](TASKS.md) · [`RELEASE_NOTES.md`](RELEASE_NOTES.md) · 交互 Demo：[`demo/profile-demo.html`](demo/profile-demo.html)
 > **类型**：前端为主 + 少量后端增量（1 个新迁移、1 个新接口、2 个响应字段扩展）
 
 ---
@@ -115,15 +115,15 @@
 
 ## 7. 验收标准
 
-- [ ] 访问 `/users/{他人}`：左栏身份信息、右侧 3 个 Tab 正常；看不到积分余额和编辑按钮。
+- [x] 访问 `/users/{他人}`：左栏身份信息、右侧 3 个 Tab 正常；看不到积分余额和编辑按钮。
 - [x] 访问 `/users/{本人}`：内容与他人看到的一致，左侧身份栏显示「编辑资料」按钮。
-- [ ] 邮箱在 Cravatar 设置过头像的用户显示真实头像；未设置或来源为 `none` 时显示固定的默认图案头像，且不出现裂图。
-- [ ] 热力图数据与该用户公开题的提交次数一致，隐藏题的提交不计入；切换年份正常。
-- [ ] `/profile` 进入个人中心概览，6 个菜单项都有独立网址，刷新和前进/后退都能正确定位。
-- [ ] 修改签名后，公开主页立即显示新签名；签名超过 160 字时后端拒绝并返回本地化错误。
-- [ ] 强制改密账号登录后进入 `/profile/security`；`/change-password` 能正确跳转。
-- [ ] 375px 宽度下两个页面都没有横向溢出；亮/暗主题均正常。
-- [ ] `cargo test`、`pnpm style:check`、`pnpm i18n:check`、`pnpm typecheck`、`pnpm build`、`full-compose-test.sh` 全部通过。
+- [x] 邮箱在 Cravatar 设置过头像的用户显示真实头像；未设置或来源为 `none` 时显示固定的默认图案头像，且不出现裂图。
+- [x] 热力图数据与该用户公开题的提交次数一致，隐藏题的提交不计入；切换年份正常。
+- [x] `/profile` 进入个人中心概览，6 个菜单项都有独立网址，刷新和前进/后退都能正确定位。
+- [x] 修改签名后，公开主页立即显示新签名；签名超过 160 字时后端拒绝并返回本地化错误。
+- [x] 强制改密账号登录后进入 `/profile/security`；`/change-password` 能正确跳转。
+- [x] 375px 宽度下两个页面都没有横向溢出；亮/暗主题均正常。
+- [x] `cargo test`、`pnpm style:check`、`pnpm i18n:check`、`pnpm typecheck`、`pnpm build`、`full-compose-test.sh` 全部通过。
 
 ## 8. 评审结论（2026-12-01 已确认）
 
