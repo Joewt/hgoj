@@ -12,7 +12,24 @@
 ### Planned
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 - 前后端性能：Element Plus 按需引入与 `manualChunks` 拆包，压缩首屏入口包体积。
-- 前端工具链大版本升级（Vite 8 / TypeScript 7 / vue-tsc 3 / vue-router 5 / Pinia 4 / markdown-it 15 / openapi-fetch 0.17），peer 兼容性已在 `docs/releases/v3.10.2/DESIGN.md` 第 5 节核对。
+- TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；Element Plus 按需引入与拆包优化。
+
+---
+
+## [3.11.0] - 2026-12-02
+
+> 需求文档：[`docs/releases/v3.11.0/PRD.md`](docs/releases/v3.11.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.11.0/DESIGN.md`](docs/releases/v3.11.0/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.11.0/TASKS.md`](docs/releases/v3.11.0/TASKS.md) ｜ 发布说明：[`docs/releases/v3.11.0/RELEASE_NOTES.md`](docs/releases/v3.11.0/RELEASE_NOTES.md)
+
+### Fixed
+- **部署超时（v3.10.2 无法上线的直接原因）**：`deploy/deploy-{prod,demo}-remote.sh` 的 `PULL_TIMEOUT` 由 `180` 提升到 `900`。judge 镜像压缩体积 519 MB、香港自建反代实测出口带宽 ≈1.1 MB/s，原超时最多只能传 ~200 MB，导致连续 4 次部署卡在 `docker pull hgoj-judge` 并以 exit 124 失败。
+
+### Changed
+- **前端工具链升级**：`vite 7.3.8 → 8.4.0`（rolldown 构建内核）、`@vitejs/plugin-vue 6.0.11 → 6.1.1`、`vue-tsc 2.2.12 → 3.3.14`、`typescript 5.9.3 → 6.0.3`、`vue-router 4.6.5 → 5.6.0`、`pinia 3.0.4 → 4.1.0`、`markdown-it 14.3.3 → 15.0.3`、`openapi-fetch 0.13.8 → 0.17.0`、`cf 1.0.0-rc.6 → rc.7`、`@cloudflare/vite-plugin 2.0.0-rc.6 → rc.8`、`@types/markdown-it 14.1.2 → 14.2.0`；`pnpm-workspace.yaml` 接受 pnpm 11 的 `minimumReleaseAgeExclude` 供应链记录。
+- **TypeScript 取 6.0.3 而非 7.0.2**：`vue-tsc@3` 通过 `typescript/lib/tsc` 加载编译器，TS 7 已移除该 subpath 导出，升级会直接 `ERR_PACKAGE_PATH_NOT_EXPORTED`；待 `vue-tsc` 适配后再跟进。
+- 入口 chunk 由 1,359.40 kB（gzip 449.05 kB）降至 1,335.91 kB（gzip 433.70 kB）。
+
+### Security
+- `minimatch 9.0.9`（GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4，仅 dev 链路）随 `vue-tsc 3` 一并移除，lockfile 仅剩不受影响的 `minimatch 5.1.9`；结合 `v3.10.2` 的 `zip 9.9.0` 与 `katex 0.19.1`，Dependabot 7 条 open 告警全部具备清除条件。
 
 ---
 
