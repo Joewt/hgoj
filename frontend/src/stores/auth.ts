@@ -2,7 +2,9 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import {
   api,
+  createTimeoutSignal,
   extractApiError,
+  isCsrfError,
   type CaptchaProvider,
   type Schemas,
   type UserInfo,
@@ -28,6 +30,8 @@ export const useAuthStore = defineStore('auth', () => {
     passkey_active: false,
   })
   const initialized = ref(false)
+  /** 认证引导请求失败（网络异常/超时），用于页面提示「服务暂时不可用」。 */
+  const bootstrapFailed = ref(false)
 
   const captchaProvider = computed<CaptchaProvider>(() => {
     if (site.value.captcha_provider) return site.value.captcha_provider
@@ -48,23 +52,53 @@ export const useAuthStore = defineStore('auth', () => {
     ),
   )
 
-  async function fetchMe() {
-    const { data, error } = await api.GET('/api/v1/auth/me')
-    if (error || !data) {
-      initialized.value = true
-      return
+  /**
+   * 认证引导请求的超时上限。
+   *
+   * 弱网/后端不可达时不能无限等待：路由守卫会 await 该请求，
+   * 一旦挂起整站就停在白屏，且用户没有任何提示。
+   */
+  const BOOTSTRAP_TIMEOUT_MS = 8000
+
+  let inflightFetchMe: Promise<void> | null = null
+
+  /** 拉取当前登录态与 CSRF 令牌；网络异常不会抛出，避免中断路由导航。 */
+  async function fetchMe(): Promise<void> {
+    if (inflightFetchMe) return inflightFetchMe
+    inflightFetchMe = (async () => {
+      try {
+        const { data, error } = await api.GET('/api/v1/auth/me', {
+          signal: createTimeoutSignal(BOOTSTRAP_TIMEOUT_MS),
+        })
+        if (error || !data) throw error ?? new Error('empty response')
+        user.value = data.user ?? null
+        csrfToken.value = data.csrf_token
+        site.value = data.site
+        bootstrapFailed.value = false
+      } catch {
+        // 网络异常 / 超时 / 后端不可用：保持未登录态，由页面自行提示，绝不阻塞导航
+        bootstrapFailed.value = true
+      } finally {
+        initialized.value = true
+      }
+    })()
+    try {
+      await inflightFetchMe
+    } finally {
+      inflightFetchMe = null
     }
-    user.value = data.user ?? null
-    csrfToken.value = data.csrf_token
-    site.value = data.site
-    initialized.value = true
   }
 
   async function login(payload: Schemas['LoginRequest']) {
     if (!csrfToken.value) {
       await fetchMe()
     }
-    const { data, error } = await api.POST('/api/v1/auth/login', { body: payload })
+    let { data, error } = await api.POST('/api/v1/auth/login', { body: payload })
+    if (isCsrfError(error)) {
+      // 会话可能已被重置密码/多端退出删除：重建会话后重试一次，避免用户看到「请刷新页面」
+      await fetchMe()
+      ;({ data, error } = await api.POST('/api/v1/auth/login', { body: payload }))
+    }
     if (error || !data) {
       throw new Error(extractApiError(error, 'auth.login.failed'))
     }
@@ -117,7 +151,11 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function logout() {
-    await api.POST('/api/v1/auth/logout')
+    try {
+      await api.POST('/api/v1/auth/logout')
+    } catch {
+      // 网络异常也要清理本地登录态，否则「退出登录」看起来毫无反应
+    }
     user.value = null
     csrfToken.value = ''
     await fetchMe()
@@ -143,6 +181,7 @@ export const useAuthStore = defineStore('auth', () => {
     site,
     captchaProvider,
     initialized,
+    bootstrapFailed,
     isLoggedIn,
     isAdmin,
     isTeacherOrAdmin,

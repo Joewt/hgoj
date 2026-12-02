@@ -97,16 +97,25 @@ export type CreatedJudgeTokenResponse = Schemas['CreatedJudgeTokenResponse']
 
 let csrfTokenGetter: () => string = () => ''
 let onUnauthorizedHandler: () => void = () => {}
+let onSessionStaleHandler: () => void = () => {}
 
 export function configureApiClient(opts: {
   getCsrfToken: () => string
   onUnauthorized?: () => void
+  /** 会话/CSRF 失效时触发：用于静默重建匿名会话，避免用户被迫手动刷新页面。 */
+  onSessionStale?: () => void
 }) {
   csrfTokenGetter = opts.getCsrfToken
   if (opts.onUnauthorized) {
     onUnauthorizedHandler = opts.onUnauthorized
   }
+  if (opts.onSessionStale) {
+    onSessionStaleHandler = opts.onSessionStale
+  }
 }
+
+/** 需要重建会话的错误码（会话被删除、CSRF 令牌与服务器不一致）。 */
+const SESSION_STALE_CODES = new Set(['csrf_invalid', 'unauthorized'])
 
 const csrfAndErrorMiddleware: Middleware = {
   async onRequest({ request }) {
@@ -122,9 +131,44 @@ const csrfAndErrorMiddleware: Middleware = {
   async onResponse({ response }) {
     if (response.status === 401) {
       onUnauthorizedHandler()
+      return response
+    }
+    if (response.status === 400 || response.status === 403) {
+      // 仅当错误码表明会话/CSRF 失效时才重建会话（重置密码、多端退出等场景）
+      let code = ''
+      try {
+        const body = (await response.clone().json()) as { error?: { code?: string } }
+        code = body?.error?.code ?? ''
+      } catch {
+        code = ''
+      }
+      if (SESSION_STALE_CODES.has(code)) {
+        onSessionStaleHandler()
+      }
     }
     return response
   },
+}
+
+/**
+ * 生成带超时的 AbortSignal。
+ *
+ * 弱网或后端不可达时 `fetch` 可能长时间挂起，若阻塞路由守卫会导致整页白屏，
+ * 因此认证引导请求必须设置上限。
+ */
+export function createTimeoutSignal(timeoutMs: number): AbortSignal | undefined {
+  if (typeof AbortSignal === 'undefined') return undefined
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(timeoutMs)
+  const controller = new AbortController()
+  setTimeout(() => controller.abort(), timeoutMs)
+  return controller.signal
+}
+
+/** 是否为 CSRF / 会话失效错误（可安全重试一次）。 */
+export function isCsrfError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { error?: { code?: string } }
+  return e.error?.code === 'csrf_invalid'
 }
 
 export const api = createClient<paths>({

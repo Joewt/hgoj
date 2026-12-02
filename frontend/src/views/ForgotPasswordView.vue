@@ -134,6 +134,7 @@ async function handleSubmit() {
   }
 
   loading.value = true
+  let resetOk = false
   try {
     if (!auth.csrfToken) await auth.fetchMe()
     const { data, error } = await api.POST('/api/v1/auth/password-reset', {
@@ -146,13 +147,21 @@ async function handleSubmit() {
     if (error || !data) {
       throw new Error(extractApiError(error, 'auth.forgotPassword.failed'))
     }
-    ElMessage.success(t('auth.forgotPassword.success'))
-    router.push('/login')
+    resetOk = true
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('auth.forgotPassword.failed'))
   } finally {
     loading.value = false
   }
+
+  if (!resetOk) return
+
+  ElMessage.success(t('auth.forgotPassword.success'))
+  // 后端已删除该账号的全部会话：先重建匿名会话与 CSRF 令牌，再跳转登录页，
+  // 否则登录页首次提交会因旧 CSRF 失效而报「页面已过期，请刷新后重试」。
+  await auth.fetchMe()
+  // 用 replace 跳转：避免用户点「返回」又回到已失效的找回密码表单
+  await router.replace('/login').catch(() => undefined)
 }
 
 onMounted(async () => {

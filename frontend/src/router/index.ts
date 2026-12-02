@@ -4,6 +4,8 @@ import { refreshDocumentTitle, setTitleKey } from '@/i18n/title'
 import PublicLayout from '@/layouts/PublicLayout.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
 import { FORCE_PASSWORD_PATH } from '@/views/profile/menu'
+import { autoReloadOnce, clearFatalError, isChunkLoadError, markFatalError } from '@/utils/appFatal'
+import { finishNavigation, startNavigation } from '@/utils/navigationProgress'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -258,8 +260,11 @@ const router = createRouter({
 })
 
 router.beforeEach(async (to) => {
+  startNavigation()
   const auth = useAuthStore()
   if (!auth.initialized) {
+    // fetchMe 内部已做超时与异常兜底：认证引导失败也必须放行导航，
+    // 否则整站会停在白屏（旧实现会因网络异常直接中断首次导航）。
     await auth.fetchMe()
   }
 
@@ -287,6 +292,8 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to) => {
+  finishNavigation()
+  clearFatalError()
   // Nested routes (e.g. /profile/points) render "Child - Parent - Site"
   const keys = to.matched
     .map((r) => r.meta.titleKey)
@@ -295,6 +302,22 @@ router.afterEach((to) => {
   const parent = keys.length > 1 && keys[keys.length - 2] !== own ? keys[keys.length - 2] : undefined
   setTitleKey(own, parent)
   refreshDocumentTitle()
+})
+
+/**
+ * 导航失败兜底。
+ *
+ * 页面组件均为懒加载，发布后旧 chunk 被删除（或弱网下 import 失败）时，
+ * 导航会整体失败、router-view 为空 —— 表现为「白屏且没有任何提示」。
+ * 这里先尝试整页重载拉取最新资源（60 秒内只自动重载一次），失败则展示错误兜底页。
+ */
+router.onError((error, to) => {
+  finishNavigation()
+  if (isChunkLoadError(error) && autoReloadOnce()) {
+    return
+  }
+  console.error('[hgoj] route navigation failed', to?.fullPath, error)
+  markFatalError()
 })
 
 export default router
