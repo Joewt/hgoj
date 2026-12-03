@@ -120,7 +120,7 @@ export default {
     bio: '个性签名',
     bioPlaceholder: '介绍一下自己，例如：ACM 校队 · 图论爱好者',
     bioHelp: '最多 160 字，显示在公开主页头像下方。',
-    nicknameHelp: '显示在主页、排行榜与评论区。',
+    nicknameHelp: '显示在主页、排名与评论区。',
     nicknameRequired: '请输入昵称',
     avatar: '头像',
     avatarGo: '前往设置头像',

@@ -120,7 +120,7 @@ export default {
     bio: 'Bio',
     bioPlaceholder: 'Tell others about yourself, e.g. ICPC team · graph theory fan',
     bioHelp: 'Up to 160 characters, shown under your avatar on your public profile.',
-    nicknameHelp: 'Shown on your profile, ranklists and comments.',
+    nicknameHelp: 'Shown on your profile, ranking and comments.',
     nicknameRequired: 'Please enter a nickname',
     avatar: 'Avatar',
     avatarGo: 'Set up avatar',

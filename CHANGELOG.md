@@ -16,6 +16,21 @@
 
 ---
 
+## [3.12.0] - 2026-12-03
+
+> 需求文档：[`docs/releases/v3.12.0/PRD.md`](docs/releases/v3.12.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.12.0/DESIGN.md`](docs/releases/v3.12.0/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.12.0/TASKS.md`](docs/releases/v3.12.0/TASKS.md) ｜ 发布说明：[`docs/releases/v3.12.0/RELEASE_NOTES.md`](docs/releases/v3.12.0/RELEASE_NOTES.md)
+
+### Added
+- **首页内容优化**：首页由「欢迎 Hero + 4 个统计数字 + 公告 + 7 日趋势」升级为三段式仪表盘，新增赛事聚焦（进行中 / 即将开始 / 最近结束，含倒计时）、最近提交（10 条，含 `masked` 赛中脱敏态）、排名 Top 5（刷题 / 竞赛 Rating 切换，前三名金银铜）、精选题单（最多 3 个，登录显示已通过进度）与今日通过率。
+- **首页聚合读接口** `GET /api/v1/stats/home`：一次返回概览、7 日趋势、公告 5 条、赛事聚焦、最近提交 10 条与精选题单 3 个；首屏请求由 3 个降为 2 个，不再传输比赛 `description_md`。隐藏题过滤、赛中脱敏、比赛与题单可见性均复用既有逻辑。
+- 新增首页组件 `components/home/{HomeHero,ContestSpotlight,RecentSubmissions,RankPreview,FeaturedLists}.vue` 与 `composables/useHomeDashboard.ts`。
+
+### Changed
+- **导航与页面文案**：提交状态 → **提交**、排行榜 → **排名**；提交页标题改为「提交」、排名页改为「全站排名」，后台「全站排名排除管理员与教师」与个人资料提示同步，中英文案一致。
+- 版本号 3.12.0（`backend/Cargo.toml` / `frontend/package.json` / `backend/crates/api/src/openapi.rs`），重新生成 `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`。
+
+---
+
 ## [3.11.2] - 2026-12-02
 
 > 需求文档：[`docs/releases/v3.11.2/PRD.md`](docs/releases/v3.11.2/PRD.md) ｜ 技术设计：[`docs/releases/v3.11.2/DESIGN.md`](docs/releases/v3.11.2/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.11.2/TASKS.md`](docs/releases/v3.11.2/TASKS.md) ｜ 发布说明：[`docs/releases/v3.11.2/RELEASE_NOTES.md`](docs/releases/v3.11.2/RELEASE_NOTES.md)

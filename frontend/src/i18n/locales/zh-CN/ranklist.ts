@@ -1,5 +1,5 @@
 export default {
-  title: '全站排行榜',
+  title: '全站排名',
   subtitle: '支持刷题总榜与周期活跃榜（严格过滤隐藏题）以及 Rated 竞赛 Rating 榜',
   tabs: {
     practice: '刷题排行榜',

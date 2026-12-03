@@ -51,6 +51,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/languages", get(auth::get_languages))
         .route("/api/v1/stats/overview", get(extras::stats_overview))
         .route("/api/v1/stats/submissions", get(extras::stats_submissions))
+        .route("/api/v1/stats/home", get(extras::home_stats))
         // Auth
         .route("/api/v1/auth/me", get(auth::auth_me))
         .route("/api/v1/auth/captcha", post(auth::create_captcha))
