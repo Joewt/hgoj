@@ -10,7 +10,7 @@ export default {
     emailVerificationRequired: 'Restrict unverified email accounts',
     emailVerificationRequiredHint:
       'Sign-up no longer requires an email code and starts unverified. When enabled, unverified standard users must verify their email in Profile Settings (+1 point) before practice submissions/runs, comments, profile edits, or problem lists (active contests are always exempted). Password recovery always requires a verified email.',
-    ranklistExcludeStaff: 'Exclude admins and teachers from global ranklists',
+    ranklistExcludeStaff: 'Exclude admins and teachers from global ranking',
     ranklistExcludeStaffHint: 'When enabled, both practice and rating leaderboards only include standard student accounts (User role).',
     avatarProvider: 'Avatar source',
     avatarProviderHint: 'Avatars are loaded from a Gravatar-compatible service using a SHA-256 hash of the user email; users without one get a local default avatar. The service only receives the email hash. Cravatar is recommended for mainland China.',

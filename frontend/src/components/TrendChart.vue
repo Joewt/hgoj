@@ -84,7 +84,7 @@ function barHeight(val: number): number {
 
 .bars-wrap {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: var(--space-3);
   align-items: end;
   padding-top: var(--space-6);
@@ -114,7 +114,8 @@ function barHeight(val: number): number {
 
 .bar-track {
   position: relative;
-  width: 28px;
+  width: 100%;
+  max-width: 28px;
   height: 144px;
   border-radius: var(--radius-sm);
   background: var(--bg-subtle);

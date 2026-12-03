@@ -1,5 +1,5 @@
 export default {
-  title: 'Submission Status',
+  title: 'Submissions',
   filters: {
     result: 'Verdict',
     usernamePlaceholder: 'Username / nickname',

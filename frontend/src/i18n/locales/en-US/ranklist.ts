@@ -1,5 +1,5 @@
 export default {
-  title: 'Global Ranklist',
+  title: 'Global Ranking',
   subtitle: 'All-time & periodic practice leaderboards (visible problems only) and Rated Contest Rating standings',
   tabs: {
     practice: 'Practice Ranklist',

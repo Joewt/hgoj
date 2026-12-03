@@ -1780,6 +1780,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["home_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/overview": {
         parameters: {
             query?: never;
@@ -2719,6 +2735,32 @@ export interface components {
         HealthResponse: {
             database: string;
             status: string;
+        };
+        /** @description Compact contest snapshot for the home page spotlight (no description payload). */
+        HomeContestSpotlight: {
+            /** Format: date-time */
+            end_at: string;
+            /** Format: int64 */
+            id: number;
+            is_rated: boolean;
+            /** Format: int64 */
+            problem_count: number;
+            scoring_rule: components["schemas"]["ScoringRule"];
+            /** Format: date-time */
+            start_at: string;
+            title: string;
+        };
+        /**
+         * @description Aggregated payload for the public home page: one round trip for all dashboard sections.
+         *     Every section reuses the same visibility rules as its standalone endpoint.
+         */
+        HomeStatsResponse: {
+            announcements: components["schemas"]["AnnouncementRow"][];
+            featured_lists: components["schemas"]["ProblemListSummaryRow"][];
+            overview: components["schemas"]["StatsOverview"];
+            recent_submissions: components["schemas"]["SubmissionSummary"][];
+            spotlight?: components["schemas"]["HomeContestSpotlight"] | null;
+            trend: components["schemas"]["DailySubmissionStat"][];
         };
         ImportedProblemSummary: {
             /** Format: int64 */
@@ -7401,6 +7443,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+        };
+    };
+    home_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeStatsResponse"];
                 };
             };
         };

@@ -10,7 +10,7 @@ export default {
     emailVerificationRequired: '限制未验证邮箱用户操作',
     emailVerificationRequiredHint:
       '注册不再强制邮箱验证码，新用户默认未验证。开启后，未验证普通用户需在个人中心完成邮箱验证（+1 积分）方可进行公开题提交/自测、评论、修改资料及题单收藏（比赛核心链路始终豁免）；自助找回密码始终仅限已验证邮箱。',
-    ranklistExcludeStaff: '全站排行榜排除管理员与教师',
+    ranklistExcludeStaff: '全站排名排除管理员与教师',
     ranklistExcludeStaffHint: '开启后，全站刷题榜与竞赛 Rating 榜仅统计普通学生用户（User 角色）。',
     avatarProvider: '用户头像来源',
     avatarProviderHint: '根据用户邮箱哈希（SHA-256）从 Gravatar 兼容服务加载头像，未设置时显示本地默认图案头像；外部服务只会收到邮箱哈希。国内访问建议使用 Cravatar。',

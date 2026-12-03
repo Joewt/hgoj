@@ -1,15 +1,70 @@
 export default {
   hero: {
+    eyebrow: 'Rust 原生沙箱 · PostgreSQL 18',
     title: '欢迎使用 HGOJ',
-    subtitle: '基于 Rust 原生沙箱与 PostgreSQL 构建的新一代在线判题平台',
+    subtitle:
+      '基于 Rust 原生沙箱与 PostgreSQL 构建的新一代在线判题平台，支持 C / C++ / Java / Python / Go / Rust 多语言评测与 Rated 竞赛排名。',
     startProblems: '开始刷题',
     viewContests: '查看比赛',
+    randomProblem: '随机一题',
+    randomFailed: '随机抽题失败，请稍后重试',
   },
   stats: {
+    title: '站点数据概览',
     todaySubmissions: '今日提交',
     todayAccepted: '今日通过 (AC)',
     publicProblems: '公开题目',
     registeredUsers: '注册用户',
+    totalSubmissions: '累计 {count} 次提交',
+    passRate: '今日通过率',
+    passRateHint: '按今日提交 / 通过数计算',
+  },
+  spotlight: {
+    title: '赛事聚焦',
+    running: '进行中',
+    upcoming: '即将开始',
+    ended: '已结束',
+    problems: '{count} 题',
+    rated: 'Rated',
+    enter: '进入比赛',
+    allContests: '全部比赛',
+    remainingLabel: '剩余',
+    startsInLabel: '距开始',
+    endedLabel: '结束时间',
+    duration: {
+      days: '{d} 天',
+      hours: '{h} 小时',
+      minutes: '{m} 分钟',
+    },
+  },
+  recent: {
+    title: '最近提交',
+    viewAll: '查看全部',
+    empty: '暂无提交记录',
+  },
+  rank: {
+    title: '排名',
+    viewAll: '完整排名',
+    myRank: '我的排名 #{rank}',
+    tabs: {
+      practice: '刷题',
+      rating: '竞赛 Rating',
+    },
+    unit: {
+      solved: '题',
+    },
+    empty: '暂无排名数据',
+  },
+  lists: {
+    title: '精选题单',
+    viewAll: '全部题单',
+    empty: '暂无精选题单',
+    problemCount: '{count} 题',
+    solved: '已通过 {solved}/{total}',
+  },
+  error: {
+    title: '首页数据加载失败',
+    description: '站点数据暂时无法获取，请稍后重试；排名区域可独立加载。',
   },
   announcements: {
     title: '最新公告',
@@ -22,5 +77,7 @@ export default {
     title: '近 7 日提交趋势',
     legendTotal: '总提交',
     legendAccepted: '通过 (AC)',
+    viewAll: '提交记录',
+    empty: '暂无趋势数据',
   },
 }

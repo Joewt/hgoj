@@ -12,7 +12,7 @@ use hgoj_db::comments::{
 };
 use hgoj_db::contests::{
     ContestParticipantRow, ContestProblemAssignment, ContestProblemRow, ContestRow,
-    ScoreboardResponse,
+    HomeContestSpotlight, ScoreboardResponse,
 };
 use hgoj_db::custom_runs::CustomRunRow;
 use hgoj_db::email_logs::EmailSendLogRow;
@@ -48,7 +48,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.11.2",
+        version = "3.12.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -74,6 +74,7 @@ use utoipa::OpenApi;
         passkeys::delete_my_passkey,
         extras::stats_overview,
         extras::stats_submissions,
+        extras::home_stats,
         extras::get_public_user,
         extras::get_user_activity,
         extras::update_my_profile,
@@ -233,6 +234,8 @@ use utoipa::OpenApi;
         StatsOverview,
         DailySubmissionStat,
         AnnouncementRow,
+        extras::HomeStatsResponse,
+        HomeContestSpotlight,
         CustomRunRow,
         PlagiarismMatchRow,
         JudgeTokenRow,

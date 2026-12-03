@@ -92,6 +92,51 @@ pub struct ContestRow {
     pub created_at: DateTime<Utc>,
 }
 
+/// Compact contest snapshot for the home page spotlight (no description payload).
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct HomeContestSpotlight {
+    pub id: i64,
+    pub title: String,
+    pub start_at: DateTime<Utc>,
+    pub end_at: DateTime<Utc>,
+    pub scoring_rule: ScoringRule,
+    pub is_rated: bool,
+    pub problem_count: i64,
+}
+
+/// Pick the single contest to surface on the home page:
+/// running contest first, then the soonest upcoming one, finally the most recently ended one.
+pub async fn get_home_contest_spotlight(
+    pool: &PgPool,
+) -> Result<Option<HomeContestSpotlight>, sqlx::Error> {
+    sqlx::query_as::<_, HomeContestSpotlight>(
+        r#"
+        SELECT
+            c.id,
+            c.title,
+            c.start_at,
+            c.end_at,
+            c.scoring_rule,
+            c.is_rated,
+            (SELECT COUNT(*) FROM contest_problems cp WHERE cp.contest_id = c.id) AS problem_count
+        FROM contests c
+        WHERE c.is_visible = true
+        ORDER BY
+            CASE
+                WHEN now() BETWEEN c.start_at AND c.end_at THEN 0
+                WHEN c.start_at > now() THEN 1
+                ELSE 2
+            END,
+            CASE WHEN c.start_at > now() THEN c.start_at END ASC NULLS LAST,
+            c.end_at DESC,
+            c.id DESC
+        LIMIT 1
+        "#,
+    )
+    .fetch_optional(pool)
+    .await
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct ContestProblemRow {
     pub contest_id: i64,

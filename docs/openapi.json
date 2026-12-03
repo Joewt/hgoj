@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.11.2"
+    "version": "3.12.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -5102,6 +5102,25 @@
         }
       }
     },
+    "/api/v1/stats/home": {
+      "get": {
+        "tags": [
+          "Stats"
+        ],
+        "operationId": "home_stats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeStatsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stats/overview": {
       "get": {
         "tags": [
@@ -8251,6 +8270,96 @@
           },
           "status": {
             "type": "string"
+          }
+        }
+      },
+      "HomeContestSpotlight": {
+        "type": "object",
+        "description": "Compact contest snapshot for the home page spotlight (no description payload).",
+        "required": [
+          "id",
+          "title",
+          "start_at",
+          "end_at",
+          "scoring_rule",
+          "is_rated",
+          "problem_count"
+        ],
+        "properties": {
+          "end_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_rated": {
+            "type": "boolean"
+          },
+          "problem_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scoring_rule": {
+            "$ref": "#/components/schemas/ScoringRule"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "HomeStatsResponse": {
+        "type": "object",
+        "description": "Aggregated payload for the public home page: one round trip for all dashboard sections.\nEvery section reuses the same visibility rules as its standalone endpoint.",
+        "required": [
+          "overview",
+          "trend",
+          "announcements",
+          "recent_submissions",
+          "featured_lists"
+        ],
+        "properties": {
+          "announcements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementRow"
+            }
+          },
+          "featured_lists": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemListSummaryRow"
+            }
+          },
+          "overview": {
+            "$ref": "#/components/schemas/StatsOverview"
+          },
+          "recent_submissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubmissionSummary"
+            }
+          },
+          "spotlight": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/HomeContestSpotlight"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailySubmissionStat"
+            }
           }
         }
       },

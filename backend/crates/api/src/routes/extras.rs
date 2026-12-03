@@ -5,6 +5,7 @@ use crate::error::ApiResult;
 use crate::mail::{extract_email_domain, EmailPurpose};
 use crate::routes::auth::{enrich_site_settings, load_site_settings, UserInfo};
 use crate::routes::contests::PageQuery;
+use crate::routes::submissions::{to_submission_summary, SubmissionSummary};
 use crate::security::hash_password;
 use crate::state::AppState;
 use axum::extract::{Path, Query, State};
@@ -16,9 +17,11 @@ use hgoj_db::announcements::{
     update_announcement, AnnouncementRow,
 };
 use hgoj_db::comments::list_enabled_sensitive_word_rules;
+use hgoj_db::contests::{get_home_contest_spotlight, HomeContestSpotlight};
 use hgoj_db::models::ProblemStatsResponse;
 use hgoj_db::models::{SiteSettings, UserRow};
 use hgoj_db::passkeys::{count_passkeys_by_user_ids, count_user_passkeys};
+use hgoj_db::problem_lists::{list_problem_lists, ProblemListSummaryRow};
 use hgoj_db::problems::get_user_problem_stats;
 use hgoj_db::profile::{get_user_activity_days, get_user_language_stats, UserLanguageStat};
 use hgoj_db::sessions::delete_all_user_sessions;
@@ -26,6 +29,7 @@ use hgoj_db::settings::{
     get_site_settings, get_stats_overview, get_submission_trend, update_site_settings,
     DailySubmissionStat, StatsOverview,
 };
+use hgoj_db::submissions::{list_submissions as db_list_submissions, ListSubmissionsFilter};
 use hgoj_db::users::{
     count_admins, exists_by_email_excluding_user, find_by_id, get_user_submission_stats,
     list_users, update_password, update_user_admin, update_user_profile,
@@ -322,6 +326,78 @@ pub async fn stats_submissions(
     let days = query.days.unwrap_or(7).clamp(1, 90);
     let trend = get_submission_trend(&state.pool, days).await?;
     Ok(Json(trend))
+}
+
+/// Aggregated payload for the public home page: one round trip for all dashboard sections.
+/// Every section reuses the same visibility rules as its standalone endpoint.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct HomeStatsResponse {
+    pub overview: StatsOverview,
+    pub trend: Vec<DailySubmissionStat>,
+    pub announcements: Vec<AnnouncementRow>,
+    pub spotlight: Option<HomeContestSpotlight>,
+    pub recent_submissions: Vec<SubmissionSummary>,
+    pub featured_lists: Vec<ProblemListSummaryRow>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/stats/home",
+    tag = "Stats",
+    responses((status = 200, body = HomeStatsResponse))
+)]
+pub async fn home_stats(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<HomeStatsResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let viewer_id = ctx.user.as_ref().map(|u| u.id);
+    let is_admin = ctx
+        .user
+        .as_ref()
+        .map(|u| u.role.is_admin())
+        .unwrap_or(false);
+
+    let (overview, trend, (announcements, _), spotlight, (recent_rows, _), featured_lists) = tokio::try_join!(
+        get_stats_overview(&state.pool),
+        get_submission_trend(&state.pool, 7),
+        list_announcements(&state.pool, false, 1, 5),
+        get_home_contest_spotlight(&state.pool),
+        db_list_submissions(
+            &state.pool,
+            ListSubmissionsFilter {
+                include_hidden_problems: false,
+                viewer_user_id: viewer_id,
+                user_id: None,
+                username: None,
+                problem_id: None,
+                contest_id: None,
+                language_id: None,
+                status: None,
+                result: None,
+                query: None,
+                page: 1,
+                page_size: 10,
+            },
+        ),
+        list_problem_lists(&state.pool, None, true, false, viewer_id, is_admin),
+    )?;
+
+    let now = Utc::now();
+    let viewer = ctx.user.as_ref();
+    let recent_submissions = recent_rows
+        .into_iter()
+        .map(|row| to_submission_summary(row, viewer, now))
+        .collect();
+
+    Ok(Json(HomeStatsResponse {
+        overview,
+        trend,
+        announcements,
+        spotlight,
+        recent_submissions,
+        featured_lists: featured_lists.into_iter().take(3).collect(),
+    }))
 }
 
 const GLOBAL_RANKS_CACHE_TTL_SECS: u64 = 60;

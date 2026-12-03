@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HGOJ v3.12.0 首页效果图</title>
+<style>
+/* ===== HGOJ v3.12.0 首页效果图：直接采用 frontend/src/styles/tokens.css 的令牌值 ===== */
+:root {
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --bg-hover: #f1f5f9;
+  --bg-nav: rgba(255, 255, 255, 0.85);
+  --border-default: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --text-tertiary: #94a3b8;
+  --text-on-brand: #ffffff;
+  --brand-primary: #2563eb;
+  --brand-hover: #1d4ed8;
+  --accent-blue: #2563eb;
+  --accent-blue-bg: rgba(37, 99, 235, 0.1);
+  --accent-emerald: #16a34a;
+  --accent-emerald-bg: rgba(22, 163, 74, 0.1);
+  --accent-purple: #7c3aed;
+  --accent-purple-bg: rgba(124, 58, 237, 0.1);
+  --accent-amber: #d97706;
+  --accent-amber-bg: rgba(217, 119, 6, 0.1);
+  --verdict-ac: #16a34a;
+  --verdict-ac-bg: rgba(22, 163, 74, 0.12);
+  --verdict-wa: #dc2626;
+  --verdict-wa-bg: rgba(220, 38, 38, 0.12);
+  --verdict-tle: #d97706;
+  --verdict-tle-bg: rgba(217, 119, 6, 0.12);
+  --verdict-mle: #7c3aed;
+  --verdict-mle-bg: rgba(124, 58, 237, 0.12);
+  --verdict-re: #e11d48;
+  --verdict-re-bg: rgba(225, 29, 72, 0.12);
+  --verdict-ce: #ca8a04;
+  --verdict-ce-bg: rgba(202, 138, 4, 0.12);
+  --verdict-pe: #0284c7;
+  --verdict-pe-bg: rgba(2, 132, 199, 0.12);
+  --medal-gold: #b45309;
+  --medal-gold-bg: rgba(245, 158, 11, 0.18);
+  --medal-silver: #475569;
+  --medal-silver-bg: rgba(148, 163, 184, 0.22);
+  --medal-bronze: #9a3412;
+  --medal-bronze-bg: rgba(234, 88, 12, 0.16);
+  --rating-newbie: #64748b;
+  --rating-pupil: #16a34a;
+  --rating-specialist: #0891b2;
+  --rating-expert: #2563eb;
+  --level-4: #9333ea;
+  --points-coin: #b45309;
+  --points-coin-bg: rgba(245, 158, 11, 0.16);
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, Menlo, monospace;
+  --fs-2xs: 11px; --fs-xs: 12px; --fs-sm: 13px; --fs-base: 14px; --fs-md: 15px;
+  --fs-lg: 16px; --fs-xl: 18px; --fs-2xl: 20px; --fs-3xl: 24px; --fs-4xl: 28px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px;
+  --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 10px;
+  --radius-xl: 14px; --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --duration-fast: 120ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --content-max-width: 1240px;
+  --nav-height: 56px;
+}
+html.dark {
+  --bg-canvas: #0b0f19;
+  --bg-surface: #111827;
+  --bg-subtle: #1e293b;
+  --bg-hover: #1a2333;
+  --bg-nav: rgba(17, 24, 39, 0.85);
+  --border-default: #273244;
+  --border-strong: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #64748b;
+  --brand-primary: #3b82f6;
+  --brand-hover: #60a5fa;
+  --accent-blue-bg: rgba(96, 165, 250, 0.14);
+  --accent-emerald-bg: rgba(74, 222, 128, 0.14);
+  --accent-purple-bg: rgba(167, 139, 250, 0.14);
+  --accent-amber-bg: rgba(251, 191, 36, 0.14);
+  --verdict-ac: #4ade80;
+  --verdict-ac-bg: rgba(74, 222, 128, 0.15);
+  --verdict-wa: #f87171;
+  --verdict-wa-bg: rgba(248, 113, 113, 0.15);
+  --verdict-tle: #fbbf24;
+  --verdict-tle-bg: rgba(251, 191, 36, 0.15);
+  --verdict-mle: #a78bfa;
+  --verdict-mle-bg: rgba(167, 139, 250, 0.15);
+  --verdict-re: #fb7185;
+  --verdict-re-bg: rgba(251, 113, 133, 0.15);
+  --verdict-ce: #facc15;
+  --verdict-ce-bg: rgba(250, 204, 21, 0.15);
+  --verdict-pe: #38bdf8;
+  --verdict-pe-bg: rgba(56, 189, 248, 0.15);
+  --medal-gold: #fbbf24;
+  --medal-gold-bg: rgba(251, 191, 36, 0.18);
+  --medal-silver: #cbd5e1;
+  --medal-silver-bg: rgba(148, 163, 184, 0.22);
+  --medal-bronze: #fb923c;
+  --medal-bronze-bg: rgba(251, 146, 60, 0.18);
+  --rating-newbie: #94a3b8;
+  --rating-pupil: #4ade80;
+  --rating-specialist: #22d3ee;
+  --rating-expert: #60a5fa;
+  --level-4: #c084fc;
+  --points-coin: #fbbf24;
+  --points-coin-bg: rgba(251, 191, 36, 0.16);
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); }
+a { color: inherit; text-decoration: none; }
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+/* ===== 顶部导航（PublicLayout） ===== */
+.top-nav { position: sticky; top: 0; z-index: 10; height: var(--nav-height); background: var(--bg-nav); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border-default); }
+.nav-inner { max-width: 1440px; height: 100%; margin: 0 auto; padding: 0 var(--space-5); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.nav-left { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
+.brand { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--fw-bold); font-size: var(--fs-lg); }
+.brand-badge { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--brand-primary); color: var(--text-on-brand); font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: 0.5px; }
+.nav-links { display: flex; align-items: center; gap: var(--space-1); }
+.nav-links a { color: var(--text-secondary); font-size: var(--fs-base); font-weight: var(--fw-medium); padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); }
+.nav-links a.active { color: var(--text-primary); background: var(--bg-subtle); }
+.nav-right { display: flex; align-items: center; gap: var(--space-2); }
+.icon-btn { min-width: 30px; height: 30px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--text-secondary); font-size: var(--fs-sm); }
+.icon-btn:hover { background: var(--bg-subtle); }
+.theme-dot { width: 15px; height: 15px; border-radius: 50%; box-shadow: inset -4px -2px 0 0 var(--text-secondary); display: inline-block; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 var(--space-4); border-radius: var(--radius-sm); font-size: var(--fs-base); font-weight: var(--fw-medium); border: 1px solid transparent; white-space: nowrap; }
+.btn-primary { background: var(--brand-primary); color: var(--text-on-brand); box-shadow: var(--shadow-xs); }
+.btn-primary:hover { background: var(--brand-hover); }
+.btn-default { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-strong); }
+.btn-ghost { color: var(--brand-primary); }
+.btn-sm { height: 28px; padding: 0 var(--space-3); font-size: var(--fs-sm); }
+.admin-btn { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 var(--space-3); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); font-size: var(--fs-sm); color: var(--text-primary); background: transparent; }
+.user-trigger { display: inline-flex; align-items: center; gap: 6px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-blue-bg); color: var(--brand-primary); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-2xs); font-weight: var(--fw-bold); }
+.lv-chip { font-size: 10px; font-weight: var(--fw-bold); color: var(--level-4); background: var(--accent-purple-bg); border-radius: var(--radius-pill); padding: 1px 6px; }
+
+/* ===== 页面容器 ===== */
+.page-container { max-width: var(--content-max-width); margin: 0 auto; padding: var(--space-6) var(--space-5); }
+.card { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 14px var(--space-5); border-bottom: 1px solid var(--border-default); }
+.card-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); letter-spacing: 0.2px; }
+.card-link { font-size: var(--fs-sm); color: var(--text-secondary); }
+.card-link:hover { color: var(--brand-primary); }
+
+/* ===== Hero ===== */
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: var(--space-8);
+  align-items: center;
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(135deg, rgba(37, 99, 235, 0.10), rgba(124, 58, 237, 0.06) 55%, rgba(22, 163, 74, 0.05)),
+    var(--bg-surface);
+  overflow: hidden;
+}
+html.dark .hero { background: linear-gradient(135deg, rgba(96, 165, 250, 0.12), rgba(167, 139, 250, 0.10) 55%, rgba(74, 222, 128, 0.06)), var(--bg-surface); }
+.hero-eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--brand-primary); background: var(--accent-blue-bg); border-radius: var(--radius-pill); padding: 3px 10px; margin-bottom: var(--space-3); }
+.hero-title { margin: 0; font-size: var(--fs-4xl); font-weight: var(--fw-bold); letter-spacing: 0.5px; }
+.hero-sub { margin: var(--space-2) 0 0; font-size: var(--fs-md); color: var(--text-secondary); max-width: 520px; }
+.hero-actions { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-5); }
+.hero-actions .btn { height: 36px; padding: 0 18px; }
+
+/* ===== 赛事聚焦 ===== */
+.spotlight { background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); padding: var(--space-4); box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 10px; }
+.spotlight-top { display: flex; align-items: center; justify-content: space-between; }
+.eyebrow { font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text-secondary); letter-spacing: 0.4px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-2xs); font-weight: var(--fw-semibold); padding: 2px 8px; border-radius: var(--radius-pill); }
+.pill i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.pill-live { color: var(--verdict-ac); background: var(--verdict-ac-bg); }
+.pill-soon { color: var(--verdict-tle); background: var(--verdict-tle-bg); }
+.spotlight-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); line-height: 1.35; }
+.spotlight-meta { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-xs); color: var(--text-secondary); }
+.dot-sep { color: var(--border-strong); }
+.tag { font-size: var(--fs-2xs); font-weight: var(--fw-medium); padding: 1px 7px; border-radius: var(--radius-xs); border: 1px solid var(--border-default); color: var(--text-secondary); }
+.tag-rated { color: var(--accent-emerald); border-color: transparent; background: var(--accent-emerald-bg); }
+.countdown { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); background: var(--bg-subtle); border-radius: var(--radius-md); padding: 8px 12px; }
+.countdown-label { font-size: var(--fs-xs); color: var(--text-secondary); }
+.countdown-value { font-family: var(--font-mono); font-size: var(--fs-2xl); font-weight: var(--fw-bold); letter-spacing: 0.5px; }
+.spotlight-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.spotlight-actions .btn { flex: 1; }
+
+/* ===== 数据概览 ===== */
+.stats-card { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 240px; margin-top: var(--space-4); background: var(--bg-surface); border: 1px solid var(--border-default); border-radius: var(--radius-lg); }
+.stat-cell { padding: 18px var(--space-5); display: flex; flex-direction: column; gap: 2px; border-left: 1px solid var(--border-default); }
+.stat-cell:first-child { border-left: none; }
+.stat-value { font-size: var(--fs-3xl); font-weight: var(--fw-bold); line-height: 1.25; }
+.stat-label { font-size: var(--fs-xs); color: var(--text-secondary); }
+.stat-extra { font-size: var(--fs-2xs); color: var(--text-tertiary); }
+.tone-ac { color: var(--verdict-ac); }
+.tone-brand { color: var(--brand-primary); }
+.rate-cell { padding: 18px var(--space-5); border-left: 1px solid var(--border-default); display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.rate-top { display: flex; align-items: baseline; justify-content: space-between; }
+.rate-value { font-size: var(--fs-2xl); font-weight: var(--fw-bold); }
+.rate-track { height: 6px; border-radius: var(--radius-pill); background: var(--bg-subtle); overflow: hidden; }
+.rate-fill { height: 100%; width: 63.2%; background: var(--verdict-ac); border-radius: var(--radius-pill); }
+
+/* ===== 内容栅格 ===== */
+.content-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; margin-top: var(--space-4); }
+.col-main, .col-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+
+/* ===== 最近提交 ===== */
+.sub-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) 92px 132px 74px 76px; align-items: center; gap: var(--space-2); height: 44px; padding: 0 var(--space-5); border-bottom: 1px solid var(--border-default); font-size: var(--fs-sm); transition: background var(--duration-fast) var(--ease-standard); }
+.sub-row:last-child { border-bottom: none; }
+.sub-row:hover { background: var(--bg-hover); }
+.sub-id { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--text-tertiary); }
+.sub-problem { font-size: var(--fs-base); font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub-user { color: var(--text-secondary); font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sub-lang { color: var(--text-secondary); font-size: var(--fs-xs); }
+.sub-time { color: var(--text-tertiary); font-size: var(--fs-xs); text-align: right; white-space: nowrap; }
+.verdict { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--fs-2xs); font-weight: var(--fw-semibold); white-space: nowrap; }
+.verdict i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.v-ac { color: var(--verdict-ac); background: var(--verdict-ac-bg); }
+.v-wa { color: var(--verdict-wa); background: var(--verdict-wa-bg); }
+.v-tle { color: var(--verdict-tle); background: var(--verdict-tle-bg); }
+.v-ce { color: var(--verdict-ce); background: var(--verdict-ce-bg); }
+.v-re { color: var(--verdict-re); background: var(--verdict-re-bg); }
+.v-masked { color: var(--verdict-pe); background: var(--verdict-pe-bg); }
+
+/* ===== 趋势 ===== */
+.trend-body { padding: var(--space-4) var(--space-5) var(--space-5); }
+.legend { display: flex; justify-content: flex-end; gap: var(--space-4); font-size: var(--fs-xs); color: var(--text-secondary); margin-bottom: var(--space-3); }
+.leg { display: inline-flex; align-items: center; gap: 6px; }
+.leg i { width: 9px; height: 9px; border-radius: var(--radius-xs); display: inline-block; }
+.leg-total { background: var(--brand-primary); opacity: 0.32; }
+.leg-ac { background: var(--verdict-ac); }
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-3); align-items: end; }
+.bar-col { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.bar-track { position: relative; width: 30px; height: 168px; border-radius: var(--radius-sm); background: var(--bg-subtle); overflow: hidden; }
+.bar { position: absolute; bottom: 0; width: 100%; border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
+.bar-total { background: var(--brand-primary); opacity: 0.32; }
+.bar-ac { background: var(--verdict-ac); width: 60%; left: 20%; }
+.bar-label { font-size: var(--fs-xs); color: var(--text-secondary); }
+
+/* ===== 排名 ===== */
+.tabs { display: flex; align-items: center; gap: var(--space-4); padding: 0 var(--space-5); border-bottom: 1px solid var(--border-default); }
+.tab { position: relative; padding: 10px 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-secondary); }
+.tab.active { color: var(--brand-primary); }
+.tab.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand-primary); border-radius: 2px; }
+.rank-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); height: 52px; padding: 0 var(--space-5); border-bottom: 1px solid var(--border-default); }
+.rank-row:last-child { border-bottom: none; }
+.rank-badge { width: 24px; height: 24px; border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--text-secondary); background: var(--bg-subtle); }
+.rank-1 { color: var(--medal-gold); background: var(--medal-gold-bg); }
+.rank-2 { color: var(--medal-silver); background: var(--medal-silver-bg); }
+.rank-3 { color: var(--medal-bronze); background: var(--medal-bronze-bg); }
+.rank-person { min-width: 0; }
+.rank-name { display: flex; align-items: center; gap: 6px; font-size: var(--fs-base); font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-school { font-size: var(--fs-2xs); color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rank-metric { font-size: var(--fs-sm); font-weight: var(--fw-semibold); text-align: right; white-space: nowrap; }
+.rank-metric small { font-size: var(--fs-2xs); font-weight: var(--fw-regular); color: var(--text-secondary); margin-left: 2px; }
+.rank-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: 10px var(--space-5); border-top: 1px solid var(--border-default); }
+.my-rank { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--brand-primary); background: var(--accent-blue-bg); border-radius: var(--radius-pill); padding: 2px 10px; }
+
+/* ===== 公告 ===== */
+.ann-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); height: 42px; padding: 0 var(--space-5); border-bottom: 1px solid var(--border-default); }
+.ann-row:last-child { border-bottom: none; }
+.ann-row:hover { background: var(--bg-hover); }
+.ann-main { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.pin { flex-shrink: 0; font-size: 10px; font-weight: var(--fw-bold); color: var(--accent-amber); background: var(--accent-amber-bg); border-radius: var(--radius-xs); padding: 1px 5px; }
+.ann-title { font-size: var(--fs-sm); font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ann-date { font-size: var(--fs-2xs); color: var(--text-tertiary); white-space: nowrap; }
+
+/* ===== 精选题单 ===== */
+.list-item { display: flex; flex-direction: column; gap: 6px; padding: 11px var(--space-5); border-bottom: 1px solid var(--border-default); }
+.list-item:last-child { border-bottom: none; }
+.list-item:hover { background: var(--bg-hover); }
+.list-top { display: flex; align-items: center; gap: 8px; }
+.list-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.list-title { flex: 1; font-size: var(--fs-sm); font-weight: var(--fw-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.list-count { font-size: var(--fs-xs); color: var(--text-secondary); white-space: nowrap; }
+.list-track { height: 4px; border-radius: var(--radius-pill); background: var(--bg-subtle); overflow: hidden; }
+.list-fill { height: 100%; border-radius: var(--radius-pill); background: var(--brand-primary); }
+.list-meta { font-size: var(--fs-2xs); color: var(--text-tertiary); }
+
+/* ===== 响应式 ===== */
+@media (max-width: 1279.98px) {
+  .hero { grid-template-columns: minmax(0, 1fr) 340px; gap: var(--space-5); padding: var(--space-5) var(--space-6); }
+  .stats-card { grid-template-columns: repeat(4, minmax(0, 1fr)) 190px; }
+  .content-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .sub-row { grid-template-columns: 58px minmax(0, 1fr) 82px 118px 64px 68px; padding: 0 var(--space-4); }
+}
+@media (max-width: 1023.98px) {
+  .hero { grid-template-columns: 1fr; }
+  .stats-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-cell:nth-child(3) { border-left: none; }
+  .stat-cell:nth-child(n+3) { border-top: 1px solid var(--border-default); }
+  .rate-cell { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--border-default); }
+  .content-grid { grid-template-columns: 1fr; }
+  .col-side { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+@media (max-width: 767.98px) {
+  .page-container { padding: var(--space-4) var(--space-3); }
+  .nav-links, .desktop-only { display: none; }
+  .hero { padding: var(--space-5); }
+  .hero-title { font-size: var(--fs-3xl); }
+  .hero-actions { flex-wrap: wrap; }
+  .stats-card { grid-template-columns: 1fr 1fr; }
+  .col-side { grid-template-columns: 1fr; }
+  .sub-row { grid-template-columns: 52px minmax(0, 1fr) 104px 56px; }
+  .sub-user, .sub-lang { display: none; }
+}
+</style>
+<script>
+  if (location.search.indexOf("theme=dark") !== -1) document.documentElement.className = "dark";
+</script>
+</head>
+<body>
+<header class="top-nav">
+  <div class="nav-inner">
+    <div class="nav-left">
+      <div class="brand"><span class="brand-badge">HG</span><span>HGOJ 在线判题系统</span></div>
+      <nav class="nav-links">
+        <a class="active" href="#">首页</a>
+        <a href="#">题库</a>
+        <a href="#">题单</a>
+        <a href="#">比赛</a>
+        <a href="#">排名</a>
+        <a href="#">提交</a>
+      </nav>
+    </div>
+    <div class="nav-right">
+      <button class="icon-btn desktop-only">中文</button>
+      <button class="icon-btn desktop-only" title="切换主题"><span class="theme-dot"></span></button>
+      <button class="admin-btn desktop-only">⚙ 管理后台</button>
+      <div class="user-trigger">
+        <span class="avatar">A</span>
+        <span>Administrator</span>
+        <span class="lv-chip">Lv.4</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="page-container">
+    <section class="hero">
+      <div>
+        <span class="hero-eyebrow">Rust 原生沙箱 · PostgreSQL 18</span>
+        <h1 class="hero-title">欢迎使用 HGOJ</h1>
+        <p class="hero-sub">基于 Rust 原生沙箱与 PostgreSQL 构建的新一代在线判题平台，支持 C / C++ / Java / Python / Go / Rust 多语言评测与 Rated 竞赛排名。</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary">开始刷题</button>
+          <button class="btn btn-default">查看比赛</button>
+          <button class="btn btn-ghost">🎲 随机一题</button>
+        </div>
+      </div>
+      <div class="spotlight">
+        <div class="spotlight-top">
+          <span class="eyebrow">赛事聚焦</span>
+          <span class="pill pill-live"><i></i>进行中</span>
+        </div>
+        <h2 class="spotlight-title">2026 冬季新生赛（正式赛）</h2>
+        <div class="spotlight-meta">
+          <span class="tag">ACM</span>
+          <span class="tag tag-rated">Rated</span>
+          <span>8 题</span>
+          <span class="dot-sep">·</span>
+          <span>12-03 14:00 开赛</span>
+        </div>
+        <div class="countdown">
+          <span class="countdown-label">距结束</span>
+          <span class="countdown-value tabular-nums">01:24:36</span>
+        </div>
+        <div class="spotlight-actions">
+          <button class="btn btn-primary btn-sm">进入比赛</button>
+          <a class="card-link" href="#">全部比赛 →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-card">
+      <div class="stat-cell">
+        <span class="stat-value tabular-nums">1,284</span>
+        <span class="stat-label">今日提交</span>
+        <span class="stat-extra tabular-nums">累计 1,284,930 次</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-value tone-ac tabular-nums">812</span>
+        <span class="stat-label">今日通过 (AC)</span>
+        <span class="stat-extra tabular-nums">较昨日 +6.3%</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-value tone-brand tabular-nums">486</span>
+        <span class="stat-label">公开题目</span>
+        <span class="stat-extra">覆盖 7 个题库分区</span>
+      </div>
+      <div class="stat-cell">
+        <span class="stat-value tabular-nums">2,317</span>
+        <span class="stat-label">注册用户</span>
+        <span class="stat-extra tabular-nums">本周新增 38 人</span>
+      </div>
+      <div class="rate-cell">
+        <div class="rate-top">
+          <span class="stat-label">今日通过率</span>
+          <span class="rate-value tone-ac tabular-nums">63.2%</span>
+        </div>
+        <div class="rate-track"><div class="rate-fill"></div></div>
+        <span class="stat-extra">按今日提交 / 通过数计算</span>
+      </div>
+    </section>
+
+    <div class="content-grid">
+      <div class="col-main">
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">最近提交</h2>
+            <a class="card-link" href="#">查看全部 →</a>
+          </div>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12480</span>
+            <span class="sub-problem">A + B Problem</span>
+            <span class="sub-user">stud2024</span>
+            <span class="verdict v-ac"><i></i>Accepted</span>
+            <span class="sub-lang">C++17</span>
+            <span class="sub-time">12 秒前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12479</span>
+            <span class="sub-problem">区间求和</span>
+            <span class="sub-user">林晓宇</span>
+            <span class="verdict v-wa"><i></i>Wrong Answer</span>
+            <span class="sub-lang">Python 3</span>
+            <span class="sub-time">35 秒前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12478</span>
+            <span class="sub-problem">最长上升子序列</span>
+            <span class="sub-user">alice</span>
+            <span class="verdict v-ac"><i></i>Accepted</span>
+            <span class="sub-lang">Rust</span>
+            <span class="sub-time">1 分钟前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12477</span>
+            <span class="sub-problem">树链剖分</span>
+            <span class="sub-user">周子墨</span>
+            <span class="verdict v-tle"><i></i>Time Limit Exceeded</span>
+            <span class="sub-lang">C++17</span>
+            <span class="sub-time">2 分钟前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12476</span>
+            <span class="sub-problem">二分图最大匹配</span>
+            <span class="sub-user">lihua</span>
+            <span class="verdict v-ac"><i></i>Accepted</span>
+            <span class="sub-lang">Java 21</span>
+            <span class="sub-time">4 分钟前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12475</span>
+            <span class="sub-problem">01 背包问题</span>
+            <span class="sub-user">陈思远</span>
+            <span class="verdict v-ce"><i></i>Compile Error</span>
+            <span class="sub-lang">Go</span>
+            <span class="sub-time">6 分钟前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12474</span>
+            <span class="sub-problem">字符串哈希</span>
+            <span class="sub-user">zhaoyu</span>
+            <span class="verdict v-ac"><i></i>Accepted</span>
+            <span class="sub-lang">Python 3</span>
+            <span class="sub-time">9 分钟前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12473</span>
+            <span class="sub-problem">赛中隐藏题目</span>
+            <span class="sub-user">stud2024</span>
+            <span class="verdict v-masked"><i></i>赛中隐藏</span>
+            <span class="sub-lang">C++17</span>
+            <span class="sub-time">11 分钟前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12472</span>
+            <span class="sub-problem">最小生成树</span>
+            <span class="sub-user">wangfang</span>
+            <span class="verdict v-ac"><i></i>Accepted</span>
+            <span class="sub-lang">C++17</span>
+            <span class="sub-time">14 分钟前</span>
+          </a>
+          <a class="sub-row" href="#">
+            <span class="sub-id">#12471</span>
+            <span class="sub-problem">矩阵快速幂</span>
+            <span class="sub-user">lisi</span>
+            <span class="verdict v-re"><i></i>Runtime Error</span>
+            <span class="sub-lang">Java 21</span>
+            <span class="sub-time">17 分钟前</span>
+          </a>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">近 7 日提交趋势</h2>
+            <a class="card-link" href="#">提交记录 →</a>
+          </div>
+          <div class="trend-body">
+            <div class="legend">
+              <span class="leg"><i class="leg-total"></i>总提交</span>
+              <span class="leg"><i class="leg-ac"></i>通过 (AC)</span>
+            </div>
+            <div class="bars">
+              <div class="bar-col"><div class="bar-track"><div class="bar bar-total" style="height: 62%"></div><div class="bar bar-ac" style="height: 38%"></div></div><span class="bar-label">11-27</span></div>
+              <div class="bar-col"><div class="bar-track"><div class="bar bar-total" style="height: 74%"></div><div class="bar bar-ac" style="height: 46%"></div></div><span class="bar-label">11-28</span></div>
+              <div class="bar-col"><div class="bar-track"><div class="bar bar-total" style="height: 58%"></div><div class="bar bar-ac" style="height: 34%"></div></div><span class="bar-label">11-29</span></div>
+              <div class="bar-col"><div class="bar-track"><div class="bar bar-total" style="height: 88%"></div><div class="bar bar-ac" style="height: 54%"></div></div><span class="bar-label">11-30</span></div>
+              <div class="bar-col"><div class="bar-track"><div class="bar bar-total" style="height: 66%"></div><div class="bar bar-ac" style="height: 41%"></div></div><span class="bar-label">12-01</span></div>
+              <div class="bar-col"><div class="bar-track"><div class="bar bar-total" style="height: 96%"></div><div class="bar bar-ac" style="height: 61%"></div></div><span class="bar-label">12-02</span></div>
+              <div class="bar-col"><div class="bar-track"><div class="bar bar-total" style="height: 100%"></div><div class="bar bar-ac" style="height: 63%"></div></div><span class="bar-label">12-03</span></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="col-side">
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">排名</h2>
+            <a class="card-link" href="#">完整排名 →</a>
+          </div>
+          <div class="tabs">
+            <button class="tab active">刷题</button>
+            <button class="tab">竞赛 Rating</button>
+          </div>
+          <div class="rank-row">
+            <span class="rank-badge rank-1">1</span>
+            <span class="rank-person"><span class="rank-name">林晓宇</span><span class="rank-school">计算机学院</span></span>
+            <span class="rank-metric tabular-nums">312<small>题</small></span>
+          </div>
+          <div class="rank-row">
+            <span class="rank-badge rank-2">2</span>
+            <span class="rank-person"><span class="rank-name">alice</span><span class="rank-school">软件工程</span></span>
+            <span class="rank-metric tabular-nums">298<small>题</small></span>
+          </div>
+          <div class="rank-row">
+            <span class="rank-badge rank-3">3</span>
+            <span class="rank-person"><span class="rank-name">张伟</span><span class="rank-school">网络工程</span></span>
+            <span class="rank-metric tabular-nums">276<small>题</small></span>
+          </div>
+          <div class="rank-row">
+            <span class="rank-badge">4</span>
+            <span class="rank-person"><span class="rank-name">lihua</span><span class="rank-school">计算机学院</span></span>
+            <span class="rank-metric tabular-nums">264<small>题</small></span>
+          </div>
+          <div class="rank-row">
+            <span class="rank-badge">5</span>
+            <span class="rank-person"><span class="rank-name">王小明</span><span class="rank-school">信息与计算科学</span></span>
+            <span class="rank-metric tabular-nums">251<small>题</small></span>
+          </div>
+          <div class="rank-foot">
+            <span class="my-rank">我的排名 #42</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">最新公告</h2>
+          </div>
+          <div class="ann-row">
+            <span class="ann-main"><span class="pin">置顶</span><span class="ann-title">2026 冬季新生赛报名与赛制说明</span></span>
+            <span class="ann-date tabular-nums">12-03</span>
+          </div>
+          <div class="ann-row">
+            <span class="ann-main"><span class="ann-title">关于竞赛评分规则调整的通知</span></span>
+            <span class="ann-date tabular-nums">12-01</span>
+          </div>
+          <div class="ann-row">
+            <span class="ann-main"><span class="ann-title">系统维护通知（12-05 02:00–04:00）</span></span>
+            <span class="ann-date tabular-nums">11-30</span>
+          </div>
+          <div class="ann-row">
+            <span class="ann-main"><span class="ann-title">HGOJ v3.11.2 发布：搜索体验修复</span></span>
+            <span class="ann-date tabular-nums">11-28</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">精选题单</h2>
+            <a class="card-link" href="#">全部题单 →</a>
+          </div>
+          <div class="list-item">
+            <div class="list-top"><span class="list-dot" style="background: var(--accent-emerald)"></span><span class="list-title">新生入门</span><span class="list-count tabular-nums">20 题</span></div>
+            <div class="list-track"><div class="list-fill" style="width: 40%"></div></div>
+            <span class="list-meta tabular-nums">已通过 8/20</span>
+          </div>
+          <div class="list-item">
+            <div class="list-top"><span class="list-dot" style="background: var(--accent-purple)"></span><span class="list-title">动态规划专题</span><span class="list-count tabular-nums">32 题</span></div>
+            <div class="list-track"><div class="list-fill" style="width: 9%"></div></div>
+            <span class="list-meta tabular-nums">已通过 3/32</span>
+          </div>
+          <div class="list-item">
+            <div class="list-top"><span class="list-dot" style="background: var(--accent-blue)"></span><span class="list-title">图论进阶</span><span class="list-count tabular-nums">28 题</span></div>
+            <div class="list-track"><div class="list-fill" style="width: 43%"></div></div>
+            <span class="list-meta tabular-nums">已通过 12/28</span>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+</body>
+</html>
