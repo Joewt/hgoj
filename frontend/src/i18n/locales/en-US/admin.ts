@@ -3,7 +3,16 @@ export default {
     title: 'HGOJ Admin',
     teacherTitle: 'HGOJ Teacher',
   },
+  groups: {
+    overview: 'Overview',
+    content: 'Problems',
+    contests: 'Contests & Judging',
+    community: 'Community',
+    system: 'System',
+  },
   menu: {
+    dashboard: 'Operations Overview',
+    userDetail: 'User Detail',
     problems: 'Problems & Data',
     taxonomy: 'Sections & Tags',
     problemLists: 'Lists',

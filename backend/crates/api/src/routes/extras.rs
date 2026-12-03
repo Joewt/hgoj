@@ -19,9 +19,12 @@ use hgoj_db::announcements::{
 use hgoj_db::comments::list_enabled_sensitive_word_rules;
 use hgoj_db::contests::{get_home_contest_spotlight, HomeContestSpotlight};
 use hgoj_db::models::ProblemStatsResponse;
-use hgoj_db::models::{SiteSettings, UserRow};
-use hgoj_db::passkeys::{count_passkeys_by_user_ids, count_user_passkeys};
-use hgoj_db::problem_lists::{list_problem_lists, ProblemListSummaryRow};
+use hgoj_db::models::SiteSettings;
+use hgoj_db::passkeys::count_user_passkeys;
+use hgoj_db::problem_lists::{
+    count_user_created_lists, list_admin_problem_lists_by_owner, list_problem_lists,
+    ProblemListSummaryRow,
+};
 use hgoj_db::problems::get_user_problem_stats;
 use hgoj_db::profile::{get_user_activity_days, get_user_language_stats, UserLanguageStat};
 use hgoj_db::sessions::delete_all_user_sessions;
@@ -31,8 +34,9 @@ use hgoj_db::settings::{
 };
 use hgoj_db::submissions::{list_submissions as db_list_submissions, ListSubmissionsFilter};
 use hgoj_db::users::{
-    count_admins, exists_by_email_excluding_user, find_by_id, get_user_submission_stats,
-    list_users, update_password, update_user_admin, update_user_profile,
+    count_admins, exists_by_email_excluding_user, find_by_id, get_admin_user_list_row,
+    get_user_submission_stats, list_admin_users, update_password, update_user_admin,
+    update_user_profile, AdminUserListFilter, AdminUserListRow,
 };
 use hgoj_domain::{
     activity_streaks, growth_level_for, screen_profile_text, AppError, AvatarProvider,
@@ -134,10 +138,24 @@ pub struct AdminUserItem {
     pub passkey_count: i64,
     pub created_at: DateTime<Utc>,
     pub last_login_at: Option<DateTime<Utc>>,
+    pub points_balance: i32,
+    pub lifetime_points: i32,
+    pub growth_level: GrowthLevelInfo,
+    pub rating: i32,
+    pub max_rating: i32,
+    pub rated_contest_count: i32,
+    pub submission_count: i64,
+    pub solved_count: i64,
+    pub problem_list_count: i64,
+    pub comment_muted_until: Option<DateTime<Utc>>,
+    pub is_muted: bool,
 }
 
 impl AdminUserItem {
-    pub fn from_row(u: UserRow, passkey_count: i64) -> Self {
+    pub fn from_list_row(u: AdminUserListRow) -> Self {
+        let is_muted = u
+            .comment_muted_until
+            .is_some_and(|until| until > Utc::now());
         Self {
             id: u.id,
             username: u.username,
@@ -148,23 +166,69 @@ impl AdminUserItem {
             role: u.role,
             is_active: u.is_active,
             must_change_password: u.must_change_password,
-            passkey_count,
+            passkey_count: u.passkey_count,
             created_at: u.created_at,
             last_login_at: u.last_login_at,
+            points_balance: u.points_balance,
+            lifetime_points: u.lifetime_points,
+            growth_level: growth_level_for(u.lifetime_points),
+            rating: u.rating,
+            max_rating: u.max_rating,
+            rated_contest_count: u.rated_contest_count,
+            submission_count: u.submission_count,
+            solved_count: u.solved_count,
+            problem_list_count: u.problem_list_count,
+            comment_muted_until: u.comment_muted_until,
+            is_muted,
         }
     }
 }
 
-impl From<UserRow> for AdminUserItem {
-    fn from(u: UserRow) -> Self {
-        Self::from_row(u, 0)
-    }
+#[derive(Debug, Serialize, ToSchema)]
+pub struct AdminUserDetail {
+    pub id: i64,
+    pub username: String,
+    pub email: String,
+    pub email_verified: bool,
+    pub email_verified_at: Option<DateTime<Utc>>,
+    pub nickname: String,
+    pub school: Option<String>,
+    pub role: UserRole,
+    pub is_active: bool,
+    pub must_change_password: bool,
+    pub bio: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub last_login_at: Option<DateTime<Utc>>,
+    pub avatar_url: Option<String>,
+    pub points_balance: i32,
+    pub lifetime_points: i32,
+    pub growth_level: GrowthLevelInfo,
+    pub rating: i32,
+    pub max_rating: i32,
+    pub rated_contest_count: i32,
+    pub global_solved_rank: Option<i32>,
+    pub global_rating_rank: Option<i32>,
+    pub total_submissions: i64,
+    pub accepted_submissions: i64,
+    pub accepted_rate: f64,
+    pub solved_problem_count: i64,
+    pub passkey_count: i64,
+    pub problem_list_count: i64,
+    pub problem_stats: ProblemStatsResponse,
+    pub language_stats: Vec<UserLanguageStat>,
+    pub comment_muted_until: Option<DateTime<Utc>>,
+    pub comment_mute_reason: String,
+    pub is_muted: bool,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
 pub struct ListUsersQuery {
     pub q: Option<String>,
     pub role: Option<UserRole>,
+    pub active: Option<bool>,
+    pub email_verified: Option<bool>,
+    pub sort: Option<String>,
+    pub order: Option<String>,
     pub page: Option<i64>,
     pub page_size: Option<i64>,
 }
@@ -727,27 +791,30 @@ pub async fn admin_list_users(
     let (_session, _admin) = require_admin(&ctx)?;
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+    let sort = query.sort.as_deref().unwrap_or("id");
+    let desc = !query
+        .order
+        .as_deref()
+        .map(|o| o.eq_ignore_ascii_case("asc"))
+        .unwrap_or(false);
 
-    let (rows, total) = list_users(
+    let (rows, total) = list_admin_users(
         &state.pool,
-        query.q.as_deref().filter(|s| !s.trim().is_empty()),
-        query.role,
-        page,
-        page_size,
+        &AdminUserListFilter {
+            q: query.q.as_deref().filter(|s| !s.trim().is_empty()),
+            role: query.role,
+            active: query.active,
+            email_verified: query.email_verified,
+            sort,
+            desc,
+            page,
+            page_size,
+        },
     )
     .await?;
 
-    let user_ids: Vec<i64> = rows.iter().map(|u| u.id).collect();
-    let passkey_counts = count_passkeys_by_user_ids(&state.pool, &user_ids).await?;
-
     Ok(Json(PaginatedResponse {
-        items: rows
-            .into_iter()
-            .map(|u| {
-                let count = passkey_counts.get(&u.id).copied().unwrap_or(0);
-                AdminUserItem::from_row(u, count)
-            })
-            .collect(),
+        items: rows.into_iter().map(AdminUserItem::from_list_row).collect(),
         total,
         page,
         page_size,
@@ -838,10 +905,119 @@ pub async fn admin_update_user(
     }
     state.redis.invalidate_ranklists().await;
 
-    let passkey_count = count_user_passkeys(&state.pool, updated.id).await?;
-    Ok(Json(AdminUserItem::from_row(updated, passkey_count)))
+    let row = get_admin_user_list_row(&state.pool, updated.id)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+    Ok(Json(AdminUserItem::from_list_row(row)))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/users/{id}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "User ID")),
+    responses((status = 200, body = AdminUserDetail))
+)]
+pub async fn admin_get_user_detail(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<AdminUserDetail>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+
+    let user = find_by_id(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+    let site = get_site_settings(&state.pool).await?;
+
+    let (stats, ranks, problem_stats, language_stats, passkey_count, problem_list_count) = tokio::try_join!(
+        get_user_submission_stats(&state.pool, user.id),
+        load_user_global_ranks_cached(&state, user.id, site.ranklist_exclude_staff),
+        get_user_problem_stats(&state.pool, None, Some(user.id), false),
+        get_user_language_stats(&state.pool, user.id, false, 5),
+        count_user_passkeys(&state.pool, user.id),
+        count_user_created_lists(&state.pool, user.id),
+    )?;
+
+    let (total_submissions, accepted_submissions, solved_ids) = stats;
+    let (global_solved_rank, global_rating_rank) = ranks;
+    let accepted_rate = if total_submissions > 0 {
+        accepted_submissions as f64 / total_submissions as f64
+    } else {
+        0.0
+    };
+    let is_muted = user
+        .comment_muted_until
+        .is_some_and(|until| until > Utc::now());
+
+    Ok(Json(AdminUserDetail {
+        id: user.id,
+        username: user.username,
+        email: user.email.clone(),
+        email_verified: user.email_verified,
+        email_verified_at: user.email_verified_at,
+        nickname: user.nickname,
+        school: user.school,
+        role: user.role,
+        is_active: user.is_active,
+        must_change_password: user.must_change_password,
+        bio: user.bio,
+        created_at: user.created_at,
+        last_login_at: user.last_login_at,
+        avatar_url: hgoj_domain::avatar_url(site.avatar_provider, &user.email),
+        points_balance: user.points_balance,
+        lifetime_points: user.lifetime_points,
+        growth_level: growth_level_for(user.lifetime_points),
+        rating: user.rating,
+        max_rating: user.max_rating,
+        rated_contest_count: user.rated_contest_count,
+        global_solved_rank,
+        global_rating_rank,
+        total_submissions,
+        accepted_submissions,
+        accepted_rate,
+        solved_problem_count: solved_ids.len() as i64,
+        passkey_count,
+        problem_list_count,
+        problem_stats,
+        language_stats,
+        comment_muted_until: user.comment_muted_until,
+        comment_mute_reason: user.comment_mute_reason,
+        is_muted,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/users/{id}/problem-lists",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "User ID"), PageQuery),
+    responses((status = 200, body = PaginatedResponse<ProblemListSummaryRow>))
+)]
+pub async fn admin_list_user_problem_lists(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(query): Query<PageQuery>,
+) -> ApiResult<Json<PaginatedResponse<ProblemListSummaryRow>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+    find_by_id(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("用户不存在"))?;
+
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
+    let (items, total) =
+        list_admin_problem_lists_by_owner(&state.pool, id, page, page_size).await?;
+    Ok(Json(PaginatedResponse {
+        items,
+        total,
+        page,
+        page_size,
+    }))
+}
 #[utoipa::path(
     post,
     path = "/api/v1/admin/users/{id}/reset-password",

@@ -169,7 +169,12 @@ const router = createRouter({
       component: AdminLayout,
       meta: { requiresTeacherOrAdmin: true },
       children: [
-        { path: '', redirect: '/admin/contests' },
+        {
+          path: '',
+          name: 'admin-dashboard',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.dashboard' },
+          component: () => import('@/views/admin/AdminDashboardView.vue'),
+        },
         {
           path: 'problems',
           name: 'admin-problems',
@@ -211,6 +216,12 @@ const router = createRouter({
           name: 'admin-users',
           meta: { requiresAdmin: true, titleKey: 'admin.menu.users' },
           component: () => import('@/views/admin/AdminUsersView.vue'),
+        },
+        {
+          path: 'users/:id',
+          name: 'admin-user-detail',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.userDetail' },
+          component: () => import('@/views/admin/AdminUserDetailView.vue'),
         },
         {
           path: 'points',

@@ -290,6 +290,73 @@ pub async fn count_user_personal_lists(pool: &PgPool, user_id: i64) -> Result<i6
     Ok(cnt)
 }
 
+/// Count all lists created by a user, excluding the system favorite folder.
+pub async fn count_user_created_lists(pool: &PgPool, user_id: i64) -> Result<i64, sqlx::Error> {
+    let (cnt,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM problem_lists WHERE owner_id = $1 AND NOT is_default_favorite",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(cnt)
+}
+
+/// Paginated list of a user's created lists for the admin user detail page.
+/// Includes private lists and hidden problems (caller is an admin).
+pub async fn list_admin_problem_lists_by_owner(
+    pool: &PgPool,
+    owner_id: i64,
+    page: i64,
+    page_size: i64,
+) -> Result<(Vec<ProblemListSummaryRow>, i64), sqlx::Error> {
+    let offset = (page - 1).max(0) * page_size;
+
+    let (total,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM problem_lists WHERE owner_id = $1 AND NOT is_default_favorite",
+    )
+    .bind(owner_id)
+    .fetch_one(pool)
+    .await?;
+
+    let items = sqlx::query_as::<_, ProblemListSummaryRow>(
+        r#"
+        SELECT
+            pl.id,
+            pl.slug,
+            pl.title,
+            pl.description,
+            pl.kind,
+            pl.visibility,
+            pl.owner_id,
+            u.username::text AS owner_username,
+            u.nickname AS owner_nickname,
+            pl.is_default_favorite,
+            pl.is_featured,
+            pl.cover_theme,
+            pl.sort_order,
+            COUNT(p.id) FILTER (WHERE p.id IS NOT NULL)::bigint AS problem_count,
+            COUNT(p.id) FILTER (WHERE p.id IS NOT NULL AND ups.status = 'solved')::bigint AS solved_count,
+            pl.created_at,
+            pl.updated_at
+        FROM problem_lists pl
+        LEFT JOIN users u ON u.id = pl.owner_id
+        LEFT JOIN problem_list_items pli ON pli.list_id = pl.id
+        LEFT JOIN problems p ON p.id = pli.problem_id
+        LEFT JOIN user_problem_status ups ON ups.problem_id = p.id AND ups.user_id = $1
+        WHERE pl.owner_id = $1 AND NOT pl.is_default_favorite
+        GROUP BY pl.id, u.username, u.nickname
+        ORDER BY pl.updated_at DESC, pl.id DESC
+        LIMIT $2 OFFSET $3
+        "#,
+    )
+    .bind(owner_id)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(pool)
+    .await?;
+
+    Ok((items, total))
+}
 pub async fn count_list_items(pool: &PgPool, list_id: i64) -> Result<i64, sqlx::Error> {
     let (cnt,): (i64,) =
         sqlx::query_as("SELECT COUNT(*) FROM problem_list_items WHERE list_id = $1")

@@ -468,6 +468,22 @@ export interface paths {
         patch: operations["admin_update_language"];
         trace?: never;
     };
+    "/api/v1/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/plagiarism": {
         parameters: {
             query?: never;
@@ -843,7 +859,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["admin_get_user_detail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -879,6 +895,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["admin_delete_user_passkey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/problem-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_user_problem_lists"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2036,6 +2068,52 @@ export interface components {
             target_id: number;
             target_type: components["schemas"]["CommentTargetType"];
         };
+        AdminContentMetrics: {
+            /** Format: int64 */
+            comments_open_reports: number;
+            /** Format: int64 */
+            comments_pending: number;
+            /** Format: int64 */
+            comments_today: number;
+            /** Format: int64 */
+            contests_ongoing: number;
+            /** Format: int64 */
+            contests_upcoming: number;
+            /** Format: int64 */
+            hidden_problems: number;
+            /** Format: int64 */
+            personal_lists: number;
+            /** Format: int64 */
+            public_lists: number;
+            /** Format: int64 */
+            total_lists: number;
+            /** Format: int64 */
+            visible_problems: number;
+        };
+        AdminJudgingMetrics: {
+            /** Format: int64 */
+            judging: number;
+            /** Format: int64 */
+            nodes_online: number;
+            /** Format: int64 */
+            nodes_total: number;
+            /** Format: int64 */
+            oldest_queue_secs: number;
+            /** Format: int64 */
+            queued: number;
+            /** Format: double */
+            today_acceptance_rate: number;
+            /** Format: int64 */
+            today_accepted: number;
+            /** Format: int64 */
+            today_submissions: number;
+        };
+        AdminLevelBucket: {
+            /** Format: int32 */
+            level: number;
+            /** Format: int64 */
+            users: number;
+        };
         AdminModerateCommentRequest: {
             action: components["schemas"]["ModerateCommentAction"];
             /** Format: int32 */
@@ -2044,6 +2122,17 @@ export interface components {
             penalty_points?: number;
             permanent_mute?: boolean;
             reason?: string;
+        };
+        AdminOverviewResponse: {
+            content: components["schemas"]["AdminContentMetrics"];
+            /** Format: date-time */
+            generated_at: string;
+            judging: components["schemas"]["AdminJudgingMetrics"];
+            level_distribution: components["schemas"]["AdminLevelBucket"][];
+            points: components["schemas"]["AdminPointsMetrics"];
+            recent_users: components["schemas"]["AdminRecentUser"][];
+            trend: components["schemas"]["AdminTrendPoint"][];
+            users: components["schemas"]["AdminUserMetrics"];
         };
         AdminPointLedgerItem: {
             /** Format: int32 */
@@ -2071,6 +2160,28 @@ export interface components {
             user_id: number;
             username: string;
         };
+        AdminPointsMetrics: {
+            /** Format: int64 */
+            ledger_entries_today: number;
+            /** Format: int64 */
+            today_earned: number;
+            /** Format: int64 */
+            today_spent: number;
+            /** Format: int64 */
+            total_balance: number;
+            /** Format: int64 */
+            total_lifetime: number;
+        };
+        AdminRecentUser: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            nickname: string;
+            role: components["schemas"]["UserRole"];
+            school?: string | null;
+            username: string;
+        };
         AdminSiteSettings: {
             avatar_provider: components["schemas"]["AvatarProvider"];
             captcha_enabled: boolean;
@@ -2088,29 +2199,133 @@ export interface components {
             turnstile_configured: boolean;
             turnstile_site_key?: string | null;
         };
+        AdminTrendPoint: {
+            /** Format: int64 */
+            accepted: number;
+            date: string;
+            /** Format: int64 */
+            registrations: number;
+            /** Format: int64 */
+            submissions: number;
+        };
         AdminUpdateUserRequest: {
             email?: string | null;
             email_verified?: boolean | null;
             is_active?: boolean | null;
             role?: components["schemas"]["UserRole"] | null;
         };
-        AdminUserItem: {
+        AdminUserDetail: {
+            /** Format: double */
+            accepted_rate: number;
+            /** Format: int64 */
+            accepted_submissions: number;
+            avatar_url?: string | null;
+            bio?: string | null;
+            comment_mute_reason: string;
+            /** Format: date-time */
+            comment_muted_until?: string | null;
             /** Format: date-time */
             created_at: string;
             email: string;
             email_verified: boolean;
+            /** Format: date-time */
+            email_verified_at?: string | null;
+            /** Format: int32 */
+            global_rating_rank?: number | null;
+            /** Format: int32 */
+            global_solved_rank?: number | null;
+            growth_level: components["schemas"]["GrowthLevelInfo"];
             /** Format: int64 */
             id: number;
             is_active: boolean;
+            is_muted: boolean;
+            language_stats: components["schemas"]["UserLanguageStat"][];
             /** Format: date-time */
             last_login_at?: string | null;
+            /** Format: int32 */
+            lifetime_points: number;
+            /** Format: int32 */
+            max_rating: number;
             must_change_password: boolean;
             nickname: string;
             /** Format: int64 */
             passkey_count: number;
+            /** Format: int32 */
+            points_balance: number;
+            /** Format: int64 */
+            problem_list_count: number;
+            problem_stats: components["schemas"]["ProblemStatsResponse"];
+            /** Format: int32 */
+            rated_contest_count: number;
+            /** Format: int32 */
+            rating: number;
             role: components["schemas"]["UserRole"];
             school?: string | null;
+            /** Format: int64 */
+            solved_problem_count: number;
+            /** Format: int64 */
+            total_submissions: number;
             username: string;
+        };
+        AdminUserItem: {
+            /** Format: date-time */
+            comment_muted_until?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            email: string;
+            email_verified: boolean;
+            growth_level: components["schemas"]["GrowthLevelInfo"];
+            /** Format: int64 */
+            id: number;
+            is_active: boolean;
+            is_muted: boolean;
+            /** Format: date-time */
+            last_login_at?: string | null;
+            /** Format: int32 */
+            lifetime_points: number;
+            /** Format: int32 */
+            max_rating: number;
+            must_change_password: boolean;
+            nickname: string;
+            /** Format: int64 */
+            passkey_count: number;
+            /** Format: int32 */
+            points_balance: number;
+            /** Format: int64 */
+            problem_list_count: number;
+            /** Format: int32 */
+            rated_contest_count: number;
+            /** Format: int32 */
+            rating: number;
+            role: components["schemas"]["UserRole"];
+            school?: string | null;
+            /** Format: int64 */
+            solved_count: number;
+            /** Format: int64 */
+            submission_count: number;
+            username: string;
+        };
+        AdminUserMetrics: {
+            /** Format: int64 */
+            active_30d: number;
+            /** Format: int64 */
+            active_7d: number;
+            /** Format: int64 */
+            disabled: number;
+            /** Format: int64 */
+            email_unverified: number;
+            /** Format: int64 */
+            muted: number;
+            /** Format: int64 */
+            new_30d: number;
+            /** Format: int64 */
+            new_7d: number;
+            /** Format: int64 */
+            new_today: number;
+            /** Format: int64 */
+            passkey_users: number;
+            /** Format: int64 */
+            total: number;
         };
         AdminUserPasskeysResponse: {
             items: components["schemas"]["PasskeyItem"][];
@@ -3022,20 +3237,40 @@ export interface components {
         PaginatedResponse_AdminUserItem: {
             items: {
                 /** Format: date-time */
+                comment_muted_until?: string | null;
+                /** Format: date-time */
                 created_at: string;
                 email: string;
                 email_verified: boolean;
+                growth_level: components["schemas"]["GrowthLevelInfo"];
                 /** Format: int64 */
                 id: number;
                 is_active: boolean;
+                is_muted: boolean;
                 /** Format: date-time */
                 last_login_at?: string | null;
+                /** Format: int32 */
+                lifetime_points: number;
+                /** Format: int32 */
+                max_rating: number;
                 must_change_password: boolean;
                 nickname: string;
                 /** Format: int64 */
                 passkey_count: number;
+                /** Format: int32 */
+                points_balance: number;
+                /** Format: int64 */
+                problem_list_count: number;
+                /** Format: int32 */
+                rated_contest_count: number;
+                /** Format: int32 */
+                rating: number;
                 role: components["schemas"]["UserRole"];
                 school?: string | null;
+                /** Format: int64 */
+                solved_count: number;
+                /** Format: int64 */
+                submission_count: number;
                 username: string;
             }[];
             /** Format: int64 */
@@ -3190,6 +3425,40 @@ export interface components {
                 ref_type?: string | null;
                 /** Format: int64 */
                 user_id: number;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_ProblemListSummaryRow: {
+            items: {
+                cover_theme: string;
+                /** Format: date-time */
+                created_at: string;
+                description: string;
+                /** Format: int64 */
+                id: number;
+                is_default_favorite: boolean;
+                is_featured: boolean;
+                kind: components["schemas"]["ProblemListKind"];
+                /** Format: int64 */
+                owner_id?: number | null;
+                owner_nickname?: string | null;
+                owner_username?: string | null;
+                /** Format: int64 */
+                problem_count: number;
+                slug?: string | null;
+                /** Format: int64 */
+                solved_count: number;
+                /** Format: int32 */
+                sort_order: number;
+                title: string;
+                /** Format: date-time */
+                updated_at: string;
+                visibility: components["schemas"]["ProblemListVisibility"];
             }[];
             /** Format: int64 */
             page: number;
@@ -5171,6 +5440,25 @@ export interface operations {
             };
         };
     };
+    admin_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOverviewResponse"];
+                };
+            };
+        };
+    };
     admin_list_plagiarism: {
         parameters: {
             query?: {
@@ -5856,6 +6144,10 @@ export interface operations {
             query?: {
                 q?: string | null;
                 role?: components["schemas"]["UserRole"] | null;
+                active?: boolean | null;
+                email_verified?: boolean | null;
+                sort?: string | null;
+                order?: string | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -5894,6 +6186,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchGenerateUsersResponse"];
+                };
+            };
+        };
+    };
+    admin_get_user_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetail"];
                 };
             };
         };
@@ -5987,6 +6301,31 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    admin_list_user_problem_lists: {
+        parameters: {
+            query?: {
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_ProblemListSummaryRow"];
+                };
             };
         };
     };

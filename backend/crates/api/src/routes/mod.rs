@@ -1,4 +1,5 @@
 pub mod admin;
+pub mod admin_dashboard;
 pub mod auth;
 pub mod comments;
 pub mod contests;
@@ -282,6 +283,10 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/admin/problems/{id}/export/fps",
             get(fps::admin_export_fps),
         )
+        .route(
+            "/api/v1/admin/overview",
+            get(admin_dashboard::admin_overview),
+        )
         .route("/api/v1/admin/rejudge", post(admin::admin_rejudge))
         .route("/api/v1/admin/plagiarism", get(runs::admin_list_plagiarism))
         .route(
@@ -359,7 +364,14 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/admin/users/batch-generate",
             post(extras::admin_batch_generate_users),
         )
-        .route("/api/v1/admin/users/{id}", patch(extras::admin_update_user))
+        .route(
+            "/api/v1/admin/users/{id}",
+            get(extras::admin_get_user_detail).patch(extras::admin_update_user),
+        )
+        .route(
+            "/api/v1/admin/users/{id}/problem-lists",
+            get(extras::admin_list_user_problem_lists),
+        )
         .route(
             "/api/v1/admin/users/{id}/reset-password",
             post(extras::admin_reset_user_password),

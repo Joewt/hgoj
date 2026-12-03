@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Key, Plus, Download, Message, Lock } from '@element-plus/icons-vue'
+import { ArrowDown, Download, Key, Lock, Message, Plus, Search, View } from '@element-plus/icons-vue'
 import {
   api,
   extractApiError,
   type AdminUserItem,
   type GeneratedUserCredential,
 } from '@/api/client'
+import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
 import { useAuthStore } from '@/stores/auth'
+import { formatDateTime } from '@/i18n/datetime'
 import UserPasskeysDialog from './components/UserPasskeysDialog.vue'
 
 const { t } = useI18n()
+const router = useRouter()
 const auth = useAuthStore()
 
 const loading = ref(false)
@@ -21,6 +25,13 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
 const q = ref('')
+const roleFilter = ref<'' | 'user' | 'teacher' | 'admin'>('')
+const activeFilter = ref<'' | 'true' | 'false'>('')
+const emailFilter = ref<'' | 'true' | 'false'>('')
+const sortBy = ref<'id' | 'created_at' | 'last_login' | 'points' | 'lifetime' | 'rating'>('id')
+const sortOrder = ref<'asc' | 'desc'>('desc')
+
+const sortOptions = ['id', 'created_at', 'last_login', 'points', 'lifetime', 'rating'] as const
 
 const batchDialogVisible = ref(false)
 const batchSaving = ref(false)
@@ -43,6 +54,69 @@ const editEmailForm = reactive({
 
 const passkeysDialogVisible = ref(false)
 const passkeysTarget = ref<AdminUserItem | null>(null)
+
+function boolParam(value: string | undefined | null): boolean | undefined {
+  if (value === 'true') return true
+  if (value === 'false') return false
+  return undefined
+}
+
+async function fetchUsers() {
+  loading.value = true
+  try {
+    const { data, error } = await api.GET('/api/v1/admin/users', {
+      params: {
+        query: {
+          q: q.value.trim() || undefined,
+          role: roleFilter.value || undefined,
+          active: boolParam(activeFilter.value),
+          email_verified: boolParam(emailFilter.value),
+          sort: sortBy.value,
+          order: sortOrder.value,
+          page: page.value,
+          page_size: pageSize.value,
+        },
+      },
+    })
+    if (error || !data) {
+      ElMessage.error(extractApiError(error, 'common.hints.loadFailed'))
+      return
+    }
+    items.value = data.items
+    total.value = data.total
+  } finally {
+    loading.value = false
+  }
+}
+
+function applyFilters() {
+  if (page.value === 1) {
+    void fetchUsers()
+  } else {
+    page.value = 1
+  }
+}
+
+function resetFilters() {
+  const hadFilters =
+    q.value !== '' ||
+    roleFilter.value !== '' ||
+    activeFilter.value !== '' ||
+    emailFilter.value !== '' ||
+    sortBy.value !== 'id' ||
+    sortOrder.value !== 'desc'
+  q.value = ''
+  roleFilter.value = ''
+  activeFilter.value = ''
+  emailFilter.value = ''
+  sortBy.value = 'id'
+  sortOrder.value = 'desc'
+  if (!hadFilters) applyFilters()
+}
+
+function openDetail(row: AdminUserItem) {
+  void router.push({ name: 'admin-user-detail', params: { id: row.id } })
+}
 
 function openPasskeysDialog(row: AdminUserItem) {
   passkeysTarget.value = row
@@ -83,8 +157,7 @@ async function handleSaveEmail() {
     if (error || !data) {
       throw new Error(extractApiError(error, 'adminUsers.messages.emailFailed'))
     }
-    target.email = data.email
-    target.email_verified = data.email_verified
+    Object.assign(target, data)
     editEmailDialogVisible.value = false
     ElMessage.success(t('adminUsers.messages.emailUpdated'))
     if (auth.user?.id === target.id) {
@@ -149,21 +222,6 @@ function downloadGeneratedCsv() {
   URL.revokeObjectURL(url)
 }
 
-async function fetchUsers() {
-  loading.value = true
-  try {
-    const { data } = await api.GET('/api/v1/admin/users', {
-      params: { query: { q: q.value.trim() || undefined, page: page.value, page_size: pageSize.value } },
-    })
-    if (data) {
-      items.value = data.items
-      total.value = data.total
-    }
-  } finally {
-    loading.value = false
-  }
-}
-
 async function changeRole(row: AdminUserItem, role: 'user' | 'teacher' | 'admin') {
   const { error } = await api.PATCH('/api/v1/admin/users/{id}', {
     params: { path: { id: row.id } },
@@ -215,15 +273,14 @@ async function resetPassword(row: AdminUserItem) {
   }
 }
 
-function applySearch() {
-  if (page.value === 1) {
-    fetchUsers()
-  } else {
-    page.value = 1
-  }
+function handleRowCommand(command: string, row: AdminUserItem) {
+  if (command === 'passkeys') openPasskeysDialog(row)
+  else if (command === 'email') openEditEmailDialog(row)
+  else if (command === 'reset') void resetPassword(row)
 }
 
 watch(page, fetchUsers)
+watch([pageSize, sortBy, sortOrder, roleFilter, activeFilter, emailFilter], applyFilters)
 onMounted(fetchUsers)
 </script>
 
@@ -235,29 +292,86 @@ onMounted(fetchUsers)
         <p class="sub">{{ t('adminUsers.subtitle') }}</p>
       </div>
       <div class="cluster">
-        <el-input v-model="q" :placeholder="t('adminUsers.searchPlaceholder')" clearable style="width: 240px" @keyup.enter="applySearch" @clear="applySearch" />
-        <el-button @click="applySearch">{{ t('common.actions.search') }}</el-button>
-        <el-button type="primary" :icon="Plus" @click="openBatchDialog">{{ t('adminUsers.batchButton') }}</el-button>
+        <el-button type="primary" :icon="Plus" @click="openBatchDialog">
+          {{ t('adminUsers.batchButton') }}
+        </el-button>
+      </div>
+    </div>
+
+    <div class="surface-card filters-card">
+      <div class="filter-grid">
+        <el-input
+          v-model="q"
+          :placeholder="t('adminUsers.searchPlaceholder')"
+          clearable
+          :prefix-icon="Search"
+          class="filter-search"
+          @keyup.enter="applyFilters"
+          @clear="applyFilters"
+        />
+        <el-select v-model="roleFilter" clearable :placeholder="t('adminUsers.filters.allRoles')">
+          <el-option value="user" :label="t('adminUsers.roles.user')" />
+          <el-option value="teacher" :label="t('adminUsers.roles.teacher')" />
+          <el-option value="admin" :label="t('adminUsers.roles.admin')" />
+        </el-select>
+        <el-select v-model="activeFilter" clearable :placeholder="t('adminUsers.filters.allStatuses')">
+          <el-option value="true" :label="t('adminUsers.filters.activeOnly')" />
+          <el-option value="false" :label="t('adminUsers.filters.inactiveOnly')" />
+        </el-select>
+        <el-select v-model="emailFilter" clearable :placeholder="t('adminUsers.filters.allEmail')">
+          <el-option value="true" :label="t('adminUsers.filters.verified')" />
+          <el-option value="false" :label="t('adminUsers.filters.unverified')" />
+        </el-select>
+        <el-select v-model="sortBy" :placeholder="t('adminUsers.filters.sort')">
+          <el-option
+            v-for="sort in sortOptions"
+            :key="sort"
+            :value="sort"
+            :label="t(`adminUsers.filters.sorts.${sort}`)"
+          />
+        </el-select>
+        <el-select v-model="sortOrder">
+          <el-option value="desc" :label="t('adminUsers.filters.orderDesc')" />
+          <el-option value="asc" :label="t('adminUsers.filters.orderAsc')" />
+        </el-select>
+        <el-button type="primary" plain :icon="Search" @click="applyFilters">
+          {{ t('common.actions.search') }}
+        </el-button>
+        <el-button @click="resetFilters">{{ t('adminUsers.filters.reset') }}</el-button>
       </div>
     </div>
 
     <div class="surface-card table-card">
       <div class="scroll-x">
-      <el-table v-loading="loading" :data="items" class="w-full">
-          <el-table-column prop="id" label="#" width="72">
-            <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
+        <el-table
+          v-loading="loading"
+          :data="items"
+          :empty-text="t('adminUsers.empty')"
+          class="w-full"
+        >
+          <el-table-column :label="t('adminUsers.table.user')" min-width="210">
+            <template #default="{ row }">
+              <div class="user-cell">
+                <router-link :to="{ name: 'admin-user-detail', params: { id: row.id } }" class="user-link">
+                  {{ row.nickname }}
+                </router-link>
+                <el-tag v-if="row.is_muted" size="small" type="danger" effect="plain">
+                  {{ t('adminUsers.table.muted') }}
+                </el-tag>
+              </div>
+              <div class="user-sub mono">
+                <span>#{{ row.id }} · {{ row.username }}</span>
+              </div>
+              <div v-if="row.last_login_at" class="user-sub muted-count tabular-nums">
+                {{ formatDateTime(row.last_login_at, false) }}
+              </div>
+            </template>
           </el-table-column>
-          <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
-          <el-table-column prop="nickname" :label="t('common.fields.nickname')" width="140" />
-          <el-table-column prop="email" :label="t('common.fields.email')" min-width="230">
+          <el-table-column :label="t('common.fields.email')" width="180" show-overflow-tooltip>
             <template #default="{ row }">
               <div class="email-cell">
                 <span class="truncate">{{ row.email }}</span>
-                <el-tag
-                  size="small"
-                  effect="plain"
-                  :type="row.email_verified ? 'success' : 'warning'"
-                >
+                <el-tag size="small" effect="plain" :type="row.email_verified ? 'success' : 'warning'">
                   {{
                     row.email_verified
                       ? t('profile.settings.verified')
@@ -267,7 +381,7 @@ onMounted(fetchUsers)
               </div>
             </template>
           </el-table-column>
-          <el-table-column :label="t('common.fields.role')" width="135">
+          <el-table-column :label="t('common.fields.role')" width="112">
             <template #default="{ row }">
               <el-select
                 size="small"
@@ -280,7 +394,33 @@ onMounted(fetchUsers)
               </el-select>
             </template>
           </el-table-column>
-          <el-table-column :label="t('adminUsers.table.passkeys')" width="96" align="center">
+          <el-table-column :label="t('adminUsers.table.level')" width="136">
+            <template #default="{ row }">
+              <div class="level-cell">
+                <GrowthLevelBadge :lifetime-points="row.lifetime_points" />
+                <span class="level-exp tabular-nums">{{ row.lifetime_points }}</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminUsers.table.points')" width="84" align="right">
+            <template #default="{ row }">
+              <span class="mono tabular-nums">{{ row.points_balance }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminUsers.table.solved')" width="100" align="center">
+            <template #default="{ row }">
+              <span class="tabular-nums">
+                <b>{{ row.solved_count }}</b>
+                <span class="muted-count"> / {{ row.submission_count }}</span>
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminUsers.table.lists')" width="60" align="center">
+            <template #default="{ row }">
+              <span class="tabular-nums">{{ row.problem_list_count }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminUsers.table.passkeys')" width="70" align="center">
             <template #default="{ row }">
               <el-button
                 v-if="row.passkey_count > 0"
@@ -294,7 +434,7 @@ onMounted(fetchUsers)
               <span v-else class="muted-count tabular-nums">0</span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('adminUsers.table.active')" width="84" align="center">
+          <el-table-column :label="t('adminUsers.table.active')" width="60" align="center">
             <template #default="{ row }">
               <el-switch
                 :model-value="row.is_active"
@@ -302,25 +442,44 @@ onMounted(fetchUsers)
               />
             </template>
           </el-table-column>
-          <el-table-column :label="t('common.fields.actions')" width="316" align="right">
+          <el-table-column :label="t('adminUsers.table.actions')" width="150" align="right">
             <template #default="{ row }">
               <div class="action-group">
-                <el-button size="small" :icon="Lock" @click="openPasskeysDialog(row)">
-                  {{ t('adminUsers.actions.passkeys') }}
+                <el-button size="small" type="primary" plain :icon="View" @click="openDetail(row)">
+                  {{ t('adminUsers.actions.detail') }}
                 </el-button>
-                <el-button size="small" :icon="Message" @click="openEditEmailDialog(row)">
-                  {{ t('adminUsers.actions.editEmail') }}
-                </el-button>
-                <el-button size="small" :icon="Key" @click="resetPassword(row)">
-                  {{ t('adminUsers.actions.resetPassword') }}
-                </el-button>
+                <el-dropdown trigger="click" @command="(cmd: string) => handleRowCommand(cmd, row)">
+                  <el-button size="small" :icon="ArrowDown">
+                    {{ t('adminUsers.actions.more') }}
+                  </el-button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="passkeys" :icon="Key">
+                        {{ t('adminUsers.actions.passkeys') }}
+                      </el-dropdown-item>
+                      <el-dropdown-item command="email" :icon="Message">
+                        {{ t('adminUsers.actions.editEmail') }}
+                      </el-dropdown-item>
+                      <el-dropdown-item command="reset" :icon="Lock">
+                        {{ t('adminUsers.actions.resetPassword') }}
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
               </div>
             </template>
           </el-table-column>
         </el-table>
       </div>
       <div class="pager">
-        <el-pagination v-model:current-page="page" :page-size="pageSize" :total="total" layout="total, prev, pager, next" background />
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="pageSize"
+          :page-sizes="[20, 50, 100]"
+          :total="total"
+          layout="total, sizes, prev, pager, next"
+          background
+        />
       </div>
     </div>
 
@@ -347,15 +506,15 @@ onMounted(fetchUsers)
         </div>
       </el-form>
 
-      <div v-if="generatedUsers.length" style="margin-top: 12px">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
+      <div v-if="generatedUsers.length" class="generated-block">
+        <div class="generated-head">
           <strong class="text-sm">{{ t('adminUsers.batch.generatedList') }}</strong>
           <el-button size="small" type="success" :icon="Download" @click="downloadGeneratedCsv">
             {{ t('adminUsers.batch.exportCsv') }}
           </el-button>
         </div>
         <div class="scroll-x">
-        <el-table :data="generatedUsers" size="small" max-height="260">
+          <el-table :data="generatedUsers" size="small" max-height="260">
             <el-table-column prop="username" :label="t('common.fields.username')" width="140" />
             <el-table-column prop="password" :label="t('adminUsers.batch.initialPassword')" width="150">
               <template #default="{ row }"><span class="mono">{{ row.password }}</span></template>
@@ -367,15 +526,13 @@ onMounted(fetchUsers)
 
       <template #footer>
         <el-button @click="batchDialogVisible = false">{{ t('common.actions.close') }}</el-button>
-        <el-button type="primary" :loading="batchSaving" @click="handleBatchGenerate">{{ t('adminUsers.batch.generateNow') }}</el-button>
+        <el-button type="primary" :loading="batchSaving" @click="handleBatchGenerate">
+          {{ t('adminUsers.batch.generateNow') }}
+        </el-button>
       </template>
     </el-dialog>
 
-    <el-dialog
-      v-model="editEmailDialogVisible"
-      :title="t('adminUsers.editEmail.title')"
-      width="460px"
-    >
+    <el-dialog v-model="editEmailDialogVisible" :title="t('adminUsers.editEmail.title')" width="460px">
       <el-form v-if="editEmailTarget" label-position="top" @submit.prevent="handleSaveEmail">
         <el-form-item :label="t('common.fields.username')">
           <span class="mono">{{ editEmailTarget.username }}</span>
@@ -412,16 +569,136 @@ onMounted(fetchUsers)
 </template>
 
 <style scoped>
-.top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
-.table-card { overflow: hidden; }
-.pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
-.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-.email-cell { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
-.action-group { display: inline-flex; align-items: center; gap: var(--space-2); }
-.muted-email { color: var(--text-secondary); font-size: var(--fs-sm); }
-.muted-count { color: var(--text-tertiary); font-size: var(--fs-xs); }
-.dialog-hint { width: 100%; margin-top: var(--space-1); font-size: var(--fs-xs); color: var(--text-secondary); line-height: var(--lh-normal); }
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.title {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+}
+.sub {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+.cluster {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.filters-card {
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.filter-grid {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.6fr) repeat(5, minmax(110px, 1fr)) auto auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+.table-card {
+  overflow: hidden;
+}
+.pager {
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-default);
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-3);
+}
+.email-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.user-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.user-link {
+  color: var(--text-primary);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+.user-handle {
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+}
+.user-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+}
+.level-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.level-exp {
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+}
+.action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.muted-count {
+  color: var(--text-tertiary);
+  font-size: var(--fs-xs);
+}
+.muted-email {
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+.dialog-hint {
+  width: 100%;
+  margin-top: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  line-height: var(--lh-normal);
+}
+.generated-block {
+  margin-top: var(--space-3);
+}
+.generated-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+@media (max-width: 1279.98px) {
+  .filter-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767.98px) {
+  .filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid-3,
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
 </style>
