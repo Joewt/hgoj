@@ -29,7 +29,7 @@
 | **v3.11.0** | 已发布 | 2026-12-02 | 前端工具链大版本升级（Vite 8/rolldown、vue-tsc 3、TypeScript 6、vue-router 5、Pinia 4、markdown-it 15、openapi-fetch 0.17、cf rc.7）+ 部署拉镜像超时 `PULL_TIMEOUT` 180s→900s（修复 v3.10.2 生产/演示部署失败）；清除最后 2 条 dev 依赖告警 | 无新增 | [PRD](v3.11.0/PRD.md) · [技术设计](v3.11.0/DESIGN.md) · [实施清单](v3.11.0/TASKS.md) · [发布说明](v3.11.0/RELEASE_NOTES.md) |
 | **v3.11.1** | 已发布 | 2026-12-02 | PATCH：`PULL_TIMEOUT` 900s→1800s（judge 镜像 519MB 在 0.58MB/s 链路下拉不完）+ 部署 SSH 会话保活（修复演示部署 12 分钟后隧道断开）；功能与 v3.11.0 一致 | 无新增 | [PRD](v3.11.1/PRD.md) · [技术设计](v3.11.1/DESIGN.md) · [实施清单](v3.11.1/TASKS.md) · [发布说明](v3.11.1/RELEASE_NOTES.md) |
 | **v3.11.2** | 已发布 | 2026-12-02 | PATCH：提交状态页用户名/昵称模糊搜索、全站搜索 LIKE 通配符转义（`%`/`_`/`\`）、搜索框清空即时刷新、搜索重复请求收敛、比赛榜单空态与人数修正 | 无新增 | [PRD](v3.11.2/PRD.md) · [技术设计](v3.11.2/DESIGN.md) · [实施清单](v3.11.2/TASKS.md) · [发布说明](v3.11.2/RELEASE_NOTES.md) |
-| **v3.12.0** | 待发布 | — | MINOR：首页内容优化（赛事聚焦、最近提交、排名 Top 5、精选题单、今日通过率；三段式布局）+ 新增聚合读接口 `GET /api/v1/stats/home`（首屏请求 3→2）+ 导航文案「提交状态→提交」「排行榜→排名」 | 无新增 | [PRD](v3.12.0/PRD.md) · [技术设计](v3.12.0/DESIGN.md) · [实施清单](v3.12.0/TASKS.md) · [发布说明](v3.12.0/RELEASE_NOTES.md) · [效果图](v3.12.0/demo/home-demo.html) |
+| **v3.12.0** | 已发布 | 2026-12-03 | MINOR：首页内容优化（赛事聚焦、最近提交、排名 Top 5、精选题单、今日通过率；三段式布局）+ 新增聚合读接口 `GET /api/v1/stats/home`（首屏请求 3→2）+ 导航文案「提交状态→提交」「排行榜→排名」 | 无新增 | [PRD](v3.12.0/PRD.md) · [技术设计](v3.12.0/DESIGN.md) · [实施清单](v3.12.0/TASKS.md) · [发布说明](v3.12.0/RELEASE_NOTES.md) · [效果图](v3.12.0/demo/home-demo.html) |
 
 > 历史版本 `v1.0`、`v1.1`、`v2.0.0` 为早期 Go + MySQL + C 判题核心实现，保留于对应 Git Tag；自 **v3.0.0** 起采用本规范统一管理。
 
