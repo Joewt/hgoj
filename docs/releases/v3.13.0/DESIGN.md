@@ -31,19 +31,18 @@ frontend/src/
 
 ### 2.1 总览聚合
 
-`hgoj_db::admin_overview::get_admin_overview(pool)` 顺序执行以下只读查询（单次页面请求，多条聚合 SQL）：
+`hgoj_db::admin_overview::get_admin_overview(pool)` 通过 `tokio::try_join!` 并发执行以下只读查询（单次页面请求）：
 
 | 数据 | 来源 | 说明 |
 | --- | --- | --- |
-| 用户指标 | `users`、`user_passkeys` | `COUNT(*) FILTER (...)` 计算总数、今日/7 日/30 日新增、7/30 日登录活跃、禁用、未验证邮箱、禁言；`COUNT(DISTINCT user_id)` 统计已绑定通行密钥用户。 |
-| 积分指标 | `users`、`point_ledger` | `SUM(points_balance)`、`SUM(lifetime_points)`；今日 `delta_balance > 0` / `< 0` 分别汇总，今日流水条数。 |
-| 内容指标 | `problems`、`problem_lists`、`contests`、`comments`、`comment_reports` | 可见/隐藏题、题单总数/个人/公开、进行中/即将开始比赛、待审评论、未处理举报、今日评论。 |
-| 判题指标 | `submissions`、`judge_nodes` | 排队/判题中数量、在线/总节点、最久排队秒数、今日提交/通过/通过率。 |
-| 等级分布 | `users` | 单条 `COUNT(*) FILTER (WHERE lifetime_points >= 阈值)`，阈值与 `growth_level_for` 保持一致（0/150/600/2000/5500/14000/36000）。 |
+| 用户、积分总额与等级分布 | `users`、`user_passkeys` | 单次扫描 `users` 同时计算用户增长/风控指标、`SUM(points_balance)` / `SUM(lifetime_points)` 与 Lv.0–Lv.6 等级分布（阈值与 `growth_level_for` 保持一致并通过单元测试校验）；另查 `COUNT(DISTINCT user_id)` 统计已绑定通行密钥用户。 |
+| 今日积分流水 | `point_ledger` | 按 `created_at >= date_trunc('day', now())` 汇总今日发放、今日消耗与流水条数（走 `point_ledger_created_idx`）。 |
+| 内容指标 | `problems`、`problem_lists`、`contests`、`comments`、`comment_reports` | 并发统计可见/隐藏题、题单总数/个人/公开、可见进行中/即将开始比赛、待审评论、未处理举报、今日评论。 |
+| 判题队列与节点 | `submissions`、`judge_nodes` | 拆分为独立 `WHERE status = 'queued'` / `WHERE status = 'judging'` 标量子查询命中部分索引 `submissions_queue_idx` / `submissions_judging_idx`；今日提交/通过直接复用 14 日趋势最后一日，避免二次扫描 `submissions`。 |
 | 14 日趋势 | `generate_series` + `submissions` + `users` | 按自然日 `queued_at::date` / `created_at::date` 聚合；无数据补 0。 |
-| 最近注册 | `users` | 按 `created_at DESC` 取 8 条。 |
+| 最近注册 | `users` | 按 `created_at DESC, id DESC` 取 8 条。 |
 
-> 所有查询均使用现有索引：`submissions_queue_idx`、`submissions_judging_idx`、`users_rating_rank_idx`、`comments_*`、`judge_nodes_status_idx`。总览为管理端低频请求，不做缓存；后续如需可加 Redis 30s TTL。
+> 说明：队列/判题中/今日积分流水/待审评论/举报/节点状态均命中现有索引；`submissions` 尚无单独的 `queued_at` 索引，已通过复用趋势结果避免重复扫描，后续超大规模可加 Redis 30s TTL 或新增 `submissions(queued_at)` 索引。
 
 ### 2.2 用户列表
 
@@ -160,7 +159,7 @@ Query：`page`、`page_size`（默认 1/20，上限 100）。响应 `PaginatedRe
 - 页头：标题、副标题、最后更新时间、刷新按钮（含 loading）。
 - KPI 网格：6 个 `StatTile`（总用户、今日新增、今日提交、今日通过率、可见题目、待判队列）。
 - 图表行：`AdminTrendChart`（14 日提交/通过/注册三序列）+ 积分经济卡（余额/累计/今日收支 + 等级分布条）。
-- 运营行：内容与社区卡、判题健康度卡、快捷入口卡。
+- 运营行（2×2 网格）：用户增长卡（今日/7/30 日新增、7/30 日活跃、禁用、未验证邮箱、禁言、通行密钥用户）、内容与社区卡、判题健康度卡、快捷入口卡。
 - 最近注册用户表（8 条）→ `/admin/users/:id`。
 - 数据加载失败展示 `el-alert` + 重试；无数据展示 0。
 

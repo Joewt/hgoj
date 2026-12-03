@@ -78,7 +78,11 @@ pub async fn list_admin_users(
     filter: &AdminUserListFilter<'_>,
 ) -> Result<(Vec<AdminUserListRow>, i64), sqlx::Error> {
     let offset = (filter.page - 1).max(0) * filter.page_size;
-    let pattern = filter.q.map(like_pattern);
+    let pattern = filter
+        .q
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(like_pattern);
     let sort_col = admin_user_order_column(filter.sort);
     let direction = if filter.desc { "DESC" } else { "ASC" };
 
@@ -391,52 +395,6 @@ pub async fn count_admins(pool: &PgPool) -> Result<i64, sqlx::Error> {
     Ok(count)
 }
 
-pub async fn list_users(
-    pool: &PgPool,
-    q: Option<&str>,
-    role: Option<UserRole>,
-    page: i64,
-    page_size: i64,
-) -> Result<(Vec<UserRow>, i64), sqlx::Error> {
-    let offset = (page - 1).max(0) * page_size;
-    let pattern = q.map(|s| like_pattern(s.trim()));
-
-    let (total,): (i64,) = sqlx::query_as(
-        r#"
-        SELECT COUNT(*)
-        FROM users
-        WHERE ($1::text IS NULL OR username::text ILIKE $1 OR email::text ILIKE $1 OR nickname ILIKE $1)
-          AND ($2::user_role IS NULL OR role = $2)
-        "#,
-    )
-    .bind(pattern.as_deref())
-    .bind(role)
-    .fetch_one(pool)
-    .await?;
-
-    let items = sqlx::query_as::<_, UserRow>(
-        r#"
-        SELECT
-            id, webauthn_user_id, username::text AS username, email::text AS email,
-            email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
-        FROM users
-        WHERE ($1::text IS NULL OR username::text ILIKE $1 OR email::text ILIKE $1 OR nickname ILIKE $1)
-          AND ($2::user_role IS NULL OR role = $2)
-        ORDER BY id DESC
-        LIMIT $3 OFFSET $4
-        "#,
-    )
-    .bind(pattern.as_deref())
-    .bind(role)
-    .bind(page_size)
-    .bind(offset)
-    .fetch_all(pool)
-    .await?;
-
-    Ok((items, total))
-}
-
 pub async fn update_user_admin(
     pool: &PgPool,
     id: i64,
@@ -540,4 +498,23 @@ pub async fn get_user_submission_stats(
         accepted,
         solved_rows.into_iter().map(|(id,)| id).collect(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::admin_user_order_column;
+
+    #[test]
+    fn admin_user_sort_whitelist_blocks_arbitrary_input() {
+        assert_eq!(admin_user_order_column("id"), "id");
+        assert_eq!(admin_user_order_column("created_at"), "created_at");
+        assert_eq!(admin_user_order_column("last_login"), "last_login_at");
+        assert_eq!(admin_user_order_column("points"), "points_balance");
+        assert_eq!(admin_user_order_column("lifetime"), "lifetime_points");
+        assert_eq!(admin_user_order_column("rating"), "rating");
+        // Untrusted / injection values must fall back to "id"
+        assert_eq!(admin_user_order_column("id; DROP TABLE users;--"), "id");
+        assert_eq!(admin_user_order_column("password_hash"), "id");
+        assert_eq!(admin_user_order_column(""), "id");
+    }
 }

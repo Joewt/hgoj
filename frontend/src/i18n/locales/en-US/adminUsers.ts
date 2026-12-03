@@ -149,6 +149,7 @@ export default {
       lastLogin: 'Last login',
       mute: 'Community status',
       muted: 'Muted: {reason}',
+      mutedUntil: 'Muted until: {time}',
       mutedNoReason: 'No reason provided',
       notMuted: 'Normal',
     },

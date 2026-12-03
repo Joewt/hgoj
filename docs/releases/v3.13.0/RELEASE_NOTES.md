@@ -59,9 +59,9 @@
 
 - `cargo check --workspace`：通过
 - `cargo clippy --workspace --all-targets -- -D warnings`：通过
-- `cargo test --workspace`：通过（30 + 3 + 29 + 10 等测试全部通过）
+- `cargo test --workspace`：通过（30 + 5 + 29 + 10 等测试全部通过）
 - `pnpm style:check`：0 error / 0 warning
-- `pnpm i18n:check`：通过（1654 个静态键）
+- `pnpm i18n:check`：通过（1666 个静态键）
 - `pnpm typecheck`：通过
 - `pnpm build`：通过
 - 演示库接口冒烟：登录管理员后 `overview`、`users`、`users/{id}`、`users/{id}/problem-lists` 均返回 200 且数据结构符合预期。
@@ -69,4 +69,4 @@
 ## 6. 已知限制
 
 - 运营总览为页面进入/手动刷新，未做 WebSocket 实时推送；总览查询未加 Redis 缓存，后续数据量增大可加 30s TTL。
-- 等级分布阈值与 `hgoj-domain::growth_level_for` 手工保持一致，修改等级曲线时需同步 `admin_overview.rs`。
+- 等级分布阈值与 `hgoj-domain::growth_level_for` 通过单元测试保持同步校验，修改等级曲线时需同步更新 `admin_overview.rs`。

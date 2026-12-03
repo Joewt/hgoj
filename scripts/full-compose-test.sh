@@ -410,5 +410,50 @@ fi
 
 echo ""
 echo "=================================================================="
-echo "  ✅ ALL FULL-SCALE DOCKER COMPOSE TESTS PASSED (Suites A - G)!"
+echo "  Suite H: Admin Operations Overview & User 360 API (v3.13.0)"
+echo "=================================================================="
+OV_FORBID=$(curl -s -o /dev/null -w '%{http_code}' -b "$USER_E_JAR" "$BASE_URL/api/v1/admin/overview")
+[ "$OV_FORBID" = "403" ]
+UD_FORBID=$(curl -s -o /dev/null -w '%{http_code}' -b "$USER_E_JAR" "$BASE_URL/api/v1/admin/users/1")
+[ "$UD_FORBID" = "403" ]
+UL_FORBID=$(curl -s -o /dev/null -w '%{http_code}' -b "$USER_E_JAR" "$BASE_URL/api/v1/admin/users/1/problem-lists")
+[ "$UL_FORBID" = "403" ]
+
+curl -sf -b "$ADMIN_JAR" "$BASE_URL/api/v1/admin/overview" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert len(d["level_distribution"]) == 7, d["level_distribution"]
+assert len(d["trend"]) == 14, len(d["trend"])
+assert d["users"]["total"] >= 1
+assert "new_30d" in d["users"] and "muted" in d["users"]
+assert "total_lifetime" in d["points"]
+assert d["judging"]["today_submissions"] == d["trend"][-1]["submissions"]
+'
+
+curl -sf -b "$ADMIN_JAR" "$BASE_URL/api/v1/admin/users?active=true&sort=lifetime&order=desc&page_size=20" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert d["total"] >= 1 and len(d["items"]) >= 1
+u = d["items"][0]
+for k in ("points_balance", "lifetime_points", "growth_level", "solved_count", "submission_count", "problem_list_count", "is_muted"):
+    assert k in u, k
+'
+
+curl -sf -b "$ADMIN_JAR" "$BASE_URL/api/v1/admin/users/1" | python3 -c '
+import sys, json
+u = json.load(sys.stdin)
+for k in ("max_rating", "accepted_rate", "problem_stats", "language_stats", "problem_list_count"):
+    assert k in u, k
+'
+
+curl -sf -b "$ADMIN_JAR" "$BASE_URL/api/v1/admin/users/1/problem-lists" | python3 -c '
+import sys, json
+d = json.load(sys.stdin)
+assert "items" in d and "total" in d
+'
+echo "   Admin overview, enriched user list/detail/lists & 403 guards verified!"
+
+echo ""
+echo "=================================================================="
+echo "  ✅ ALL FULL-SCALE DOCKER COMPOSE TESTS PASSED (Suites A - H)!"
 echo "=================================================================="

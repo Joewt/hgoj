@@ -148,6 +148,7 @@ export default {
       lastLogin: '最近登录',
       mute: '社区状态',
       muted: '禁言中：{reason}',
+      mutedUntil: '预计解禁时间：{time}',
       mutedNoReason: '未填写原因',
       notMuted: '正常',
     },

@@ -199,7 +199,54 @@ onMounted(loadOverview)
         </SectionCard>
       </div>
 
-      <div class="dash-grid-3">
+      <div class="dash-grid-2">
+        <SectionCard :title="t('adminDashboard.users.title')">
+          <div class="metric-list">
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.kpis.newToday') }}</span>
+              <b class="tabular-nums">{{ formatNumber(overview.users.new_today) }}</b>
+            </div>
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.users.new7d') }}</span>
+              <b class="tabular-nums">{{ formatNumber(overview.users.new_7d) }}</b>
+            </div>
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.users.new30d') }}</span>
+              <b class="tabular-nums">{{ formatNumber(overview.users.new_30d) }}</b>
+            </div>
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.users.active7d') }}</span>
+              <b class="tabular-nums">{{ formatNumber(overview.users.active_7d) }}</b>
+            </div>
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.users.active30d') }}</span>
+              <b class="tabular-nums">{{ formatNumber(overview.users.active_30d) }}</b>
+            </div>
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.users.disabled') }}</span>
+              <b class="tabular-nums" :class="{ 'tone-danger': overview.users.disabled > 0 }">
+                {{ formatNumber(overview.users.disabled) }}
+              </b>
+            </div>
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.users.emailUnverified') }}</span>
+              <b class="tabular-nums" :class="{ 'tone-warning': overview.users.email_unverified > 0 }">
+                {{ formatNumber(overview.users.email_unverified) }}
+              </b>
+            </div>
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.users.muted') }}</span>
+              <b class="tabular-nums" :class="{ 'tone-danger': overview.users.muted > 0 }">
+                {{ formatNumber(overview.users.muted) }}
+              </b>
+            </div>
+            <div class="metric-row">
+              <span>{{ t('adminDashboard.users.passkeyUsers') }}</span>
+              <b class="tabular-nums">{{ formatNumber(overview.users.passkey_users) }}</b>
+            </div>
+          </div>
+        </SectionCard>
+
         <SectionCard :title="t('adminDashboard.content.title')">
           <div class="metric-list">
             <div class="metric-row">
@@ -399,9 +446,9 @@ onMounted(loadOverview)
   grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
   gap: var(--space-4);
 }
-.dash-grid-3 {
+.dash-grid-2 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
 .span-2 { min-width: 0; }
@@ -529,9 +576,6 @@ onMounted(loadOverview)
   .kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .dash-grid-3 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 @media (max-width: 1023.98px) {
   .dash-grid {
@@ -542,7 +586,7 @@ onMounted(loadOverview)
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .dash-grid-3 {
+  .dash-grid-2 {
     grid-template-columns: 1fr;
   }
 }

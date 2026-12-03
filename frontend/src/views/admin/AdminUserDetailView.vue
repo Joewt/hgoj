@@ -23,6 +23,7 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import { useBreakpoint } from '@/composables/useBreakpoint'
 import { formatDateTime, formatNumber } from '@/i18n/datetime'
+import { useAuthStore } from '@/stores/auth'
 import { formatDelta, reasonTagType } from '@/views/profile/usePointsProgress'
 import UserPasskeysPanel from './components/UserPasskeysPanel.vue'
 
@@ -31,6 +32,7 @@ const { isMobile } = useBreakpoint()
 const descriptionsColumns = computed(() => (isMobile.value ? 1 : 2))
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
 const userId = computed(() => Number(route.params.id))
 const loading = ref(true)
@@ -240,7 +242,7 @@ function openAdjustDialog() {
 
 async function submitAdjust() {
   if (!detail.value) return
-  if (!adjustForm.note.trim()) {
+  if (adjustForm.note.trim().length < 2) {
     ElMessage.warning(t('adminUsers.detail.adjust.notePlaceholder'))
     return
   }
@@ -258,7 +260,12 @@ async function submitAdjust() {
     ElMessage.success(t('adminUsers.detail.adjust.success'))
     adjustVisible.value = false
     pointsLoaded.value = false
-    await Promise.all([loadPoints(), loadDetail()])
+    if (pointPage.value !== 1) {
+      pointPage.value = 1
+      await loadDetail()
+    } else {
+      await Promise.all([loadPoints(), loadDetail()])
+    }
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('adminUsers.detail.adjust.failed'))
   } finally {
@@ -269,12 +276,13 @@ async function submitAdjust() {
 function openEditEmailDialog() {
   if (!detail.value) return
   editEmailForm.email = detail.value.email
-  editEmailForm.email_verified = detail.value.email_verified
+  editEmailForm.email_verified = false
   editEmailDialogVisible.value = true
 }
 
 async function handleSaveEmail() {
   if (!detail.value) return
+  const targetId = detail.value.id
   const nextEmail = editEmailForm.email.trim()
   if (!nextEmail || !nextEmail.includes('@')) {
     ElMessage.warning(t('adminUsers.editEmail.invalidEmail'))
@@ -283,16 +291,18 @@ async function handleSaveEmail() {
   editEmailSaving.value = true
   try {
     const { data, error } = await api.PATCH('/api/v1/admin/users/{id}', {
-      params: { path: { id: detail.value.id } },
+      params: { path: { id: targetId } },
       body: { email: nextEmail, email_verified: editEmailForm.email_verified },
     })
     if (error || !data) {
       throw new Error(extractApiError(error, 'adminUsers.messages.emailFailed'))
     }
-    detail.value.email = data.email
-    detail.value.email_verified = data.email_verified
     editEmailDialogVisible.value = false
     ElMessage.success(t('adminUsers.messages.emailUpdated'))
+    await loadDetail()
+    if (auth.user?.id === targetId) {
+      await auth.fetchMe()
+    }
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('adminUsers.messages.emailFailed'))
   } finally {
@@ -331,21 +341,42 @@ function handlePasskeysChanged(payload: { userId: number; count: number }) {
   }
 }
 
-watch(listPage, loadLists)
-watch(pointPage, loadPoints)
+watch(listPage, () => {
+  if (activeTab.value === 'lists') void loadLists()
+})
+watch(pointPage, () => {
+  if (activeTab.value === 'points') void loadPoints()
+})
 watch(pointReason, () => {
+  if (activeTab.value !== 'points') return
   if (pointPage.value === 1) void loadPoints()
   else pointPage.value = 1
 })
-watch(submissionPage, loadSubmissions)
-watch(activityYear, loadActivity)
+watch(submissionPage, () => {
+  if (activeTab.value === 'submissions') void loadSubmissions()
+})
+watch(activityYear, () => {
+  if (detail.value?.id === userId.value) void loadActivity()
+})
 watch(
   () => route.params.id,
   () => {
+    activeTab.value = 'overview'
     listsLoaded.value = false
+    listItems.value = []
+    listTotal.value = 0
+    listPage.value = 1
     pointsLoaded.value = false
+    pointItems.value = []
+    pointTotal.value = 0
+    pointPage.value = 1
+    pointReason.value = ''
     submissionsLoaded.value = false
+    submissionItems.value = []
+    submissionTotal.value = 0
+    submissionPage.value = 1
     activity.value = null
+    activityYear.value = null
     void loadDetail().then(loadActivity)
   },
 )
@@ -414,6 +445,13 @@ onMounted(() => {
             reason: detail.comment_mute_reason || t('adminUsers.detail.overview.mutedNoReason'),
           })
         "
+        :description="
+          detail.comment_muted_until
+            ? t('adminUsers.detail.overview.mutedUntil', {
+                time: formatDateTime(detail.comment_muted_until, false),
+              })
+            : undefined
+        "
       />
 
       <div class="surface-card tabs-card">
@@ -422,22 +460,29 @@ onMounted(() => {
             <div class="kpi-grid">
               <div class="kpi-card">
                 <span class="kpi-label">{{ t('adminUsers.detail.overview.balance') }}</span>
-                <span class="kpi-value tabular-nums">{{ detail.points_balance }}</span>
+                <span class="kpi-value tabular-nums">{{ formatNumber(detail.points_balance) }}</span>
               </div>
               <div class="kpi-card">
                 <span class="kpi-label">{{ t('adminUsers.detail.overview.lifetime') }}</span>
                 <span class="kpi-value tabular-nums">
-                  {{ detail.lifetime_points }}
+                  {{ formatNumber(detail.lifetime_points) }}
                   <GrowthLevelBadge :lifetime-points="detail.lifetime_points" />
                 </span>
               </div>
               <div class="kpi-card">
                 <span class="kpi-label">{{ t('adminUsers.detail.overview.solved') }}</span>
-                <span class="kpi-value tabular-nums">{{ detail.solved_problem_count }}</span>
+                <span class="kpi-value tabular-nums">{{ formatNumber(detail.solved_problem_count) }}</span>
+                <span class="kpi-hint tabular-nums">
+                  {{ t('adminUsers.detail.overview.submissions') }}: {{ formatNumber(detail.total_submissions) }}
+                  · {{ t('adminUsers.detail.overview.acceptRate') }}: {{ acceptRateText }}%
+                </span>
               </div>
               <div class="kpi-card">
                 <span class="kpi-label">{{ t('adminUsers.detail.overview.rating') }}</span>
-                <span class="kpi-value tabular-nums">{{ detail.rating }}</span>
+                <span class="kpi-value tabular-nums">{{ formatNumber(detail.rating) }}</span>
+                <span class="kpi-hint tabular-nums">
+                  {{ t('adminUsers.detail.overview.maxRating') }}: {{ formatNumber(detail.max_rating) }}
+                </span>
               </div>
             </div>
 
@@ -686,6 +731,7 @@ onMounted(() => {
 
           <el-tab-pane :label="t('adminUsers.detail.tabs.passkeys')" name="passkeys" lazy>
             <UserPasskeysPanel
+              :key="detail.id"
               :user-id="detail.id"
               :username="detail.username"
               @changed="handlePasskeysChanged"
@@ -890,6 +936,10 @@ onMounted(() => {
   font-size: var(--fs-2xl);
   font-weight: var(--fw-bold);
   line-height: var(--lh-tight);
+}
+.kpi-hint {
+  font-size: var(--fs-2xs);
+  color: var(--text-tertiary);
 }
 .overview-row {
   margin-bottom: var(--space-4);

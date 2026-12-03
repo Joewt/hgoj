@@ -93,74 +93,185 @@ pub struct AdminRecentUser {
     pub created_at: DateTime<Utc>,
 }
 
-/// Aggregates the admin dashboard in a handful of read-only queries.
+/// Level thresholds mirrored from `hgoj_domain::growth_level_for` (verified by unit test).
+const LEVEL_THRESHOLDS: [i32; 6] = [150, 600, 2000, 5500, 14000, 36000];
+
+#[derive(sqlx::FromRow)]
+struct UsersAggregateRow {
+    total: i64,
+    new_today: i64,
+    new_7d: i64,
+    new_30d: i64,
+    active_7d: i64,
+    active_30d: i64,
+    disabled: i64,
+    email_unverified: i64,
+    muted: i64,
+    total_balance: i64,
+    total_lifetime: i64,
+    lv0: i64,
+    lv1: i64,
+    lv2: i64,
+    lv3: i64,
+    lv4: i64,
+    lv5: i64,
+    lv6: i64,
+}
+
+/// Aggregates the admin dashboard concurrently with minimal full-table scans.
 pub async fn get_admin_overview(pool: &PgPool) -> Result<AdminOverviewResponse, sqlx::Error> {
-    let users = load_user_metrics(pool).await?;
-    let points = load_points_metrics(pool).await?;
-    let content = load_content_metrics(pool).await?;
-    let judging = load_judging_metrics(pool).await?;
-    let level_distribution = load_level_distribution(pool).await?;
-    let trend = load_trend(pool).await?;
-    let recent_users = load_recent_users(pool).await?;
+    let (
+        users_agg,
+        passkey_users,
+        (today_earned, today_spent, ledger_entries_today),
+        content,
+        (queued, judging, oldest_queue_secs, nodes_online, nodes_total),
+        trend,
+        recent_users,
+    ) = tokio::try_join!(
+        load_users_aggregate(pool),
+        load_passkey_user_count(pool),
+        load_today_ledger_metrics(pool),
+        load_content_metrics(pool),
+        load_queue_and_nodes(pool),
+        load_trend(pool),
+        load_recent_users(pool),
+    )?;
+
+    // Reuse today's bucket from the 14-day trend so submissions are not scanned twice
+    // and KPI totals always match the rightmost bar of the chart.
+    let (today_submissions, today_accepted) = trend
+        .last()
+        .map(|p| (p.submissions, p.accepted))
+        .unwrap_or((0, 0));
+    let today_acceptance_rate = if today_submissions > 0 {
+        today_accepted as f64 / today_submissions as f64
+    } else {
+        0.0
+    };
+
+    let users = AdminUserMetrics {
+        total: users_agg.total,
+        new_today: users_agg.new_today,
+        new_7d: users_agg.new_7d,
+        new_30d: users_agg.new_30d,
+        active_7d: users_agg.active_7d,
+        active_30d: users_agg.active_30d,
+        disabled: users_agg.disabled,
+        email_unverified: users_agg.email_unverified,
+        muted: users_agg.muted,
+        passkey_users,
+    };
+
+    let points = AdminPointsMetrics {
+        total_balance: users_agg.total_balance,
+        total_lifetime: users_agg.total_lifetime,
+        today_earned,
+        today_spent,
+        ledger_entries_today,
+    };
+
+    let level_distribution = vec![
+        AdminLevelBucket {
+            level: 0,
+            users: users_agg.lv0,
+        },
+        AdminLevelBucket {
+            level: 1,
+            users: users_agg.lv1,
+        },
+        AdminLevelBucket {
+            level: 2,
+            users: users_agg.lv2,
+        },
+        AdminLevelBucket {
+            level: 3,
+            users: users_agg.lv3,
+        },
+        AdminLevelBucket {
+            level: 4,
+            users: users_agg.lv4,
+        },
+        AdminLevelBucket {
+            level: 5,
+            users: users_agg.lv5,
+        },
+        AdminLevelBucket {
+            level: 6,
+            users: users_agg.lv6,
+        },
+    ];
+
+    let judging_metrics = AdminJudgingMetrics {
+        queued,
+        judging,
+        nodes_online,
+        nodes_total,
+        oldest_queue_secs,
+        today_submissions,
+        today_accepted,
+        today_acceptance_rate,
+    };
 
     Ok(AdminOverviewResponse {
         generated_at: Utc::now(),
         users,
         points,
         content,
-        judging,
+        judging: judging_metrics,
         level_distribution,
         trend,
         recent_users,
     })
 }
 
-async fn load_user_metrics(pool: &PgPool) -> Result<AdminUserMetrics, sqlx::Error> {
-    let row: (i64, i64, i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
+/// Single scan of `users` covering user growth, point totals, and growth-level buckets.
+async fn load_users_aggregate(pool: &PgPool) -> Result<UsersAggregateRow, sqlx::Error> {
+    let [t1, t2, t3, t4, t5, t6] = LEVEL_THRESHOLDS;
+    sqlx::query_as::<_, UsersAggregateRow>(
         r#"
         SELECT
-            COUNT(*)::bigint,
-            COUNT(*) FILTER (WHERE created_at >= date_trunc('day', now()))::bigint,
-            COUNT(*) FILTER (WHERE created_at >= now() - interval '7 days')::bigint,
-            COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint,
-            COUNT(*) FILTER (WHERE last_login_at >= now() - interval '7 days')::bigint,
-            COUNT(*) FILTER (WHERE last_login_at >= now() - interval '30 days')::bigint,
-            COUNT(*) FILTER (WHERE NOT is_active)::bigint,
-            COUNT(*) FILTER (WHERE NOT email_verified)::bigint,
-            COUNT(*) FILTER (WHERE comment_muted_until IS NOT NULL AND comment_muted_until > now())::bigint
+            COUNT(*)::bigint AS total,
+            COUNT(*) FILTER (WHERE created_at >= date_trunc('day', now()))::bigint AS new_today,
+            COUNT(*) FILTER (WHERE created_at >= now() - interval '7 days')::bigint AS new_7d,
+            COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint AS new_30d,
+            COUNT(*) FILTER (WHERE last_login_at >= now() - interval '7 days')::bigint AS active_7d,
+            COUNT(*) FILTER (WHERE last_login_at >= now() - interval '30 days')::bigint AS active_30d,
+            COUNT(*) FILTER (WHERE NOT is_active)::bigint AS disabled,
+            COUNT(*) FILTER (WHERE NOT email_verified)::bigint AS email_unverified,
+            COUNT(*) FILTER (WHERE comment_muted_until IS NOT NULL AND comment_muted_until > now())::bigint AS muted,
+            COALESCE(SUM(points_balance), 0)::bigint AS total_balance,
+            COALESCE(SUM(lifetime_points), 0)::bigint AS total_lifetime,
+            COUNT(*) FILTER (WHERE lifetime_points < $1)::bigint AS lv0,
+            COUNT(*) FILTER (WHERE lifetime_points >= $1 AND lifetime_points < $2)::bigint AS lv1,
+            COUNT(*) FILTER (WHERE lifetime_points >= $2 AND lifetime_points < $3)::bigint AS lv2,
+            COUNT(*) FILTER (WHERE lifetime_points >= $3 AND lifetime_points < $4)::bigint AS lv3,
+            COUNT(*) FILTER (WHERE lifetime_points >= $4 AND lifetime_points < $5)::bigint AS lv4,
+            COUNT(*) FILTER (WHERE lifetime_points >= $5 AND lifetime_points < $6)::bigint AS lv5,
+            COUNT(*) FILTER (WHERE lifetime_points >= $6)::bigint AS lv6
         FROM users
         "#,
     )
+    .bind(t1)
+    .bind(t2)
+    .bind(t3)
+    .bind(t4)
+    .bind(t5)
+    .bind(t6)
     .fetch_one(pool)
-    .await?;
+    .await
+}
 
+async fn load_passkey_user_count(pool: &PgPool) -> Result<i64, sqlx::Error> {
     let (passkey_users,): (i64,) =
         sqlx::query_as("SELECT COUNT(DISTINCT user_id)::bigint FROM user_passkeys")
             .fetch_one(pool)
             .await?;
-
-    Ok(AdminUserMetrics {
-        total: row.0,
-        new_today: row.1,
-        new_7d: row.2,
-        new_30d: row.3,
-        active_7d: row.4,
-        active_30d: row.5,
-        disabled: row.6,
-        email_unverified: row.7,
-        muted: row.8,
-        passkey_users,
-    })
+    Ok(passkey_users)
 }
 
-async fn load_points_metrics(pool: &PgPool) -> Result<AdminPointsMetrics, sqlx::Error> {
-    let (total_balance, total_lifetime): (i64, i64) = sqlx::query_as(
-        "SELECT COALESCE(SUM(points_balance), 0)::bigint, COALESCE(SUM(lifetime_points), 0)::bigint FROM users",
-    )
-    .fetch_one(pool)
-    .await?;
-
-    let (today_earned, today_spent, ledger_entries_today): (i64, i64, i64) = sqlx::query_as(
+async fn load_today_ledger_metrics(pool: &PgPool) -> Result<(i64, i64, i64), sqlx::Error> {
+    sqlx::query_as(
         r#"
         SELECT
             COALESCE(SUM(delta_balance) FILTER (WHERE delta_balance > 0), 0)::bigint,
@@ -171,54 +282,45 @@ async fn load_points_metrics(pool: &PgPool) -> Result<AdminPointsMetrics, sqlx::
         "#,
     )
     .fetch_one(pool)
-    .await?;
-
-    Ok(AdminPointsMetrics {
-        total_balance,
-        total_lifetime,
-        today_earned,
-        today_spent,
-        ledger_entries_today,
-    })
+    .await
 }
 
 async fn load_content_metrics(pool: &PgPool) -> Result<AdminContentMetrics, sqlx::Error> {
-    let (visible_problems, hidden_problems): (i64, i64) = sqlx::query_as(
-        r#"
-        SELECT
-            COUNT(*) FILTER (WHERE is_visible)::bigint,
-            COUNT(*) FILTER (WHERE NOT is_visible)::bigint
-        FROM problems
-        "#,
-    )
-    .fetch_one(pool)
-    .await?;
-
-    let (total_lists, personal_lists, public_lists): (i64, i64, i64) = sqlx::query_as(
-        r#"
-        SELECT
-            COUNT(*) FILTER (WHERE NOT is_default_favorite)::bigint,
-            COUNT(*) FILTER (WHERE kind = 'personal' AND NOT is_default_favorite)::bigint,
-            COUNT(*) FILTER (WHERE visibility = 'public' AND NOT is_default_favorite)::bigint
-        FROM problem_lists
-        "#,
-    )
-    .fetch_one(pool)
-    .await?;
-
-    let (contests_ongoing, contests_upcoming): (i64, i64) = sqlx::query_as(
-        r#"
-        SELECT
-            COUNT(*) FILTER (WHERE is_visible AND start_at <= now() AND end_at > now())::bigint,
-            COUNT(*) FILTER (WHERE is_visible AND start_at > now())::bigint
-        FROM contests
-        "#,
-    )
-    .fetch_one(pool)
-    .await?;
-
-    let (comments_pending, comments_open_reports, comments_today): (i64, i64, i64) =
-        sqlx::query_as(
+    let (
+        (visible_problems, hidden_problems),
+        (total_lists, personal_lists, public_lists),
+        (contests_ongoing, contests_upcoming),
+        (comments_pending, comments_open_reports, comments_today),
+    ) = tokio::try_join!(
+        sqlx::query_as::<_, (i64, i64)>(
+            r#"
+            SELECT
+                COUNT(*) FILTER (WHERE is_visible)::bigint,
+                COUNT(*) FILTER (WHERE NOT is_visible)::bigint
+            FROM problems
+            "#,
+        )
+        .fetch_one(pool),
+        sqlx::query_as::<_, (i64, i64, i64)>(
+            r#"
+            SELECT
+                COUNT(*) FILTER (WHERE NOT is_default_favorite)::bigint,
+                COUNT(*) FILTER (WHERE kind = 'personal' AND NOT is_default_favorite)::bigint,
+                COUNT(*) FILTER (WHERE visibility = 'public' AND NOT is_default_favorite)::bigint
+            FROM problem_lists
+            "#,
+        )
+        .fetch_one(pool),
+        sqlx::query_as::<_, (i64, i64)>(
+            r#"
+            SELECT
+                COUNT(*) FILTER (WHERE is_visible AND start_at <= now() AND end_at > now())::bigint,
+                COUNT(*) FILTER (WHERE is_visible AND start_at > now())::bigint
+            FROM contests
+            "#,
+        )
+        .fetch_one(pool),
+        sqlx::query_as::<_, (i64, i64, i64)>(
             r#"
             SELECT
                 (SELECT COUNT(*) FROM comments WHERE status = 'pending_review')::bigint,
@@ -226,8 +328,8 @@ async fn load_content_metrics(pool: &PgPool) -> Result<AdminContentMetrics, sqlx
                 (SELECT COUNT(*) FROM comments WHERE created_at >= date_trunc('day', now()))::bigint
             "#,
         )
-        .fetch_one(pool)
-        .await?;
+        .fetch_one(pool),
+    )?;
 
     Ok(AdminContentMetrics {
         visible_problems,
@@ -243,98 +345,32 @@ async fn load_content_metrics(pool: &PgPool) -> Result<AdminContentMetrics, sqlx
     })
 }
 
-async fn load_judging_metrics(pool: &PgPool) -> Result<AdminJudgingMetrics, sqlx::Error> {
-    let (queued, judging, today_submissions, today_accepted, oldest_queue_secs): (
-        i64,
-        i64,
-        i64,
-        i64,
-        i64,
-    ) = sqlx::query_as(
-        r#"
-        SELECT
-            COUNT(*) FILTER (WHERE status = 'queued')::bigint,
-            COUNT(*) FILTER (WHERE status = 'judging')::bigint,
-            COUNT(*) FILTER (WHERE queued_at >= date_trunc('day', now()))::bigint,
-            COUNT(*) FILTER (WHERE queued_at >= date_trunc('day', now()) AND result = 'accepted')::bigint,
-            COALESCE(EXTRACT(EPOCH FROM (now() - MIN(queued_at) FILTER (WHERE status = 'queued')))::bigint, 0)
-        FROM submissions
-        "#,
-    )
-    .fetch_one(pool)
-    .await?;
+/// Separate scalar subqueries let PostgreSQL use partial indexes
+/// `submissions_queue_idx` (`status = 'queued'`) and `submissions_judging_idx` (`status = 'judging'`).
+async fn load_queue_and_nodes(pool: &PgPool) -> Result<(i64, i64, i64, i64, i64), sqlx::Error> {
+    let ((queued, judging, oldest_queue_secs), (nodes_online, nodes_total)) = tokio::try_join!(
+        sqlx::query_as::<_, (i64, i64, i64)>(
+            r#"
+            SELECT
+                (SELECT COUNT(*) FROM submissions WHERE status = 'queued')::bigint,
+                (SELECT COUNT(*) FROM submissions WHERE status = 'judging')::bigint,
+                COALESCE(
+                    GREATEST(
+                        EXTRACT(EPOCH FROM (now() - (SELECT MIN(queued_at) FROM submissions WHERE status = 'queued')))::bigint,
+                        0
+                    ),
+                    0
+                )
+            "#,
+        )
+        .fetch_one(pool),
+        sqlx::query_as::<_, (i64, i64)>(
+            "SELECT COUNT(*) FILTER (WHERE status = 'online')::bigint, COUNT(*)::bigint FROM judge_nodes",
+        )
+        .fetch_one(pool),
+    )?;
 
-    let (nodes_online, nodes_total): (i64, i64) = sqlx::query_as(
-        "SELECT COUNT(*) FILTER (WHERE status = 'online')::bigint, COUNT(*)::bigint FROM judge_nodes",
-    )
-    .fetch_one(pool)
-    .await?;
-
-    let today_acceptance_rate = if today_submissions > 0 {
-        today_accepted as f64 / today_submissions as f64
-    } else {
-        0.0
-    };
-
-    Ok(AdminJudgingMetrics {
-        queued,
-        judging,
-        nodes_online,
-        nodes_total,
-        oldest_queue_secs,
-        today_submissions,
-        today_accepted,
-        today_acceptance_rate,
-    })
-}
-
-async fn load_level_distribution(pool: &PgPool) -> Result<Vec<AdminLevelBucket>, sqlx::Error> {
-    let row: (i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
-        r#"
-        SELECT
-            COUNT(*) FILTER (WHERE lifetime_points < 150)::bigint,
-            COUNT(*) FILTER (WHERE lifetime_points >= 150 AND lifetime_points < 600)::bigint,
-            COUNT(*) FILTER (WHERE lifetime_points >= 600 AND lifetime_points < 2000)::bigint,
-            COUNT(*) FILTER (WHERE lifetime_points >= 2000 AND lifetime_points < 5500)::bigint,
-            COUNT(*) FILTER (WHERE lifetime_points >= 5500 AND lifetime_points < 14000)::bigint,
-            COUNT(*) FILTER (WHERE lifetime_points >= 14000 AND lifetime_points < 36000)::bigint,
-            COUNT(*) FILTER (WHERE lifetime_points >= 36000)::bigint
-        FROM users
-        "#,
-    )
-    .fetch_one(pool)
-    .await?;
-
-    Ok(vec![
-        AdminLevelBucket {
-            level: 0,
-            users: row.0,
-        },
-        AdminLevelBucket {
-            level: 1,
-            users: row.1,
-        },
-        AdminLevelBucket {
-            level: 2,
-            users: row.2,
-        },
-        AdminLevelBucket {
-            level: 3,
-            users: row.3,
-        },
-        AdminLevelBucket {
-            level: 4,
-            users: row.4,
-        },
-        AdminLevelBucket {
-            level: 5,
-            users: row.5,
-        },
-        AdminLevelBucket {
-            level: 6,
-            users: row.6,
-        },
-    ])
+    Ok((queued, judging, oldest_queue_secs, nodes_online, nodes_total))
 }
 
 async fn load_trend(pool: &PgPool) -> Result<Vec<AdminTrendPoint>, sqlx::Error> {
@@ -384,4 +420,25 @@ async fn load_recent_users(pool: &PgPool) -> Result<Vec<AdminRecentUser>, sqlx::
     )
     .fetch_all(pool)
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hgoj_domain::growth_level_for;
+
+    #[test]
+    fn level_thresholds_match_domain_growth_curve() {
+        for (idx, &threshold) in LEVEL_THRESHOLDS.iter().enumerate() {
+            let prev = growth_level_for(threshold - 1);
+            let curr = growth_level_for(threshold);
+            assert_eq!(prev.level as usize, idx);
+            assert_eq!(curr.level as usize, idx + 1);
+            assert_eq!(curr.min_points, threshold);
+        }
+        assert_eq!(
+            growth_level_for(*LEVEL_THRESHOLDS.last().unwrap()).next_level_points,
+            None
+        );
+    }
 }

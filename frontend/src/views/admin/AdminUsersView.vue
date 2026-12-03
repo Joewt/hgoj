@@ -98,8 +98,7 @@ function applyFilters() {
 }
 
 function resetFilters() {
-  const hadFilters =
-    q.value !== '' ||
+  const hadWatchedFilterChange =
     roleFilter.value !== '' ||
     activeFilter.value !== '' ||
     emailFilter.value !== '' ||
@@ -111,7 +110,8 @@ function resetFilters() {
   emailFilter.value = ''
   sortBy.value = 'id'
   sortOrder.value = 'desc'
-  if (!hadFilters) applyFilters()
+  // `q` is not in the filter watcher, so trigger a refresh whenever no watched ref changed.
+  if (!hadWatchedFilterChange) applyFilters()
 }
 
 function openDetail(row: AdminUserItem) {
@@ -223,30 +223,30 @@ function downloadGeneratedCsv() {
 }
 
 async function changeRole(row: AdminUserItem, role: 'user' | 'teacher' | 'admin') {
-  const { error } = await api.PATCH('/api/v1/admin/users/{id}', {
+  const { data, error } = await api.PATCH('/api/v1/admin/users/{id}', {
     params: { path: { id: row.id } },
     body: { role },
   })
-  if (error) {
+  if (error || !data) {
     ElMessage.error(extractApiError(error, 'adminUsers.messages.roleFailed'))
     await fetchUsers()
     return
   }
-  row.role = role
+  Object.assign(row, data)
   ElMessage.success(t('adminUsers.messages.roleUpdated'))
 }
 
 async function toggleActive(row: AdminUserItem, isActive: boolean) {
-  const { error } = await api.PATCH('/api/v1/admin/users/{id}', {
+  const { data, error } = await api.PATCH('/api/v1/admin/users/{id}', {
     params: { path: { id: row.id } },
     body: { is_active: isActive },
   })
-  if (error) {
+  if (error || !data) {
     ElMessage.error(extractApiError(error, 'adminUsers.messages.statusFailed'))
     await fetchUsers()
     return
   }
-  row.is_active = isActive
+  Object.assign(row, data)
   ElMessage.success(isActive ? t('adminUsers.messages.enabled') : t('adminUsers.messages.disabled'))
 }
 
@@ -367,10 +367,10 @@ onMounted(fetchUsers)
               </div>
             </template>
           </el-table-column>
-          <el-table-column :label="t('common.fields.email')" width="180" show-overflow-tooltip>
+          <el-table-column :label="t('common.fields.email')" min-width="220">
             <template #default="{ row }">
               <div class="email-cell">
-                <span class="truncate">{{ row.email }}</span>
+                <span class="truncate" :title="row.email">{{ row.email }}</span>
                 <el-tag size="small" effect="plain" :type="row.email_verified ? 'success' : 'warning'">
                   {{
                     row.email_verified
@@ -415,12 +415,12 @@ onMounted(fetchUsers)
               </span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('adminUsers.table.lists')" width="60" align="center">
+          <el-table-column :label="t('adminUsers.table.lists')" width="76" align="center">
             <template #default="{ row }">
               <span class="tabular-nums">{{ row.problem_list_count }}</span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('adminUsers.table.passkeys')" width="70" align="center">
+          <el-table-column :label="t('adminUsers.table.passkeys')" width="88" align="center">
             <template #default="{ row }">
               <el-button
                 v-if="row.passkey_count > 0"
@@ -434,7 +434,7 @@ onMounted(fetchUsers)
               <span v-else class="muted-count tabular-nums">0</span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('adminUsers.table.active')" width="60" align="center">
+          <el-table-column :label="t('adminUsers.table.active')" width="76" align="center">
             <template #default="{ row }">
               <el-switch
                 :model-value="row.is_active"

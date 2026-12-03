@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
@@ -93,6 +93,7 @@ async function handleClearAll() {
   }
 }
 
+watch(() => props.userId, fetchUserPasskeys)
 onMounted(fetchUserPasskeys)
 </script>
 

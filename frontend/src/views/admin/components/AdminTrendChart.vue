@@ -13,7 +13,14 @@ const maxValue = computed(() => {
 })
 
 function height(value: number): string {
-  return `${Math.round((value / maxValue.value) * 100)}%`
+  if (value <= 0) return '0%'
+  return `${Math.max(3, Math.round((value / maxValue.value) * 100))}%`
+}
+
+function tooltipAlignClass(idx: number): string {
+  if (idx <= 1) return 'align-left'
+  if (idx >= props.data.length - 2) return 'align-right'
+  return ''
 }
 </script>
 
@@ -24,7 +31,8 @@ function height(value: number): string {
       <span class="leg"><i class="dot accepted" />{{ t('adminDashboard.trend.accepted') }}</span>
       <span class="leg"><i class="dot registrations" />{{ t('adminDashboard.trend.registrations') }}</span>
     </div>
-    <div class="chart-scroll">
+    <div v-if="!data.length" class="trend-empty">{{ t('adminDashboard.trend.empty') }}</div>
+    <div v-else class="chart-scroll">
       <div class="chart" :class="`cols-${data.length}`">
         <div
           v-for="(item, idx) in data"
@@ -33,7 +41,7 @@ function height(value: number): string {
           @mouseenter="hovered = idx"
           @mouseleave="hovered = null"
         >
-          <div v-if="hovered === idx" class="tooltip tabular-nums">
+          <div v-if="hovered === idx" class="tooltip tabular-nums" :class="tooltipAlignClass(idx)">
             <span>{{ item.date }}</span>
             <span>{{ t('adminDashboard.trend.submissions') }}: {{ item.submissions }}</span>
             <span>{{ t('adminDashboard.trend.accepted') }}: {{ item.accepted }}</span>
@@ -89,15 +97,23 @@ function height(value: number): string {
 .bar.registrations {
   background: var(--verdict-tle);
 }
+.trend-empty {
+  padding: var(--space-8) var(--space-4);
+  text-align: center;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
 .chart-scroll {
   overflow-x: auto;
   padding-bottom: var(--space-1);
 }
 .chart {
   display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(36px, 1fr);
   gap: var(--space-2);
   align-items: end;
-  padding-top: var(--space-6);
+  padding-top: var(--space-2);
   min-width: 720px;
 }
 .chart.cols-14 {
@@ -112,7 +128,7 @@ function height(value: number): string {
 }
 .tooltip {
   position: absolute;
-  top: -58px;
+  top: var(--space-1);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -125,6 +141,16 @@ function height(value: number): string {
   color: var(--bg-surface);
   font-size: var(--fs-2xs);
   z-index: var(--z-sticky);
+  pointer-events: none;
+}
+.tooltip.align-left {
+  left: 0;
+  transform: none;
+}
+.tooltip.align-right {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 .track {
   display: flex;
