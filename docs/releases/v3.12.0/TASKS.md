@@ -72,4 +72,4 @@
 - [x] 版本号 3.12.0（`Cargo.toml` / `package.json` / `openapi.rs`）
 - [x] 编写 `RELEASE_NOTES.md`，`CHANGELOG.md` 归档到 `[3.12.0] - 2026-12-03`
 - [x] 更新 `docs/releases/README.md` 版本总览（待发布）与 `AGENTS.md` 当前基线
-- [ ] 生产 / 演示部署成功且线上版本为 `3.12.0`
+- [x] 生产 / 演示部署成功且线上版本为 `3.12.0`（Demo 工作流 47013611373，生产工作流 47016779205，`hgoj.ac/api/openapi.json` 返回 3.12.0）

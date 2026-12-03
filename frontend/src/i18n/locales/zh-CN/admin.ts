@@ -3,7 +3,16 @@ export default {
     title: 'HGOJ Admin',
     teacherTitle: 'HGOJ Teacher',
   },
+  groups: {
+    overview: '总览',
+    content: '题库内容',
+    contests: '竞赛判题',
+    community: '用户社区',
+    system: '系统',
+  },
   menu: {
+    dashboard: '运营总览',
+    userDetail: '用户详情',
     problems: '题目与数据',
     taxonomy: '分类与标签',
     problemLists: '专题与题单',

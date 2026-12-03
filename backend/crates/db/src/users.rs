@@ -1,7 +1,10 @@
 use crate::models::UserRow;
 use crate::search::like_pattern;
+use chrono::{DateTime, Utc};
 use hgoj_domain::UserRole;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, Transaction};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 pub struct CreateUserInput<'a> {
@@ -14,6 +17,198 @@ pub struct CreateUserInput<'a> {
     pub role: UserRole,
 }
 
+/// Rich row for the admin user table (v3.13.0).
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
+pub struct AdminUserListRow {
+    pub id: i64,
+    pub username: String,
+    pub email: String,
+    pub email_verified: bool,
+    pub nickname: String,
+    pub school: Option<String>,
+    pub role: UserRole,
+    pub is_active: bool,
+    pub must_change_password: bool,
+    pub points_balance: i32,
+    pub lifetime_points: i32,
+    pub rating: i32,
+    pub max_rating: i32,
+    pub rated_contest_count: i32,
+    pub created_at: DateTime<Utc>,
+    pub last_login_at: Option<DateTime<Utc>>,
+    pub comment_muted_until: Option<DateTime<Utc>>,
+    pub passkey_count: i64,
+    pub submission_count: i64,
+    pub solved_count: i64,
+    pub problem_list_count: i64,
+}
+
+pub struct AdminUserListFilter<'a> {
+    pub q: Option<&'a str>,
+    pub role: Option<UserRole>,
+    pub active: Option<bool>,
+    pub email_verified: Option<bool>,
+    /// Whitelisted column: id / created_at / last_login / points / lifetime / rating.
+    pub sort: &'a str,
+    pub desc: bool,
+    pub page: i64,
+    pub page_size: i64,
+}
+
+fn admin_user_order_column(sort: &str) -> &'static str {
+    match sort {
+        "created_at" => "created_at",
+        "last_login" => "last_login_at",
+        "points" => "points_balance",
+        "lifetime" => "lifetime_points",
+        "rating" => "rating",
+        _ => "id",
+    }
+}
+
+const ADMIN_USER_STATS_SELECT: &str = r#"
+    COALESCE(pk.cnt, 0)::bigint AS passkey_count,
+    COALESCE(sub.cnt, 0)::bigint AS submission_count,
+    COALESCE(solved.cnt, 0)::bigint AS solved_count,
+    COALESCE(pl.cnt, 0)::bigint AS problem_list_count
+"#;
+
+pub async fn list_admin_users(
+    pool: &PgPool,
+    filter: &AdminUserListFilter<'_>,
+) -> Result<(Vec<AdminUserListRow>, i64), sqlx::Error> {
+    let offset = (filter.page - 1).max(0) * filter.page_size;
+    let pattern = filter.q.map(like_pattern);
+    let sort_col = admin_user_order_column(filter.sort);
+    let direction = if filter.desc { "DESC" } else { "ASC" };
+
+    let (total,): (i64,) = sqlx::query_as(
+        r#"
+        SELECT COUNT(*)
+        FROM users u
+        WHERE ($1::text IS NULL OR u.username::text ILIKE $1 OR u.email::text ILIKE $1 OR u.nickname ILIKE $1)
+          AND ($2::user_role IS NULL OR u.role = $2)
+          AND ($3::boolean IS NULL OR u.is_active = $3)
+          AND ($4::boolean IS NULL OR u.email_verified = $4)
+        "#,
+    )
+    .bind(pattern.as_deref())
+    .bind(filter.role)
+    .bind(filter.active)
+    .bind(filter.email_verified)
+    .fetch_one(pool)
+    .await?;
+
+    let sql = format!(
+        r#"
+        WITH page_users AS (
+            SELECT u.*
+            FROM users u
+            WHERE ($1::text IS NULL OR u.username::text ILIKE $1 OR u.email::text ILIKE $1 OR u.nickname ILIKE $1)
+              AND ($2::user_role IS NULL OR u.role = $2)
+              AND ($3::boolean IS NULL OR u.is_active = $3)
+              AND ($4::boolean IS NULL OR u.email_verified = $4)
+            ORDER BY u.{sort_col} {direction} NULLS LAST, u.id {direction}
+            LIMIT $5 OFFSET $6
+        )
+        SELECT
+            p.id,
+            p.username::text AS username,
+            p.email::text AS email,
+            p.email_verified,
+            p.nickname,
+            p.school,
+            p.role,
+            p.is_active,
+            p.must_change_password,
+            p.points_balance,
+            p.lifetime_points,
+            p.rating,
+            p.max_rating,
+            p.rated_contest_count,
+            p.created_at,
+            p.last_login_at,
+            p.comment_muted_until,
+            {ADMIN_USER_STATS_SELECT}
+        FROM page_users p
+        LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM user_passkeys WHERE user_id = p.id) pk ON true
+        LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM submissions WHERE user_id = p.id) sub ON true
+        LEFT JOIN LATERAL (
+            SELECT COUNT(*) AS cnt
+            FROM user_problem_status ups
+            JOIN problems pr ON pr.id = ups.problem_id
+            WHERE ups.user_id = p.id AND ups.status = 'solved' AND pr.is_visible = true
+        ) solved ON true
+        LEFT JOIN LATERAL (
+            SELECT COUNT(*) AS cnt
+            FROM problem_lists
+            WHERE owner_id = p.id AND NOT is_default_favorite
+        ) pl ON true
+        ORDER BY p.{sort_col} {direction} NULLS LAST, p.id {direction}
+        "#
+    );
+
+    let rows = sqlx::query_as::<_, AdminUserListRow>(sqlx::AssertSqlSafe(sql))
+        .bind(pattern.as_deref())
+        .bind(filter.role)
+        .bind(filter.active)
+        .bind(filter.email_verified)
+        .bind(filter.page_size)
+        .bind(offset)
+        .fetch_all(pool)
+        .await?;
+
+    Ok((rows, total))
+}
+
+/// Load one enriched admin row (used after mutations to keep the UI in sync).
+pub async fn get_admin_user_list_row(
+    pool: &PgPool,
+    user_id: i64,
+) -> Result<Option<AdminUserListRow>, sqlx::Error> {
+    let sql = format!(
+        r#"
+        SELECT
+            u.id,
+            u.username::text AS username,
+            u.email::text AS email,
+            u.email_verified,
+            u.nickname,
+            u.school,
+            u.role,
+            u.is_active,
+            u.must_change_password,
+            u.points_balance,
+            u.lifetime_points,
+            u.rating,
+            u.max_rating,
+            u.rated_contest_count,
+            u.created_at,
+            u.last_login_at,
+            u.comment_muted_until,
+            {ADMIN_USER_STATS_SELECT}
+        FROM users u
+        LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM user_passkeys WHERE user_id = u.id) pk ON true
+        LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM submissions WHERE user_id = u.id) sub ON true
+        LEFT JOIN LATERAL (
+            SELECT COUNT(*) AS cnt
+            FROM user_problem_status ups
+            JOIN problems pr ON pr.id = ups.problem_id
+            WHERE ups.user_id = u.id AND ups.status = 'solved' AND pr.is_visible = true
+        ) solved ON true
+        LEFT JOIN LATERAL (
+            SELECT COUNT(*) AS cnt
+            FROM problem_lists
+            WHERE owner_id = u.id AND NOT is_default_favorite
+        ) pl ON true
+        WHERE u.id = $1
+        "#
+    );
+    sqlx::query_as::<_, AdminUserListRow>(sqlx::AssertSqlSafe(sql))
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
+}
 pub async fn create_user(
     pool: &PgPool,
     input: CreateUserInput<'_>,

@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.12.0"
+    "version": "3.13.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -1341,6 +1341,25 @@
         }
       }
     },
+    "/api/v1/admin/overview": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_overview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/plagiarism": {
       "get": {
         "tags": [
@@ -2422,6 +2441,50 @@
             }
           },
           {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "email_verified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -2489,6 +2552,35 @@
       }
     },
     "/api/v1/admin/users/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_user_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserDetail"
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "tags": [
           "Admin"
@@ -2619,6 +2711,61 @@
         ],
         "responses": {
           "204": {}
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/problem-lists": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_user_problem_lists",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_ProblemListSummaryRow"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5826,6 +5973,127 @@
           }
         }
       },
+      "AdminContentMetrics": {
+        "type": "object",
+        "required": [
+          "visible_problems",
+          "hidden_problems",
+          "total_lists",
+          "personal_lists",
+          "public_lists",
+          "contests_ongoing",
+          "contests_upcoming",
+          "comments_pending",
+          "comments_open_reports",
+          "comments_today"
+        ],
+        "properties": {
+          "comments_open_reports": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comments_pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comments_today": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contests_ongoing": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "contests_upcoming": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hidden_problems": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "personal_lists": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "public_lists": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_lists": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "visible_problems": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminJudgingMetrics": {
+        "type": "object",
+        "required": [
+          "queued",
+          "judging",
+          "nodes_online",
+          "nodes_total",
+          "oldest_queue_secs",
+          "today_submissions",
+          "today_accepted",
+          "today_acceptance_rate"
+        ],
+        "properties": {
+          "judging": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nodes_online": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nodes_total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "oldest_queue_secs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "queued": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_acceptance_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "today_accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_submissions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminLevelBucket": {
+        "type": "object",
+        "required": [
+          "level",
+          "users"
+        ],
+        "properties": {
+          "level": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "users": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "AdminModerateCommentRequest": {
         "type": "object",
         "required": [
@@ -5851,6 +6119,55 @@
           },
           "reason": {
             "type": "string"
+          }
+        }
+      },
+      "AdminOverviewResponse": {
+        "type": "object",
+        "required": [
+          "generated_at",
+          "users",
+          "points",
+          "content",
+          "judging",
+          "level_distribution",
+          "trend",
+          "recent_users"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/AdminContentMetrics"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "judging": {
+            "$ref": "#/components/schemas/AdminJudgingMetrics"
+          },
+          "level_distribution": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminLevelBucket"
+            }
+          },
+          "points": {
+            "$ref": "#/components/schemas/AdminPointsMetrics"
+          },
+          "recent_users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRecentUser"
+            }
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminTrendPoint"
+            }
+          },
+          "users": {
+            "$ref": "#/components/schemas/AdminUserMetrics"
           }
         }
       },
@@ -5938,6 +6255,73 @@
           }
         }
       },
+      "AdminPointsMetrics": {
+        "type": "object",
+        "required": [
+          "total_balance",
+          "total_lifetime",
+          "today_earned",
+          "today_spent",
+          "ledger_entries_today"
+        ],
+        "properties": {
+          "ledger_entries_today": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_earned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_spent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_balance": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_lifetime": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdminRecentUser": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "nickname",
+          "role",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "school": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "AdminSiteSettings": {
         "type": "object",
         "required": [
@@ -6012,6 +6396,32 @@
           }
         }
       },
+      "AdminTrendPoint": {
+        "type": "object",
+        "required": [
+          "date",
+          "submissions",
+          "accepted",
+          "registrations"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string"
+          },
+          "registrations": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "submissions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "AdminUpdateUserRequest": {
         "type": "object",
         "properties": {
@@ -6045,6 +6455,182 @@
           }
         }
       },
+      "AdminUserDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "email",
+          "email_verified",
+          "nickname",
+          "role",
+          "is_active",
+          "must_change_password",
+          "created_at",
+          "points_balance",
+          "lifetime_points",
+          "growth_level",
+          "rating",
+          "max_rating",
+          "rated_contest_count",
+          "total_submissions",
+          "accepted_submissions",
+          "accepted_rate",
+          "solved_problem_count",
+          "passkey_count",
+          "problem_list_count",
+          "problem_stats",
+          "language_stats",
+          "comment_mute_reason",
+          "is_muted"
+        ],
+        "properties": {
+          "accepted_rate": {
+            "type": "number",
+            "format": "double"
+          },
+          "accepted_submissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bio": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comment_mute_reason": {
+            "type": "string"
+          },
+          "comment_muted_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "email_verified_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "global_rating_rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "global_solved_rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "growth_level": {
+            "$ref": "#/components/schemas/GrowthLevelInfo"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "is_muted": {
+            "type": "boolean"
+          },
+          "language_stats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserLanguageStat"
+            }
+          },
+          "last_login_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "must_change_password": {
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "passkey_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "points_balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_list_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "problem_stats": {
+            "$ref": "#/components/schemas/ProblemStatsResponse"
+          },
+          "rated_contest_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "school": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "solved_problem_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_submissions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "AdminUserItem": {
         "type": "object",
         "required": [
@@ -6057,9 +6643,26 @@
           "is_active",
           "must_change_password",
           "passkey_count",
-          "created_at"
+          "created_at",
+          "points_balance",
+          "lifetime_points",
+          "growth_level",
+          "rating",
+          "max_rating",
+          "rated_contest_count",
+          "submission_count",
+          "solved_count",
+          "problem_list_count",
+          "is_muted"
         ],
         "properties": {
+          "comment_muted_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -6070,11 +6673,17 @@
           "email_verified": {
             "type": "boolean"
           },
+          "growth_level": {
+            "$ref": "#/components/schemas/GrowthLevelInfo"
+          },
           "id": {
             "type": "integer",
             "format": "int64"
           },
           "is_active": {
+            "type": "boolean"
+          },
+          "is_muted": {
             "type": "boolean"
           },
           "last_login_at": {
@@ -6083,6 +6692,14 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_rating": {
+            "type": "integer",
+            "format": "int32"
           },
           "must_change_password": {
             "type": "boolean"
@@ -6094,6 +6711,22 @@
             "type": "integer",
             "format": "int64"
           },
+          "points_balance": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_list_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "rated_contest_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rating": {
+            "type": "integer",
+            "format": "int32"
+          },
           "role": {
             "$ref": "#/components/schemas/UserRole"
           },
@@ -6103,8 +6736,73 @@
               "null"
             ]
           },
+          "solved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "submission_count": {
+            "type": "integer",
+            "format": "int64"
+          },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "AdminUserMetrics": {
+        "type": "object",
+        "required": [
+          "total",
+          "new_today",
+          "new_7d",
+          "new_30d",
+          "active_7d",
+          "active_30d",
+          "disabled",
+          "email_unverified",
+          "muted",
+          "passkey_users"
+        ],
+        "properties": {
+          "active_30d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "active_7d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "disabled": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "email_unverified": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "muted": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "new_30d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "new_7d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "new_today": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "passkey_users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -9235,9 +9933,26 @@
                 "is_active",
                 "must_change_password",
                 "passkey_count",
-                "created_at"
+                "created_at",
+                "points_balance",
+                "lifetime_points",
+                "growth_level",
+                "rating",
+                "max_rating",
+                "rated_contest_count",
+                "submission_count",
+                "solved_count",
+                "problem_list_count",
+                "is_muted"
               ],
               "properties": {
+                "comment_muted_until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
                 "created_at": {
                   "type": "string",
                   "format": "date-time"
@@ -9248,11 +9963,17 @@
                 "email_verified": {
                   "type": "boolean"
                 },
+                "growth_level": {
+                  "$ref": "#/components/schemas/GrowthLevelInfo"
+                },
                 "id": {
                   "type": "integer",
                   "format": "int64"
                 },
                 "is_active": {
+                  "type": "boolean"
+                },
+                "is_muted": {
                   "type": "boolean"
                 },
                 "last_login_at": {
@@ -9261,6 +9982,14 @@
                     "null"
                   ],
                   "format": "date-time"
+                },
+                "lifetime_points": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "max_rating": {
+                  "type": "integer",
+                  "format": "int32"
                 },
                 "must_change_password": {
                   "type": "boolean"
@@ -9272,6 +10001,22 @@
                   "type": "integer",
                   "format": "int64"
                 },
+                "points_balance": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "problem_list_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "rated_contest_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "rating": {
+                  "type": "integer",
+                  "format": "int32"
+                },
                 "role": {
                   "$ref": "#/components/schemas/UserRole"
                 },
@@ -9280,6 +10025,14 @@
                     "string",
                     "null"
                   ]
+                },
+                "solved_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "submission_count": {
+                  "type": "integer",
+                  "format": "int64"
                 },
                 "username": {
                   "type": "string"
@@ -9807,6 +10560,122 @@
                 "user_id": {
                   "type": "integer",
                   "format": "int64"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_ProblemListSummaryRow": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "title",
+                "description",
+                "kind",
+                "visibility",
+                "is_default_favorite",
+                "is_featured",
+                "cover_theme",
+                "sort_order",
+                "problem_count",
+                "solved_count",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "cover_theme": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "is_default_favorite": {
+                  "type": "boolean"
+                },
+                "is_featured": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/ProblemListKind"
+                },
+                "owner_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "owner_nickname": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "owner_username": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "problem_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "solved_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "sort_order": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "visibility": {
+                  "$ref": "#/components/schemas/ProblemListVisibility"
                 }
               }
             }

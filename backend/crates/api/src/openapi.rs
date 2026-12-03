@@ -1,8 +1,12 @@
 use crate::mail::EmailPurpose;
 use crate::redis_bus::ClusterRollingMetrics;
 use crate::routes::{
-    admin, auth, comments, contests, extras, fps, judges, passkeys, points, problem_lists,
-    problems, ranklist, runs, submissions, taxonomy_admin,
+    admin, admin_dashboard, auth, comments, contests, extras, fps, judges, passkeys, points,
+    problem_lists, problems, ranklist, runs, submissions, taxonomy_admin,
+};
+use hgoj_db::admin_overview::{
+    AdminContentMetrics, AdminJudgingMetrics, AdminLevelBucket, AdminOverviewResponse,
+    AdminPointsMetrics, AdminRecentUser, AdminTrendPoint, AdminUserMetrics,
 };
 use hgoj_db::announcements::AnnouncementRow;
 use hgoj_db::comments::{
@@ -48,7 +52,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.12.0",
+        version = "3.13.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -161,7 +165,10 @@ use utoipa::OpenApi;
         contests::admin_list_contest_participants,
         contests::admin_upsert_contest_participant,
         contests::admin_delete_contest_participant,
+        admin_dashboard::admin_overview,
         extras::admin_list_users,
+        extras::admin_get_user_detail,
+        extras::admin_list_user_problem_lists,
         extras::admin_batch_generate_users,
         extras::admin_update_user,
         extras::admin_reset_user_password,
@@ -341,6 +348,7 @@ use utoipa::OpenApi;
         taxonomy_admin::BatchUpdateProblemsRequest,
         taxonomy_admin::BatchUpdateProblemsResponse,
         PaginatedResponse<ProblemSummaryRow>,
+        PaginatedResponse<ProblemListSummaryRow>,
         PaginatedResponse<submissions::SubmissionSummary>,
         PaginatedResponse<ContestRow>,
         PaginatedResponse<AnnouncementRow>,
@@ -390,6 +398,15 @@ use utoipa::OpenApi;
         hgoj_db::profile::UserLanguageStat,
         AvatarProvider,
         extras::AdminUserItem,
+        extras::AdminUserDetail,
+        AdminOverviewResponse,
+        AdminUserMetrics,
+        AdminPointsMetrics,
+        AdminContentMetrics,
+        AdminJudgingMetrics,
+        AdminLevelBucket,
+        AdminTrendPoint,
+        AdminRecentUser,
         extras::AdminUpdateUserRequest,
         extras::ResetPasswordResponse,
         extras::CreateAnnouncementRequest,

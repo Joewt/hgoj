@@ -18,6 +18,7 @@ import points from './points'
 import comments from './comments'
 import errors from './errors'
 import admin from './admin'
+import adminDashboard from './adminDashboard'
 import adminProblems from './adminProblems'
 import adminTaxonomy from './adminTaxonomy'
 import adminLists from './adminLists'
@@ -53,6 +54,7 @@ export const messages: MessageSchema = {
   comments,
   errors,
   admin,
+  adminDashboard,
   adminProblems,
   adminTaxonomy,
   adminLists,

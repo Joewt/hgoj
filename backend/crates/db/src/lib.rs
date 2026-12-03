@@ -1,3 +1,4 @@
+pub mod admin_overview;
 pub mod announcements;
 pub mod comments;
 pub mod contests;

@@ -16,6 +16,26 @@
 
 ---
 
+## [3.13.0] - 2026-12-03
+
+> 需求文档：[`docs/releases/v3.13.0/PRD.md`](docs/releases/v3.13.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.13.0/DESIGN.md`](docs/releases/v3.13.0/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.13.0/TASKS.md`](docs/releases/v3.13.0/TASKS.md) ｜ 发布说明：[`docs/releases/v3.13.0/RELEASE_NOTES.md`](docs/releases/v3.13.0/RELEASE_NOTES.md)
+
+### Added
+- **管理后台运营总览**：新增 `/admin` 仪表盘，聚合核心 KPI（总用户、今日新增、今日提交、今日通过率、可见题目、待判队列）、用户增长、积分经济与等级分布、内容社区待办、判题健康度、近 14 日提交/通过/注册趋势与最近注册用户；后台默认首页由「比赛管理」改为「运营总览」。
+- **管理端运营总览接口** `GET /api/v1/admin/overview`：单次返回用户、积分、内容、判题、等级分布、14 日趋势与最近注册用户；全部为现有表只读聚合，无数据库迁移。
+- **用户管理 360 视图**：用户列表新增积分余额、累计成长值/等级、通过题数、提交数、创建题单数、禁言状态与最近登录；支持角色、启停、邮箱验证筛选及注册时间/最近登录/积分/成长值/Rating 排序（Rating 明细在详情页）。
+- **用户详情页** `/admin/users/:id`：概览（积分/等级/排名/难度进度/语言分布/活跃热力/资料）、题单（含私有题单）、积分流水（可按原因筛选并调整积分）、通行密钥常驻管理、提交记录（含隐藏题）五个标签页。
+- **管理端用户详情与题单接口**：`GET /api/v1/admin/users/{id}`、`GET /api/v1/admin/users/{id}/problem-lists`。
+- 新增可复用 `UserPasskeysPanel` 与 `AdminTrendChart` 组件；后台导航按「总览 / 题库内容 / 竞赛判题 / 用户社区 / 系统」分组。
+
+### Changed
+- 用户管理列表接口 `GET /api/v1/admin/users` 响应扩展（积分、等级、提交/通过/题单统计、禁言等），新增 `active`、`email_verified`、`sort`、`order` 查询参数；`PATCH /api/v1/admin/users/{id}` 响应同步扩展。
+- 版本号 3.13.0（`backend/Cargo.toml` / `frontend/package.json` / `backend/crates/api/src/openapi.rs`），重新生成 `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`。
+
+### Database
+- 无新增数据库迁移；复用 `users`、`submissions`、`user_problem_status`、`problem_lists`、`point_ledger`、`comments`、`comment_reports`、`judge_nodes` 现有索引。
+
+---
 ## [3.12.0] - 2026-12-03
 
 > 需求文档：[`docs/releases/v3.12.0/PRD.md`](docs/releases/v3.12.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.12.0/DESIGN.md`](docs/releases/v3.12.0/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.12.0/TASKS.md`](docs/releases/v3.12.0/TASKS.md) ｜ 发布说明：[`docs/releases/v3.12.0/RELEASE_NOTES.md`](docs/releases/v3.12.0/RELEASE_NOTES.md)

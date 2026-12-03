@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -20,6 +20,7 @@ import {
   Fold,
   Expand,
   Menu,
+  DataLine,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
@@ -51,21 +52,52 @@ watch(
   },
 )
 
-const navItems = computed(() => [
-  { to: '/admin/problems', key: 'admin.menu.problems', icon: Document, adminOnly: true },
-  { to: '/admin/taxonomy', key: 'admin.menu.taxonomy', icon: PriceTag, adminOnly: true },
-  { to: '/admin/problem-lists', key: 'admin.menu.problemLists', icon: Collection, adminOnly: false },
-  { to: '/admin/contests', key: 'admin.menu.contests', icon: Trophy, adminOnly: false },
-  { to: '/admin/plagiarism', key: 'admin.menu.plagiarism', icon: WarnTriangleFilled, adminOnly: false },
-  { to: '/admin/users', key: 'admin.menu.users', icon: User, adminOnly: true },
-  { to: '/admin/points', key: 'admin.menu.points', icon: Coin, adminOnly: true },
-  { to: '/admin/comments', key: 'admin.menu.comments', icon: ChatDotRound, adminOnly: true },
-  { to: '/admin/announcements', key: 'admin.menu.announcements', icon: Bell, adminOnly: true },
-  { to: '/admin/rejudge', key: 'admin.menu.rejudge', icon: Refresh, adminOnly: true },
-  { to: '/admin/judges', key: 'admin.menu.judges', icon: Monitor, adminOnly: true },
-  { to: '/admin/languages', key: 'admin.menu.languages', icon: Cpu, adminOnly: true },
-  { to: '/admin/settings', key: 'admin.menu.settings', icon: Setting, adminOnly: true },
-].filter((item) => !item.adminOnly || auth.isAdmin))
+interface AdminNavItem {
+  to: string
+  key: string
+  icon: Component
+  adminOnly: boolean
+  group: string
+  exact?: boolean
+}
+
+const navItems = computed<AdminNavItem[]>(() =>
+  (
+    [
+      { to: '/admin', key: 'admin.menu.dashboard', icon: DataLine, adminOnly: true, group: 'admin.groups.overview', exact: true },
+      { to: '/admin/problems', key: 'admin.menu.problems', icon: Document, adminOnly: true, group: 'admin.groups.content' },
+      { to: '/admin/taxonomy', key: 'admin.menu.taxonomy', icon: PriceTag, adminOnly: true, group: 'admin.groups.content' },
+      { to: '/admin/problem-lists', key: 'admin.menu.problemLists', icon: Collection, adminOnly: false, group: 'admin.groups.content' },
+      { to: '/admin/contests', key: 'admin.menu.contests', icon: Trophy, adminOnly: false, group: 'admin.groups.contests' },
+      { to: '/admin/plagiarism', key: 'admin.menu.plagiarism', icon: WarnTriangleFilled, adminOnly: false, group: 'admin.groups.contests' },
+      { to: '/admin/rejudge', key: 'admin.menu.rejudge', icon: Refresh, adminOnly: true, group: 'admin.groups.contests' },
+      { to: '/admin/judges', key: 'admin.menu.judges', icon: Monitor, adminOnly: true, group: 'admin.groups.contests' },
+      { to: '/admin/languages', key: 'admin.menu.languages', icon: Cpu, adminOnly: true, group: 'admin.groups.contests' },
+      { to: '/admin/users', key: 'admin.menu.users', icon: User, adminOnly: true, group: 'admin.groups.community' },
+      { to: '/admin/points', key: 'admin.menu.points', icon: Coin, adminOnly: true, group: 'admin.groups.community' },
+      { to: '/admin/comments', key: 'admin.menu.comments', icon: ChatDotRound, adminOnly: true, group: 'admin.groups.community' },
+      { to: '/admin/announcements', key: 'admin.menu.announcements', icon: Bell, adminOnly: true, group: 'admin.groups.community' },
+      { to: '/admin/settings', key: 'admin.menu.settings', icon: Setting, adminOnly: true, group: 'admin.groups.system' },
+    ] as AdminNavItem[]
+  ).filter((item) => !item.adminOnly || auth.isAdmin),
+)
+
+const navGroups = computed(() => {
+  const groups: { key: string; items: AdminNavItem[] }[] = []
+  for (const item of navItems.value) {
+    const last = groups[groups.length - 1]
+    if (last && last.key === item.group) {
+      last.items.push(item)
+    } else {
+      groups.push({ key: item.group, items: [item] })
+    }
+  }
+  return groups
+})
+
+function isActive(item: AdminNavItem): boolean {
+  return item.exact ? route.path === item.to : route.path.startsWith(item.to)
+}
 </script>
 
 <template>
@@ -91,21 +123,21 @@ const navItems = computed(() => [
       </div>
 
       <nav class="sidebar-nav">
-        <el-tooltip
-          v-for="item in navItems"
-          :key="item.to"
-          :content="t(item.key)"
-          placement="right"
-          :disabled="!collapsed"
-        >
-          <router-link
-            :to="item.to"
-            :class="{ active: route.path.startsWith(item.to) }"
+        <div v-for="group in navGroups" :key="group.key" class="nav-group">
+          <div v-if="!collapsed" class="nav-group-title">{{ t(group.key) }}</div>
+          <el-tooltip
+            v-for="item in group.items"
+            :key="item.to"
+            :content="t(item.key)"
+            placement="right"
+            :disabled="!collapsed"
           >
-            <el-icon><component :is="item.icon" /></el-icon>
-            <span v-if="!collapsed" class="truncate">{{ t(item.key) }}</span>
-          </router-link>
-        </el-tooltip>
+            <router-link :to="item.to" :class="{ active: isActive(item) }">
+              <el-icon><component :is="item.icon" /></el-icon>
+              <span v-if="!collapsed" class="truncate">{{ t(item.key) }}</span>
+            </router-link>
+          </el-tooltip>
+        </div>
       </nav>
 
       <div class="sidebar-footer" :class="{ 'is-collapsed': collapsed }">
@@ -134,15 +166,18 @@ const navItems = computed(() => [
     >
       <div class="drawer-wrap">
         <nav class="sidebar-nav">
-          <router-link
-            v-for="item in navItems"
-            :key="item.to"
-            :to="item.to"
-            :class="{ active: route.path.startsWith(item.to) }"
-          >
-            <el-icon><component :is="item.icon" /></el-icon>
-            <span>{{ t(item.key) }}</span>
-          </router-link>
+          <div v-for="group in navGroups" :key="group.key" class="nav-group">
+            <div class="nav-group-title">{{ t(group.key) }}</div>
+            <router-link
+              v-for="item in group.items"
+              :key="item.to"
+              :to="item.to"
+              :class="{ active: isActive(item) }"
+            >
+              <el-icon><component :is="item.icon" /></el-icon>
+              <span>{{ t(item.key) }}</span>
+            </router-link>
+          </div>
         </nav>
         <div class="sidebar-footer">
           <el-button text @click="router.push('/')">
@@ -276,6 +311,27 @@ const navItems = computed(() => [
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   color: var(--text-secondary);
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.nav-group + .nav-group {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-default);
+}
+
+.nav-group-title {
+  padding: 0 var(--space-3);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
 }
 
 .admin-sidebar.collapsed .sidebar-nav a {
