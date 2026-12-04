@@ -9,6 +9,9 @@
     "typecheck": "vue-tsc --noEmit",
     "i18n:check": "node scripts/check-i18n-keys.mjs",
     "style:check": "node scripts/check-style-tokens.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "preview": "vite preview",
     "gen:api": "openapi-typescript ../docs/openapi.json -o src/api/schema.d.ts",
     "cf:dev": "CF_BUILD=1 cf dev",
@@ -43,10 +46,14 @@
     "@types/katex": "^0.16.7",
     "@types/markdown-it": "^14.2.0",
     "@vitejs/plugin-vue": "^6.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vue/test-utils": "^2.6.0",
     "cf": "1.0.0-rc.7",
+    "jsdom": "^31.0.1",
     "openapi-typescript": "^7.6.1",
     "typescript": "^6.0.3",
     "vite": "^8.4.0",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14"
   }
 }

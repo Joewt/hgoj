@@ -273,4 +273,204 @@ mod tests {
         let unverified_admin = sample_user(UserRole::Admin, false);
         assert!(require_verified_email(&unverified_admin, &site).is_ok());
     }
+
+    fn sample_session() -> SessionRow {
+        let now = Utc::now();
+        SessionRow {
+            id: "sid-123".into(),
+            user_id: Some(1),
+            csrf_token: "csrf-secret-token".into(),
+            data: serde_json::json!({}).into(),
+            created_at: now,
+            expires_at: now + chrono::Duration::days(7),
+        }
+    }
+
+    #[test]
+    fn cookie_extract_and_builders() {
+        let mut headers = HeaderMap::new();
+        assert_eq!(extract_cookie(&headers, SESSION_COOKIE_NAME), None);
+
+        headers.insert(
+            header::COOKIE,
+            HeaderValue::from_static("foo=bar; hgoj_sid=abc-123; theme=dark"),
+        );
+        assert_eq!(
+            extract_cookie(&headers, SESSION_COOKIE_NAME).as_deref(),
+            Some("abc-123")
+        );
+        assert_eq!(extract_cookie(&headers, "missing"), None);
+
+        let c_plain = build_session_cookie("sid1", false)
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(c_plain.contains("hgoj_sid=sid1"));
+        assert!(c_plain.contains("HttpOnly"));
+        assert!(!c_plain.contains("Secure"));
+
+        let c_sec = build_session_cookie("sid1", true)
+            .to_str()
+            .unwrap()
+            .to_string();
+        assert!(c_sec.contains("Secure"));
+
+        let clear_plain = build_clear_cookie(false).to_str().unwrap().to_string();
+        assert!(clear_plain.contains("Max-Age=0"));
+        assert!(!clear_plain.contains("Secure"));
+        assert!(build_clear_cookie(true)
+            .to_str()
+            .unwrap()
+            .contains("Secure"));
+    }
+
+    #[test]
+    fn verify_csrf_validates_token_and_origin() {
+        let sess = sample_session();
+        let mut headers = HeaderMap::new();
+
+        // Missing token rejected
+        assert_eq!(
+            verify_csrf(&headers, &sess)
+                .unwrap_err()
+                .status_and_envelope()
+                .0,
+            403
+        );
+
+        // Wrong token rejected
+        headers.insert("x-csrf-token", HeaderValue::from_static("wrong"));
+        assert_eq!(
+            verify_csrf(&headers, &sess)
+                .unwrap_err()
+                .status_and_envelope()
+                .0,
+            403
+        );
+
+        // Correct token without Origin succeeds
+        headers.insert(
+            "x-csrf-token",
+            HeaderValue::from_static("csrf-secret-token"),
+        );
+        assert!(verify_csrf(&headers, &sess).is_ok());
+
+        // Matching Origin + Host (case-insensitive) succeeds
+        headers.insert(header::HOST, HeaderValue::from_static("oj.hgoj.ac:8080"));
+        headers.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("https://OJ.HGOJ.AC:8080"),
+        );
+        assert!(verify_csrf(&headers, &sess).is_ok());
+
+        // Cross-origin rejected even with valid CSRF token
+        headers.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("https://evil.example.com"),
+        );
+        assert_eq!(
+            verify_csrf(&headers, &sess)
+                .unwrap_err()
+                .status_and_envelope()
+                .0,
+            403
+        );
+    }
+
+    #[test]
+    fn role_and_user_guards_enforce_rbac_active_and_password_change() {
+        let empty = SessionContext {
+            session: None,
+            user: None,
+        };
+        assert_eq!(
+            require_user(&empty, false)
+                .unwrap_err()
+                .status_and_envelope()
+                .0,
+            401
+        );
+
+        let anon = SessionContext {
+            session: Some(sample_session()),
+            user: None,
+        };
+        assert_eq!(
+            require_user(&anon, false)
+                .unwrap_err()
+                .status_and_envelope()
+                .0,
+            401
+        );
+
+        let mut disabled_user = sample_user(UserRole::User, true);
+        disabled_user.is_active = false;
+        let disabled_ctx = SessionContext {
+            session: Some(sample_session()),
+            user: Some(disabled_user),
+        };
+        assert_eq!(
+            require_user(&disabled_ctx, true)
+                .unwrap_err()
+                .status_and_envelope()
+                .1
+                .error
+                .code,
+            "account_disabled"
+        );
+
+        let mut must_chg = sample_user(UserRole::User, true);
+        must_chg.must_change_password = true;
+        let must_chg_ctx = SessionContext {
+            session: Some(sample_session()),
+            user: Some(must_chg),
+        };
+        assert_eq!(
+            require_user(&must_chg_ctx, false)
+                .unwrap_err()
+                .status_and_envelope()
+                .1
+                .error
+                .code,
+            "password_change_required"
+        );
+        assert!(require_user(&must_chg_ctx, true).is_ok());
+
+        let user_ctx = SessionContext {
+            session: Some(sample_session()),
+            user: Some(sample_user(UserRole::User, true)),
+        };
+        assert!(require_user(&user_ctx, false).is_ok());
+        assert!(require_teacher_or_admin(&user_ctx).is_err());
+        assert!(require_admin(&user_ctx).is_err());
+
+        let teacher_ctx = SessionContext {
+            session: Some(sample_session()),
+            user: Some(sample_user(UserRole::Teacher, true)),
+        };
+        assert!(require_teacher_or_admin(&teacher_ctx).is_ok());
+        assert!(require_admin(&teacher_ctx).is_err());
+
+        let admin_ctx = SessionContext {
+            session: Some(sample_session()),
+            user: Some(sample_user(UserRole::Admin, true)),
+        };
+        assert!(require_teacher_or_admin(&admin_ctx).is_ok());
+        assert!(require_admin(&admin_ctx).is_ok());
+    }
+
+    #[test]
+    fn client_ip_prefers_forwarded_headers_and_falls_back() {
+        let mut h = HeaderMap::new();
+        assert_eq!(client_ip(&h), "127.0.0.1");
+
+        h.insert("x-real-ip", HeaderValue::from_static("10.0.0.2"));
+        assert_eq!(client_ip(&h), "10.0.0.2");
+
+        h.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("203.0.113.5, 10.0.0.1"),
+        );
+        assert_eq!(client_ip(&h), "203.0.113.5");
+    }
 }

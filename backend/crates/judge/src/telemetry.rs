@@ -74,6 +74,10 @@ impl TelemetryCollector {
 
 fn read_proc_cpu() -> Option<PrevCpu> {
     let text = std::fs::read_to_string("/proc/stat").ok()?;
+    parse_proc_cpu(&text)
+}
+
+fn parse_proc_cpu(text: &str) -> Option<PrevCpu> {
     let line = text.lines().next()?;
     let mut parts = line.split_whitespace();
     if parts.next()? != "cpu" {
@@ -92,6 +96,10 @@ fn read_proc_mem_mb() -> (u64, u64) {
     let Ok(text) = std::fs::read_to_string("/proc/meminfo") else {
         return (0, 0);
     };
+    parse_proc_mem_mb(&text)
+}
+
+fn parse_proc_mem_mb(text: &str) -> (u64, u64) {
     let mut total_kb = 0u64;
     let mut avail_kb = 0u64;
     for line in text.lines() {
@@ -117,8 +125,46 @@ fn read_proc_load_1m() -> f32 {
     let Ok(text) = std::fs::read_to_string("/proc/loadavg") else {
         return 0.0;
     };
+    parse_proc_load_1m(&text)
+}
+
+fn parse_proc_load_1m(text: &str) -> f32 {
     text.split_whitespace()
         .next()
         .and_then(|s| s.parse::<f32>().ok())
         .unwrap_or(0.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_proc_cpu_mem_and_loadavg() {
+        let cpu = parse_proc_cpu("cpu  100 20 30 400 50 0 0 0\ncpu0 50 10 15 200 25\n").unwrap();
+        assert_eq!(cpu.total, 600);
+        assert_eq!(cpu.idle, 450);
+
+        assert!(parse_proc_cpu("notcpu 1 2 3 4").is_none());
+        assert!(parse_proc_cpu("cpu 1 2 3").is_none());
+        assert!(parse_proc_cpu("").is_none());
+
+        let meminfo = "MemTotal:       16384000 kB\nMemFree:         2048000 kB\nMemAvailable:    6144000 kB\n";
+        assert_eq!(parse_proc_mem_mb(meminfo), (10000, 16000));
+        assert_eq!(parse_proc_mem_mb(""), (0, 0));
+
+        assert!((parse_proc_load_1m("1.25 0.90 0.70 2/300 12345\n") - 1.25).abs() < 1e-4);
+        assert_eq!(parse_proc_load_1m("invalid"), 0.0);
+    }
+
+    #[test]
+    fn collector_populates_cache_metrics_and_bounds_cpu() {
+        let collector = TelemetryCollector::default();
+        let m = collector.collect(123_456, 7, 42, 3);
+        assert_eq!(m.cache_bytes, 123_456);
+        assert_eq!(m.cache_entries, 7);
+        assert_eq!(m.cache_hits, 42);
+        assert_eq!(m.cache_misses, 3);
+        assert!((0.0..=100.0).contains(&m.cpu_pct));
+    }
 }

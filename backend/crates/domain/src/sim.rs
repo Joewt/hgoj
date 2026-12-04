@@ -320,4 +320,31 @@ mod tests {
         let sim = compute_similarity_pct(a, b);
         assert!(sim < 50, "expected <50%, got {}%", sim);
     }
+
+    #[test]
+    fn short_or_empty_sources_return_zero_and_identical_returns_100() {
+        assert_eq!(compute_similarity_pct("", ""), 0);
+        assert_eq!(compute_similarity_pct("int x = 1;", "int x = 1;"), 0);
+
+        let py_a = r#"
+# hash comment ignored
+def solve(n):
+    total = 0
+    for idx in range(n):
+        if idx % 2 == 0:
+            total += idx * 3 + 1
+    return "done\n"
+"#;
+        let py_b = r#"
+# another comment
+def compute(limit):
+    acc = 0
+    for k in range(limit):
+        if k % 2 == 0:
+            acc += k * 3 + 1
+    return 'other\'s'
+"#;
+        assert_eq!(compute_similarity_pct(py_a, py_a), 100);
+        assert!(compute_similarity_pct(py_a, py_b) >= 90);
+    }
 }

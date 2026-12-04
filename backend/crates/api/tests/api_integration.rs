@@ -1,0 +1,1370 @@
+//! Full-stack HTTP integration tests for `hgoj-api` against real PostgreSQL 18 + Redis 7.
+//!
+//! Spins up the real Axum router (`build_router`) on an ephemeral `127.0.0.1:0` port.
+//! Requires `TEST_DATABASE_URL` (and optionally `TEST_REDIS_URL`).
+//! Skips cleanly if `TEST_DATABASE_URL` is unset unless `CI_REQUIRE_INTEGRATION=1`.
+
+use chrono::{Duration, Utc};
+use hgoj_api::mail::config::MailConfig;
+use hgoj_api::mail::router::EmailRouter;
+use hgoj_api::passkey::config::{WebAuthnConfig, WebAuthnService};
+use hgoj_api::redis_bus::RedisBus;
+use hgoj_api::routes::build_router;
+use hgoj_api::security::hash_password;
+use hgoj_api::state::AppState;
+use hgoj_api::turnstile::{TurnstileConfig, TurnstileVerifier};
+use hgoj_db::settings::update_site_settings;
+use hgoj_db::submissions::{claim_next_submission, finish_submission, FinishSubmissionInput};
+use hgoj_db::users::{create_user, CreateUserInput};
+use hgoj_domain::{CaptchaProvider, JudgeCaseDetail, JudgeResult, UserRole};
+use reqwest::{Client, Method, Response, StatusCode};
+use serde_json::{json, Value};
+use std::io::{Cursor, Write};
+use std::path::PathBuf;
+use std::sync::Arc;
+use tokio::net::TcpListener;
+use uuid::Uuid;
+use zip::write::SimpleFileOptions;
+use zip::ZipWriter;
+
+struct TestServer {
+    base_url: String,
+    host: String,
+    state: AppState,
+    data_dir: PathBuf,
+    _handle: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for TestServer {
+    fn drop(&mut self) {
+        self._handle.abort();
+        let _ = std::fs::remove_dir_all(&self.data_dir);
+    }
+}
+
+async fn start_server() -> Option<TestServer> {
+    let db_url = match std::env::var("TEST_DATABASE_URL") {
+        Ok(u) if !u.trim().is_empty() => u,
+        _ => {
+            if std::env::var("CI_REQUIRE_INTEGRATION").ok().as_deref() == Some("1") {
+                panic!("CI_REQUIRE_INTEGRATION=1 but TEST_DATABASE_URL is not set");
+            }
+            eprintln!("skipping api_integration test: TEST_DATABASE_URL not set");
+            return None;
+        }
+    };
+    let redis_url = std::env::var("TEST_REDIS_URL")
+        .ok()
+        .filter(|s| !s.trim().is_empty());
+
+    let pool = hgoj_db::connect_pool(&db_url, 10)
+        .await
+        .expect("connect TEST_DATABASE_URL");
+    hgoj_db::run_migrations(&pool)
+        .await
+        .expect("run migrations");
+
+    // Disable captcha & email verification gate by default for deterministic API tests
+    update_site_settings(
+        &pool,
+        None,
+        Some(true),
+        Some(CaptchaProvider::None),
+        Some(false),
+        None,
+        None,
+        Some(true),
+    )
+    .await
+    .expect("configure test site settings");
+
+    let data_dir = std::env::temp_dir().join(format!(
+        "hgoj-api-int-{}-{}",
+        std::process::id(),
+        &Uuid::new_v4().simple().to_string()[..8]
+    ));
+    std::fs::create_dir_all(&data_dir).unwrap();
+
+    let mail_cfg = MailConfig::default();
+    let mailer = Arc::new(EmailRouter::from_config(&mail_cfg).unwrap());
+    let turnstile = Arc::new(TurnstileVerifier::from_config(TurnstileConfig::default()).unwrap());
+    let passkey_cfg = WebAuthnConfig {
+        rp_id: "localhost".into(),
+        rp_name: "HGOJ Test".into(),
+        rp_origins: vec!["http://localhost:5173".parse().unwrap()],
+    };
+    let passkey = Some(Arc::new(WebAuthnService::from_config(passkey_cfg).unwrap()));
+
+    let redis = RedisBus::connect(redis_url).await;
+    let state = AppState::new(
+        pool,
+        data_dir.clone(),
+        false,
+        redis,
+        Some("bootstrap-judge-secret".into()),
+        false,
+        75,
+        mailer,
+        turnstile,
+        passkey,
+    );
+
+    let router = build_router(state.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let handle = tokio::spawn(async move {
+        let _ = axum::serve(listener, router).await;
+    });
+
+    Some(TestServer {
+        base_url: format!("http://{}", addr),
+        host: addr.to_string(),
+        state,
+        data_dir,
+        _handle: handle,
+    })
+}
+
+fn uniq(prefix: &str) -> String {
+    format!("{}_{}", prefix, &Uuid::new_v4().simple().to_string()[..8])
+}
+
+struct TestClient {
+    http: Client,
+    base_url: String,
+    origin: String,
+    sid: Option<String>,
+    csrf: String,
+}
+
+impl TestClient {
+    fn new(server: &TestServer) -> Self {
+        Self {
+            http: Client::builder().build().unwrap(),
+            base_url: server.base_url.clone(),
+            origin: format!("http://{}", server.host),
+            sid: None,
+            csrf: String::new(),
+        }
+    }
+
+    fn absorb_cookies(&mut self, resp: &Response) {
+        for val in resp.headers().get_all(reqwest::header::SET_COOKIE) {
+            if let Ok(s) = val.to_str() {
+                if let Some(rest) = s.strip_prefix("hgoj_sid=") {
+                    let v = rest.split(';').next().unwrap_or("");
+                    if v.is_empty() {
+                        self.sid = None;
+                    } else {
+                        self.sid = Some(v.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    async fn init_session(&mut self) -> Value {
+        let resp = self.raw(Method::GET, "/api/v1/auth/me", None).await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        let body: Value = resp.json().await.unwrap();
+        self.csrf = body["csrf_token"].as_str().unwrap_or("").to_string();
+        body
+    }
+
+    async fn raw(&mut self, method: Method, path: &str, json_body: Option<Value>) -> Response {
+        let url = format!("{}{}", self.base_url, path);
+        let mut req = self.http.request(method.clone(), &url);
+        if let Some(ref sid) = self.sid {
+            req = req.header("cookie", format!("hgoj_sid={}", sid));
+        }
+        if method != Method::GET {
+            req = req
+                .header("x-csrf-token", &self.csrf)
+                .header("origin", &self.origin);
+        }
+        if let Some(b) = json_body {
+            req = req.json(&b);
+        }
+        let resp = req.send().await.unwrap();
+        self.absorb_cookies(&resp);
+        resp
+    }
+
+    async fn get(&mut self, path: &str) -> Response {
+        self.raw(Method::GET, path, None).await
+    }
+
+    async fn post(&mut self, path: &str, body: Value) -> Response {
+        self.raw(Method::POST, path, Some(body)).await
+    }
+
+    async fn patch(&mut self, path: &str, body: Value) -> Response {
+        self.raw(Method::PATCH, path, Some(body)).await
+    }
+
+    async fn put(&mut self, path: &str, body: Value) -> Response {
+        self.raw(Method::PUT, path, Some(body)).await
+    }
+
+    async fn delete(&mut self, path: &str) -> Response {
+        self.raw(Method::DELETE, path, None).await
+    }
+
+    async fn post_multipart_file(
+        &mut self,
+        path: &str,
+        field_name: &str,
+        filename: &str,
+        content_type: &str,
+        bytes: &[u8],
+    ) -> Response {
+        let boundary = "----HgojTestBoundary7MA4YWxkTrZu0gW";
+        let mut body = Vec::new();
+        write!(
+            &mut body,
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"{field_name}\"; filename=\"{filename}\"\r\nContent-Type: {content_type}\r\n\r\n"
+        )
+        .unwrap();
+        body.extend_from_slice(bytes);
+        write!(&mut body, "\r\n--{boundary}--\r\n").unwrap();
+
+        let url = format!("{}{}", self.base_url, path);
+        let mut req = self
+            .http
+            .post(&url)
+            .header(
+                "content-type",
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .header("x-csrf-token", &self.csrf)
+            .header("origin", &self.origin)
+            .body(body);
+        if let Some(ref sid) = self.sid {
+            req = req.header("cookie", format!("hgoj_sid={}", sid));
+        }
+        let resp = req.send().await.unwrap();
+        self.absorb_cookies(&resp);
+        resp
+    }
+
+    async fn login(&mut self, identifier: &str, password: &str) -> Value {
+        if self.csrf.is_empty() {
+            self.init_session().await;
+        }
+        let resp = self
+            .post(
+                "/api/v1/auth/login",
+                json!({ "identifier": identifier, "password": password }),
+            )
+            .await;
+        assert_eq!(
+            resp.status(),
+            StatusCode::OK,
+            "login failed for {identifier}"
+        );
+        let body: Value = resp.json().await.unwrap();
+        self.csrf = body["csrf_token"].as_str().unwrap().to_string();
+        body
+    }
+}
+
+async fn seed_user(server: &TestServer, prefix: &str, role: UserRole) -> (i64, String, String) {
+    let username = uniq(prefix);
+    let email = format!("{username}@test.hgoj.local");
+    let password = "TestPassword123!";
+    let hash = hash_password(password).unwrap();
+    let row = create_user(
+        &server.state.pool,
+        CreateUserInput {
+            username: &username,
+            email: &email,
+            email_verified: true,
+            password_hash: &hash,
+            nickname: &username,
+            school: Some("HGOJ"),
+            role,
+        },
+    )
+    .await
+    .unwrap();
+    (row.id, username, password.to_string())
+}
+
+fn make_testdata_zip(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut buf = Cursor::new(Vec::new());
+    {
+        let mut z = ZipWriter::new(&mut buf);
+        let opts = SimpleFileOptions::default();
+        for (name, data) in files {
+            z.start_file(*name, opts).unwrap();
+            z.write_all(data).unwrap();
+        }
+        z.finish().unwrap();
+    }
+    buf.into_inner()
+}
+
+#[tokio::test]
+async fn system_openapi_headers_and_auth_csrf_guardrails() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let mut cli = TestClient::new(&server);
+
+    // Health, site, languages, OpenAPI & security headers
+    let h = cli.get("/api/v1/health").await;
+    assert_eq!(h.status(), StatusCode::OK);
+    assert_eq!(
+        h.headers()
+            .get("x-content-type-options")
+            .and_then(|v| v.to_str().ok()),
+        Some("nosniff")
+    );
+    assert_eq!(
+        h.headers()
+            .get("referrer-policy")
+            .and_then(|v| v.to_str().ok()),
+        Some("strict-origin-when-cross-origin")
+    );
+
+    let site: Value = cli.get("/api/v1/site").await.json().await.unwrap();
+    assert!(site["name"].is_string());
+
+    let langs: Value = cli.get("/api/v1/languages").await.json().await.unwrap();
+    assert!(langs
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|l| l["id"] == 21 && l["code"] == "rust"));
+
+    let openapi = cli.get("/api/openapi.json").await;
+    assert_eq!(openapi.status(), StatusCode::OK);
+    assert!(openapi.text().await.unwrap().contains("\"openapi\":\"3.1"));
+
+    let docs = cli.get("/api/docs").await;
+    assert_eq!(docs.status(), StatusCode::OK);
+
+    // Session & captcha
+    let me = cli.init_session().await;
+    assert!(me["user"].is_null());
+    assert!(!cli.csrf.is_empty());
+
+    let cap = cli.post("/api/v1/auth/captcha", json!({})).await;
+    assert_eq!(cap.status(), StatusCode::OK);
+    let cap_body: Value = cap.json().await.unwrap();
+    assert!(cap_body["png_base64"].is_string());
+
+    // Register via HTTP API
+    let uname = uniq("regu");
+    let reg = cli
+        .post(
+            "/api/v1/auth/register",
+            json!({
+                "username": uname,
+                "email": format!("{uname}@test.hgoj.local"),
+                "nickname": "Reg User",
+                "password": "Password123!"
+            }),
+        )
+        .await;
+    assert_eq!(reg.status(), StatusCode::CREATED);
+    let reg_body: Value = reg.json().await.unwrap();
+    cli.csrf = reg_body["csrf_token"].as_str().unwrap().to_string();
+    assert_eq!(reg_body["user"]["username"], uname);
+
+    // Cross-origin POST MUST be rejected with 403 csrf_invalid
+    let bad_origin = cli
+        .http
+        .post(format!("{}/api/v1/auth/logout", server.base_url))
+        .header("cookie", format!("hgoj_sid={}", cli.sid.as_ref().unwrap()))
+        .header("x-csrf-token", &cli.csrf)
+        .header("origin", "https://evil.example.com")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(bad_origin.status(), StatusCode::FORBIDDEN);
+
+    // Missing CSRF token MUST be rejected with 403
+    let no_csrf = cli
+        .http
+        .post(format!("{}/api/v1/auth/logout", server.base_url))
+        .header("cookie", format!("hgoj_sid={}", cli.sid.as_ref().unwrap()))
+        .header("origin", &cli.origin)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(no_csrf.status(), StatusCode::FORBIDDEN);
+
+    // Change password (rotates session & returns refreshed CSRF token)
+    let chg = cli
+        .patch(
+            "/api/v1/auth/password",
+            json!({
+                "old_password": "Password123!",
+                "new_password": "NewPassword456!"
+            }),
+        )
+        .await;
+    assert_eq!(chg.status(), StatusCode::OK);
+    let chg_body: Value = chg.json().await.unwrap();
+    if let Some(new_csrf) = chg_body["csrf_token"].as_str() {
+        cli.csrf = new_csrf.to_string();
+    }
+
+    // Logout then login with new password
+    let out = cli.post("/api/v1/auth/logout", json!({})).await;
+    assert_eq!(out.status(), StatusCode::NO_CONTENT);
+
+    let mut cli2 = TestClient::new(&server);
+    let logged = cli2.login(&uname, "NewPassword456!").await;
+    assert_eq!(logged["user"]["username"], uname);
+
+    // Send email verification code via ConsoleProvider
+    let send_code = cli2
+        .post(
+            "/api/v1/auth/email-code",
+            json!({ "purpose": "verify_email" }),
+        )
+        .await;
+    assert_eq!(send_code.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn rbac_matrix_and_hidden_problem_anti_leak_guardrail() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "adm", UserRole::Admin).await;
+    let (_tid, teacher_u, teacher_p) = seed_user(&server, "tch", UserRole::Teacher).await;
+    let (_uid, user_u, user_p) = seed_user(&server, "stu", UserRole::User).await;
+
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_u, &teacher_p).await;
+    let mut user = TestClient::new(&server);
+    user.login(&user_u, &user_p).await;
+
+    // Regular user gets 403 on all admin routes
+    for path in [
+        "/api/v1/admin/overview",
+        "/api/v1/admin/users",
+        "/api/v1/admin/problems",
+        "/api/v1/admin/settings",
+        "/api/v1/admin/judges/overview",
+        "/api/v1/admin/points/config",
+        "/api/v1/admin/comments",
+        "/api/v1/admin/problem-banks",
+        "/api/v1/admin/tags",
+        "/api/v1/admin/languages",
+    ] {
+        let r = user.get(path).await;
+        assert_eq!(
+            r.status(),
+            StatusCode::FORBIDDEN,
+            "regular user should get 403 on {path}"
+        );
+    }
+
+    // Teacher cannot access admin-only endpoints
+    for path in [
+        "/api/v1/admin/overview",
+        "/api/v1/admin/users",
+        "/api/v1/admin/problems",
+        "/api/v1/admin/settings",
+    ] {
+        let r = teacher.get(path).await;
+        assert_eq!(
+            r.status(),
+            StatusCode::FORBIDDEN,
+            "teacher should get 403 on {path}"
+        );
+    }
+
+    // Admin creates visible problem P_pub and hidden problem P_hid
+    let p_pub: Value = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("Visible"),
+                "statement_md": "Public",
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let p_pub_id = p_pub["id"].as_i64().unwrap();
+
+    let p_hid_title = uniq("TopSecretHidden");
+    let p_hid: Value = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": p_hid_title,
+                "statement_md": "Secret",
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": false
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let p_hid_id = p_hid["id"].as_i64().unwrap();
+
+    // Non-admin CANNOT read hidden problem directly, via list, or submit to it outside a contest
+    assert_eq!(
+        user.get(&format!("/api/v1/problems/{p_hid_id}"))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    let pub_list: Value = user
+        .get(&format!("/api/v1/problems?q={p_hid_title}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(pub_list["total"], 0);
+
+    let sub_hid = user
+        .post(
+            "/api/v1/submissions",
+            json!({ "problem_id": p_hid_id, "language_id": 1, "source": "int main(){}" }),
+        )
+        .await;
+    assert_eq!(sub_hid.status(), StatusCode::NOT_FOUND);
+
+    // Admin creates an official list containing both P_pub and P_hid -> user only sees P_pub!
+    let list_resp: Value = admin
+        .post(
+            "/api/v1/problem-lists",
+            json!({
+                "title": uniq("AntiLeakList"),
+                "description": "test",
+                "kind": "official",
+                "visibility": "public"
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let list_id = list_resp["id"].as_i64().unwrap();
+    let add_r = admin
+        .post(
+            &format!("/api/v1/problem-lists/{list_id}/items"),
+            json!({ "items": [{ "problem_id": p_pub_id }, { "problem_id": p_hid_id }] }),
+        )
+        .await;
+    assert_eq!(add_r.status(), StatusCode::OK);
+
+    let user_list: Value = user
+        .get(&format!("/api/v1/problem-lists/{list_id}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(user_list["items"].as_array().unwrap().len(), 1);
+    assert_eq!(user_list["items"][0]["problem_id"], p_pub_id);
+
+    // Teacher creates own ongoing contest, mounts P_hid -> user CAN view & submit via contest!
+    let now = Utc::now();
+    let contest_r = teacher
+        .post(
+            "/api/v1/admin/contests",
+            json!({
+                "title": uniq("TeacherContest"),
+                "start_at": (now - Duration::minutes(10)).to_rfc3339(),
+                "end_at": (now + Duration::hours(2)).to_rfc3339(),
+                "scoring_rule": "acm",
+                "is_public": true,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(contest_r.status(), StatusCode::CREATED);
+    let cid = contest_r.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    // Admin creates another contest -> Teacher MUST get 403 editing Admin's contest!
+    let admin_contest_id = admin
+        .post(
+            "/api/v1/admin/contests",
+            json!({
+                "title": uniq("AdminContest"),
+                "start_at": (now - Duration::minutes(10)).to_rfc3339(),
+                "end_at": (now + Duration::hours(2)).to_rfc3339(),
+                "scoring_rule": "acm",
+                "is_public": true,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json::<Value>()
+        .await
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(
+        teacher
+            .patch(
+                &format!("/api/v1/admin/contests/{admin_contest_id}"),
+                json!({ "title": "Hijacked" })
+            )
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    // Attach P_hid to Teacher's running contest
+    let attach = teacher
+        .put(
+            &format!("/api/v1/admin/contests/{cid}/problems"),
+            json!({ "problems": [{ "problem_id": p_hid_id, "label": "A", "ordinal": 0, "score": 100 }] }),
+        )
+        .await;
+    assert_eq!(attach.status(), StatusCode::OK);
+
+    // User CAN read P_hid through the running contest endpoint & submit to it!
+    let cp_detail = user
+        .get(&format!("/api/v1/contests/{cid}/problems/A"))
+        .await;
+    assert_eq!(cp_detail.status(), StatusCode::OK);
+    let cp_json: Value = cp_detail.json().await.unwrap();
+    assert_eq!(cp_json["problem"]["id"], p_hid_id);
+
+    let contest_sub = user
+        .post(
+            "/api/v1/submissions",
+            json!({
+                "problem_id": p_hid_id,
+                "contest_id": cid,
+                "language_id": 1,
+                "source": "int main(){return 0;}"
+            }),
+        )
+        .await;
+    assert_eq!(contest_sub.status(), StatusCode::CREATED);
+}
+
+#[tokio::test]
+async fn problems_taxonomy_testdata_fps_submissions_source_isolation_and_rejudge() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "adm2", UserRole::Admin).await;
+    let (_u1, user1_u, user1_p) = seed_user(&server, "u1", UserRole::User).await;
+    let (_u2, user2_u, user2_p) = seed_user(&server, "u2", UserRole::User).await;
+
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut user1 = TestClient::new(&server);
+    user1.login(&user1_u, &user1_p).await;
+    let mut user2 = TestClient::new(&server);
+    user2.login(&user2_u, &user2_p).await;
+
+    // Taxonomy CRUD
+    let bank_slug = uniq("b");
+    let bank: Value = admin
+        .post(
+            "/api/v1/admin/problem-banks",
+            json!({ "slug": bank_slug, "name": uniq("Bank"), "description": "d", "sort_order": 5 }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let bank_id = bank["id"].as_i64().unwrap();
+
+    let tag_slug = uniq("t");
+    let tag: Value = admin
+        .post(
+            "/api/v1/admin/tags",
+            json!({ "slug": tag_slug, "name": uniq("Tag"), "group_name": "algo", "color": "#2563eb" }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let tag_id = tag["id"].as_i64().unwrap();
+
+    // Create problem, upload testdata ZIP, inspect & download, export & import FPS XML
+    let prob: Value = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("SumAB"),
+                "statement_md": "Read a and b, print a+b.",
+                "sample_input": "1 2\n",
+                "sample_output": "3\n",
+                "difficulty": 100,
+                "bank_id": bank_id,
+                "tag_ids": [tag_id],
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let pid = prob["id"].as_i64().unwrap();
+
+    let zip_bytes = make_testdata_zip(&[("01.in", b"1 2\n"), ("01.out", b"3\n")]);
+    let up = admin
+        .post_multipart_file(
+            &format!("/api/v1/admin/problems/{pid}/testdata"),
+            "file",
+            "testdata.zip",
+            "application/zip",
+            &zip_bytes,
+        )
+        .await;
+    assert_eq!(up.status(), StatusCode::OK);
+
+    let td_info: Value = admin
+        .get(&format!("/api/v1/admin/problems/{pid}/testdata"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(td_info["test_case_count"], 1);
+
+    let td_dl = admin
+        .get(&format!("/api/v1/admin/problems/{pid}/testdata/download"))
+        .await;
+    assert_eq!(td_dl.status(), StatusCode::OK);
+
+    // Export FPS XML then re-import it!
+    let fps_resp = admin
+        .get(&format!("/api/v1/admin/problems/{pid}/export/fps"))
+        .await;
+    assert_eq!(fps_resp.status(), StatusCode::OK);
+    let fps_xml = fps_resp.bytes().await.unwrap();
+    assert!(std::str::from_utf8(&fps_xml).unwrap().contains("<fps"));
+
+    let fps_imp = admin
+        .post_multipart_file(
+            "/api/v1/admin/problems/import/fps",
+            "file",
+            "export.fps.xml",
+            "application/xml",
+            &fps_xml,
+        )
+        .await;
+    assert_eq!(fps_imp.status(), StatusCode::OK);
+    let fps_json: Value = fps_imp.json().await.unwrap();
+    assert_eq!(fps_json["imported_count"], 1);
+    assert_eq!(fps_json["problems"][0]["test_case_count"], 1);
+
+    // Public problem stats, random, banks, tags
+    assert_eq!(
+        user1.get("/api/v1/problems/stats").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1.get("/api/v1/problems/random").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1.get("/api/v1/problem-banks").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(user1.get("/api/v1/tags").await.status(), StatusCode::OK);
+
+    // User1 submits, verify source isolation (User1 OK, Admin OK, User2 403!)
+    let sub_resp = user1
+        .post(
+            "/api/v1/submissions",
+            json!({
+                "problem_id": pid,
+                "language_id": 21,
+                "source": "fn main() { println!(\"3\"); }"
+            }),
+        )
+        .await;
+    assert_eq!(sub_resp.status(), StatusCode::CREATED);
+    let sid = sub_resp.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    assert_eq!(
+        user1
+            .get(&format!("/api/v1/submissions/{sid}/source"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .get(&format!("/api/v1/submissions/{sid}/source"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user2
+            .get(&format!("/api/v1/submissions/{sid}/source"))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    // Drain any leftover queued submissions from earlier tests so FIFO claim picks `sid`
+    sqlx::query("UPDATE submissions SET status = 'failed' WHERE status = 'queued' AND id <> $1")
+        .bind(sid)
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+
+    // Simulate judge finishing submission -> AC, then admin triggers rejudge
+    let dtok = uniq("dtok");
+    let claimed = claim_next_submission(&server.state.pool, "j1", "api1", &dtok, &[21], &[])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(claimed.id, sid);
+    finish_submission(
+        &server.state.pool,
+        FinishSubmissionInput {
+            submission_id: sid,
+            problem_id: pid,
+            result: JudgeResult::Accepted,
+            time_ms: 8,
+            memory_kb: 1024,
+            pass_rate: Some(1.0),
+            judge_detail: vec![JudgeCaseDetail {
+                case: "01".into(),
+                result: JudgeResult::Accepted,
+                time_ms: 8,
+                memory_kb: 1024,
+            }],
+            compile_output: None,
+            runtime_output: None,
+            error_message: None,
+        },
+        &dtok,
+    )
+    .await
+    .unwrap();
+
+    let rejudge = admin
+        .post(
+            "/api/v1/admin/rejudge",
+            json!({ "scope": "submission", "id": sid }),
+        )
+        .await;
+    assert_eq!(rejudge.status(), StatusCode::OK);
+    let rj_json: Value = rejudge.json().await.unwrap();
+    assert_eq!(rj_json["requeued_count"], 1);
+}
+
+#[tokio::test]
+async fn contests_comments_points_overview_judges_runs_and_passkeys() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "adm3", UserRole::Admin).await;
+    let (u1_id, user1_u, user1_p) = seed_user(&server, "u3", UserRole::User).await;
+    let (u2_id, user2_u, user2_p) = seed_user(&server, "u4", UserRole::User).await;
+
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut user1 = TestClient::new(&server);
+    user1.login(&user1_u, &user1_p).await;
+    let mut user2 = TestClient::new(&server);
+    user2.login(&user2_u, &user2_p).await;
+
+    // Create a visible problem
+    let pid = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("ContestProb"),
+                "statement_md": "desc",
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json::<Value>()
+        .await
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    // Private rated contest with password
+    let now = Utc::now();
+    let cid = admin
+        .post(
+            "/api/v1/admin/contests",
+            json!({
+                "title": uniq("PrivateACM"),
+                "start_at": (now - Duration::hours(2)).to_rfc3339(),
+                "end_at": (now - Duration::minutes(5)).to_rfc3339(),
+                "scoring_rule": "acm",
+                "is_public": false,
+                "password": "secret-join-pass",
+                "freeze_minutes": 30,
+                "is_rated": true,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json::<Value>()
+        .await
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    assert_eq!(
+        admin
+            .put(
+                &format!("/api/v1/admin/contests/{cid}/problems"),
+                json!({ "problems": [{ "problem_id": pid, "label": "A", "ordinal": 0, "score": 100 }] }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    // Wrong password rejected, right password accepted
+    assert_eq!(
+        user1
+            .post(
+                &format!("/api/v1/contests/{cid}/join"),
+                json!({ "password": "wrong" })
+            )
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        user1
+            .post(
+                &format!("/api/v1/contests/{cid}/join"),
+                json!({ "password": "secret-join-pass" }),
+            )
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    assert_eq!(
+        user1
+            .get(&format!("/api/v1/contests/{cid}/scoreboard"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    let csv = admin
+        .get(&format!("/api/v1/contests/{cid}/scoreboard/export"))
+        .await;
+    assert_eq!(csv.status(), StatusCode::OK);
+
+    // Participants, unfreeze/refreeze, calculate-rating, grant-points
+    assert_eq!(
+        admin
+            .put(
+                &format!("/api/v1/admin/contests/{cid}/participants/{u1_id}"),
+                json!({ "is_starred": true, "is_disqualified": false, "remark": "guest" }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .get(&format!("/api/v1/admin/contests/{cid}/participants"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .delete(&format!(
+                "/api/v1/admin/contests/{cid}/participants/{u1_id}"
+            ))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        admin
+            .post(&format!("/api/v1/admin/contests/{cid}/unfreeze"), json!({}))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .post(&format!("/api/v1/admin/contests/{cid}/refreeze"), json!({}))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    // With 0 submissions in the contest, calculate-rating cleanly rejects with 400
+    assert_eq!(
+        admin
+            .post(
+                &format!("/api/v1/admin/contests/{cid}/calculate-rating"),
+                json!({})
+            )
+            .await
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
+
+    // Points admin adjust so user1 & user2 meet comment capability threshold
+    for uid in [u1_id, u2_id] {
+        assert_eq!(
+            admin
+                .post(
+                    "/api/v1/admin/points/adjust",
+                    json!({ "user_id": uid, "mode": "grant", "amount": 200, "note": "integration seed" }),
+                )
+                .await
+                .status(),
+            StatusCode::OK
+        );
+    }
+    let pts_me: Value = user1.get("/api/v1/points/me").await.json().await.unwrap();
+    assert!(pts_me["points_balance"].as_i64().unwrap() >= 200);
+    assert_eq!(
+        user1.get("/api/v1/points/ledger").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin.get("/api/v1/admin/points/ledger").await.status(),
+        StatusCode::OK
+    );
+
+    // Comments + sensitive words + like + report + lock + mute
+    let bad_word = uniq("badword");
+    assert_eq!(
+        admin
+            .post(
+                "/api/v1/admin/comments/sensitive-words",
+                json!({ "words": [bad_word], "action": "block", "category": "spam" }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    // Blocked word rejected (posted by user2 so user1's cooldown isn't triggered)
+    let blocked_c = user2
+        .post(
+            "/api/v1/comments",
+            json!({
+                "target_type": "problem",
+                "target_id": pid,
+                "content_md": format!("contains {bad_word} here")
+            }),
+        )
+        .await;
+    assert_eq!(blocked_c.status(), StatusCode::BAD_REQUEST);
+
+    // Clean comment succeeds
+    let created_c = user1
+        .post(
+            "/api/v1/comments",
+            json!({
+                "target_type": "problem",
+                "target_id": pid,
+                "content_md": "Nice dynamic programming problem!"
+            }),
+        )
+        .await;
+    assert_eq!(created_c.status(), StatusCode::OK);
+    let comment_id = created_c.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    // Like, report, pin, lock target
+    assert_eq!(
+        user2
+            .post(&format!("/api/v1/comments/{comment_id}/like"), json!({}))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user2
+            .post(
+                &format!("/api/v1/comments/{comment_id}/report"),
+                json!({ "reason": "spam", "detail": "test report" }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .post(
+                &format!("/api/v1/comments/{comment_id}/pin"),
+                json!({ "pinned": true })
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .patch(
+                "/api/v1/comments/target-lock",
+                json!({ "target_type": "problem", "target_id": pid, "locked": true }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    // Locked target rejects new comments from regular users
+    assert_eq!(
+        user1
+            .post(
+                "/api/v1/comments",
+                json!({ "target_type": "problem", "target_id": pid, "content_md": "while locked" }),
+            )
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    // Unlock then mute user1
+    assert_eq!(
+        admin
+            .patch(
+                "/api/v1/comments/target-lock",
+                json!({ "target_type": "problem", "target_id": pid, "locked": false }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .post(
+                "/api/v1/admin/comments/mutes",
+                json!({ "user_id": u1_id, "hours": 24, "reason": "test mute" }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1
+            .post(
+                "/api/v1/comments",
+                json!({ "target_type": "problem", "target_id": pid, "content_md": "while muted" }),
+            )
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        admin
+            .post(
+                &format!("/api/v1/admin/comments/mutes/{u1_id}/unmute"),
+                json!({})
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    // Profile, public user, ranklists, stats/home, admin overview & user detail (v3.12 + v3.13)
+    assert_eq!(
+        user1
+            .patch(
+                "/api/v1/users/me",
+                json!({ "nickname": "Coder1", "school": "HGOJ", "bio": "Loves Rust" }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1.get(&format!("/api/v1/users/{u1_id}")).await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1
+            .get(&format!("/api/v1/users/{u1_id}/activity"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1
+            .get(&format!("/api/v1/users/{u1_id}/rating-history"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1.get("/api/v1/ranklist/practice").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1.get("/api/v1/ranklist/rating").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1.get("/api/v1/stats/overview").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1.get("/api/v1/stats/submissions").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user1.get("/api/v1/stats/home").await.status(),
+        StatusCode::OK
+    );
+
+    let ov: Value = admin
+        .get("/api/v1/admin/overview")
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(ov["level_distribution"].as_array().unwrap().len(), 7);
+    assert_eq!(ov["trend"].as_array().unwrap().len(), 14);
+    assert_eq!(
+        admin
+            .get(&format!("/api/v1/admin/users/{u1_id}"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .get(&format!("/api/v1/admin/users/{u1_id}/problem-lists"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    // Custom runs
+    let run_r = user1
+        .post(
+            "/api/v1/runs",
+            json!({ "language_id": 6, "source": "print(1)", "input_text": "" }),
+        )
+        .await;
+    assert_eq!(run_r.status(), StatusCode::CREATED);
+    let run_id = run_r.json::<Value>().await.unwrap()["id"].as_i64().unwrap();
+    assert_eq!(
+        user1.get(&format!("/api/v1/runs/{run_id}")).await.status(),
+        StatusCode::OK
+    );
+    // Other user cannot view user1's custom run
+    assert_eq!(
+        user2.get(&format!("/api/v1/runs/{run_id}")).await.status(),
+        StatusCode::FORBIDDEN
+    );
+
+    // Judge token & internal testdata download (401 -> 200 -> 304)
+    let zip_bytes = make_testdata_zip(&[("01.in", b"1\n"), ("01.out", b"1\n")]);
+    assert_eq!(
+        admin
+            .post_multipart_file(
+                &format!("/api/v1/admin/problems/{pid}/testdata"),
+                "file",
+                "td.zip",
+                "application/zip",
+                &zip_bytes,
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    let tok_resp: Value = admin
+        .post("/api/v1/admin/judge-tokens", json!({ "name": "ci-judge" }))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let raw_token = tok_resp["raw_token"].as_str().unwrap().to_string();
+    let tok_id = tok_resp["token"]["id"].as_i64().unwrap();
+
+    // Missing Bearer rejected with 401
+    let unauth = user1
+        .http
+        .get(format!(
+            "{}/api/v1/internal/problems/{pid}/testdata",
+            server.base_url
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauth.status(), StatusCode::UNAUTHORIZED);
+
+    // Valid Bearer returns 200 + X-Testdata-Sha256 + ETag
+    let dl1 = user1
+        .http
+        .get(format!(
+            "{}/api/v1/internal/problems/{pid}/testdata",
+            server.base_url
+        ))
+        .header("authorization", format!("Bearer {raw_token}"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(dl1.status(), StatusCode::OK);
+    let etag = dl1
+        .headers()
+        .get("etag")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+
+    // Revalidate with If-None-Match -> 304 Not Modified
+    let dl2 = user1
+        .http
+        .get(format!(
+            "{}/api/v1/internal/problems/{pid}/testdata",
+            server.base_url
+        ))
+        .header("authorization", format!("Bearer {raw_token}"))
+        .header("if-none-match", etag)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(dl2.status(), StatusCode::NOT_MODIFIED);
+
+    assert_eq!(
+        admin
+            .delete(&format!("/api/v1/admin/judge-tokens/{tok_id}"))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    // Passkeys endpoints & guards
+    assert_eq!(
+        user1.get("/api/v1/auth/passkeys").await.status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .get(&format!("/api/v1/admin/users/{u1_id}/passkeys"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    let pk_start = user1
+        .post("/api/v1/auth/passkeys/login/start", json!({}))
+        .await;
+    assert_eq!(pk_start.status(), StatusCode::OK);
+}

@@ -432,3 +432,39 @@ use utoipa::OpenApi;
     ))
 )]
 pub struct ApiDoc;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use utoipa::OpenApi;
+
+    #[test]
+    fn openapi_document_serializes_with_core_paths_and_schemas() {
+        let doc = ApiDoc::openapi();
+        let json = serde_json::to_value(&doc).unwrap();
+        assert!(json["openapi"].as_str().unwrap().starts_with("3.1"));
+        let paths = json["paths"].as_object().unwrap();
+        assert!(paths.len() > 80, "expected >80 paths, got {}", paths.len());
+        for expected in [
+            "/api/v1/health",
+            "/api/v1/auth/login",
+            "/api/v1/problems",
+            "/api/v1/submissions",
+            "/api/v1/contests",
+            "/api/v1/comments",
+            "/api/v1/points/me",
+            "/api/v1/admin/overview",
+        ] {
+            assert!(
+                paths.contains_key(expected),
+                "missing OpenAPI path {expected}"
+            );
+        }
+        let schemas = json["components"]["schemas"].as_object().unwrap();
+        assert!(
+            schemas.len() > 80,
+            "expected >80 schemas, got {}",
+            schemas.len()
+        );
+    }
+}

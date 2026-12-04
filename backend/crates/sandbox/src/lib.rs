@@ -168,3 +168,72 @@ pub fn truncate_utf8(bytes: &[u8], max_bytes: usize) -> String {
     s.push_str("\n...[output truncated]");
     s
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn sandbox_config_defaults_are_hardened() {
+        let cfg = SandboxConfig::default();
+        assert_eq!(cfg.judge_uid, 1536);
+        assert_eq!(cfg.judge_gid, 1536);
+        assert!(!cfg.use_chroot);
+        assert!(cfg.use_ptrace);
+        assert!(cfg.use_seccomp);
+        assert!(cfg.use_landlock);
+        assert!((cfg.cpu_compensation - 1.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn truncate_utf8_handles_exact_overflow_and_multibyte() {
+        assert_eq!(truncate_utf8(b"", 10), "");
+        assert_eq!(truncate_utf8(b"hello", 5), "hello");
+        assert_eq!(truncate_utf8(b"hello", 10), "hello");
+        let truncated = truncate_utf8(b"abcdef", 3);
+        assert_eq!(truncated, "abc\n...[output truncated]");
+
+        // Multi-byte UTF-8 character cut mid-sequence should not panic
+        let utf8 = "你好世界".as_bytes();
+        let cut = truncate_utf8(utf8, 4);
+        assert!(cut.ends_with("\n...[output truncated]"));
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    #[test]
+    fn non_linux_platform_returns_unsupported_error() {
+        let cfg = SandboxConfig::default();
+        let req = RunRequest {
+            work_dir: PathBuf::from("/tmp"),
+            cmd: vec!["./Main".into()],
+            input_path: PathBuf::from("/tmp/in"),
+            output_path: PathBuf::from("/tmp/out"),
+            error_path: PathBuf::from("/tmp/err"),
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            max_output_bytes: 1024,
+            memory_mode: MemoryMeasureMode::VmPeak,
+            language_id: 1,
+            relaxed_as: false,
+            max_procs: 1,
+        };
+        assert!(matches!(
+            run_sandboxed(&cfg, &req),
+            Err(SandboxError::UnsupportedPlatform)
+        ));
+        assert!(matches!(
+            run_spj(
+                &cfg,
+                Path::new("/tmp/spj"),
+                SpjMode::Hustoj,
+                Path::new("/tmp/in"),
+                Path::new("/tmp/exp"),
+                Path::new("/tmp/usr"),
+                Path::new("/tmp"),
+                5
+            ),
+            Err(SandboxError::UnsupportedPlatform)
+        ));
+    }
+}

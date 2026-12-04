@@ -116,4 +116,33 @@ mod tests {
     fn empty_outputs_are_ac() {
         assert_eq!(compare_bytes(b"", b"\n  \r\n"), JudgeResult::Accepted);
     }
+
+    #[test]
+    fn compare_files_reads_disk_and_handles_missing_files() {
+        let dir = std::env::temp_dir().join(format!("hgoj-compare-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let exp = dir.join("exp.out");
+        let usr_ac = dir.join("ac.out");
+        let usr_pe = dir.join("pe.out");
+        let usr_wa = dir.join("wa.out");
+        std::fs::write(&exp, b"10 20\n").unwrap();
+        std::fs::write(&usr_ac, b"10 20  \r\n\n").unwrap();
+        std::fs::write(&usr_pe, b"10\n20\n").unwrap();
+        std::fs::write(&usr_wa, b"10 21\n").unwrap();
+
+        assert_eq!(compare_files(&exp, &usr_ac).unwrap(), JudgeResult::Accepted);
+        assert_eq!(
+            compare_files(&exp, &usr_pe).unwrap(),
+            JudgeResult::PresentationError
+        );
+        assert_eq!(
+            compare_files(&exp, &usr_wa).unwrap(),
+            JudgeResult::WrongAnswer
+        );
+        assert!(compare_files(&exp, &dir.join("missing.out")).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

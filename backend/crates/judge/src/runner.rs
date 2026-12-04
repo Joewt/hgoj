@@ -515,4 +515,39 @@ mod tests {
         let rate = aggregate_pass_rate(&scores, false);
         assert!((rate - 0.5).abs() < 1e-6);
     }
+
+    #[test]
+    fn aggregate_pass_rate_empty_and_dir_cleanup_and_internal_err() {
+        assert_eq!(aggregate_pass_rate(&[], false), 0.0);
+        assert_eq!(aggregate_pass_rate(&[], true), 0.0);
+
+        let dir = std::env::temp_dir().join(format!("hgoj-cleanup-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(dir.exists());
+        {
+            let _guard = DirCleanup(dir.clone());
+        }
+        assert!(!dir.exists());
+
+        let job = SubmissionDispatchPayload {
+            id: 77,
+            user_id: 1,
+            problem_id: 1001,
+            contest_id: None,
+            language_id: 1,
+            source: String::new(),
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: false,
+            spj_type: "hustoj".into(),
+            spj_sha256: None,
+            testdata_sha256: None,
+            judge_attempts: 1,
+        };
+        let err = internal_err(&job, "boom".into());
+        assert_eq!(err.submission_id, 77);
+        assert_eq!(err.problem_id, 1001);
+        assert_eq!(err.result, JudgeResult::InternalError);
+        assert_eq!(err.error_message.as_deref(), Some("boom"));
+    }
 }

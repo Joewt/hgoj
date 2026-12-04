@@ -154,3 +154,73 @@ pub fn compile_spj(
 
     Ok((outcome, Some(sha256)))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn temp_work_dir(label: &str) -> PathBuf {
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "hgoj-sandbox-test-{}-{}-{}",
+            label,
+            std::process::id(),
+            id
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn compile_command_rejects_empty_args() {
+        let dir = temp_work_dir("empty");
+        let err = compile_command(&dir, &[], 5).unwrap_err();
+        assert!(matches!(err, SandboxError::Failed(_)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn compile_command_captures_success_stdout_and_failure_stderr() {
+        let dir = temp_work_dir("cmd");
+
+        let ok = compile_command(&dir, &["/bin/sh", "-c", "printf 'compiled ok'"], 5).unwrap();
+        assert!(ok.success);
+        assert_eq!(ok.output, "compiled ok");
+
+        let fail = compile_command(
+            &dir,
+            &["/bin/sh", "-c", "echo 'syntax error' >&2; exit 2"],
+            5,
+        )
+        .unwrap();
+        assert!(!fail.success);
+        assert!(fail.output.contains("syntax error"));
+
+        let missing = compile_command(&dir, &["/nonexistent-hgoj-compiler-bin"], 5);
+        assert!(matches!(missing, Err(SandboxError::Io(_))));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn compile_spj_rejects_unsupported_extension() {
+        let dir = temp_work_dir("spj-ext");
+        let src = dir.join("spj.py");
+        let bin = dir.join("spj");
+        std::fs::write(&src, "print(1)").unwrap();
+
+        let err = compile_spj(&src, &bin).unwrap_err();
+        assert!(matches!(err, SandboxError::Failed(msg) if msg.contains(".c, .cc, or .cpp")));
+
+        let no_ext = dir.join("spj");
+        let err2 = compile_spj(&no_ext, &bin).unwrap_err();
+        assert!(matches!(err2, SandboxError::Failed(_)));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

@@ -119,6 +119,9 @@ scripts/
    - 引入或升级依赖前，先查 crates.io / npm 上的当前稳定版本；**原则上直接采用最新稳定主版本**，不得为省事继续锁定已被新主版本取代的旧版本；跨主版本升级必须成组验证（`cargo check --workspace` + `cargo clippy -- -D warnings` + `cargo test --workspace` + `pnpm build`）。
    - `cargo audit` 与 `pnpm audit --prod --audit-level moderate` 已接入 CI：出现 `vulnerability` 级别告警必须当版修复；确因无补丁（如 unmaintained 告警）无法修复的，须在当版 `RELEASE_NOTES.md` 登记风险、影响面与复核时间。
    - 判题语言的新增/变更只允许改 `backend/crates/domain/src/language.rs`、对应迁移与判题镜像依赖，禁止在 `hgoj-judge` 内硬编码语言分支。
+10. **测试覆盖与门禁红线（v3.13.0+）**：
+    - 后端变更必须随改随补单元测试（`cargo test --workspace --lib`），涉及接口、权限、防隐藏题泄题或 DB 事务逻辑的变更须同步覆盖 `backend/crates/db/tests/db_integration.rs` 或 `backend/crates/api/tests/api_integration.rs`；提交前必须通过 `cargo fmt --all -- --check` 与 `cargo clippy --workspace --all-targets -- -D warnings`。
+    - 前端工具、Store、Composable、路由守卫、Worker 与核心组件变更必须补齐 `frontend/tests/*.test.ts` 用例并通过 `pnpm test`（已接入 CI）；测试文件一律放在 `frontend/tests/` 下，**禁止放入 `frontend/src/`**（避免触发 `style:check` 与 `i18n:check` 误报）。
 
 ---
 
@@ -140,7 +143,18 @@ scripts/
 ```bash
 # 后端编译与单元测试
 cd backend && cargo check --workspace
-cd backend && cargo test --workspace
+cd backend && cargo clippy --workspace --all-targets -- -D warnings
+cd backend && cargo test --workspace --lib
+
+# 后端 PostgreSQL 18 + Redis 7 集成测试（CI 同款，需 --test-threads=1）
+cd backend && CI_REQUIRE_INTEGRATION=1 \
+  TEST_DATABASE_URL=postgres://hgoj:hgoj@127.0.0.1:55432/hgoj_test \
+  TEST_REDIS_URL=redis://127.0.0.1:56379 \
+  cargo test -p hgoj-db --test db_integration -- --test-threads=1
+cd backend && CI_REQUIRE_INTEGRATION=1 \
+  TEST_DATABASE_URL=postgres://hgoj:hgoj@127.0.0.1:55432/hgoj_test \
+  TEST_REDIS_URL=redis://127.0.0.1:56379 \
+  cargo test -p hgoj-api --test api_integration -- --test-threads=1
 
 # 依赖安全审计（CI 同款门禁，需先 cargo install cargo-audit）
 cd backend && cargo audit
@@ -149,9 +163,11 @@ cd frontend && pnpm audit --prod --audit-level moderate
 # 导出 OpenAPI 并自动同步生成前端 TypeScript 类型
 ./scripts/export-openapi.sh
 
-# 前端样式门禁、国际化校验、类型检查与生产构建
+# 前端样式门禁、国际化校验、单测/覆盖率、类型检查与生产构建
 cd frontend && pnpm style:check
 cd frontend && pnpm i18n:check
+cd frontend && pnpm test
+cd frontend && pnpm test:coverage
 cd frontend && pnpm typecheck
 cd frontend && pnpm build
 

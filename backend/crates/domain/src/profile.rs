@@ -153,4 +153,25 @@ mod tests {
         assert_eq!(activity_streaks(&days, d("2026-12-02")), (3, 0));
         assert_eq!(activity_streaks(&[], d("2026-12-02")), (0, 0));
     }
+
+    #[test]
+    fn streaks_handle_duplicates_and_single_day() {
+        let dup_days = vec![
+            d("2026-12-01"),
+            d("2026-12-01"),
+            d("2026-12-02"),
+            d("2026-12-02"),
+            d("2026-12-03"),
+        ];
+        assert_eq!(activity_streaks(&dup_days, d("2026-12-03")), (3, 3));
+        assert_eq!(
+            activity_streaks(&[d("2026-12-04")], d("2026-12-04")),
+            (1, 1)
+        );
+        // Future date relative to `today` does not count as current streak
+        assert_eq!(
+            activity_streaks(&[d("2026-12-10")], d("2026-12-04")),
+            (1, 0)
+        );
+    }
 }

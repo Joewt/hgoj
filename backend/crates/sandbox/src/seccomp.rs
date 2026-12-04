@@ -208,3 +208,56 @@ impl SeccompProgram {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hgoj_domain::language::{LANG_GO, LANG_PYTHON, LANG_RUST};
+
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    #[test]
+    fn seccomp_program_builds_valid_bpf_for_all_languages() {
+        for lang in [LANG_C, LANG_CPP, LANG_JAVA, LANG_PYTHON, LANG_GO, LANG_RUST] {
+            let prog = SeccompProgram::for_language(lang).expect("BPF program must build");
+            assert!(prog.insns.len() > 10);
+            // Terminal three verdicts must be ALLOW, EPERM, KILL
+            let n = prog.insns.len();
+            assert_eq!(prog.insns[n - 3].k, SECCOMP_RET_ALLOW);
+            assert_eq!(prog.insns[n - 2].k, SECCOMP_RET_ERRNO_EPERM);
+            assert_eq!(prog.insns[n - 1].k, SECCOMP_RET_KILL_PROCESS);
+
+            // Verify every conditional jump target lands inside program bounds
+            for (idx, insn) in prog.insns.iter().enumerate() {
+                if insn.code == (BPF_JMP | BPF_JEQ | BPF_K) {
+                    let target = idx + 1 + insn.jt as usize;
+                    assert!(target < n, "jump out of bounds at {idx}: {target} >= {n}");
+                }
+            }
+        }
+
+        // Java routes socket() to EPERM, C/C++ routes socket() to KILL
+        let java = SeccompProgram::for_language(LANG_JAVA).unwrap();
+        let java_n = java.insns.len();
+        let java_sock_idx = java
+            .insns
+            .iter()
+            .position(|i| i.code == (BPF_JMP | BPF_JEQ | BPF_K) && i.k == libc::SYS_socket as u32)
+            .expect("socket check in java BPF");
+        assert_eq!(
+            java_sock_idx + 1 + java.insns[java_sock_idx].jt as usize,
+            java_n - 2
+        );
+
+        let cpp = SeccompProgram::for_language(LANG_CPP).unwrap();
+        let cpp_n = cpp.insns.len();
+        let cpp_sock_idx = cpp
+            .insns
+            .iter()
+            .position(|i| i.code == (BPF_JMP | BPF_JEQ | BPF_K) && i.k == libc::SYS_socket as u32)
+            .expect("socket check in cpp BPF");
+        assert_eq!(
+            cpp_sock_idx + 1 + cpp.insns[cpp_sock_idx].jt as usize,
+            cpp_n - 1
+        );
+    }
+}

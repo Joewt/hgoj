@@ -458,3 +458,82 @@ pub async fn admin_export_fps(
     );
     Ok(resp)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xml_helpers_unescape_attributes_and_cdata() {
+        assert_eq!(unescape_xml("<![CDATA[a < b & c]]>"), "a < b & c");
+        assert_eq!(
+            unescape_xml("a &lt; b &gt; &quot;c&quot; &apos;d&apos; &amp; e"),
+            "a < b > \"c\" 'd' & e"
+        );
+        assert_eq!(
+            wrap_cdata("hello]]>world"),
+            "<![CDATA[hello]]]]><![CDATA[>world]]>"
+        );
+        assert_eq!(
+            parse_attr("unit=\"ms\" lang='C++'", "unit").as_deref(),
+            Some("ms")
+        );
+        assert_eq!(
+            parse_attr("unit=\"ms\" lang='C++'", "lang").as_deref(),
+            Some("C++")
+        );
+        assert_eq!(parse_attr("unit=kb other=1", "unit").as_deref(), Some("kb"));
+        assert_eq!(parse_attr("unit=\"ms\"", "missing"), None);
+    }
+
+    #[test]
+    fn parse_fps_xml_extracts_multiple_items_units_and_spj() {
+        let xml = r#"
+<?xml version="1.0" encoding="UTF-8"?>
+<fps version="1.2">
+  <item>
+    <title><![CDATA[A+B Problem]]></title>
+    <time_limit unit="s">2</time_limit>
+    <memory_limit unit="mb">256</memory_limit>
+    <description><![CDATA[Compute a + b]]></description>
+    <input><![CDATA[Two ints]]></input>
+    <input_extra>ignored prefix collision</input_extra>
+    <output><![CDATA[Sum]]></output>
+    <sample_input><![CDATA[1 2]]></sample_input>
+    <sample_output><![CDATA[3]]></sample_output>
+    <test_input><![CDATA[1 2]]></test_input>
+    <test_output><![CDATA[3]]></test_output>
+    <test_input><![CDATA[10 20]]></test_input>
+    <test_output><![CDATA[30]]></test_output>
+    <spj language="C"><![CDATA[int main(){return 0;}]]></spj>
+    <hint><![CDATA[Easy]]></hint>
+    <source><![CDATA[HGOJ]]></source>
+  </item>
+  <item>
+    <title>   </title>
+    <time_limit unit="ms">50</time_limit>
+    <memory_limit unit="kb">512</memory_limit>
+  </item>
+</fps>
+"#;
+        let items = parse_fps_xml(xml);
+        assert_eq!(items.len(), 2);
+
+        let a = &items[0];
+        assert_eq!(a.title, "A+B Problem");
+        assert_eq!(a.time_limit_ms, 2000);
+        assert_eq!(a.memory_limit_kb, 256 * 1024);
+        assert_eq!(a.input, "Two ints");
+        assert_eq!(a.test_inputs, vec!["1 2", "10 20"]);
+        assert_eq!(a.test_outputs, vec!["3", "30"]);
+        assert_eq!(a.spj_lang.as_deref(), Some("C"));
+        assert!(a.spj_code.as_deref().unwrap().contains("main"));
+
+        // Clamped defaults for item 2
+        let b = &items[1];
+        assert_eq!(b.title, "Untitled FPS Problem");
+        assert_eq!(b.time_limit_ms, 100); // clamped from 50ms -> 100ms
+        assert_eq!(b.memory_limit_kb, 1024); // clamped from 512kb -> 1024kb
+        assert!(b.spj_code.is_none());
+    }
+}

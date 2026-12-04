@@ -265,4 +265,195 @@ mod tests {
             _ => panic!("expected Hello"),
         }
     }
+
+    #[test]
+    fn all_protocol_messages_roundtrip_json() {
+        let now = Utc::now();
+        let case_detail = JudgeCaseDetail {
+            case: "01".into(),
+            result: JudgeResult::Accepted,
+            time_ms: 12,
+            memory_kb: 1024,
+        };
+
+        let to_hub_msgs = vec![
+            JudgeToHub::Heartbeat {
+                active_jobs: 1,
+                metrics: JudgeNodeMetrics {
+                    cpu_pct: 25.5,
+                    mem_used_mb: 512,
+                    mem_total_mb: 2048,
+                    load_1m: 0.75,
+                    cache_bytes: 4096,
+                    cache_entries: 2,
+                    cache_hits: 10,
+                    cache_misses: 1,
+                    uptime_sec: 120,
+                },
+                running_jobs: vec![RunningJobSnapshot {
+                    job_type: JudgeJobType::Submission,
+                    job_id: 99,
+                    problem_id: Some(1001),
+                    language_id: 1,
+                    started_at: now,
+                    stage: JudgeStage::RunningCase,
+                    completed_cases: 3,
+                    total_cases: 10,
+                }],
+            },
+            JudgeToHub::JobAck {
+                job_type: JudgeJobType::Submission,
+                job_id: 10,
+                dispatch_token: "tok-1".into(),
+            },
+            JudgeToHub::JobReject {
+                job_type: JudgeJobType::CustomRun,
+                job_id: 11,
+                dispatch_token: "tok-2".into(),
+                reason: "draining".into(),
+            },
+            JudgeToHub::JobProgress {
+                job_type: JudgeJobType::Submission,
+                job_id: 10,
+                dispatch_token: "tok-1".into(),
+                stage: JudgeStage::Compiling,
+                completed_cases: 0,
+                total_cases: 5,
+                latest_case: Some(case_detail.clone()),
+            },
+            JudgeToHub::SubmissionFinished {
+                submission_id: 10,
+                dispatch_token: "tok-1".into(),
+                outcome: SubmissionJudgeOutcome {
+                    submission_id: 10,
+                    problem_id: 1001,
+                    result: JudgeResult::Accepted,
+                    time_ms: 12,
+                    memory_kb: 1024,
+                    pass_rate: Some(1.0),
+                    judge_detail: vec![case_detail],
+                    compile_output: None,
+                    runtime_output: None,
+                    error_message: None,
+                },
+            },
+            JudgeToHub::CustomRunFinished {
+                run_id: 22,
+                dispatch_token: "tok-run".into(),
+                outcome: CustomRunOutcome {
+                    id: 22,
+                    result: JudgeResult::Accepted,
+                    time_ms: 5,
+                    memory_kb: 512,
+                    stdout_text: Some("42\n".into()),
+                    stderr_text: None,
+                    compile_output: None,
+                    error_message: None,
+                },
+            },
+            JudgeToHub::CacheUpdated {
+                problem_id: 1001,
+                testdata_sha256: "deadbeef".into(),
+                evicted_problem_ids: vec![1000],
+            },
+        ];
+
+        for msg in to_hub_msgs {
+            let s = serde_json::to_string(&msg).unwrap();
+            let _: JudgeToHub = serde_json::from_str(&s).unwrap();
+        }
+
+        let from_hub_msgs = vec![
+            HubToJudge::Welcome {
+                api_instance_id: "api-1".into(),
+                heartbeat_interval_secs: 5,
+                draining: false,
+            },
+            HubToJudge::DispatchSubmission {
+                dispatch_token: "tok-s".into(),
+                job: SubmissionDispatchPayload {
+                    id: 1,
+                    user_id: 2,
+                    problem_id: 3,
+                    contest_id: Some(4),
+                    language_id: 21,
+                    source: "fn main() {}".into(),
+                    time_limit_ms: 1000,
+                    memory_limit_kb: 65536,
+                    is_special_judge: false,
+                    spj_type: "hustoj".into(),
+                    spj_sha256: None,
+                    testdata_sha256: Some("abc".into()),
+                    judge_attempts: 1,
+                },
+            },
+            HubToJudge::DispatchCustomRun {
+                dispatch_token: "tok-r".into(),
+                job: CustomRunDispatchPayload {
+                    id: 7,
+                    user_id: 2,
+                    language_id: 6,
+                    source: "print(1)".into(),
+                    input_text: "".into(),
+                },
+            },
+            HubToJudge::CancelJob {
+                job_type: JudgeJobType::Submission,
+                job_id: 1,
+                dispatch_token: "tok-s".into(),
+            },
+            HubToJudge::SetDraining { draining: true },
+            HubToJudge::ForceDisconnect {
+                reason: "kicked".into(),
+            },
+        ];
+
+        for msg in from_hub_msgs {
+            let s = serde_json::to_string(&msg).unwrap();
+            let _: HubToJudge = serde_json::from_str(&s).unwrap();
+        }
+
+        let controls = vec![
+            JudgeControlCommand::Drain {
+                node_id: "n1".into(),
+                draining: true,
+            },
+            JudgeControlCommand::Disconnect {
+                node_id: "n1".into(),
+                reason: "maint".into(),
+            },
+            JudgeControlCommand::CancelJob {
+                node_id: "n1".into(),
+                job_type: JudgeJobType::CustomRun,
+                job_id: 7,
+                dispatch_token: "t".into(),
+            },
+        ];
+        for c in controls {
+            let s = serde_json::to_string(&c).unwrap();
+            let _: JudgeControlCommand = serde_json::from_str(&s).unwrap();
+        }
+
+        let hint = DispatchHint {
+            job_type: JudgeJobType::Submission,
+            problem_id: Some(1001),
+            testdata_sha256: Some("abc".into()),
+            language_id: Some(1),
+            priority: 10,
+        };
+        let _: DispatchHint = serde_json::from_str(&serde_json::to_string(&hint).unwrap()).unwrap();
+
+        let rt = JudgeNodeRuntime {
+            node_id: "n1".into(),
+            api_instance_id: "api-1".into(),
+            status: crate::types::JudgeNodeStatus::Online,
+            max_concurrency: 4,
+            active_jobs: 0,
+            metrics: JudgeNodeMetrics::default(),
+            running_jobs: vec![],
+            last_heartbeat_at: now,
+        };
+        let _: JudgeNodeRuntime =
+            serde_json::from_str(&serde_json::to_string(&rt).unwrap()).unwrap();
+    }
 }

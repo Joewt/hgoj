@@ -55,6 +55,45 @@ jobs:
             "CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$GITHUB_WORKSPACE/backend/target}" \
             cargo test -p hgoj-judge --test sandbox_regression -- --nocapture
 
+  backend-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: hgoj
+          POSTGRES_PASSWORD: hgoj
+          POSTGRES_DB: hgoj_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U hgoj -d hgoj_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      CI_REQUIRE_INTEGRATION: "1"
+      TEST_DATABASE_URL: postgres://hgoj:hgoj@127.0.0.1:5432/hgoj_test
+      TEST_REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: PostgreSQL DB integration tests
+        working-directory: backend
+        run: cargo test -p hgoj-db --test db_integration -- --test-threads=1
+      - name: Full-stack HTTP API integration tests
+        working-directory: backend
+        run: cargo test -p hgoj-api --test api_integration -- --test-threads=1
+
   frontend-and-contract:
     runs-on: ubuntu-latest
     steps:
@@ -90,6 +129,9 @@ jobs:
       - name: Check style tokens
         working-directory: frontend
         run: pnpm run style:check
+      - name: Frontend unit & component tests
+        working-directory: frontend
+        run: pnpm run test
       - name: Typecheck and build
         working-directory: frontend
         run: pnpm run build

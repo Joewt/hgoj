@@ -264,3 +264,40 @@ fn jvm_go_extra_syscalls() -> Vec<i64> {
     }
     v
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hgoj_domain::language::LANG_RUST;
+
+    #[test]
+    fn c_cpp_rust_allow_basic_io_and_block_dangerous_syscalls() {
+        for lang in [LANG_C, LANG_CPP, LANG_RUST] {
+            let mut filter = SyscallFilter::for_language(lang);
+            assert!(filter.check_and_consume(libc::SYS_read));
+            assert!(filter.check_and_consume(libc::SYS_write));
+            assert!(filter.check_and_consume(libc::SYS_exit_group));
+            assert!(!filter.check_and_consume(libc::SYS_socket));
+            assert!(!filter.check_and_consume(libc::SYS_ptrace));
+            assert!(!filter.check_and_consume(libc::SYS_execve));
+            assert!(!filter.check_and_consume(libc::SYS_clone));
+        }
+    }
+
+    #[test]
+    fn java_go_allow_clone_while_blocking_network_and_execve() {
+        for lang in [LANG_JAVA, LANG_GO] {
+            let mut filter = SyscallFilter::for_language(lang);
+            assert!(filter.check_and_consume(libc::SYS_clone));
+            assert!(filter.check_and_consume(libc::SYS_getdents64));
+            assert!(!filter.check_and_consume(libc::SYS_socket));
+            assert!(!filter.check_and_consume(libc::SYS_connect));
+            assert!(!filter.check_and_consume(libc::SYS_execve));
+        }
+
+        let mut py = SyscallFilter::for_language(LANG_PYTHON);
+        assert!(py.check_and_consume(libc::SYS_getdents64));
+        assert!(!py.check_and_consume(libc::SYS_clone));
+        assert!(!py.check_and_consume(libc::SYS_socket));
+    }
+}

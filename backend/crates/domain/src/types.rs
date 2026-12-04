@@ -171,16 +171,116 @@ mod tests {
     fn difficulty_token_parsing_and_codes() {
         assert_eq!(parse_difficulty_token("intro"), Some(100));
         assert_eq!(parse_difficulty_token("EASY"), Some(200));
+        assert_eq!(parse_difficulty_token("  medium "), Some(300));
         assert_eq!(parse_difficulty_token("300"), Some(300));
         assert_eq!(parse_difficulty_token("hard"), Some(400));
         assert_eq!(parse_difficulty_token("unrated"), Some(0));
+        assert_eq!(parse_difficulty_token("0"), Some(0));
+        assert_eq!(parse_difficulty_token("1000"), Some(1000));
+        assert_eq!(parse_difficulty_token("-1"), None);
         assert_eq!(parse_difficulty_token("1001"), None);
+        assert_eq!(parse_difficulty_token(""), None);
+        assert_eq!(parse_difficulty_token("   "), None);
         assert_eq!(parse_difficulty_token("invalid"), None);
         assert_eq!(difficulty_code(0), "unrated");
+        assert_eq!(difficulty_code(1), "intro");
         assert_eq!(difficulty_code(100), "intro");
+        assert_eq!(difficulty_code(149), "intro");
+        assert_eq!(difficulty_code(150), "easy");
         assert_eq!(difficulty_code(200), "easy");
+        assert_eq!(difficulty_code(249), "easy");
+        assert_eq!(difficulty_code(250), "medium");
         assert_eq!(difficulty_code(300), "medium");
+        assert_eq!(difficulty_code(349), "medium");
+        assert_eq!(difficulty_code(350), "hard");
         assert_eq!(difficulty_code(400), "hard");
+        assert_eq!(difficulty_code(999), "hard");
+    }
+
+    #[test]
+    fn user_role_predicates() {
+        assert!(!UserRole::User.is_admin());
+        assert!(!UserRole::User.is_teacher_or_admin());
+        assert!(!UserRole::Teacher.is_admin());
+        assert!(UserRole::Teacher.is_teacher_or_admin());
+        assert!(UserRole::Admin.is_admin());
+        assert!(UserRole::Admin.is_teacher_or_admin());
+    }
+
+    #[test]
+    fn submission_status_terminal_and_judge_result_severity() {
+        assert!(!SubmissionStatus::Queued.is_terminal());
+        assert!(!SubmissionStatus::Judging.is_terminal());
+        assert!(SubmissionStatus::Finished.is_terminal());
+        assert!(SubmissionStatus::Failed.is_terminal());
+
+        let ordered = [
+            JudgeResult::Accepted,
+            JudgeResult::PresentationError,
+            JudgeResult::WrongAnswer,
+            JudgeResult::TimeLimitExceeded,
+            JudgeResult::MemoryLimitExceeded,
+            JudgeResult::OutputLimitExceeded,
+            JudgeResult::RuntimeError,
+            JudgeResult::CompileError,
+            JudgeResult::InternalError,
+        ];
+        for pair in ordered.windows(2) {
+            assert!(pair[0].severity() < pair[1].severity());
+        }
+
+        assert_eq!(JudgeResult::from_c_code(4), Some(JudgeResult::Accepted));
+        assert_eq!(
+            JudgeResult::from_c_code(5),
+            Some(JudgeResult::PresentationError)
+        );
+        assert_eq!(JudgeResult::from_c_code(6), Some(JudgeResult::WrongAnswer));
+        assert_eq!(
+            JudgeResult::from_c_code(7),
+            Some(JudgeResult::TimeLimitExceeded)
+        );
+        assert_eq!(
+            JudgeResult::from_c_code(8),
+            Some(JudgeResult::MemoryLimitExceeded)
+        );
+        assert_eq!(
+            JudgeResult::from_c_code(9),
+            Some(JudgeResult::OutputLimitExceeded)
+        );
+        assert_eq!(
+            JudgeResult::from_c_code(10),
+            Some(JudgeResult::RuntimeError)
+        );
+        assert_eq!(
+            JudgeResult::from_c_code(11),
+            Some(JudgeResult::CompileError)
+        );
+        assert_eq!(JudgeResult::from_c_code(0), None);
+        assert_eq!(JudgeResult::from_c_code(12), None);
+    }
+
+    #[test]
+    fn captcha_provider_helpers_and_serde() {
+        assert_eq!(CaptchaProvider::default(), CaptchaProvider::Image);
+        assert!(!CaptchaProvider::None.is_enabled());
+        assert!(CaptchaProvider::Image.is_enabled());
+        assert!(CaptchaProvider::Turnstile.is_enabled());
+
+        for p in [
+            CaptchaProvider::None,
+            CaptchaProvider::Image,
+            CaptchaProvider::Turnstile,
+        ] {
+            assert_eq!(CaptchaProvider::parse(p.as_str()), Some(p));
+            let s = serde_json::to_string(&p).unwrap();
+            let decoded: CaptchaProvider = serde_json::from_str(&s).unwrap();
+            assert_eq!(decoded, p);
+        }
+        assert_eq!(
+            CaptchaProvider::parse(" TURNSTILE "),
+            Some(CaptchaProvider::Turnstile)
+        );
+        assert_eq!(CaptchaProvider::parse("recaptcha"), None);
     }
 }
 

@@ -83,3 +83,65 @@ pub fn build_problem_testdata_zip(dir: &Path) -> Result<(Vec<u8>, String), AppEr
     let sha256 = hex::encode(hasher.finalize());
     Ok((buf.into_inner(), sha256))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Read;
+    use zip::ZipArchive;
+
+    #[test]
+    fn sha256_and_zip_bundle_are_deterministic_and_filter_dotfiles_and_symlinks() {
+        let dir = std::env::temp_dir().join(format!("hgoj-bundle-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // Missing or empty directory
+        assert_eq!(compute_problem_dir_sha256(&dir).unwrap(), None);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(compute_problem_dir_sha256(&dir).unwrap(), None);
+        assert_eq!(
+            build_problem_testdata_zip(&dir)
+                .unwrap_err()
+                .status_and_envelope()
+                .0,
+            404
+        );
+
+        std::fs::write(dir.join("01.in"), b"1 2\n").unwrap();
+        std::fs::write(dir.join("01.out"), b"3\n").unwrap();
+        std::fs::write(dir.join(".hidden"), b"ignore").unwrap();
+        std::fs::write(dir.join("spj"), b"#!/bin/sh\n").unwrap();
+
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.join("01.in"), dir.join("link.in")).unwrap();
+
+        let sha = compute_problem_dir_sha256(&dir).unwrap().unwrap();
+        assert_eq!(sha.len(), 64);
+
+        let (zip_bytes, zip_sha) = build_problem_testdata_zip(&dir).unwrap();
+        assert_eq!(sha, zip_sha);
+
+        let mut archive = ZipArchive::new(Cursor::new(zip_bytes)).unwrap();
+        let mut names = Vec::new();
+        for i in 0..archive.len() {
+            let mut f = archive.by_index(i).unwrap();
+            let name = f.name().unwrap().to_string();
+            let mut content = Vec::new();
+            f.read_to_end(&mut content).unwrap();
+            if name == "spj" {
+                assert_eq!(f.unix_mode().unwrap() & 0o777, 0o755);
+            } else {
+                assert_eq!(f.unix_mode().unwrap() & 0o777, 0o644);
+            }
+            names.push(name);
+        }
+        assert_eq!(names, vec!["01.in", "01.out", "spj"]);
+
+        // Modifying content changes SHA256
+        std::fs::write(dir.join("01.out"), b"4\n").unwrap();
+        let sha2 = compute_problem_dir_sha256(&dir).unwrap().unwrap();
+        assert_ne!(sha, sha2);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

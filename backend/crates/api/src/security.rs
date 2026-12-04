@@ -206,3 +206,61 @@ fn bitmap_5x7(ch: char) -> [u8; 7] {
         _ => [0x1F, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1F],
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn password_hashing_and_strength_validation() {
+        let hash = hash_password("StrongPass123!").unwrap();
+        assert!(hash.starts_with("$argon2id$"));
+        assert!(verify_password("StrongPass123!", &hash));
+        assert!(!verify_password("WrongPass123!", &hash));
+        assert!(!verify_password("StrongPass123!", "not-a-valid-phc-hash"));
+
+        assert!(validate_password_strength("1234567").is_err());
+        assert!(validate_password_strength("12345678").is_ok());
+        assert!(validate_password_strength(&"a".repeat(128)).is_ok());
+        assert!(validate_password_strength(&"a".repeat(129)).is_err());
+        assert!(validate_password_strength("密码测试八个字符").is_ok());
+    }
+
+    #[test]
+    fn constant_time_eq_checks_length_and_contents() {
+        assert!(constant_time_eq("abc123", "abc123"));
+        assert!(!constant_time_eq("abc123", "abc124"));
+        assert!(!constant_time_eq("abc", "abcd"));
+        assert!(constant_time_eq("", ""));
+    }
+
+    #[tokio::test]
+    async fn rate_limiter_in_memory_enforces_limit_and_window_expiry() {
+        let limiter = RateLimiter::new(None);
+        let window = Duration::from_millis(60);
+
+        assert!(limiter.check("k1", 2, window).await.is_ok());
+        assert!(limiter.check("k1", 2, window).await.is_ok());
+        let err = limiter.check("k1", 2, window).await.unwrap_err();
+        assert_eq!(err.status_and_envelope().0, 429);
+
+        // Separate key unaffected
+        assert!(limiter.check("k2", 2, window).await.is_ok());
+
+        // After window expires, requests are allowed again
+        tokio::time::sleep(Duration::from_millis(75)).await;
+        assert!(limiter.check("k1", 2, window).await.is_ok());
+    }
+
+    #[test]
+    fn generate_captcha_png_returns_valid_code_and_png_bytes() {
+        let (code, b64) = generate_captcha_png().unwrap();
+        assert_eq!(code.len(), 4);
+        assert!(code
+            .chars()
+            .all(|c| "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".contains(c)));
+
+        let bytes = STANDARD.decode(b64).unwrap();
+        assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+}

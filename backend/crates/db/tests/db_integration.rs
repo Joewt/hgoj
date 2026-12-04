@@ -1,0 +1,1108 @@
+//! PostgreSQL 18 integration tests for `hgoj-db`.
+//!
+//! Requires `TEST_DATABASE_URL` (e.g. `postgres://hgoj:hgoj@127.0.0.1:55432/hgoj_test`).
+//! If unset and `CI_REQUIRE_INTEGRATION` is not set, tests skip cleanly so local offline
+//! `cargo test --workspace` continues to pass without Docker.
+
+use chrono::{Duration, Utc};
+use hgoj_db::admin_overview::get_admin_overview;
+use hgoj_db::announcements::{
+    create_announcement, delete_announcement, get_announcement_by_id, list_announcements,
+    update_announcement,
+};
+use hgoj_db::custom_runs::{
+    claim_next_custom_run, create_custom_run, finish_custom_run, get_custom_run,
+    has_queued_custom_runs, requeue_custom_run_by_token, FinishCustomRunInput,
+};
+use hgoj_db::email_logs::{insert_email_send_log, list_email_send_logs, InsertEmailSendLog};
+use hgoj_db::judges::{
+    create_judge_token, delete_offline_judge_node, get_judge_node, get_queue_depth,
+    increment_judge_node_stats, list_judge_nodes, list_judge_tokens, mark_judge_node_offline,
+    revoke_judge_token, set_judge_node_draining, upsert_judge_node_online, verify_judge_token_hash,
+};
+use hgoj_db::passkeys::{
+    count_user_passkeys, create_passkey, delete_all_user_passkeys, delete_user_passkey,
+    find_passkey_by_credential_id, list_user_passkeys, rename_user_passkey, CreatePasskeyInput,
+};
+use hgoj_db::plagiarism::{
+    fetch_candidate_ac_sources, list_plagiarism_matches, upsert_similarity_match,
+};
+use hgoj_db::points::{
+    admin_adjust_user_points, award_submission_ac_points, clawback_problem_ac_points,
+    get_user_points_summary, list_user_point_ledger, AdminAdjustMode,
+};
+use hgoj_db::problem_lists::{
+    add_items_to_list, create_problem_list, delete_problem_list, get_problem_list_detail,
+    list_problem_lists, remove_item_from_list, reorder_list_items, set_problem_favorite,
+    CreateProblemListInput, ProblemListItemUpsert,
+};
+use hgoj_db::problems::{
+    batch_update_problems, create_problem, delete_problem, get_problem_by_id,
+    get_user_problem_stats, list_problems, pick_random_problem, recalculate_problem_counts,
+    update_problem, update_testdata_metadata, BatchUpdateProblemsInput, CreateProblemInput,
+    ProblemListFilter, UpdateProblemInput,
+};
+use hgoj_db::profile::{get_user_activity_days, get_user_language_stats};
+use hgoj_db::sessions::{
+    consume_captcha, create_session, delete_all_user_sessions, delete_session, find_valid_session,
+    grant_contest_access, rotate_session_for_user, save_captcha, session_has_contest_access,
+    StoredCaptcha,
+};
+use hgoj_db::settings::{
+    get_language_by_id, get_site_settings, get_stats_overview, list_languages, update_language,
+    update_site_settings,
+};
+use hgoj_db::submissions::{
+    claim_next_submission, create_submission, fail_submission, finish_submission,
+    get_submission_detail, get_submission_source, has_queued_submissions, list_submissions,
+    rejudge_by_scope, requeue_submission_by_token, CreateSubmissionInput, FinishSubmissionInput,
+    ListSubmissionsFilter,
+};
+use hgoj_db::taxonomy::{
+    create_problem_bank, create_tag, delete_problem_bank, delete_tag, list_problem_banks,
+    list_tags, update_problem_bank, update_tag, CreateProblemBankInput, CreateTagInput,
+    UpdateProblemBankInput, UpdateTagInput,
+};
+use hgoj_db::users::{
+    create_user, exists_by_email, exists_by_username, find_by_id, find_by_login,
+    get_admin_user_list_row, list_admin_users, touch_last_login, update_password,
+    update_user_admin, update_user_profile, AdminUserListFilter, CreateUserInput,
+};
+use hgoj_domain::{
+    AvatarProvider, CaptchaProvider, JudgeCaseDetail, JudgeNodeStatus, JudgeResult,
+    ProblemListKind, ProblemListVisibility, SubmissionStatus, UserProblemSolveStatus, UserRole,
+};
+use sqlx::PgPool;
+use uuid::Uuid;
+
+async fn test_pool() -> Option<PgPool> {
+    let url = match std::env::var("TEST_DATABASE_URL") {
+        Ok(u) if !u.trim().is_empty() => u,
+        _ => {
+            if std::env::var("CI_REQUIRE_INTEGRATION").ok().as_deref() == Some("1") {
+                panic!("CI_REQUIRE_INTEGRATION=1 but TEST_DATABASE_URL is not set");
+            }
+            eprintln!("skipping db_integration test: TEST_DATABASE_URL not set");
+            return None;
+        }
+    };
+    let pool = hgoj_db::connect_pool(&url, 8)
+        .await
+        .expect("connect to TEST_DATABASE_URL");
+    hgoj_db::run_migrations(&pool)
+        .await
+        .expect("run migrations");
+    Some(pool)
+}
+
+fn uniq(prefix: &str) -> String {
+    format!("{}_{}", prefix, &Uuid::new_v4().simple().to_string()[..10])
+}
+
+async fn make_user(pool: &PgPool, prefix: &str, role: UserRole) -> hgoj_db::models::UserRow {
+    let u = uniq(prefix);
+    let email = format!("{u}@test.hgoj.local");
+    create_user(
+        pool,
+        CreateUserInput {
+            username: &u,
+            email: &email,
+            email_verified: true,
+            password_hash: "fake-hash-for-db-test",
+            nickname: &u,
+            school: Some("HGOJ Test Lab"),
+            role,
+        },
+    )
+    .await
+    .expect("create user")
+}
+
+#[tokio::test]
+async fn migrations_seed_languages_and_site_settings_roundtrip() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+
+    let langs = list_languages(&pool, false).await.unwrap();
+    // All 6 languages including Rust (21) should exist after migration 0014
+    assert!(langs.iter().any(|l| l.id == 0 && l.code == "c"));
+    assert!(langs.iter().any(|l| l.id == 1 && l.code == "cpp"));
+    assert!(langs.iter().any(|l| l.id == 3 && l.code == "java"));
+    assert!(langs.iter().any(|l| l.id == 6 && l.code == "python"));
+    assert!(langs.iter().any(|l| l.id == 17 && l.code == "go"));
+    assert!(langs.iter().any(|l| l.id == 21 && l.code == "rust"));
+
+    let rust_lang = get_language_by_id(&pool, 21).await.unwrap().unwrap();
+    assert_eq!(rust_lang.code, "rust");
+    let toggled = update_language(&pool, 21, Some(true), None).await.unwrap();
+    assert!(toggled.unwrap().enabled);
+
+    let orig = get_site_settings(&pool).await.unwrap();
+    let updated = update_site_settings(
+        &pool,
+        Some("HGOJ Integration Test"),
+        Some(orig.registration_enabled),
+        Some(CaptchaProvider::None),
+        Some(false),
+        None,
+        Some(AvatarProvider::Cravatar),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated.name, "HGOJ Integration Test");
+    assert_eq!(updated.captcha_provider, CaptchaProvider::None);
+
+    // Restore original site name
+    update_site_settings(&pool, Some(&orig.name), None, None, None, None, None, None)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn users_sessions_captcha_and_passkeys_lifecycle() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+
+    let user = make_user(&pool, "usr", UserRole::User).await;
+    assert!(exists_by_username(&pool, &user.username).await.unwrap());
+    assert!(exists_by_email(&pool, &user.email).await.unwrap());
+    assert_eq!(
+        find_by_id(&pool, user.id).await.unwrap().unwrap().id,
+        user.id
+    );
+    assert_eq!(
+        find_by_login(&pool, &user.email).await.unwrap().unwrap().id,
+        user.id
+    );
+
+    touch_last_login(&pool, user.id).await.unwrap();
+    update_password(&pool, user.id, "new-hash", true)
+        .await
+        .unwrap();
+    let updated_u = update_user_profile(
+        &pool,
+        user.id,
+        "Nick Updated",
+        Some("CS Dept"),
+        Some("Hello bio"),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(updated_u.nickname, "Nick Updated");
+    assert_eq!(updated_u.bio.as_deref(), Some("Hello bio"));
+
+    let admin_updated = update_user_admin(
+        &pool,
+        user.id,
+        Some(UserRole::Teacher),
+        Some(true),
+        None,
+        Some(true),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(admin_updated.role, UserRole::Teacher);
+
+    let (admin_rows, total) = list_admin_users(
+        &pool,
+        &AdminUserListFilter {
+            q: Some(&user.username),
+            role: Some(UserRole::Teacher),
+            active: Some(true),
+            email_verified: Some(true),
+            sort: "lifetime",
+            desc: true,
+            page: 1,
+            page_size: 20,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(total, 1);
+    assert_eq!(admin_rows[0].id, user.id);
+    assert!(get_admin_user_list_row(&pool, user.id)
+        .await
+        .unwrap()
+        .is_some());
+
+    // Sessions, rotation, captcha, contest grant
+    let anon = create_session(&pool, None).await.unwrap();
+    assert!(find_valid_session(&pool, &anon.id).await.unwrap().is_some());
+
+    let cap = StoredCaptcha {
+        captcha_id: "cap-1".into(),
+        answer: "AB12".into(),
+        expires_at: Utc::now() + Duration::minutes(5),
+    };
+    save_captcha(&pool, &anon.id, &cap).await.unwrap();
+    let consumed = consume_captcha(&pool, &anon.id).await.unwrap().unwrap();
+    assert_eq!(consumed.answer, "AB12");
+    // Captcha is single-use
+    assert!(consume_captcha(&pool, &anon.id).await.unwrap().is_none());
+
+    let authed = rotate_session_for_user(&pool, Some(&anon.id), user.id)
+        .await
+        .unwrap();
+    assert!(find_valid_session(&pool, &anon.id).await.unwrap().is_none());
+    assert_eq!(authed.user_id, Some(user.id));
+
+    grant_contest_access(&pool, &authed.id, 999).await.unwrap();
+    let reloaded = find_valid_session(&pool, &authed.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(session_has_contest_access(&reloaded, 999));
+    assert!(!session_has_contest_access(&reloaded, 1000));
+
+    delete_session(&pool, &authed.id).await.unwrap();
+    assert!(find_valid_session(&pool, &authed.id)
+        .await
+        .unwrap()
+        .is_none());
+    delete_all_user_sessions(&pool, user.id).await.unwrap();
+
+    // Passkeys CRUD
+    let cred_id = uniq("cred");
+    let pk = create_passkey(
+        &pool,
+        CreatePasskeyInput {
+            user_id: user.id,
+            credential_id: &cred_id,
+            passkey_json: &serde_json::json!({"cred": "mock"}),
+            name: "MacBook Touch ID",
+            aaguid: Some("fbfc3007-154e-4ecc-8c0b-6e020557d7bd"),
+            provider_name: "iCloud Keychain",
+            backup_eligible: true,
+            backup_state: true,
+            transports: &["internal".to_string()],
+            device_os: "macOS",
+            device_browser: "Safari",
+            created_ip: Some("127.0.0.1"),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(count_user_passkeys(&pool, user.id).await.unwrap(), 1);
+    assert_eq!(list_user_passkeys(&pool, user.id).await.unwrap().len(), 1);
+    assert!(find_passkey_by_credential_id(&pool, &cred_id)
+        .await
+        .unwrap()
+        .is_some());
+    let renamed = rename_user_passkey(&pool, pk.id, user.id, "Work Mac")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(renamed.name, "Work Mac");
+    assert!(delete_user_passkey(&pool, pk.id, user.id).await.unwrap());
+    assert_eq!(delete_all_user_passkeys(&pool, user.id).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+
+    let admin = make_user(&pool, "adm", UserRole::Admin).await;
+    let student = make_user(&pool, "stu", UserRole::User).await;
+    let student2 = make_user(&pool, "stu2", UserRole::User).await;
+
+    // Taxonomy: bank + tag
+    let bank_slug = uniq("bank");
+    let bank = create_problem_bank(
+        &pool,
+        CreateProblemBankInput {
+            slug: &bank_slug,
+            name: "Test Bank",
+            description: "Bank desc",
+            sort_order: 10,
+            is_visible: true,
+        },
+    )
+    .await
+    .unwrap();
+    let tag_slug = uniq("tag");
+    let tag_name = uniq("DP");
+    let tag_renamed = uniq("DynProg");
+    let tag = create_tag(
+        &pool,
+        CreateTagInput {
+            slug: &tag_slug,
+            name: &tag_name,
+            group_name: "algorithm",
+            color: "#2563eb",
+            sort_order: 1,
+        },
+    )
+    .await
+    .unwrap();
+
+    assert!(list_problem_banks(&pool, true, true)
+        .await
+        .unwrap()
+        .iter()
+        .any(|b| b.id == bank.id));
+    assert!(list_tags(&pool, None, true)
+        .await
+        .unwrap()
+        .iter()
+        .any(|t| t.id == tag.id));
+
+    update_problem_bank(
+        &pool,
+        bank.id,
+        UpdateProblemBankInput {
+            slug: None,
+            name: Some("Test Bank Renamed"),
+            description: None,
+            sort_order: None,
+            is_visible: None,
+        },
+    )
+    .await
+    .unwrap();
+    update_tag(
+        &pool,
+        tag.id,
+        UpdateTagInput {
+            slug: None,
+            name: Some(&tag_renamed),
+            group_name: None,
+            color: None,
+            sort_order: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    // Visible + hidden problems (Guardrail #1: hidden problem anti-leak!)
+    let pub_title = uniq("PublicProb");
+    let hid_title = uniq("HiddenProb");
+    let p_pub = create_problem(
+        &pool,
+        CreateProblemInput {
+            title: &pub_title,
+            statement_md: "Sum two numbers",
+            input_md: "a b",
+            output_md: "a+b",
+            sample_input: "1 2\n",
+            sample_output: "3\n",
+            hint_md: "",
+            source: Some("UnitTest"),
+            difficulty: 200,
+            bank_id: Some(bank.id),
+            tag_ids: &[tag.id],
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: false,
+            is_visible: true,
+            created_by: Some(admin.id),
+        },
+    )
+    .await
+    .unwrap();
+
+    let p_hid = create_problem(
+        &pool,
+        CreateProblemInput {
+            title: &hid_title,
+            statement_md: "Secret contest problem",
+            input_md: "",
+            output_md: "",
+            sample_input: "",
+            sample_output: "",
+            hint_md: "",
+            source: None,
+            difficulty: 400,
+            bank_id: Some(bank.id),
+            tag_ids: &[tag.id],
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: false,
+            is_visible: false,
+            created_by: Some(admin.id),
+        },
+    )
+    .await
+    .unwrap();
+
+    update_testdata_metadata(&pool, p_pub.id, 3, Some("deadbeef"))
+        .await
+        .unwrap();
+
+    // Public list & get MUST NOT see hidden problem
+    assert!(get_problem_by_id(&pool, p_hid.id, false)
+        .await
+        .unwrap()
+        .is_none());
+    assert!(get_problem_by_id(&pool, p_hid.id, true)
+        .await
+        .unwrap()
+        .is_some());
+
+    let pub_filter = ProblemListFilter {
+        include_hidden: false,
+        query: None,
+        bank_slug: Some(&bank_slug),
+        difficulties: vec![200],
+        tag_slugs: vec![tag_slug.clone()],
+        tag_mode_or: false,
+        status: None,
+        list_id: None,
+        favorite_only: false,
+        sort: "id",
+        order_desc: false,
+        viewer_user_id: Some(student.id),
+        page: 1,
+        page_size: 20,
+    };
+    let (pub_items, pub_total) = list_problems(&pool, &pub_filter).await.unwrap();
+    assert_eq!(pub_total, 1);
+    assert_eq!(pub_items[0].id, p_pub.id);
+
+    // Random pick within bank MUST return only visible problem
+    let rand_filter = ProblemListFilter {
+        include_hidden: false,
+        query: None,
+        bank_slug: Some(&bank_slug),
+        difficulties: vec![],
+        tag_slugs: vec![],
+        tag_mode_or: false,
+        status: None,
+        list_id: None,
+        favorite_only: false,
+        sort: "id",
+        order_desc: false,
+        viewer_user_id: Some(student.id),
+        page: 1,
+        page_size: 20,
+    };
+    let picked = pick_random_problem(&pool, &rand_filter, false)
+        .await
+        .unwrap();
+    assert_eq!(picked, Some(p_pub.id));
+
+    // Problem list containing both p_pub and p_hid hides p_hid from non-admin
+    let list_id = create_problem_list(
+        &pool,
+        CreateProblemListInput {
+            slug: None,
+            title: &uniq("List"),
+            description: "desc",
+            kind: ProblemListKind::Official,
+            visibility: ProblemListVisibility::Public,
+            owner_id: Some(admin.id),
+            is_featured: false,
+            cover_theme: "blue",
+            sort_order: 1,
+        },
+    )
+    .await
+    .unwrap();
+    add_items_to_list(
+        &pool,
+        list_id,
+        &[
+            ProblemListItemUpsert {
+                problem_id: p_pub.id,
+                ordinal: Some(1),
+                section_title: None,
+                note: None,
+            },
+            ProblemListItemUpsert {
+                problem_id: p_hid.id,
+                ordinal: Some(2),
+                section_title: None,
+                note: None,
+            },
+        ],
+    )
+    .await
+    .unwrap();
+    let detail_non_admin = get_problem_list_detail(&pool, list_id, Some(student.id), false)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail_non_admin.items.len(), 1);
+    assert_eq!(detail_non_admin.items[0].problem_id, p_pub.id);
+
+    let detail_admin = get_problem_list_detail(&pool, list_id, Some(admin.id), true)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail_admin.items.len(), 2);
+
+    reorder_list_items(
+        &pool,
+        list_id,
+        &[
+            ProblemListItemUpsert {
+                problem_id: p_hid.id,
+                ordinal: Some(1),
+                section_title: None,
+                note: None,
+            },
+            ProblemListItemUpsert {
+                problem_id: p_pub.id,
+                ordinal: Some(2),
+                section_title: None,
+                note: None,
+            },
+        ],
+    )
+    .await
+    .unwrap();
+    remove_item_from_list(&pool, list_id, p_hid.id)
+        .await
+        .unwrap();
+    assert!(!list_problem_lists(
+        &pool,
+        Some(ProblemListKind::Official),
+        false,
+        false,
+        Some(student.id),
+        false,
+    )
+    .await
+    .unwrap()
+    .is_empty());
+    set_problem_favorite(&pool, student.id, p_pub.id, true)
+        .await
+        .unwrap();
+
+    // Drain any queued submissions left by earlier tests so FIFO claim is deterministic
+    sqlx::query("UPDATE submissions SET status = 'failed' WHERE status = 'queued'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // Submission lifecycle + AC -> Rejudge -> WA downgrade consistency (Guardrail #6!)
+    let sid = create_submission(
+        &pool,
+        CreateSubmissionInput {
+            user_id: student.id,
+            problem_id: p_pub.id,
+            contest_id: None,
+            language_id: 1,
+            source: "#include <iostream>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}\n",
+            ip: Some("127.0.0.1"),
+            priority: 10,
+        },
+    )
+    .await
+    .unwrap();
+    assert!(has_queued_submissions(&pool).await.unwrap());
+    assert!(get_submission_source(&pool, sid)
+        .await
+        .unwrap()
+        .unwrap()
+        .contains("iostream"));
+
+    let tok1 = uniq("dtok");
+    let claimed = claim_next_submission(&pool, "node-test-1", "api-1", &tok1, &[0, 1, 6, 21], &[])
+        .await
+        .unwrap()
+        .expect("should claim submission");
+    assert_eq!(claimed.id, sid);
+
+    // Requeue then reclaim
+    assert!(requeue_submission_by_token(&pool, sid, &tok1)
+        .await
+        .unwrap());
+    let tok2 = uniq("dtok");
+    let claimed2 = claim_next_submission(&pool, "node-test-1", "api-1", &tok2, &[1], &[p_pub.id])
+        .await
+        .unwrap()
+        .expect("reclaim submission");
+    assert_eq!(claimed2.id, sid);
+
+    // Stale fencing token must be ignored
+    assert!(finish_submission(
+        &pool,
+        FinishSubmissionInput {
+            submission_id: sid,
+            problem_id: p_pub.id,
+            result: JudgeResult::Accepted,
+            time_ms: 10,
+            memory_kb: 1024,
+            pass_rate: Some(1.0),
+            judge_detail: vec![],
+            compile_output: None,
+            runtime_output: None,
+            error_message: None,
+        },
+        "stale-token"
+    )
+    .await
+    .unwrap()
+    .is_none());
+
+    // Valid fencing token finishes as AC
+    let meta = finish_submission(
+        &pool,
+        FinishSubmissionInput {
+            submission_id: sid,
+            problem_id: p_pub.id,
+            result: JudgeResult::Accepted,
+            time_ms: 12,
+            memory_kb: 2048,
+            pass_rate: Some(1.0),
+            judge_detail: vec![JudgeCaseDetail {
+                case: "01".into(),
+                result: JudgeResult::Accepted,
+                time_ms: 12,
+                memory_kb: 2048,
+            }],
+            compile_output: None,
+            runtime_output: None,
+            error_message: None,
+        },
+        &tok2,
+    )
+    .await
+    .unwrap()
+    .expect("finish AC");
+    assert!(meta.newly_solved);
+
+    let p_after_ac = get_problem_by_id(&pool, p_pub.id, true)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(p_after_ac.submission_count, 1);
+    assert_eq!(p_after_ac.accepted_count, 1);
+
+    let stats_after_ac = get_user_problem_stats(&pool, Some(&bank_slug), Some(student.id), false)
+        .await
+        .unwrap();
+    assert_eq!(stats_after_ac.solved_total, 1);
+    assert_eq!(stats_after_ac.total_problems, 1);
+
+    // Points idempotency: awarding AC points twice must only credit once
+    award_submission_ac_points(&pool, &meta, sid).await.unwrap();
+    let sum1 = get_user_points_summary(&pool, student.id, UserRole::User)
+        .await
+        .unwrap();
+    assert!(sum1.lifetime_points > 0);
+    award_submission_ac_points(&pool, &meta, sid).await.unwrap();
+    let sum2 = get_user_points_summary(&pool, student.id, UserRole::User)
+        .await
+        .unwrap();
+    assert_eq!(
+        sum1.lifetime_points, sum2.lifetime_points,
+        "duplicate AC award must be idempotent"
+    );
+
+    // Admin adjust & clawback
+    admin_adjust_user_points(
+        &pool,
+        student.id,
+        AdminAdjustMode::Grant,
+        50,
+        "bonus",
+        admin.id,
+    )
+    .await
+    .unwrap();
+    let (_, ledger_total) = list_user_point_ledger(&pool, student.id, None, 1, 20)
+        .await
+        .unwrap();
+    assert!(ledger_total >= 2);
+
+    let clawback = clawback_problem_ac_points(&pool, student.id, p_pub.id, 0, "bad data", admin.id)
+        .await
+        .unwrap();
+    assert!(clawback.clawed_balance > 0);
+
+    // Plagiarism upsert & list
+    let sid2 = create_submission(
+        &pool,
+        CreateSubmissionInput {
+            user_id: student2.id,
+            problem_id: p_pub.id,
+            contest_id: None,
+            language_id: 1,
+            source: "#include <iostream>\nint main(){int x,y;std::cin>>x>>y;std::cout<<x+y;}\n",
+            ip: None,
+            priority: 10,
+        },
+    )
+    .await
+    .unwrap();
+    let tok3 = uniq("dtok");
+    let _ = claim_next_submission(&pool, "node-test-1", "api-1", &tok3, &[1], &[])
+        .await
+        .unwrap()
+        .unwrap();
+    finish_submission(
+        &pool,
+        FinishSubmissionInput {
+            submission_id: sid2,
+            problem_id: p_pub.id,
+            result: JudgeResult::Accepted,
+            time_ms: 10,
+            memory_kb: 1024,
+            pass_rate: Some(1.0),
+            judge_detail: vec![],
+            compile_output: None,
+            runtime_output: None,
+            error_message: None,
+        },
+        &tok3,
+    )
+    .await
+    .unwrap();
+
+    let cands = fetch_candidate_ac_sources(&pool, sid2, student2.id, p_pub.id, None, 50)
+        .await
+        .unwrap();
+    assert!(cands.iter().any(|c| c.submission_id == sid));
+    upsert_similarity_match(&pool, sid2, sid, p_pub.id, None, 98)
+        .await
+        .unwrap();
+    let matches = list_plagiarism_matches(&pool, Some(p_pub.id), None, 80, 20)
+        .await
+        .unwrap();
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0].similarity_pct, 98);
+
+    // Rejudge submission #1 and downgrade AC -> WA: counts + user_problem_status MUST reconcile!
+    let rejudged = rejudge_by_scope(&pool, "submission", sid).await.unwrap();
+    assert_eq!(rejudged, 1);
+    let tok_re = uniq("dtok");
+    let claimed_re = claim_next_submission(&pool, "node-test-1", "api-1", &tok_re, &[1], &[])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(claimed_re.id, sid);
+    finish_submission(
+        &pool,
+        FinishSubmissionInput {
+            submission_id: sid,
+            problem_id: p_pub.id,
+            result: JudgeResult::WrongAnswer,
+            time_ms: 15,
+            memory_kb: 2048,
+            pass_rate: Some(0.0),
+            judge_detail: vec![],
+            compile_output: None,
+            runtime_output: None,
+            error_message: None,
+        },
+        &tok_re,
+    )
+    .await
+    .unwrap();
+
+    recalculate_problem_counts(&pool, p_pub.id).await.unwrap();
+    let p_after_wa = get_problem_by_id(&pool, p_pub.id, true)
+        .await
+        .unwrap()
+        .unwrap();
+    // Only student2's submission remains AC
+    assert_eq!(p_after_wa.accepted_count, 1);
+    assert_eq!(p_after_wa.submission_count, 2);
+
+    // Verify student1's solve status downgraded from Solved -> Attempted
+    let (status_row,): (UserProblemSolveStatus,) = sqlx::query_as(
+        "SELECT status FROM user_problem_status WHERE user_id = $1 AND problem_id = $2",
+    )
+    .bind(student.id)
+    .bind(p_pub.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(status_row, UserProblemSolveStatus::Attempted);
+
+    // Submission detail & list filtering
+    let detail = get_submission_detail(&pool, sid).await.unwrap().unwrap();
+    assert_eq!(detail.status, SubmissionStatus::Finished);
+    assert_eq!(detail.result, Some(JudgeResult::WrongAnswer));
+
+    let (subs, sub_total) = list_submissions(
+        &pool,
+        ListSubmissionsFilter {
+            include_hidden_problems: false,
+            viewer_user_id: Some(student.id),
+            user_id: Some(student.id),
+            username: None,
+            problem_id: Some(p_pub.id),
+            contest_id: None,
+            language_id: Some(1),
+            status: Some(SubmissionStatus::Finished),
+            result: Some(JudgeResult::WrongAnswer),
+            query: None,
+            page: 1,
+            page_size: 20,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(sub_total, 1);
+    assert_eq!(subs[0].id, sid);
+
+    // Fail submission test
+    let sid_fail = create_submission(
+        &pool,
+        CreateSubmissionInput {
+            user_id: student.id,
+            problem_id: p_pub.id,
+            contest_id: None,
+            language_id: 1,
+            source: "bad",
+            ip: None,
+            priority: 10,
+        },
+    )
+    .await
+    .unwrap();
+    let tok_fail = uniq("dtok");
+    let _ = claim_next_submission(&pool, "node-test-1", "api-1", &tok_fail, &[1], &[])
+        .await
+        .unwrap()
+        .unwrap();
+    fail_submission(&pool, sid_fail, Some(&tok_fail), "sandbox crash")
+        .await
+        .unwrap();
+    let failed_row = get_submission_detail(&pool, sid_fail)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(failed_row.status, SubmissionStatus::Failed);
+
+    // Profile activity & language stats
+    let now = Utc::now();
+    let days = get_user_activity_days(
+        &pool,
+        student.id,
+        now - Duration::days(30),
+        now + Duration::days(1),
+        "Asia/Shanghai",
+        false,
+    )
+    .await
+    .unwrap();
+    assert!(!days.is_empty());
+    let lstats = get_user_language_stats(&pool, student2.id, false, 10)
+        .await
+        .unwrap();
+    assert!(!lstats.is_empty());
+
+    // Batch update + problem update + cleanup
+    let affected = batch_update_problems(
+        &pool,
+        BatchUpdateProblemsInput {
+            problem_ids: &[p_hid.id],
+            bank_id: Some(Some(bank.id)),
+            difficulty: Some(300),
+            is_visible: Some(false),
+            add_tag_ids: None,
+            remove_tag_ids: None,
+            replace_tag_ids: None,
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(affected, 1);
+
+    update_problem(
+        &pool,
+        p_hid.id,
+        UpdateProblemInput {
+            title: Some("Hidden Updated"),
+            statement_md: None,
+            input_md: None,
+            output_md: None,
+            sample_input: None,
+            sample_output: None,
+            hint_md: None,
+            source: None,
+            difficulty: None,
+            bank_id: None,
+            tag_ids: None,
+            time_limit_ms: None,
+            memory_limit_kb: None,
+            is_special_judge: None,
+            is_visible: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    assert!(delete_problem_list(&pool, list_id).await.unwrap());
+    assert!(delete_problem(&pool, p_hid.id).await.unwrap());
+    assert!(delete_tag(&pool, tag.id).await.unwrap());
+    let _ = delete_problem_bank(&pool, bank.id).await;
+}
+
+#[tokio::test]
+async fn judges_custom_runs_announcements_email_logs_and_admin_overview() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+
+    let admin = make_user(&pool, "ops", UserRole::Admin).await;
+
+    // Judge tokens & nodes
+    let tok_hash = uniq("hash");
+    let tok = create_judge_token(
+        &pool,
+        "test-cluster",
+        "hgoj_test",
+        &tok_hash,
+        Some(admin.id),
+    )
+    .await
+    .unwrap();
+    assert!(verify_judge_token_hash(&pool, &tok_hash).await.unwrap());
+    assert!(list_judge_tokens(&pool)
+        .await
+        .unwrap()
+        .iter()
+        .any(|t| t.id == tok.id));
+    assert!(revoke_judge_token(&pool, tok.id).await.unwrap());
+    assert!(!verify_judge_token_hash(&pool, &tok_hash).await.unwrap());
+
+    let node_id = uniq("judge");
+    upsert_judge_node_online(
+        &pool,
+        &node_id,
+        "Judge Test Node",
+        "localhost",
+        Some("127.0.0.1"),
+        "3.13.0",
+        "api-test-1",
+        4,
+        &[0, 1, 6, 21],
+    )
+    .await
+    .unwrap();
+    set_judge_node_draining(&pool, &node_id, true)
+        .await
+        .unwrap();
+    increment_judge_node_stats(&pool, &node_id, 1, 0)
+        .await
+        .unwrap();
+    let node = get_judge_node(&pool, &node_id).await.unwrap().unwrap();
+    assert_eq!(node.status, JudgeNodeStatus::Draining);
+    assert_eq!(node.total_completed, 1);
+    assert!(list_judge_nodes(&pool)
+        .await
+        .unwrap()
+        .iter()
+        .any(|n| n.node_id == node_id));
+    mark_judge_node_offline(&pool, &node_id, Some("api-test-1"))
+        .await
+        .unwrap();
+    assert!(delete_offline_judge_node(&pool, &node_id).await.unwrap());
+
+    // Drain any queued custom runs left by earlier tests so FIFO claim is deterministic
+    sqlx::query("UPDATE custom_runs SET status = 'failed' WHERE status = 'queued'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // Custom runs
+    let run_id = create_custom_run(&pool, admin.id, 6, "print(42)", "")
+        .await
+        .unwrap();
+    assert!(has_queued_custom_runs(&pool).await.unwrap());
+    let rtok1 = uniq("rtok");
+    let cr = claim_next_custom_run(&pool, "node-x", "api-1", &rtok1, &[6])
+        .await
+        .unwrap()
+        .expect("claim custom run");
+    assert_eq!(cr.id, run_id);
+    assert!(requeue_custom_run_by_token(&pool, run_id, &rtok1)
+        .await
+        .unwrap());
+    let rtok2 = uniq("rtok");
+    let cr2 = claim_next_custom_run(&pool, "node-x", "api-1", &rtok2, &[6])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(cr2.id, run_id);
+    assert!(finish_custom_run(
+        &pool,
+        FinishCustomRunInput {
+            id: run_id,
+            result: JudgeResult::Accepted,
+            time_ms: 5,
+            memory_kb: 1024,
+            stdout_text: Some("42\n".into()),
+            stderr_text: None,
+            compile_output: None,
+            error_message: None,
+        },
+        &rtok2
+    )
+    .await
+    .unwrap()
+    .is_some());
+    let run_row = get_custom_run(&pool, run_id).await.unwrap().unwrap();
+    assert_eq!(run_row.stdout_text.as_deref(), Some("42\n"));
+
+    // Announcements CRUD
+    let ann = create_announcement(&pool, admin.id, "Maintenance", "Body text", true, true)
+        .await
+        .unwrap();
+    assert_eq!(
+        get_announcement_by_id(&pool, ann.id, false)
+            .await
+            .unwrap()
+            .unwrap()
+            .title,
+        "Maintenance"
+    );
+    let _ = update_announcement(&pool, ann.id, Some("Updated"), None, Some(false), None)
+        .await
+        .unwrap();
+    assert!(!list_announcements(&pool, true, 1, 10)
+        .await
+        .unwrap()
+        .0
+        .is_empty());
+    assert!(delete_announcement(&pool, ann.id).await.unwrap());
+
+    // Email logs
+    insert_email_send_log(
+        &pool,
+        InsertEmailSendLog {
+            email_masked: "o***@test.hgoj.local",
+            email_domain: "test.hgoj.local",
+            purpose: "verify_email",
+            provider_id: "console",
+            provider_kind: "console",
+            status: "sent",
+            provider_msg_id: Some("msg-1"),
+            error_message: None,
+            client_ip: Some("127.0.0.1"),
+        },
+    )
+    .await
+    .unwrap();
+    let (elogs, etotal) = list_email_send_logs(
+        &pool,
+        Some("sent"),
+        Some("console"),
+        Some("verify_email"),
+        1,
+        10,
+    )
+    .await
+    .unwrap();
+    assert!(etotal >= 1);
+    assert!(!elogs.is_empty());
+
+    // Queue depth, overview stats, admin overview
+    let _q = get_queue_depth(&pool).await.unwrap();
+    let _st = get_stats_overview(&pool).await.unwrap();
+    let ov = get_admin_overview(&pool).await.unwrap();
+    assert_eq!(ov.level_distribution.len(), 7);
+    assert_eq!(ov.trend.len(), 14);
+    assert!(ov.users.total >= 1);
+}

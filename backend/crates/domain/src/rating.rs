@@ -183,5 +183,26 @@ mod tests {
             old_rating: 1500,
         }];
         assert!(calculate_contest_ratings(&input).is_empty());
+        assert!(calculate_contest_ratings(&[]).is_empty());
+    }
+
+    #[test]
+    fn rating_never_drops_below_min_floor() {
+        let input = vec![
+            RatingParticipantInput {
+                user_id: 1,
+                rank: 1,
+                old_rating: 100,
+            },
+            RatingParticipantInput {
+                user_id: 2,
+                rank: 2,
+                old_rating: 100,
+            },
+        ];
+        let out = calculate_contest_ratings(&input);
+        assert_eq!(out.len(), 2);
+        assert!(out[1].new_rating >= MIN_RATING);
+        assert_eq!(out[1].delta, out[1].new_rating - out[1].old_rating);
     }
 }

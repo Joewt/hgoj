@@ -168,4 +168,65 @@ mod tests {
         assert_eq!(subtask_prefix("sub2.10"), Some("sub2"));
         assert_eq!(subtask_prefix("01"), None);
     }
+
+    #[test]
+    fn load_problem_dir_testdata_discovers_pairs_ignores_symlinks_and_verifies_spj() {
+        let dir = std::env::temp_dir().join(format!("hgoj-testdata-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // Missing dir fails
+        assert!(load_problem_dir_testdata(&dir.join("missing"), 1, false, "hustoj", None).is_err());
+
+        std::fs::write(dir.join("case10.in"), b"10\n").unwrap();
+        std::fs::write(dir.join("case10.out"), b"100\n").unwrap();
+        std::fs::write(dir.join("case2.in"), b"2\n").unwrap();
+        std::fs::write(dir.join("case2.out"), b"4\n").unwrap();
+        std::fs::write(dir.join("unpaired.in"), b"0\n").unwrap();
+        std::fs::write(dir.join("notes.txt"), b"ignored").unwrap();
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("case2.in"), dir.join("sym.in")).unwrap();
+            std::os::unix::fs::symlink(dir.join("case2.out"), dir.join("sym.out")).unwrap();
+        }
+
+        let td = load_problem_dir_testdata(&dir, 42, false, "hustoj", None).unwrap();
+        let names: Vec<&str> = td.cases.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, vec!["case2", "case10"]);
+        assert_eq!(td.cases[0].out_size, 2);
+        assert!(td.spj_bin.is_none());
+
+        // Missing SPJ binary fails when is_special_judge = true
+        assert!(load_problem_dir_testdata(&dir, 42, true, "hustoj", None).is_err());
+
+        // HUSTOJ SPJ with SHA256 verification
+        let spj_bytes = b"fake-spj-binary";
+        std::fs::write(dir.join("spj"), spj_bytes).unwrap();
+        let mut hasher = Sha256::new();
+        hasher.update(spj_bytes);
+        let expected_sha = hex::encode(hasher.finalize());
+
+        let td_spj =
+            load_problem_dir_testdata(&dir, 42, true, "hustoj", Some(&expected_sha)).unwrap();
+        assert_eq!(td_spj.spj_bin.as_ref().unwrap().1, SpjMode::Hustoj);
+
+        // Wrong SHA256 fails
+        assert!(load_problem_dir_testdata(&dir, 42, true, "hustoj", Some("badhash")).is_err());
+
+        // Testlib tpj auto-detection
+        std::fs::write(dir.join("tpj"), b"fake-tpj").unwrap();
+        let td_tpj = load_problem_dir_testdata(&dir, 42, true, "hustoj", None).unwrap();
+        assert_eq!(td_tpj.spj_bin.as_ref().unwrap().1, SpjMode::Testlib);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn natural_cmp_edge_cases() {
+        assert_eq!(natural_cmp("a01", "a1"), Ordering::Greater);
+        assert_eq!(natural_cmp("a", "ab"), Ordering::Less);
+        assert_eq!(natural_cmp("ab", "a"), Ordering::Greater);
+        assert_eq!(natural_cmp("same", "same"), Ordering::Equal);
+    }
 }

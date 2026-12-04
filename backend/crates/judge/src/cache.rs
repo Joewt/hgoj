@@ -364,3 +364,207 @@ fn dir_size(dir: &Path) -> u64 {
     }
     sum
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+    use zip::write::SimpleFileOptions;
+    use zip::ZipWriter;
+
+    static TEST_SEQ: AtomicU64 = AtomicU64::new(0);
+
+    fn temp_cache_dir(label: &str) -> PathBuf {
+        let id = TEST_SEQ.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "hgoj-judge-cache-{}-{}-{}",
+            label,
+            std::process::id(),
+            id
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn make_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut cursor = Cursor::new(Vec::new());
+        {
+            let mut z = ZipWriter::new(&mut cursor);
+            let opts = SimpleFileOptions::default();
+            for (name, data) in entries {
+                z.start_file(*name, opts).unwrap();
+                z.write_all(data).unwrap();
+            }
+            z.finish().unwrap();
+        }
+        cursor.into_inner()
+    }
+
+    #[test]
+    fn unpack_testdata_atomic_extracts_flattens_skips_dotfiles_and_blocks_traversal() {
+        let dir = temp_cache_dir("unpack");
+        let zip_bytes = make_zip(&[
+            ("nested/01.in", b"1 2\n"),
+            ("nested/01.out", b"3\n"),
+            (".hidden", b"skip-me"),
+            ("spj", b"#!/bin/sh\n"),
+        ]);
+
+        let (target, size) = unpack_testdata_atomic(&dir, 1001, &zip_bytes, "sha-v1").unwrap();
+        assert_eq!(target, dir.join("1001"));
+        assert_eq!(std::fs::read(target.join("01.in")).unwrap(), b"1 2\n");
+        assert_eq!(std::fs::read(target.join("01.out")).unwrap(), b"3\n");
+        assert!(!target.join(".hidden").exists());
+        assert_eq!(
+            std::fs::read_to_string(target.join(VERSION_FILE)).unwrap(),
+            "sha-v1"
+        );
+        assert_eq!(
+            size,
+            (b"1 2\n".len() + b"3\n".len() + b"#!/bin/sh\n".len()) as u64
+        );
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(target.join("spj"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
+            assert_eq!(mode, 0o755);
+        }
+
+        // Overwrite existing problem dir atomically with v2
+        let zip_v2 = make_zip(&[("02.in", b"9\n"), ("02.out", b"9\n")]);
+        let (target2, _) = unpack_testdata_atomic(&dir, 1001, &zip_v2, "sha-v2").unwrap();
+        assert!(!target2.join("01.in").exists());
+        assert!(target2.join("02.in").exists());
+        assert_eq!(
+            std::fs::read_to_string(target2.join(VERSION_FILE)).unwrap(),
+            "sha-v2"
+        );
+
+        // Reject path traversal
+        let evil_zip = make_zip(&[("../escape.txt", b"pwn")]);
+        let err = unpack_testdata_atomic(&dir, 1002, &evil_zip, "sha-evil").unwrap_err();
+        assert!(err.to_string().contains("illegal path traversal"));
+        assert!(!dir.join("escape.txt").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn scan_existing_loads_valid_entries_and_cleans_hidden_dirs() {
+        let dir = temp_cache_dir("scan");
+        std::fs::create_dir_all(dir.join(".stage_leftover")).unwrap();
+        std::fs::create_dir_all(dir.join("not-a-number")).unwrap();
+        std::fs::create_dir_all(dir.join("2001")).unwrap();
+        std::fs::write(dir.join("2001/.version"), "  ").unwrap(); // empty version ignored
+        std::fs::create_dir_all(dir.join("2002")).unwrap();
+        std::fs::write(dir.join("2002/01.in"), b"hello").unwrap();
+        std::fs::write(dir.join("2002/.version"), "abc123\n").unwrap();
+
+        let cache =
+            TestdataCache::new(dir.clone(), 1024, "http://127.0.0.1:1".into(), "tok".into())
+                .unwrap();
+
+        assert!(!dir.join(".stage_leftover").exists());
+        let versions = cache.cached_versions();
+        assert_eq!(versions, vec![(2002, "abc123".to_string())]);
+        let (bytes, entries, hits, misses) = cache.stats();
+        assert_eq!(entries, 1);
+        assert!(bytes >= 5);
+        assert_eq!((hits, misses), (0, 0));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn ensure_problem_testdata_handles_miss_hit_304_and_http_error() {
+        let dir = temp_cache_dir("http");
+        let zip_bytes = Arc::new(make_zip(&[("01.in", b"5 7\n"), ("01.out", b"12\n")]));
+
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let zip_clone = zip_bytes.clone();
+        let server = tokio::spawn(async move {
+            // Serve 3 requests: 200 OK, 304 Not Modified, 404 Not Found
+            for _ in 0..3 {
+                let (mut sock, _) = listener.accept().await.unwrap();
+                let mut buf = [0u8; 2048];
+                let n = sock.read(&mut buf).await.unwrap();
+                let req = String::from_utf8_lossy(&buf[..n]);
+                assert!(
+                    req.contains("authorization: Bearer secret-tok")
+                        || req.contains("Authorization: Bearer secret-tok")
+                );
+
+                if req.contains("/problems/404/testdata") {
+                    let resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nnot found";
+                    sock.write_all(resp.as_bytes()).await.unwrap();
+                } else if req
+                    .to_ascii_lowercase()
+                    .contains("if-none-match: \"sha-ok\"")
+                {
+                    let resp = "HTTP/1.1 304 Not Modified\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                    sock.write_all(resp.as_bytes()).await.unwrap();
+                } else {
+                    let header = format!(
+                        "HTTP/1.1 200 OK\r\nX-Testdata-Sha256: sha-ok\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        zip_clone.len()
+                    );
+                    sock.write_all(header.as_bytes()).await.unwrap();
+                    sock.write_all(&zip_clone).await.unwrap();
+                }
+            }
+        });
+
+        let cache = TestdataCache::new(
+            dir.clone(),
+            64 * 1024 * 1024,
+            format!("http://{}", addr),
+            "secret-tok".into(),
+        )
+        .unwrap();
+
+        // 1. Cold miss -> HTTP 200
+        let (pdir, updated) = cache
+            .ensure_problem_testdata(101, Some("sha-ok"))
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read(pdir.join("01.in")).unwrap(), b"5 7\n");
+        let (sha, evicted) = updated.expect("miss should report updated sha");
+        assert_eq!(sha, "sha-ok");
+        assert!(evicted.is_empty());
+
+        // 2. Fast-path SHA hit -> zero HTTP requests
+        let (pdir2, updated2) = cache
+            .ensure_problem_testdata(101, Some("sha-ok"))
+            .await
+            .unwrap();
+        assert_eq!(pdir2, pdir);
+        assert!(updated2.is_none());
+
+        // 3. Revalidate with None expected_sha -> sends If-None-Match -> HTTP 304
+        let (_, updated3) = cache.ensure_problem_testdata(101, None).await.unwrap();
+        assert!(updated3.is_none());
+
+        // 4. HTTP 404 returns descriptive error
+        let err = cache.ensure_problem_testdata(404, None).await.unwrap_err();
+        assert!(err.to_string().contains("404"));
+
+        let (_, entries, hits, misses) = cache.stats();
+        assert_eq!(entries, 1);
+        assert_eq!(hits, 2);
+        assert_eq!(misses, 1);
+
+        server.await.unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
