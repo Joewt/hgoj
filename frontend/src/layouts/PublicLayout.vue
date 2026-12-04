@@ -6,6 +6,7 @@ import { Setting, User, SwitchButton, Lock, Menu, House, Collection, Tools } fro
 import { useAuthStore } from '@/stores/auth'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
+import BrandLogo from '@/components/BrandLogo.vue'
 import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 
@@ -50,7 +51,7 @@ async function handleCommand(cmd: string) {
       <div class="nav-inner">
         <div class="nav-left">
           <router-link to="/" class="brand">
-            <span class="brand-badge">{{ t('common.brandInitials') }}</span>
+            <BrandLogo :size="28" />
             <span class="brand-text truncate">{{ auth.site.name }}</span>
           </router-link>
           <nav class="nav-links" aria-label="Primary">
@@ -297,21 +298,6 @@ async function handleCommand(cmd: string) {
   font-weight: var(--fw-bold);
   font-size: var(--fs-lg);
   min-width: 0;
-}
-
-.brand-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  background: var(--brand-primary);
-  color: var(--text-on-brand);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  letter-spacing: 0.5px;
 }
 
 .nav-links {

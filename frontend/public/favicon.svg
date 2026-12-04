@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <linearGradient id="hgoj-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb" />
+      <stop offset="100%" stop-color="#1e40af" />
+    </linearGradient>
+    <linearGradient id="hgoj-ac" x1="150" y1="330" x2="405" y2="145" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22c55e" />
+      <stop offset="100%" stop-color="#4ade80" />
+    </linearGradient>
+    <mask id="hgoj-cutout">
+      <rect width="512" height="512" fill="#ffffff" />
+      <path
+        d="M155 245 L228 318 L411 135"
+        stroke="#000000"
+        stroke-width="92"
+        stroke-linecap="butt"
+        stroke-linejoin="miter"
+        stroke-miterlimit="10"
+      />
+    </mask>
+  </defs>
+
+  <!-- Rounded square brand container -->
+  <rect width="512" height="512" rx="112" fill="url(#hgoj-bg)" />
+
+  <!-- Geometric H pillars with negative-space knockout for AC checkmark -->
+  <g mask="url(#hgoj-cutout)">
+    <rect x="114" y="106" width="66" height="300" rx="14" fill="#ffffff" />
+    <rect x="296" y="106" width="66" height="300" rx="14" fill="#ffffff" />
+  </g>
+
+  <!-- Emerald AC checkmark -->
+  <path
+    d="M168 258 L228 318 L398 148"
+    stroke="url(#hgoj-ac)"
+    stroke-width="54"
+    stroke-linecap="butt"
+    stroke-linejoin="miter"
+    stroke-miterlimit="10"
+  />
+</svg>

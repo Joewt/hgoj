@@ -23,6 +23,7 @@ import {
   DataLine,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import BrandLogo from '@/components/BrandLogo.vue'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 
@@ -105,7 +106,7 @@ function isActive(item: AdminNavItem): boolean {
     <!-- Desktop Sidebar -->
     <aside class="admin-sidebar" :class="{ collapsed }">
       <div class="sidebar-header">
-        <span class="brand-badge">{{ t('common.brandInitials') }}</span>
+        <BrandLogo :size="26" />
         <span v-if="!collapsed" class="sidebar-title truncate">
           {{ auth.isAdmin ? t('admin.sidebar.title') : t('admin.sidebar.teacherTitle') }}
         </span>
@@ -204,7 +205,7 @@ function isActive(item: AdminNavItem): boolean {
           >
             <el-icon :size="18"><Menu /></el-icon>
           </el-button>
-          <span class="brand-badge">{{ t('common.brandInitials') }}</span>
+          <BrandLogo :size="26" />
           <span class="sidebar-title">
             {{ auth.isAdmin ? t('admin.sidebar.title') : t('admin.sidebar.teacherTitle') }}
           </span>
@@ -273,20 +274,6 @@ function isActive(item: AdminNavItem): boolean {
 
 .admin-sidebar.collapsed .collapse-btn {
   margin-left: 0;
-}
-
-.brand-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  background: var(--brand-primary);
-  color: var(--text-on-brand);
-  font-size: var(--fs-2xs);
-  font-weight: var(--fw-bold);
 }
 
 .sidebar-title {
