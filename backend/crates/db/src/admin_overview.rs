@@ -370,7 +370,13 @@ async fn load_queue_and_nodes(pool: &PgPool) -> Result<(i64, i64, i64, i64, i64)
         .fetch_one(pool),
     )?;
 
-    Ok((queued, judging, oldest_queue_secs, nodes_online, nodes_total))
+    Ok((
+        queued,
+        judging,
+        oldest_queue_secs,
+        nodes_online,
+        nodes_total,
+    ))
 }
 
 async fn load_trend(pool: &PgPool) -> Result<Vec<AdminTrendPoint>, sqlx::Error> {
