@@ -162,6 +162,13 @@ async fn main() -> Result<()> {
         ))
         .init();
 
+    // tokio-tungstenite / reqwest 同时启用了 rustls 的 ring 与 aws-lc-rs 两个后端时，
+    // rustls 无法自动确定进程级 CryptoProvider，wss:// 连接会在握手阶段直接 panic。
+    // 判题机统一使用 ring（与 API 侧 sqlx 的 rustls 后端一致），需在首次建连前显式安装。
+    if rustls::crypto::CryptoProvider::get_default().is_none() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    }
+
     let hub_url = env_or(
         "JUDGE_HUB_URL",
         "ws://127.0.0.1:8080/api/v1/internal/judge/ws",
@@ -527,7 +534,7 @@ fn handle_dispatch_submission(
                         judge_detail: vec![],
                         compile_output: None,
                         runtime_output: None,
-                        error_message: Some(e.to_string()),
+                        error_message: Some(format!("{:#}", e)),
                     },
                 });
                 runtime

@@ -123,6 +123,54 @@ API_URL=http://127.0.0.1:8080 python3 scripts/seed-problem-bank.py
 > 由于 API 以 `COOKIE_SECURE=true` 运行时 Cookie 不会通过 HTTP 回传，
 > 在服务器本机跑种子脚本时需临时把 `COOKIE_SECURE` 改为 `false` 并重建 api，导入完成后再改回 `true`。
 
+### 独立判题集群（仅 judge，接入 demo / 生产）
+
+`deploy/docker-compose.judge.yml` 只编排判题服务，不含 PostgreSQL / Redis / API / Web，
+适合把判题算力单独放在开发机、专用判题机或第三方机器上，通过控制面接入**已部署**的环境：
+
+- 默认接入 demo：`wss://demo.hgoj.ac/api/v1/internal/judge/ws`（需公网可达，Cloudflare 支持 WebSocket）；
+- 生产可改为 `wss://hgoj.ac/api/v1/internal/judge/ws`，或与 API 同机时走内网 `ws://api:8080/api/v1/internal/judge/ws`；
+- 判题机只主动出站（控制面 WS + 测试数据 HTTP 下载），不监听端口，不接触数据库与 Redis。
+
+默认编排 3 个 worker（`judge-1/2/3`），每个 `JUDGE_CONCURRENCY=3`，合计 9 个判题位。
+
+```bash
+cp deploy/judge-cluster.env.example deploy/judge-cluster.env && chmod 600 deploy/judge-cluster.env
+# 编辑 judge-cluster.env：JUDGE_TOKEN 填管理后台「系统 → 判题机」创建的令牌
+docker compose -f deploy/docker-compose.judge.yml --env-file deploy/judge-cluster.env up -d
+docker compose -f deploy/docker-compose.judge.yml --env-file deploy/judge-cluster.env ps
+docker compose -f deploy/docker-compose.judge.yml --env-file deploy/judge-cluster.env logs -f judge-1
+```
+
+关键变量：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `JUDGE_HUB_URL` | `wss://demo.hgoj.ac/api/v1/internal/judge/ws` | 控制面地址；生产改成 `wss://hgoj.ac/...` 或内网 `ws://api:8080/...` |
+| `JUDGE_API_BASE_URL` | 从 HUB_URL 推导 | 测试数据 API 地址；判题机与 API 同机/同 Docker 网络时设为内网 `http://api:8080`，可避免 20MB+ 测试数据经公网/Cloudflare 下载超时 |
+| `JUDGE_HTTP_TIMEOUT_SECS` | `300` | 单次测试数据下载/读取总超时（秒）；大测试数据链路慢时需放宽 |
+| `JUDGE_TOKEN` | 必填 | 判题机令牌，仅在服务端保存哈希；泄露后到后台吊销重建 |
+| `JUDGE_CONCURRENCY` | `3` | 每个 worker 的并发槽位 |
+| `JUDGE_WORKER_PREFIX` | `demo-local` | 节点名前缀，最终为 `demo-local-judge-1/2/3` |
+| `JUDGE_IMAGE` | `ghcr.io/joewt/hgoj-judge:demo` | 判题镜像；生产建议固定版本号 `:vX.Y.Z` |
+| `JUDGE_MEM_LIMIT` / `JUDGE_CACHE_MAX_BYTES` | `768m` / `1 GiB` | 单 worker 内存上限与测试数据缓存上限 |
+
+验证连接：
+
+```bash
+docker compose -f deploy/docker-compose.judge.yml --env-file deploy/judge-cluster.env logs judge-1 | grep -E 'Starting|error|panic'
+```
+
+日志出现 `Starting decoupled hgoj-judge WebSocket worker ... concurrency=3` 且没有 `panic`，
+随后在管理后台「系统 → 判题机」即可看到 3 个在线节点（总并发 9）。
+
+> 若目标环境还没有包含当前修复的判题镜像，可先在本仓库构建本地镜像
+> （`docker build -f deploy/Dockerfile.judge -t hgoj-judge:local .`）并在 `judge-cluster.env` 中把 `JUDGE_IMAGE` 指向它；
+> 正式发布仍以 CI 推送的 `ghcr.io/joewt/hgoj-judge:vX.Y.Z` 为准。
+>
+> 同一台机器上再跑一套完整 demo 栈不会冲突：独立判题项目名为 `hgoj-judge`，
+> 与 `scripts/demo-up.sh` 的 `hgoj-demo` 分离，容器名为 `hgoj-judge-judge-{1,2,3}-1`。
+
 ## 5. 升级与回滚
 
 ### 自动发布（推荐）

@@ -27,6 +27,10 @@
 .env
 .env.local
 deploy/.env
+deploy/judge-cluster.env
+.docker/
+.judge-build/
+.judge-build-out/
 data/
 logs/
 *.log

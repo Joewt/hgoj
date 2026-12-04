@@ -46,8 +46,14 @@ impl TestdataCache {
         std::fs::create_dir_all(&cache_dir)
             .with_context(|| format!("failed to create judge cache dir {:?}", cache_dir))?;
 
+        let timeout_secs: u64 = std::env::var("JUDGE_HTTP_TIMEOUT_SECS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .filter(|v| *v > 0)
+            .unwrap_or(300);
         let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(60))
+            .connect_timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(timeout_secs))
             .build()?;
 
         let cache = Self {
@@ -213,7 +219,11 @@ impl TestdataCache {
             .or_else(|| expected_sha256.map(str::to_string))
             .unwrap_or_else(|| format!("ts-{}", chrono::Utc::now().timestamp_millis()));
 
-        let zip_bytes = resp.bytes().await?.to_vec();
+        let zip_bytes = resp
+            .bytes()
+            .await
+            .with_context(|| format!("failed to read testdata body from {}", url))?
+            .to_vec();
         let cache_dir = self.cache_dir.clone();
         let sha_for_unpack = server_sha.clone();
 

@@ -132,6 +132,8 @@ services:
       JUDGE_USE_SECCOMP: ${JUDGE_USE_SECCOMP:-true}
       JUDGE_USE_LANDLOCK: ${JUDGE_USE_LANDLOCK:-true}
       JUDGE_MAX_TOTAL_TIME_MS: ${JUDGE_MAX_TOTAL_TIME_MS:-15000}
+      # 单次测试数据下载/读取总超时（秒）；大测试数据经公网较慢时需放宽
+      JUDGE_HTTP_TIMEOUT_SECS: ${JUDGE_HTTP_TIMEOUT_SECS:-300}
       RUST_LOG: ${RUST_LOG_JUDGE:-info,hgoj_judge=info,hgoj_sandbox=info}
     volumes:
       - judge_data:/data/judge

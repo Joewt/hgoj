@@ -9,6 +9,13 @@
 
 ## [Unreleased]
 
+### Added
+- **独立判题集群编排** `deploy/docker-compose.judge.yml`：仅包含 3 个 `hgoj-judge` worker（每个 3 并发，合计 9 判题位）与其数据卷，通过 `JUDGE_HUB_URL` / `JUDGE_TOKEN` 接入已部署的 demo 或生产环境；配套 `deploy/judge-cluster.env.example` 与 `deploy/README.md` 使用说明，不含 PostgreSQL / Redis / API / Web。
+
+### Fixed
+- **判题机拉取大测试数据超时**：`TestdataCache` 的 HTTP 总超时原为 60s，24MB 测试数据经公网/Cloudflare 下载约需 75s，导致 2139 等题 `internal_error`；现默认 300s，可用 `JUDGE_HTTP_TIMEOUT_SECS` 调整，并补充 15s 连接超时与完整错误链。
+- **判题机 `wss://` 控制面连接崩溃**：`hgoj-judge` 同时链接 rustls 的 `ring` 与 `aws-lc-rs` 后端时无法自动确定进程级 `CryptoProvider`，连接 `wss://` 会在握手前 panic；现于启动时显式安装 `ring` provider，外部判题节点可通过 TLS 控制面接入。
+
 ### Planned
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 - 前后端性能：Element Plus 按需引入与 `manualChunks` 拆包，压缩首屏入口包体积。

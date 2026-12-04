@@ -1,0 +1,96 @@
+# HGOJ 独立判题集群（仅 judge，不含 PostgreSQL / Redis / API / Web）
+#
+# 用途：把判题算力与业务栈解耦，单独跑在开发机或专用判题机上，
+#      通过判题控制面 WebSocket 接入任意一套已部署的 HGOJ（demo / 生产）。
+#      judge 只主动出站（控制面 WS + 测试数据 HTTP 下载），不监听端口，
+#      不接触数据库与 Redis。
+#
+# 用法（demo 环境，3 个 worker × 每个 3 并发 = 9 判题位）：
+#   cp deploy/judge-cluster.env.example deploy/judge-cluster.env && chmod 600 deploy/judge-cluster.env
+#   # 编辑 deploy/judge-cluster.env，填入管理后台「系统 → 判题机」创建的 JUDGE_TOKEN
+#   docker compose -f deploy/docker-compose.judge.yml --env-file deploy/judge-cluster.env up -d
+#   docker compose -f deploy/docker-compose.judge.yml --env-file deploy/judge-cluster.env ps
+#   docker compose -f deploy/docker-compose.judge.yml --env-file deploy/judge-cluster.env logs -f judge-1
+#
+# 切换到生产环境：只需改 deploy/judge-cluster.env 中的 JUDGE_HUB_URL / JUDGE_TOKEN / JUDGE_IMAGE，
+#   生产公网：wss://hgoj.ac/api/v1/internal/judge/ws
+#   同机内网：ws://api:8080/api/v1/internal/judge/ws（需把本文件 services 接入该网络）
+# 本文件本身无需修改。
+
+name: ${JUDGE_COMPOSE_PROJECT:-hgoj-judge}
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# 3 个 worker 共享的配置；每个 worker 只额外覆盖 WORKER_ID / DISPLAY_NAME 与数据卷。
+x-judge-base: &judge-base
+  image: ${JUDGE_IMAGE:-ghcr.io/joewt/hgoj-judge:demo}
+  restart: unless-stopped
+  init: true
+  logging: *default-logging
+  cap_add:
+    - SYS_PTRACE
+  security_opt:
+    - seccomp:unconfined
+  pids_limit: 512
+  mem_limit: ${JUDGE_MEM_LIMIT:-768m}
+  stop_grace_period: 25s
+  environment: &judge-env
+    # 控制面地址：demo 默认值；生产改为 wss://hgoj.ac/... 或内网 ws://api:8080/...
+    JUDGE_HUB_URL: ${JUDGE_HUB_URL:-wss://demo.hgoj.ac/api/v1/internal/judge/ws}
+    JUDGE_TOKEN: ${JUDGE_TOKEN:?JUDGE_TOKEN is required, see deploy/judge-cluster.env.example}
+    # 每个 worker 的并发判题槽位（3 worker × 3 = 9）
+    JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-3}
+    JUDGE_WORK_DIR: /data/judge
+    JUDGE_CACHE_DIR: /data/judge-cache
+    JUDGE_CACHE_MAX_BYTES: ${JUDGE_CACHE_MAX_BYTES:-1073741824}
+    JUDGE_USE_CHROOT: ${JUDGE_USE_CHROOT:-false}
+    JUDGE_USE_PTRACE: ${JUDGE_USE_PTRACE:-true}
+    JUDGE_USE_SECCOMP: ${JUDGE_USE_SECCOMP:-true}
+    JUDGE_USE_LANDLOCK: ${JUDGE_USE_LANDLOCK:-true}
+    JUDGE_MAX_TOTAL_TIME_MS: ${JUDGE_MAX_TOTAL_TIME_MS:-15000}
+    # 单次测试数据下载/读取总超时（秒）；大测试数据经公网较慢时需放宽
+    JUDGE_HTTP_TIMEOUT_SECS: ${JUDGE_HTTP_TIMEOUT_SECS:-300}
+    RUST_LOG: ${RUST_LOG_JUDGE:-info,hgoj_judge=info,hgoj_sandbox=info}
+
+services:
+  judge-1:
+    <<: *judge-base
+    environment:
+      <<: *judge-env
+      JUDGE_WORKER_ID: ${JUDGE_WORKER_PREFIX:-demo-local}-judge-1
+      JUDGE_DISPLAY_NAME: ${JUDGE_WORKER_PREFIX:-demo-local}-judge-1
+    volumes:
+      - judge1_data:/data/judge
+      - judge1_cache:/data/judge-cache
+
+  judge-2:
+    <<: *judge-base
+    environment:
+      <<: *judge-env
+      JUDGE_WORKER_ID: ${JUDGE_WORKER_PREFIX:-demo-local}-judge-2
+      JUDGE_DISPLAY_NAME: ${JUDGE_WORKER_PREFIX:-demo-local}-judge-2
+    volumes:
+      - judge2_data:/data/judge
+      - judge2_cache:/data/judge-cache
+
+  judge-3:
+    <<: *judge-base
+    environment:
+      <<: *judge-env
+      JUDGE_WORKER_ID: ${JUDGE_WORKER_PREFIX:-demo-local}-judge-3
+      JUDGE_DISPLAY_NAME: ${JUDGE_WORKER_PREFIX:-demo-local}-judge-3
+    volumes:
+      - judge3_data:/data/judge
+      - judge3_cache:/data/judge-cache
+
+volumes:
+  judge1_data:
+  judge1_cache:
+  judge2_data:
+  judge2_cache:
+  judge3_data:
+  judge3_cache:
