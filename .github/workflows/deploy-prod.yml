@@ -183,7 +183,19 @@ jobs:
           if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
             unset CLOUDFLARE_ACCOUNT_ID
           fi
-          pnpm exec cf deploy --prebuilt --force --message "Prod ${VERSION_TAG} (${COMMIT_SHA::7})"
+          # Cloudflare Workers deployments occasionally return transient 5xx; retry.
+          for attempt in 1 2 3 4; do
+            if pnpm exec cf deploy --prebuilt --force --message "Prod ${VERSION_TAG} (${COMMIT_SHA::7})"; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 4 ]; then
+              delay=$((attempt * 15))
+              echo "::warning::Cloudflare deploy attempt ${attempt} failed; retrying in ${delay}s"
+              sleep "${delay}"
+            fi
+          done
+          echo "::error::Cloudflare deploy failed after 4 attempts"
+          exit 1
 
   backend-images:
     name: Build & Push Production Backend Images (${{ needs.validate.outputs.version_tag }})
