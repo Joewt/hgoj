@@ -211,12 +211,12 @@ impl SeccompProgram {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use hgoj_domain::language::{LANG_GO, LANG_PYTHON, LANG_RUST};
-
     #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
     #[test]
     fn seccomp_program_builds_valid_bpf_for_all_languages() {
+        use super::*;
+        use hgoj_domain::language::{LANG_GO, LANG_PYTHON, LANG_RUST};
+
         for lang in [LANG_C, LANG_CPP, LANG_JAVA, LANG_PYTHON, LANG_GO, LANG_RUST] {
             let prog = SeccompProgram::for_language(lang).expect("BPF program must build");
             assert!(prog.insns.len() > 10);

@@ -172,7 +172,6 @@ pub fn truncate_utf8(bytes: &[u8], max_bytes: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
 
     #[test]
     fn sandbox_config_defaults_are_hardened() {
@@ -203,6 +202,8 @@ mod tests {
     #[cfg(not(target_os = "linux"))]
     #[test]
     fn non_linux_platform_returns_unsupported_error() {
+        use std::path::Path;
+
         let cfg = SandboxConfig::default();
         let req = RunRequest {
             work_dir: PathBuf::from("/tmp"),
