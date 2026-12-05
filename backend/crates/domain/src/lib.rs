@@ -11,11 +11,14 @@ pub mod sim;
 pub mod types;
 
 pub use comments::{
-    compute_content_hash, count_external_urls, evaluate_comment_content, is_ascii_only_word,
-    normalize_sensitive_word, screen_profile_text, strip_markdown_code_fences, CommentConfig,
+    build_comment_excerpt, compute_content_hash, count_external_urls, evaluate_comment_content,
+    is_ascii_only_word, normalize_sensitive_word, screen_profile_text, strip_markdown_code_fences,
+    validate_channel_accent, validate_channel_name, validate_channel_slug, AdminCommentSort,
+    CommentConfig, CommentEligibility, CommentEligibilityReason, CommentFeedScope, CommentFeedSort,
     CommentModerationMode, CommentReportReason, CommentReportStatus, CommentSort, CommentStatus,
     CommentTargetType, ModerationAction, ModerationOutcome, ProfileTextScreen, SensitiveWordAction,
-    SensitiveWordRule,
+    SensitiveWordRule, ADMIN_COMMENT_PAGE_SIZE_MAX, COMMENT_FEED_PAGE_SIZE_MAX,
+    COMMENT_ME_PAGE_SIZE_MAX, DISCUSSION_CHANNEL_ACCENTS, MAX_DISCUSSION_CHANNELS,
 };
 pub use contest_rules::{
     is_valid_hex_color, ContestRuleConfig, ContestVisibilityState, MedalKind, MedalMode,

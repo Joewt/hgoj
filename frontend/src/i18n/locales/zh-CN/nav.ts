@@ -3,6 +3,8 @@ export default {
   problems: '题库',
   lists: '题单',
   contests: '比赛',
+  discussions: '讨论',
+  myComments: '我的评论',
   ranklist: '排名',
   status: '提交',
   login: '登录',

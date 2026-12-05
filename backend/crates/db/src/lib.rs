@@ -3,6 +3,7 @@ pub mod announcements;
 pub mod comments;
 pub mod contests;
 pub mod custom_runs;
+pub mod discussions;
 pub mod email_logs;
 pub mod judges;
 pub mod models;

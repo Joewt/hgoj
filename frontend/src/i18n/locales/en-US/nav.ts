@@ -3,6 +3,8 @@ export default {
   problems: 'Problems',
   lists: 'Lists',
   contests: 'Contests',
+  discussions: 'Discuss',
+  myComments: 'My comments',
   ranklist: 'Ranking',
   status: 'Submissions',
   login: 'Sign in',

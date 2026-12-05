@@ -10,9 +10,20 @@ use hgoj_db::announcements::{
     create_announcement, delete_announcement, get_announcement_by_id, list_announcements,
     update_announcement,
 };
+use hgoj_db::comments::{
+    admin_batch_moderate_comments, admin_list_comments, create_comment, get_comment_config,
+    inspect_comment_target, set_target_comments_locked, AdminCommentsFilter, CreateCommentInput,
+    ModerateCommentAction,
+};
 use hgoj_db::custom_runs::{
     claim_next_custom_run, create_custom_run, finish_custom_run, get_custom_run,
     has_queued_custom_runs, requeue_custom_run_by_token, FinishCustomRunInput,
+};
+use hgoj_db::discussions::{
+    create_discussion_channel, get_admin_comment_detail, get_admin_comment_summary,
+    get_my_comment_summary, list_discussion_channels, list_my_comments, list_public_comment_feed,
+    list_received_replies, update_discussion_channel, CreateDiscussionChannelInput,
+    MyCommentStatusFilter, UpdateDiscussionChannelInput,
 };
 use hgoj_db::email_logs::{insert_email_send_log, list_email_send_logs, InsertEmailSendLog};
 use hgoj_db::judges::{
@@ -69,7 +80,8 @@ use hgoj_db::users::{
     update_user_admin, update_user_profile, AdminUserListFilter, CreateUserInput,
 };
 use hgoj_domain::{
-    AvatarProvider, CaptchaProvider, JudgeCaseDetail, JudgeNodeStatus, JudgeResult,
+    AdminCommentSort, AvatarProvider, CaptchaProvider, CommentFeedScope, CommentFeedSort,
+    CommentStatus, CommentTargetType, JudgeCaseDetail, JudgeNodeStatus, JudgeResult,
     ProblemListKind, ProblemListVisibility, SubmissionStatus, UserProblemSolveStatus, UserRole,
 };
 use sqlx::PgPool;
@@ -1105,4 +1117,521 @@ async fn judges_custom_runs_announcements_email_logs_and_admin_overview() {
     assert_eq!(ov.level_distribution.len(), 7);
     assert_eq!(ov.trend.len(), 14);
     assert!(ov.users.total >= 1);
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn disc_comment(
+    pool: &PgPool,
+    target_type: CommentTargetType,
+    target_id: i64,
+    author_id: i64,
+    parent_id: Option<i64>,
+    status: CommentStatus,
+    content: &str,
+    spoiler: bool,
+) -> i64 {
+    create_comment(
+        pool,
+        CreateCommentInput {
+            target_type,
+            target_id,
+            parent_id,
+            author_id,
+            content_md: content,
+            content_hash: &uniq("h"),
+            contains_spoiler: spoiler,
+            status,
+            client_ip: "10.1.2.3",
+            matched_rules: &[],
+        },
+    )
+    .await
+    .unwrap()
+}
+
+async fn reply_count(pool: &PgPool, id: i64) -> i32 {
+    let (n,): (i32,) = sqlx::query_as("SELECT reply_count FROM comments WHERE id = $1")
+        .bind(id)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    n
+}
+
+#[tokio::test]
+async fn global_discussions_feed_personal_and_admin_flow() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+    let admin = make_user(&pool, "disc_admin", UserRole::Admin).await;
+    let u1 = make_user(&pool, "disc_u1", UserRole::User).await;
+    let u2 = make_user(&pool, "disc_u2", UserRole::User).await;
+    let cfg = get_comment_config(&pool).await.unwrap();
+    let token = uniq("discfeed");
+    let slug = format!("t-{}", &Uuid::new_v4().simple().to_string()[..10]);
+    let channel = create_discussion_channel(
+        &pool,
+        &CreateDiscussionChannelInput {
+            slug,
+            name: format!("{token}频道"),
+            name_en: "Test Channel".into(),
+            description: String::new(),
+            description_en: String::new(),
+            accent: "blue".into(),
+            sort_order: 50,
+            is_visible: true,
+            comments_locked: false,
+        },
+    )
+    .await
+    .unwrap();
+
+    let channels = list_discussion_channels(&pool, false).await.unwrap();
+    assert!(channels
+        .iter()
+        .any(|c| c.id == channel.id && c.comment_count == 0));
+
+    let root_content = format!("{token} hello **world**");
+    let root_id = disc_comment(
+        &pool,
+        CommentTargetType::Global,
+        channel.id,
+        u1.id,
+        None,
+        CommentStatus::Published,
+        &root_content,
+        false,
+    )
+    .await;
+    let reply_id = disc_comment(
+        &pool,
+        CommentTargetType::Global,
+        channel.id,
+        u2.id,
+        Some(root_id),
+        CommentStatus::Published,
+        &format!("{token} reply"),
+        false,
+    )
+    .await;
+    let spoiler_id = disc_comment(
+        &pool,
+        CommentTargetType::Global,
+        channel.id,
+        u1.id,
+        None,
+        CommentStatus::Published,
+        &format!("{token} spoiler body"),
+        true,
+    )
+    .await;
+
+    let state = inspect_comment_target(
+        &pool,
+        &cfg,
+        CommentTargetType::Global,
+        channel.id,
+        Some(u1.id),
+        Some(UserRole::User),
+        false,
+    )
+    .await
+    .unwrap();
+    assert!(state.exists && state.visible && !state.locked && !state.can_manage);
+    set_target_comments_locked(&pool, CommentTargetType::Global, channel.id, true)
+        .await
+        .unwrap();
+    let locked = inspect_comment_target(
+        &pool,
+        &cfg,
+        CommentTargetType::Global,
+        channel.id,
+        Some(u1.id),
+        Some(UserRole::User),
+        false,
+    )
+    .await
+    .unwrap();
+    assert!(locked.locked);
+    set_target_comments_locked(&pool, CommentTargetType::Global, channel.id, false)
+        .await
+        .unwrap();
+
+    let (items, total) = list_public_comment_feed(
+        &pool,
+        CommentFeedScope::All,
+        CommentFeedSort::Newest,
+        Some(&token),
+        1,
+        20,
+        AvatarProvider::Cravatar,
+        true,
+    )
+    .await
+    .unwrap();
+    assert_eq!(total, 2);
+    let item = items.iter().find(|i| i.id == root_id).unwrap();
+    assert_eq!(item.target_title, format!("{token}频道"));
+    assert!(item.excerpt.contains("hello"));
+    assert!(!item.excerpt.contains("**"));
+    assert!(item.author.avatar_url.is_some());
+    let spoiler = items.iter().find(|i| i.id == spoiler_id).unwrap();
+    assert!(spoiler.contains_spoiler && spoiler.excerpt.is_empty());
+
+    let (mine, mine_total) = list_my_comments(
+        &pool,
+        u1.id,
+        MyCommentStatusFilter::All,
+        Some(CommentTargetType::Global),
+        Some(&token),
+        1,
+        20,
+        UserRole::User,
+        false,
+        &cfg,
+    )
+    .await
+    .unwrap();
+    assert_eq!(mine_total, 2);
+    assert!(mine
+        .iter()
+        .all(|m| m.target_accessible && m.target_title.is_some()));
+    let summary = get_my_comment_summary(&pool, u1.id, true).await.unwrap();
+    assert_eq!(summary.total_comments, 2);
+    assert_eq!(summary.received_replies_count, 1);
+
+    let (replies, replies_total) =
+        list_received_replies(&pool, u1.id, 1, 20, AvatarProvider::None, true)
+            .await
+            .unwrap();
+    assert_eq!(replies_total, 1);
+    assert_eq!(replies[0].id, reply_id);
+    assert!(replies[0].quoted_excerpt.contains("hello"));
+
+    update_discussion_channel(
+        &pool,
+        channel.id,
+        &UpdateDiscussionChannelInput {
+            is_visible: Some(false),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let (hidden_feed, _) = list_public_comment_feed(
+        &pool,
+        CommentFeedScope::All,
+        CommentFeedSort::Newest,
+        Some(&token),
+        1,
+        20,
+        AvatarProvider::None,
+        true,
+    )
+    .await
+    .unwrap();
+    assert!(hidden_feed.is_empty());
+    let (hidden_mine, _) = list_my_comments(
+        &pool,
+        u1.id,
+        MyCommentStatusFilter::All,
+        Some(CommentTargetType::Global),
+        Some(&token),
+        1,
+        20,
+        UserRole::User,
+        false,
+        &cfg,
+    )
+    .await
+    .unwrap();
+    assert!(hidden_mine
+        .iter()
+        .all(|m| !m.target_accessible && m.target_title.is_none()));
+    let (hidden_replies, _) =
+        list_received_replies(&pool, u1.id, 1, 20, AvatarProvider::None, true)
+            .await
+            .unwrap();
+    assert!(hidden_replies.is_empty());
+    update_discussion_channel(
+        &pool,
+        channel.id,
+        &UpdateDiscussionChannelInput {
+            is_visible: Some(true),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+
+    let detail = get_admin_comment_detail(&pool, root_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail.content_md, root_content);
+    assert!(detail.reports.is_empty());
+    let admin_summary = get_admin_comment_summary(&pool, &cfg).await.unwrap();
+    assert!(admin_summary.actionable_count >= 0);
+
+    let (admin_rows, _) = admin_list_comments(
+        &pool,
+        AdminCommentsFilter {
+            status: None,
+            has_open_reports: None,
+            target_type: Some(CommentTargetType::Global),
+            target_id: Some(channel.id),
+            author_id: None,
+            client_ip: None,
+            q: Some(&token),
+            only_actionable: Some(false),
+            sort: AdminCommentSort::Newest,
+            page: 1,
+            page_size: 50,
+        },
+    )
+    .await
+    .unwrap();
+    let admin_root = admin_rows.iter().find(|r| r.id == root_id).unwrap();
+    assert_eq!(
+        admin_root.target_title.as_deref(),
+        Some(format!("{token}频道").as_str())
+    );
+    assert!(admin_root.content_excerpt.contains("hello"));
+
+    let before = reply_count(&pool, root_id).await;
+    let pending_reply = disc_comment(
+        &pool,
+        CommentTargetType::Global,
+        channel.id,
+        u2.id,
+        Some(root_id),
+        CommentStatus::PendingReview,
+        &format!("{token} pending reply"),
+        false,
+    )
+    .await;
+    let approved = admin_batch_moderate_comments(
+        &pool,
+        admin.id,
+        &[pending_reply],
+        ModerateCommentAction::Approve,
+        "ok",
+    )
+    .await
+    .unwrap();
+    assert_eq!(approved.approved_count, 1);
+    assert_eq!(reply_count(&pool, root_id).await, before + 1);
+    let approved_again = admin_batch_moderate_comments(
+        &pool,
+        admin.id,
+        &[pending_reply],
+        ModerateCommentAction::Approve,
+        "ok",
+    )
+    .await
+    .unwrap();
+    assert_eq!(approved_again.approved_count, 0);
+    assert_eq!(reply_count(&pool, root_id).await, before + 1);
+    let deleted = admin_batch_moderate_comments(
+        &pool,
+        admin.id,
+        &[pending_reply],
+        ModerateCommentAction::Delete,
+        "spam",
+    )
+    .await
+    .unwrap();
+    assert_eq!(deleted.deleted_count, 1);
+    assert_eq!(reply_count(&pool, root_id).await, before);
+    let deleted_again = admin_batch_moderate_comments(
+        &pool,
+        admin.id,
+        &[pending_reply],
+        ModerateCommentAction::Delete,
+        "spam",
+    )
+    .await
+    .unwrap();
+    assert_eq!(deleted_again.deleted_count, 0);
+
+    // Problem target: visible -> shown; hidden -> excluded.
+    let (problem_id,): (i64,) = sqlx::query_as(
+        "INSERT INTO problems (title, time_limit_ms, memory_limit_kb) VALUES ($1, 1000, 262144) RETURNING id",
+    )
+    .bind(format!("{token} problem"))
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    disc_comment(
+        &pool,
+        CommentTargetType::Problem,
+        problem_id,
+        u1.id,
+        None,
+        CommentStatus::Published,
+        &format!("{token} problem comment"),
+        false,
+    )
+    .await;
+    let (problem_feed, _) = list_public_comment_feed(
+        &pool,
+        CommentFeedScope::Problem,
+        CommentFeedSort::Newest,
+        Some(&token),
+        1,
+        20,
+        AvatarProvider::None,
+        true,
+    )
+    .await
+    .unwrap();
+    assert!(problem_feed.iter().any(|i| i.target_id == problem_id));
+    sqlx::query("UPDATE problems SET is_visible = false WHERE id = $1")
+        .bind(problem_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (hidden_problem_feed, _) = list_public_comment_feed(
+        &pool,
+        CommentFeedScope::Problem,
+        CommentFeedSort::Newest,
+        Some(&token),
+        1,
+        20,
+        AvatarProvider::None,
+        true,
+    )
+    .await
+    .unwrap();
+    assert!(hidden_problem_feed.is_empty());
+
+    // Contest target: ended/public -> shown; private/password/frozen -> excluded.
+    let (contest_id,): (i64,) = sqlx::query_as(
+        "INSERT INTO contests (title, start_at, end_at, is_public, is_visible) VALUES ($1, now() - interval '2 days', now() - interval '1 day', true, true) RETURNING id",
+    )
+    .bind(format!("{token} contest"))
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    disc_comment(
+        &pool,
+        CommentTargetType::Contest,
+        contest_id,
+        u1.id,
+        None,
+        CommentStatus::Published,
+        &format!("{token} contest comment"),
+        false,
+    )
+    .await;
+    let (contest_feed, _) = list_public_comment_feed(
+        &pool,
+        CommentFeedScope::Contest,
+        CommentFeedSort::Newest,
+        Some(&token),
+        1,
+        20,
+        AvatarProvider::None,
+        true,
+    )
+    .await
+    .unwrap();
+    assert!(contest_feed.iter().any(|i| i.target_id == contest_id));
+    for sql in [
+        "UPDATE contests SET is_public = false WHERE id = $1",
+        "UPDATE contests SET is_public = true, password_hash = 'x' WHERE id = $1",
+        "UPDATE contests SET password_hash = NULL, rule_config = '{\"freeze_after_end\": true}'::jsonb WHERE id = $1",
+    ] {
+        sqlx::query(sql).bind(contest_id).execute(&pool).await.unwrap();
+        let (feed, _) = list_public_comment_feed(
+            &pool,
+            CommentFeedScope::Contest,
+            CommentFeedSort::Newest,
+            Some(&token),
+            1,
+            20,
+            AvatarProvider::None,
+            true,
+        )
+        .await
+        .unwrap();
+        assert!(feed.is_empty(), "contest comment leaked for: {sql}");
+    }
+    sqlx::query("UPDATE contests SET unfrozen_at = now() WHERE id = $1")
+        .bind(contest_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (unfrozen_feed, _) = list_public_comment_feed(
+        &pool,
+        CommentFeedScope::Contest,
+        CommentFeedSort::Newest,
+        Some(&token),
+        1,
+        20,
+        AvatarProvider::None,
+        true,
+    )
+    .await
+    .unwrap();
+    assert!(unfrozen_feed.iter().any(|i| i.target_id == contest_id));
+
+    // Active contest locks problem comments only when the config flag is on.
+    let (active_contest,): (i64,) = sqlx::query_as(
+        "INSERT INTO contests (title, start_at, end_at, is_public, is_visible) VALUES ($1, now() - interval '1 hour', now() + interval '1 hour', true, true) RETURNING id",
+    )
+    .bind(format!("{token} active contest"))
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let (active_problem,): (i64,) = sqlx::query_as(
+        "INSERT INTO problems (title, time_limit_ms, memory_limit_kb) VALUES ($1, 1000, 262144) RETURNING id",
+    )
+    .bind(format!("{token} active problem"))
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO contest_problems (contest_id, problem_id, label, ordinal) VALUES ($1, $2, 'A', 1)")
+        .bind(active_contest)
+        .bind(active_problem)
+        .execute(&pool)
+        .await
+        .unwrap();
+    disc_comment(
+        &pool,
+        CommentTargetType::Problem,
+        active_problem,
+        u1.id,
+        None,
+        CommentStatus::Published,
+        &format!("{token} active contest problem comment"),
+        false,
+    )
+    .await;
+    let (locked_feed, _) = list_public_comment_feed(
+        &pool,
+        CommentFeedScope::Problem,
+        CommentFeedSort::Newest,
+        Some(&token),
+        1,
+        20,
+        AvatarProvider::None,
+        true,
+    )
+    .await
+    .unwrap();
+    assert!(!locked_feed.iter().any(|i| i.target_id == active_problem));
+    let (unlocked_feed, _) = list_public_comment_feed(
+        &pool,
+        CommentFeedScope::Problem,
+        CommentFeedSort::Newest,
+        Some(&token),
+        1,
+        20,
+        AvatarProvider::None,
+        false,
+    )
+    .await
+    .unwrap();
+    assert!(unlocked_feed.iter().any(|i| i.target_id == active_problem));
 }

@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import {
   Collection,
   CopyDocument,
@@ -15,7 +17,7 @@ import DifficultyBadge from '@/components/DifficultyBadge.vue'
 import CommentSection from '@/components/comments/CommentSection.vue'
 import { useCatalogLabels } from '@/composables/useCatalogLabels'
 
-defineProps<{
+const props = defineProps<{
   problem: ProblemDetail
   contestId: number | null
   contestLabel: string | null
@@ -35,7 +37,41 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const route = useRoute()
 const { bankName, tagName: tagLabel } = useCatalogLabels()
+
+const commentSectionRef = ref<any>(null)
+
+function commentIdFromHash(): number | null {
+  const match = /^#comment-(\d+)$/.exec(route.hash)
+  return match ? Number(match[1]) : null
+}
+
+/** 讨论面板可见后再触发锚点定位（CommentSection 提供 revealComment 公开方法）。 */
+async function revealHashComment() {
+  const id = commentIdFromHash()
+  if (!id || props.contestId || props.leftTab !== 'discussion') return
+  await nextTick()
+  await commentSectionRef.value?.revealComment?.(id)
+}
+
+watch(
+  () => props.leftTab,
+  (tab) => {
+    if (tab === 'discussion') void revealHashComment()
+  },
+)
+
+watch(
+  () => route.hash,
+  () => {
+    void revealHashComment()
+  },
+)
+
+onMounted(() => {
+  void revealHashComment()
+})
 </script>
 
 <template>
@@ -147,7 +183,7 @@ const { bankName, tagName: tagLabel } = useCatalogLabels()
     </div>
 
     <div v-if="leftTab === 'discussion' && !contestId" class="statement-scroll">
-      <CommentSection target-type="problem" :target-id="problem.id" />
+      <CommentSection ref="commentSectionRef" target-type="problem" :target-id="problem.id" />
     </div>
 
     <div v-else class="statement-scroll">

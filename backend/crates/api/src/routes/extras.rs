@@ -16,8 +16,9 @@ use hgoj_db::announcements::{
     create_announcement, delete_announcement, get_announcement_by_id, list_announcements,
     update_announcement, AnnouncementRow,
 };
-use hgoj_db::comments::list_enabled_sensitive_word_rules;
+use hgoj_db::comments::{get_comment_config, list_enabled_sensitive_word_rules};
 use hgoj_db::contests::{get_home_contest_spotlight, HomeContestSpotlight};
+use hgoj_db::discussions::{list_public_comment_feed, CommentFeedItem};
 use hgoj_db::models::ProblemStatsResponse;
 use hgoj_db::models::SiteSettings;
 use hgoj_db::passkeys::count_user_passkeys;
@@ -40,8 +41,8 @@ use hgoj_db::users::{
 };
 use hgoj_domain::{
     activity_streaks, growth_level_for, screen_profile_text, AppError, AvatarProvider,
-    CaptchaProvider, GrowthLevelInfo, PaginatedResponse, ProfileTextScreen, UserRole,
-    BIO_MAX_CHARS,
+    CaptchaProvider, CommentFeedScope, CommentFeedSort, GrowthLevelInfo, PaginatedResponse,
+    ProfileTextScreen, UserRole, BIO_MAX_CHARS,
 };
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
@@ -402,6 +403,8 @@ pub struct HomeStatsResponse {
     pub spotlight: Option<HomeContestSpotlight>,
     pub recent_submissions: Vec<SubmissionSummary>,
     pub featured_lists: Vec<ProblemListSummaryRow>,
+    pub comments_enabled: bool,
+    pub recent_discussions: Vec<CommentFeedItem>,
 }
 
 #[utoipa::path(
@@ -422,7 +425,17 @@ pub async fn home_stats(
         .map(|u| u.role.is_admin())
         .unwrap_or(false);
 
-    let (overview, trend, (announcements, _), spotlight, (recent_rows, _), featured_lists) = tokio::try_join!(
+    let cfg = get_comment_config(&state.pool).await?;
+    let site = get_site_settings(&state.pool).await?;
+    let (
+        overview,
+        trend,
+        (announcements, _),
+        spotlight,
+        (recent_rows, _),
+        featured_lists,
+        (discussions, _),
+    ) = tokio::try_join!(
         get_stats_overview(&state.pool),
         get_submission_trend(&state.pool, 7),
         list_announcements(&state.pool, false, 1, 5),
@@ -445,6 +458,16 @@ pub async fn home_stats(
             },
         ),
         list_problem_lists(&state.pool, None, true, false, viewer_id, is_admin),
+        list_public_comment_feed(
+            &state.pool,
+            CommentFeedScope::All,
+            CommentFeedSort::Newest,
+            None,
+            1,
+            5,
+            site.avatar_provider,
+            cfg.lock_during_active_contest,
+        ),
     )?;
 
     let now = Utc::now();
@@ -461,6 +484,8 @@ pub async fn home_stats(
         spotlight,
         recent_submissions,
         featured_lists: featured_lists.into_iter().take(3).collect(),
+        comments_enabled: cfg.enabled,
+        recent_discussions: if cfg.enabled { discussions } else { Vec::new() },
     }))
 }
 

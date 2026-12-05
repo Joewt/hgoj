@@ -16,6 +16,7 @@ import submission from './submission'
 import profile from './profile'
 import points from './points'
 import comments from './comments'
+import discussions from './discussions'
 import errors from './errors'
 import admin from './admin'
 import adminDashboard from './adminDashboard'
@@ -52,6 +53,7 @@ export const messages = {
   profile,
   points,
   comments,
+  discussions,
   errors,
   admin,
   adminDashboard,

@@ -120,6 +120,16 @@ pub fn build_router(state: AppState) -> Router {
             get(comments::list_comments).post(comments::post_comment),
         )
         .route(
+            "/api/v1/discussion-channels",
+            get(comments::public_discussion_channels),
+        )
+        .route("/api/v1/comments/feed", get(comments::comment_feed))
+        .route("/api/v1/comments/me", get(comments::my_comments))
+        .route(
+            "/api/v1/comments/me/replies",
+            get(comments::my_received_replies),
+        )
+        .route(
             "/api/v1/comments/target-lock",
             patch(comments::set_comment_target_lock),
         )
@@ -433,8 +443,29 @@ pub fn build_router(state: AppState) -> Router {
             get(comments::admin_list_comments_route),
         )
         .route(
+            "/api/v1/admin/comments/summary",
+            get(comments::admin_comment_summary),
+        )
+        .route(
+            "/api/v1/admin/comments/batch-moderate",
+            post(comments::admin_batch_moderate),
+        )
+        .route(
+            "/api/v1/admin/comments/{id}",
+            get(comments::admin_comment_detail),
+        )
+        .route(
             "/api/v1/admin/comments/{id}/moderate",
             post(comments::admin_moderate_comment_route),
+        )
+        .route(
+            "/api/v1/admin/discussion-channels",
+            get(comments::admin_discussion_channels)
+                .post(comments::admin_create_discussion_channel),
+        )
+        .route(
+            "/api/v1/admin/discussion-channels/{id}",
+            patch(comments::admin_update_discussion_channel),
         )
         .route(
             "/api/v1/admin/comments/batch-delete",

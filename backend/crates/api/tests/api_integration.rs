@@ -1368,3 +1368,268 @@ async fn contests_comments_points_overview_judges_runs_and_passkeys() {
         .await;
     assert_eq!(pk_start.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn global_discussions_api_contract_and_rbac() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (admin_id, admin_name, admin_pwd) =
+        seed_user(&server, "gdisc_admin", UserRole::Admin).await;
+    let (user1_id, user1_name, user1_pwd) = seed_user(&server, "gdisc_u1", UserRole::User).await;
+    let (user2_id, user2_name, user2_pwd) = seed_user(&server, "gdisc_u2", UserRole::User).await;
+    let (teacher_name, teacher_pwd) = {
+        let (_id, name, pwd) = seed_user(&server, "gdisc_teacher", UserRole::Teacher).await;
+        (name, pwd)
+    };
+    let _ = admin_id;
+    sqlx::query("UPDATE users SET lifetime_points = 100 WHERE id = ANY($1)")
+        .bind(&[user1_id, user2_id][..])
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_name, &admin_pwd).await;
+    let mut user1 = TestClient::new(&server);
+    user1.login(&user1_name, &user1_pwd).await;
+    let mut user2 = TestClient::new(&server);
+    user2.login(&user2_name, &user2_pwd).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_name, &teacher_pwd).await;
+    let mut anon = TestClient::new(&server);
+
+    let token = uniq("gdisc");
+    let public_channels = anon.get("/api/v1/discussion-channels").await;
+    assert_eq!(public_channels.status(), StatusCode::OK);
+    let public_channels: Value = public_channels.json().await.unwrap();
+    assert!(public_channels["enabled"].as_bool().unwrap());
+    assert!(public_channels["items"].as_array().unwrap().len() >= 4);
+
+    let create = admin
+        .post(
+            "/api/v1/admin/discussion-channels",
+            json!({
+                "slug": format!("t-{}", &Uuid::new_v4().simple().to_string()[..10]),
+                "name": format!("{token}频道"),
+                "name_en": "Test Channel",
+                "description": "desc",
+                "description_en": "desc",
+                "accent": "blue",
+                "sort_order": 60,
+                "is_visible": true,
+                "comments_locked": false
+            }),
+        )
+        .await;
+    assert_eq!(create.status(), StatusCode::OK);
+    let channel: Value = create.json().await.unwrap();
+    let channel_id = channel["id"].as_i64().unwrap();
+    assert_eq!(channel["comment_count"].as_i64().unwrap(), 0);
+    assert_eq!(
+        user1
+            .post(
+                "/api/v1/admin/discussion-channels",
+                json!({
+                    "slug": "nope-channel", "name": "nope", "name_en": "nope",
+                    "accent": "blue", "sort_order": 1, "is_visible": true, "comments_locked": false
+                })
+            )
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    let root = user1
+        .post(
+            "/api/v1/comments",
+            json!({ "target_type": "global", "target_id": channel_id, "content_md": format!("{token} hello global") }),
+        )
+        .await;
+    assert_eq!(root.status(), StatusCode::OK);
+    let root_id = root.json::<Value>().await.unwrap()["id"].as_i64().unwrap();
+
+    let reply = user2
+        .post(
+            "/api/v1/comments",
+            json!({ "target_type": "global", "target_id": channel_id, "parent_id": root_id, "content_md": format!("{token} reply") }),
+        )
+        .await;
+    assert_eq!(reply.status(), StatusCode::OK);
+    let reply_id = reply.json::<Value>().await.unwrap()["id"].as_i64().unwrap();
+
+    let list = anon
+        .get(&format!(
+            "/api/v1/comments?target_type=global&target_id={channel_id}"
+        ))
+        .await;
+    let list_status = list.status();
+    let list_body = list.text().await.unwrap();
+    assert_eq!(list_status, StatusCode::OK, "body={list_body}");
+    let list: Value = serde_json::from_str(&list_body).unwrap();
+    assert_eq!(list["items"].as_array().unwrap().len(), 1);
+
+    let feed = anon
+        .get(&format!("/api/v1/comments/feed?scope=global&q={token}"))
+        .await;
+    assert_eq!(feed.status(), StatusCode::OK);
+    let feed: Value = feed.json().await.unwrap();
+    assert_eq!(feed["total"].as_i64().unwrap(), 1);
+    assert!(feed["items"][0]["excerpt"]
+        .as_str()
+        .unwrap()
+        .contains("hello global"));
+    assert!(feed["items"][0].get("content_md").is_none());
+    assert_eq!(
+        feed["items"][0]["target_slug"].as_str().unwrap(),
+        channel["slug"].as_str().unwrap()
+    );
+
+    let me = user1.get("/api/v1/comments/me").await;
+    assert_eq!(me.status(), StatusCode::OK);
+    let me: Value = me.json().await.unwrap();
+    assert_eq!(me["total"].as_i64().unwrap(), 1);
+    assert_eq!(me["summary"]["total_comments"].as_i64().unwrap(), 1);
+    assert_eq!(me["summary"]["received_replies_count"].as_i64().unwrap(), 1);
+    assert_eq!(me["eligibility"]["reason"].as_str().unwrap(), "ok");
+
+    let replies = user1.get("/api/v1/comments/me/replies").await;
+    assert_eq!(replies.status(), StatusCode::OK);
+    let replies: Value = replies.json().await.unwrap();
+    assert_eq!(replies["total"].as_i64().unwrap(), 1);
+    assert_eq!(replies["items"][0]["id"].as_i64().unwrap(), reply_id);
+    assert!(replies["items"][0]["quoted_excerpt"]
+        .as_str()
+        .unwrap()
+        .contains("hello global"));
+
+    let home = anon.get("/api/v1/stats/home").await;
+    assert_eq!(home.status(), StatusCode::OK);
+    let home: Value = home.json().await.unwrap();
+    assert!(home["comments_enabled"].as_bool().unwrap());
+    assert!(home["recent_discussions"].as_array().unwrap().len() <= 5);
+
+    assert_eq!(
+        user1.get("/api/v1/admin/comments/summary").await.status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        teacher.get("/api/v1/admin/comments/summary").await.status(),
+        StatusCode::FORBIDDEN
+    );
+    let summary = admin.get("/api/v1/admin/comments/summary").await;
+    assert_eq!(summary.status(), StatusCode::OK);
+    let summary: Value = summary.json().await.unwrap();
+    assert!(summary["actionable_count"].as_i64().unwrap() >= 0);
+    assert!(summary["enabled"].as_bool().unwrap());
+
+    let detail = admin
+        .get(&format!("/api/v1/admin/comments/{root_id}"))
+        .await;
+    assert_eq!(detail.status(), StatusCode::OK);
+    let detail: Value = detail.json().await.unwrap();
+    assert!(detail["content_md"]
+        .as_str()
+        .unwrap()
+        .contains("hello global"));
+    assert!(detail["reports"].as_array().unwrap().is_empty());
+    assert_eq!(
+        user1
+            .get(&format!("/api/v1/admin/comments/{root_id}"))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    let approve = admin
+        .post(
+            "/api/v1/admin/comments/batch-moderate",
+            json!({ "comment_ids": [reply_id], "action": "approve", "reason": "ok" }),
+        )
+        .await;
+    assert_eq!(approve.status(), StatusCode::OK);
+    assert_eq!(
+        user1
+            .post(
+                "/api/v1/admin/comments/batch-moderate",
+                json!({ "comment_ids": [reply_id], "action": "delete", "reason": "x" })
+            )
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        admin
+            .post(
+                "/api/v1/admin/comments/batch-moderate",
+                json!({ "comment_ids": [reply_id], "action": "delete", "reason": "" })
+            )
+            .await
+            .status(),
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let deleted = admin
+        .post(
+            "/api/v1/admin/comments/batch-moderate",
+            json!({ "comment_ids": [reply_id], "action": "delete", "reason": "spam" }),
+        )
+        .await;
+    assert_eq!(deleted.status(), StatusCode::OK);
+    let deleted: Value = deleted.json().await.unwrap();
+    assert_eq!(deleted["deleted_count"].as_i64().unwrap(), 1);
+
+    let hidden = admin
+        .patch(
+            &format!("/api/v1/admin/discussion-channels/{channel_id}"),
+            json!({ "is_visible": false }),
+        )
+        .await;
+    assert_eq!(hidden.status(), StatusCode::OK);
+    assert_eq!(
+        anon.get(&format!("/api/v1/comments/feed?scope=global&q={token}"))
+            .await
+            .json::<Value>()
+            .await
+            .unwrap()["total"]
+            .as_i64()
+            .unwrap(),
+        0
+    );
+    let admin_channels: Value = admin
+        .get("/api/v1/admin/discussion-channels")
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(admin_channels["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["id"].as_i64() == Some(channel_id) && c["is_visible"] == false));
+    let public_channels: Value = anon
+        .get("/api/v1/discussion-channels")
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(!public_channels["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|c| c["id"].as_i64() == Some(channel_id)));
+    assert_eq!(
+        user1
+            .get(&format!(
+                "/api/v1/comments?target_type=global&target_id={channel_id}"
+            ))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    let me_hidden: Value = user1.get("/api/v1/comments/me").await.json().await.unwrap();
+    assert_eq!(
+        me_hidden["items"][0]["target_accessible"].as_bool(),
+        Some(false)
+    );
+    assert!(me_hidden["items"][0]["target_title"].is_null());
+}

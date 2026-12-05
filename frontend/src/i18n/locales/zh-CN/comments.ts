@@ -1,5 +1,12 @@
 export default {
   title: '讨论 ({count})',
+  targets: {
+    problem: '题目',
+    contest: '比赛',
+    global: '讨论广场',
+    hidden: '目标已隐藏',
+    channelTag: '#{name}',
+  },
   empty: '暂无讨论，欢迎发表第一条高质量提问或思路交流',
   replyTo: "回复 {'@'}{name}",
   sort: {
@@ -75,6 +82,24 @@ export default {
       off_topic: '无关灌水 / 重复内容',
       other: '其他违规行为',
     },
+  },
+  eligibility: {
+    okTitle: '当前账号发言权限正常',
+    okDetail: '累计成长值 {points}，已达准入门槛 {required}，邮箱已验证，未被禁言',
+    mutedTitle: '你当前已被禁言，暂不能发表或编辑评论',
+    muteReason: '禁言原因：{reason}',
+    mutedUntil: '解封时间：{time}',
+    mutedPermanent: '永久禁言',
+    pointsTitle: '成长值不足，暂不能发表评论',
+    pointsDetail: '发表评论需要累计成长值达到 {required}，你当前为 {current}（可通过公开题首次 AC 获取）',
+    viewPoints: '查看成长值进度',
+    emailTitle: '邮箱尚未验证',
+    emailDetail: '请先完成邮箱验证，之后方可发表评论、点赞与举报',
+    goSettings: '前往账号设置',
+    readonlyTitle: '全站评论区处于只读模式',
+    readonlyDetail: '当前全站评论只读，暂不能发表或编辑评论，历史评论仍可查看。',
+    disabledTitle: '全站评论区已关闭',
+    disabledDetail: '管理员已暂时关闭全站评论区，历史评论仍可查看。',
   },
   messages: {
     loadFailed: '加载评论失败',

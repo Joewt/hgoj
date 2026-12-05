@@ -17,6 +17,7 @@ import HomeHero from '@/components/home/HomeHero.vue'
 import ContestSpotlight from '@/components/home/ContestSpotlight.vue'
 import RecentSubmissions from '@/components/home/RecentSubmissions.vue'
 import RankPreview from '@/components/home/RankPreview.vue'
+import RecentDiscussions from '@/components/home/RecentDiscussions.vue'
 import FeaturedLists from '@/components/home/FeaturedLists.vue'
 
 const { t } = useI18n()
@@ -32,6 +33,8 @@ const {
   spotlight,
   recentSubmissions,
   featuredLists,
+  commentsEnabled,
+  recentDiscussions,
   rankTab,
   rankLoading,
   rankError,
@@ -166,6 +169,12 @@ async function openRandomProblem() {
             />
             <TrendChart v-else :data="trend" />
           </SectionCard>
+
+          <RecentDiscussions
+            v-if="commentsEnabled"
+            :items="recentDiscussions"
+            :loading="homeLoading"
+          />
         </div>
 
         <aside class="col-side">

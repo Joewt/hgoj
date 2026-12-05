@@ -2,9 +2,10 @@ use crate::points::{apply_ledger_entry_tx, LedgerEntryInput};
 use crate::search::like_pattern;
 use chrono::{DateTime, Duration, Utc};
 use hgoj_domain::{
-    normalize_sensitive_word, AppError, CommentConfig, CommentModerationMode, CommentReportReason,
-    CommentReportStatus, CommentSort, CommentStatus, CommentTargetType, PointReason,
-    SensitiveWordAction, SensitiveWordRule, UserRole,
+    build_comment_excerpt, normalize_sensitive_word, AdminCommentSort, AppError, AvatarProvider,
+    CommentConfig, CommentModerationMode, CommentReportReason, CommentReportStatus, CommentSort,
+    CommentStatus, CommentTargetType, PointReason, SensitiveWordAction, SensitiveWordRule,
+    UserRole,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Postgres, Transaction};
@@ -19,6 +20,8 @@ pub struct CommentAuthorView {
     pub role: UserRole,
     pub lifetime_points: i32,
     pub solved_problem: bool,
+    /// Gravatar-compatible avatar resolved server-side; never exposes the email itself.
+    pub avatar_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -86,7 +89,9 @@ pub struct CommentReportItem {
     pub reason: CommentReportReason,
     pub detail: String,
     pub status: CommentReportStatus,
+    pub handled_by: Option<i64>,
     pub handled_note: String,
+    pub handled_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
 }
 
@@ -95,12 +100,14 @@ pub struct AdminCommentItem {
     pub id: i64,
     pub target_type: CommentTargetType,
     pub target_id: i64,
+    pub target_title: Option<String>,
+    pub target_slug: Option<String>,
     pub root_id: Option<i64>,
     pub author_id: i64,
     pub author_username: String,
     pub author_nickname: String,
     pub author_role: UserRole,
-    pub content_md: String,
+    pub content_excerpt: String,
     pub contains_spoiler: bool,
     pub is_pinned: bool,
     pub status: CommentStatus,
@@ -108,10 +115,13 @@ pub struct AdminCommentItem {
     pub reply_count: i32,
     pub report_count: i32,
     pub open_report_count: i64,
+    pub reply_to_nickname: Option<String>,
+    pub parent_excerpt: Option<String>,
     pub client_ip: String,
     pub matched_rules: Vec<String>,
     pub moderation_reason: String,
     pub moderated_at: Option<DateTime<Utc>>,
+    pub edited_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub open_reports: Vec<CommentReportItem>,
 }
@@ -139,6 +149,12 @@ pub struct MutedUserItem {
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct BatchDeleteCommentsResponse {
+    pub deleted_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct BatchModerateResponse {
+    pub approved_count: i64,
     pub deleted_count: i64,
 }
 
@@ -184,6 +200,7 @@ struct RawCommentRow {
     author_nickname: String,
     author_role: UserRole,
     author_lifetime_points: i32,
+    author_email: String,
     content_md: String,
     contains_spoiler: bool,
     is_pinned: bool,
@@ -199,12 +216,18 @@ struct RawAdminCommentRow {
     id: i64,
     target_type: CommentTargetType,
     target_id: i64,
+    target_title: Option<String>,
+    target_slug: Option<String>,
     root_id: Option<i64>,
     author_id: i64,
     author_username: String,
     author_nickname: String,
     author_role: UserRole,
     content_md: String,
+    reply_to_nickname: Option<String>,
+    parent_content_md: Option<String>,
+    parent_contains_spoiler: Option<bool>,
+    edited_at: Option<DateTime<Utc>>,
     contains_spoiler: bool,
     is_pinned: bool,
     status: CommentStatus,
@@ -340,6 +363,39 @@ pub async fn inspect_comment_target(
                 visible: true,
                 locked,
                 lock_reason,
+                can_manage: is_admin,
+            })
+        }
+        CommentTargetType::Global => {
+            let row: Option<(bool, bool)> = sqlx::query_as(
+                "SELECT is_visible, comments_locked FROM discussion_channels WHERE id = $1",
+            )
+            .bind(target_id)
+            .fetch_optional(pool)
+            .await?;
+            let Some((is_visible, comments_locked)) = row else {
+                return Ok(CommentTargetState {
+                    exists: false,
+                    visible: false,
+                    locked: true,
+                    lock_reason: None,
+                    can_manage: false,
+                });
+            };
+            if !is_visible && !is_admin {
+                return Ok(CommentTargetState {
+                    exists: true,
+                    visible: false,
+                    locked: true,
+                    lock_reason: None,
+                    can_manage: false,
+                });
+            }
+            Ok(CommentTargetState {
+                exists: true,
+                visible: true,
+                locked: comments_locked,
+                lock_reason: comments_locked.then(|| "locked_by_staff".to_string()),
                 can_manage: is_admin,
             })
         }
@@ -565,6 +621,7 @@ async fn hydrate_comment_items(
     viewer_role: Option<UserRole>,
     can_manage: bool,
     edit_window_minutes: i32,
+    avatar_provider: AvatarProvider,
 ) -> Result<Vec<CommentItem>, sqlx::Error> {
     if rows.is_empty() {
         return Ok(Vec::new());
@@ -640,6 +697,7 @@ async fn hydrate_comment_items(
                     role: r.author_role,
                     lifetime_points: r.author_lifetime_points,
                     solved_problem: solved_authors.contains(&r.author_id),
+                    avatar_url: hgoj_domain::avatar_url(avatar_provider, &r.author_email),
                 },
                 content_md,
                 contains_spoiler: r.contains_spoiler,
@@ -672,6 +730,7 @@ pub async fn list_target_comments(
     viewer_role: Option<UserRole>,
     can_manage: bool,
     edit_window_minutes: i32,
+    avatar_provider: AvatarProvider,
 ) -> Result<(Vec<CommentItem>, i64), sqlx::Error> {
     let offset = (page - 1).max(0) * page_size;
     let is_admin = viewer_role == Some(UserRole::Admin);
@@ -709,7 +768,7 @@ pub async fn list_target_comments(
           c.id, c.target_type, c.target_id, c.root_id, c.parent_id, c.reply_to_user_id,
           ru.nickname AS reply_to_nickname,
           c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
-          u.role AS author_role, u.lifetime_points AS author_lifetime_points,
+          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email,
           c.content_md, c.contains_spoiler, c.is_pinned, c.status,
           c.like_count, c.reply_count, c.edited_at, c.created_at
         FROM comments c
@@ -748,6 +807,7 @@ pub async fn list_target_comments(
         viewer_role,
         can_manage,
         edit_window_minutes,
+        avatar_provider,
     )
     .await?;
 
@@ -759,14 +819,14 @@ pub async fn list_target_comments(
             SELECT
               sub.id, sub.target_type, sub.target_id, sub.root_id, sub.parent_id, sub.reply_to_user_id,
               sub.reply_to_nickname, sub.author_id, sub.author_username, sub.author_nickname,
-              sub.author_role, sub.author_lifetime_points, sub.content_md, sub.contains_spoiler,
+              sub.author_role, sub.author_lifetime_points, sub.author_email, sub.content_md, sub.contains_spoiler,
               sub.is_pinned, sub.status, sub.like_count, sub.reply_count, sub.edited_at, sub.created_at
             FROM (
               SELECT
                 c.id, c.target_type, c.target_id, c.root_id, c.parent_id, c.reply_to_user_id,
                 ru.nickname AS reply_to_nickname,
                 c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
-                u.role AS author_role, u.lifetime_points AS author_lifetime_points,
+                u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email,
                 c.content_md, c.contains_spoiler, c.is_pinned, c.status,
                 c.like_count, c.reply_count, c.edited_at, c.created_at,
                 ROW_NUMBER() OVER (PARTITION BY c.root_id ORDER BY c.created_at ASC, c.id ASC) AS rn
@@ -798,6 +858,7 @@ pub async fn list_target_comments(
             viewer_role,
             can_manage,
             edit_window_minutes,
+            avatar_provider,
         )
         .await?;
 
@@ -829,6 +890,7 @@ pub async fn list_comment_replies(
     viewer_role: Option<UserRole>,
     can_manage: bool,
     edit_window_minutes: i32,
+    avatar_provider: AvatarProvider,
 ) -> Result<(Vec<CommentItem>, i64), sqlx::Error> {
     let offset = (page - 1).max(0) * page_size;
     let is_admin = viewer_role == Some(UserRole::Admin);
@@ -856,7 +918,7 @@ pub async fn list_comment_replies(
           c.id, c.target_type, c.target_id, c.root_id, c.parent_id, c.reply_to_user_id,
           ru.nickname AS reply_to_nickname,
           c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
-          u.role AS author_role, u.lifetime_points AS author_lifetime_points,
+          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email,
           c.content_md, c.contains_spoiler, c.is_pinned, c.status,
           c.like_count, c.reply_count, c.edited_at, c.created_at
         FROM comments c
@@ -888,6 +950,7 @@ pub async fn list_comment_replies(
         viewer_role,
         can_manage,
         edit_window_minutes,
+        avatar_provider,
     )
     .await?;
 
@@ -901,6 +964,7 @@ pub async fn get_comment_by_id(
     viewer_role: Option<UserRole>,
     can_manage: bool,
     edit_window_minutes: i32,
+    avatar_provider: AvatarProvider,
 ) -> Result<Option<CommentItem>, sqlx::Error> {
     let row = sqlx::query_as::<_, RawCommentRow>(
         r#"
@@ -908,7 +972,7 @@ pub async fn get_comment_by_id(
           c.id, c.target_type, c.target_id, c.root_id, c.parent_id, c.reply_to_user_id,
           ru.nickname AS reply_to_nickname,
           c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
-          u.role AS author_role, u.lifetime_points AS author_lifetime_points,
+          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email,
           c.content_md, c.contains_spoiler, c.is_pinned, c.status,
           c.like_count, c.reply_count, c.edited_at, c.created_at
         FROM comments c
@@ -935,6 +999,7 @@ pub async fn get_comment_by_id(
         viewer_role,
         can_manage,
         edit_window_minutes,
+        avatar_provider,
     )
     .await?;
     Ok(items.pop())
@@ -1174,6 +1239,14 @@ pub async fn set_target_comments_locked(
                 .await?
                 .rows_affected()
         }
+        CommentTargetType::Global => sqlx::query(
+            "UPDATE discussion_channels SET comments_locked = $2, updated_at = now() WHERE id = $1",
+        )
+        .bind(target_id)
+        .bind(locked)
+        .execute(pool)
+        .await?
+        .rows_affected(),
     };
     if affected == 0 {
         return Err(AppError::not_found("目标不存在"));
@@ -1282,6 +1355,8 @@ pub struct AdminCommentsFilter<'a> {
     pub author_id: Option<i64>,
     pub client_ip: Option<&'a str>,
     pub q: Option<&'a str>,
+    pub only_actionable: Option<bool>,
+    pub sort: AdminCommentSort,
     pub page: i64,
     pub page_size: i64,
 }
@@ -1297,6 +1372,11 @@ pub async fn admin_list_comments(
         .filter(|s| !s.is_empty())
         .map(like_pattern);
     let ip_exact = filter.client_ip.map(|s| s.trim()).filter(|s| !s.is_empty());
+    let sort_str = match filter.sort {
+        AdminCommentSort::Newest => "newest",
+        AdminCommentSort::MostLiked => "most_liked",
+        AdminCommentSort::MostReported => "most_reported",
+    };
 
     let (total,): (i64,) = sqlx::query_as(
         r#"
@@ -1314,6 +1394,13 @@ pub async fn admin_list_comments(
           AND ($5::bigint IS NULL OR c.author_id = $5)
           AND ($6::text IS NULL OR c.client_ip = $6)
           AND ($7::text IS NULL OR c.content_md ILIKE $7 OR u.username::text ILIKE $7 OR u.nickname ILIKE $7)
+          AND (
+            $8::boolean IS NULL OR $8 = false
+            OR ($8 = true AND (
+              c.status IN ('pending_review', 'hidden_by_reports')
+              OR EXISTS (SELECT 1 FROM comment_reports cr2 WHERE cr2.comment_id = c.id AND cr2.status = 'open')
+            ))
+          )
         "#,
     )
     .bind(filter.status)
@@ -1323,20 +1410,36 @@ pub async fn admin_list_comments(
     .bind(filter.author_id)
     .bind(ip_exact)
     .bind(q_pattern.as_deref())
+    .bind(filter.only_actionable)
     .fetch_one(pool)
     .await?;
 
     let rows = sqlx::query_as::<_, RawAdminCommentRow>(
         r#"
         SELECT
-          c.id, c.target_type, c.target_id, c.root_id,
+          c.id, c.target_type, c.target_id,
+          CASE c.target_type
+            WHEN 'problem' THEN p.title
+            WHEN 'contest' THEN ct.title
+            ELSE dc.name
+          END AS target_title,
+          dc.slug AS target_slug,
+          c.root_id,
           c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
           u.role AS author_role, c.content_md, c.contains_spoiler, c.is_pinned, c.status,
           c.like_count, c.reply_count, c.report_count,
           (SELECT COUNT(*) FROM comment_reports cr WHERE cr.comment_id = c.id AND cr.status = 'open') AS open_report_count,
-          c.client_ip, c.matched_rules, c.moderation_reason, c.moderated_at, c.created_at
+          ru.nickname AS reply_to_nickname,
+          parent.content_md AS parent_content_md,
+          parent.contains_spoiler AS parent_contains_spoiler,
+          c.client_ip, c.matched_rules, c.moderation_reason, c.moderated_at, c.edited_at, c.created_at
         FROM comments c
         JOIN users u ON u.id = c.author_id
+        LEFT JOIN users ru ON ru.id = c.reply_to_user_id
+        LEFT JOIN comments parent ON parent.id = c.parent_id
+        LEFT JOIN problems p ON c.target_type = 'problem' AND p.id = c.target_id
+        LEFT JOIN contests ct ON c.target_type = 'contest' AND ct.id = c.target_id
+        LEFT JOIN discussion_channels dc ON c.target_type = 'global' AND dc.id = c.target_id
         WHERE ($1::comment_status IS NULL OR c.status = $1)
           AND (
             $2::boolean IS NULL
@@ -1348,8 +1451,14 @@ pub async fn admin_list_comments(
           AND ($5::bigint IS NULL OR c.author_id = $5)
           AND ($6::text IS NULL OR c.client_ip = $6)
           AND ($7::text IS NULL OR c.content_md ILIKE $7 OR u.username::text ILIKE $7 OR u.nickname ILIKE $7)
-        ORDER BY c.created_at DESC, c.id DESC
-        LIMIT $8 OFFSET $9
+        ORDER BY
+          CASE $9::text WHEN 'most_liked' THEN c.like_count ELSE 0 END DESC,
+          CASE $9::text WHEN 'most_reported' THEN (
+            SELECT COUNT(*) FROM comment_reports cr2
+            WHERE cr2.comment_id = c.id AND cr2.status = 'open'
+          ) ELSE 0 END DESC,
+          c.created_at DESC, c.id DESC
+        LIMIT $10 OFFSET $11
         "#,
     )
     .bind(filter.status)
@@ -1359,6 +1468,8 @@ pub async fn admin_list_comments(
     .bind(filter.author_id)
     .bind(ip_exact)
     .bind(q_pattern.as_deref())
+    .bind(filter.only_actionable)
+    .bind(sort_str)
     .bind(filter.page_size)
     .bind(offset)
     .fetch_all(pool)
@@ -1372,7 +1483,7 @@ pub async fn admin_list_comments(
             SELECT
               cr.id, cr.comment_id, cr.reporter_id,
               u.username::text AS reporter_username, u.nickname AS reporter_nickname,
-              cr.reason, cr.detail, cr.status, cr.handled_note, cr.created_at
+              cr.reason, cr.detail, cr.status, cr.handled_by, cr.handled_note, cr.handled_at, cr.created_at
             FROM comment_reports cr
             JOIN users u ON u.id = cr.reporter_id
             WHERE cr.comment_id = ANY($1) AND cr.status = 'open'
@@ -1397,12 +1508,14 @@ pub async fn admin_list_comments(
                 id: r.id,
                 target_type: r.target_type,
                 target_id: r.target_id,
+                target_title: r.target_title,
+                target_slug: r.target_slug,
                 root_id: r.root_id,
                 author_id: r.author_id,
                 author_username: r.author_username,
                 author_nickname: r.author_nickname,
                 author_role: r.author_role,
-                content_md: r.content_md,
+                content_excerpt: build_comment_excerpt(&r.content_md, r.contains_spoiler, 280),
                 contains_spoiler: r.contains_spoiler,
                 is_pinned: r.is_pinned,
                 status: r.status,
@@ -1410,10 +1523,15 @@ pub async fn admin_list_comments(
                 reply_count: r.reply_count,
                 report_count: r.report_count,
                 open_report_count: r.open_report_count,
+                reply_to_nickname: r.reply_to_nickname,
+                parent_excerpt: r.parent_content_md.map(|md| {
+                    build_comment_excerpt(&md, r.parent_contains_spoiler.unwrap_or(false), 160)
+                }),
                 client_ip: r.client_ip,
                 matched_rules,
                 moderation_reason: r.moderation_reason,
                 moderated_at: r.moderated_at,
+                edited_at: r.edited_at,
                 created_at: r.created_at,
                 open_reports,
             }
@@ -1775,6 +1893,130 @@ pub async fn admin_batch_delete_comments(
     Ok(BatchDeleteCommentsResponse {
         deleted_count: del_ids.len() as i64,
     })
+}
+
+/// Batch approve or delete selected comments (admin workbench).
+/// `delete` delegates to [`admin_batch_delete_comments`] so `reply_count` and report handling
+/// stay in one place; `approve` mirrors `admin_moderate_comment` and restores non-published replies.
+pub async fn admin_batch_moderate_comments(
+    pool: &PgPool,
+    operator_id: i64,
+    comment_ids: &[i64],
+    action: ModerateCommentAction,
+    reason: &str,
+) -> Result<BatchModerateResponse, AppError> {
+    let mut unique: Vec<i64> = comment_ids.to_vec();
+    unique.sort_unstable();
+    unique.dedup();
+    if unique.is_empty() {
+        return Err(AppError::validation("请至少选择一条评论", None));
+    }
+    if unique.len() > 100 {
+        return Err(AppError::validation("单次批量处置最多 100 条评论", None));
+    }
+    let reason = reason.trim();
+    match action {
+        ModerateCommentAction::Delete => {
+            if reason.is_empty() {
+                return Err(AppError::validation("批量删除必须填写原因", None));
+            }
+            let res = admin_batch_delete_comments(
+                pool,
+                operator_id,
+                Some(&unique),
+                None,
+                None,
+                None,
+                reason,
+            )
+            .await?;
+            Ok(BatchModerateResponse {
+                approved_count: 0,
+                deleted_count: res.deleted_count,
+            })
+        }
+        ModerateCommentAction::Approve => {
+            let mut tx = pool.begin().await?;
+            let targets: Vec<(i64, Option<i64>, CommentStatus)> = sqlx::query_as(
+                r#"
+                SELECT id, root_id, status
+                FROM comments
+                WHERE id = ANY($1)
+                FOR UPDATE
+                "#,
+            )
+            .bind(&unique)
+            .fetch_all(&mut *tx)
+            .await?;
+            if targets.is_empty() {
+                tx.commit().await?;
+                return Ok(BatchModerateResponse {
+                    approved_count: 0,
+                    deleted_count: 0,
+                });
+            }
+            let ids: Vec<i64> = targets.iter().map(|(id, _, _)| *id).collect();
+            sqlx::query(
+                r#"
+                UPDATE comments
+                SET status = 'published',
+                    moderated_by = $2,
+                    moderation_reason = $3,
+                    moderated_at = now(),
+                    updated_at = now()
+                WHERE id = ANY($1)
+                "#,
+            )
+            .bind(&ids)
+            .bind(operator_id)
+            .bind(reason)
+            .execute(&mut *tx)
+            .await?;
+            let mut root_increments: HashMap<i64, i32> = HashMap::new();
+            for (_, root_id, old_status) in &targets {
+                if *old_status != CommentStatus::Published {
+                    if let Some(rid) = root_id {
+                        *root_increments.entry(*rid).or_insert(0) += 1;
+                    }
+                }
+            }
+            for (rid, inc) in root_increments {
+                sqlx::query("UPDATE comments SET reply_count = reply_count + $2 WHERE id = $1")
+                    .bind(rid)
+                    .bind(inc)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+            sqlx::query(
+                r#"
+                UPDATE comment_reports
+                SET status = 'dismissed',
+                    handled_by = $2,
+                    handled_note = $3,
+                    handled_at = now()
+                WHERE comment_id = ANY($1) AND status = 'open'
+                "#,
+            )
+            .bind(&ids)
+            .bind(operator_id)
+            .bind(reason)
+            .execute(&mut *tx)
+            .await?;
+            let approved_count = targets
+                .iter()
+                .filter(|(_, _, old)| *old != CommentStatus::Published)
+                .count() as i64;
+            tx.commit().await?;
+            Ok(BatchModerateResponse {
+                approved_count,
+                deleted_count: 0,
+            })
+        }
+        ModerateCommentAction::DismissReports => Err(AppError::validation(
+            "不支持的批量操作（仅支持 approve / delete）",
+            None,
+        )),
+    }
 }
 
 pub async fn list_sensitive_words(

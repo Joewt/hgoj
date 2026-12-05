@@ -80,4 +80,11 @@ export default {
     viewAll: '提交记录',
     empty: '暂无趋势数据',
   },
+  discussions: {
+    title: '社区热议',
+    viewAll: '进入讨论广场',
+    empty: '暂无公开讨论',
+    emptyHint: '来讨论广场发起第一个话题，与同学交流算法思路与备赛心得。',
+    spoiler: '含思路 / 代码（剧透保护），点击进入原讨论查看',
+  },
 }

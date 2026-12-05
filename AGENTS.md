@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.13.0`（MINOR：管理后台扩充——新增 `/admin` 运营总览仪表盘与 `GET /api/v1/admin/overview` 聚合读接口；用户管理列表补齐积分/成长等级/Rating/通过题数/题单数/禁言/最近登录并支持筛选排序，新增用户详情页 `/admin/users/:id` 五标签（概览/题单/积分流水/通行密钥/提交）与 `GET /api/v1/admin/users/{id}`、`GET /api/v1/admin/users/{id}/problem-lists`；后台导航按「总览 / 题库内容 / 竞赛判题 / 用户社区 / 系统」分组；无数据库迁移。上一版 `v3.12.0` 为 MINOR：首页内容优化与 `GET /api/v1/stats/home` 聚合读接口；`v3.11.2` 为搜索可用性 PATCH；`v3.11.0` 为前端工具链大版本升级，继承 `v3.10.2` – `v3.1.0`）。
+  - **当前代码基线**：`v3.14.0`（MINOR：全局讨论广场、首页「社区热议」与双端评论管理——新增 `global` 评论目标与双语讨论频道、`/discussions` 多频道楼中楼与全站动态流、`/profile/comments`「我发布的评论 / 收到的回复」、`/admin/comments` 5 Tab 治理工作台与 `/admin/users/:id` 第 6 个「评论」Tab；新增 10 个读写接口与 `0015` 迁移。上一版 `v3.13.0` 为 MINOR：管理后台运营总览与用户 360 详情/列表富字段；继承 `v3.12.0` 首页内容优化、`v3.11.x` 工具链与搜索 PATCH、`v3.10.2` – `v3.1.0`）。
   - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）。
 
 ---
@@ -23,11 +23,11 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 需求文档：[`docs/releases/v3.13.0/PRD.md`](docs/releases/v3.13.0/PRD.md)
-   - 技术设计：[`docs/releases/v3.13.0/DESIGN.md`](docs/releases/v3.13.0/DESIGN.md)
-   - 分步实施与进度追踪：[`docs/releases/v3.13.0/TASKS.md`](docs/releases/v3.13.0/TASKS.md)
-   - 发布说明：[`docs/releases/v3.13.0/RELEASE_NOTES.md`](docs/releases/v3.13.0/RELEASE_NOTES.md)
-   - 上一版（首页内容优化）：[`docs/releases/v3.12.0/PRD.md`](docs/releases/v3.12.0/PRD.md)
+   - 需求文档：[`docs/releases/v3.14.0/PRD.md`](docs/releases/v3.14.0/PRD.md)
+   - 技术设计：[`docs/releases/v3.14.0/DESIGN.md`](docs/releases/v3.14.0/DESIGN.md)
+   - 分步实施与进度追踪：[`docs/releases/v3.14.0/TASKS.md`](docs/releases/v3.14.0/TASKS.md)
+   - 发布说明：[`docs/releases/v3.14.0/RELEASE_NOTES.md`](docs/releases/v3.14.0/RELEASE_NOTES.md)
+   - 上一版（管理后台扩充）：[`docs/releases/v3.13.0/PRD.md`](docs/releases/v3.13.0/PRD.md)
    - 依赖安全升级与 Rust 判题：[`docs/releases/v3.10.2/PRD.md`](docs/releases/v3.10.2/PRD.md)
    - 前端设计系统规范：[`frontend/src/styles/README.md`](frontend/src/styles/README.md)
    - 国际化开发约定：[`frontend/src/i18n/CONVENTIONS.md`](frontend/src/i18n/CONVENTIONS.md)
@@ -39,7 +39,7 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0015 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0016 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
@@ -53,7 +53,8 @@ backend/
 │   ├── 0011_profile_avatar_bio.sql       # users.bio 个性签名、site.avatar_provider=cravatar、submissions(user_id,queued_at) 索引
 │   ├── 0012_email_verify_points.sql      # point_reason 追加 'email_verified'（不改动存量用户邮箱数据）
 │   ├── 0013_passkeys.sql                 # users.webauthn_user_id、user_passkeys 表、site.passkey_enabled（不改动存量邮箱）
-│   └── 0014_rust_language.sql            # languages 追加 Rust（id=21，默认启用），不改动已有语言行
+│   ├── 0014_rust_language.sql            # languages 追加 Rust（id=21，默认启用），不改动已有语言行
+│   └── 0015_global_discussions.sql       # global 评论目标、discussion_channels 与动态流索引
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）

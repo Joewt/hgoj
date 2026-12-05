@@ -1,5 +1,12 @@
 export default {
   title: 'Discussion ({count})',
+  targets: {
+    problem: 'Problem',
+    contest: 'Contest',
+    global: 'Discussions',
+    hidden: 'Target hidden',
+    channelTag: '#{name}',
+  },
   empty: 'No comments yet. Be the first to share a thoughtful question or insight.',
   replyTo: "Reply to {'@'}{name}",
   sort: {
@@ -80,6 +87,26 @@ export default {
       off_topic: 'Off-topic / Duplicate Noise',
       other: 'Other Violation',
     },
+  },
+  eligibility: {
+    okTitle: 'Your account can post comments',
+    okDetail: 'Lifetime EXP {points}, above the {required} threshold, email verified, not muted',
+    mutedTitle: 'Your account is muted and cannot post or edit comments',
+    muteReason: 'Reason: {reason}',
+    mutedUntil: 'Muted until: {time}',
+    mutedPermanent: 'Permanently muted',
+    pointsTitle: 'Not enough Lifetime EXP to comment',
+    pointsDetail:
+      'Commenting requires {required} Lifetime EXP; you currently have {current} (earn EXP from your first Accepted public problem)',
+    viewPoints: 'View EXP progress',
+    emailTitle: 'Email not verified',
+    emailDetail: 'Verify your email before posting comments, upvoting, or reporting',
+    goSettings: 'Open account settings',
+    readonlyTitle: 'Site comments are read-only',
+    readonlyDetail:
+      'Comments are read-only right now, so posting and editing are paused. Existing comments remain visible.',
+    disabledTitle: 'Site comments are disabled',
+    disabledDetail: 'The administrator has temporarily disabled site comments. Existing comments remain visible.',
   },
   messages: {
     loadFailed: 'Failed to load comments',

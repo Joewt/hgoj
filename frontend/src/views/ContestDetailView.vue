@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { Refresh, Lock } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -26,7 +26,25 @@ const contestId = computed(() => Number(route.params.id))
 
 const loading = ref(true)
 const boardLoading = ref(false)
-const activeTab = ref('problems')
+
+const CONTEST_TABS = ['problems', 'scoreboard', 'submissions', 'discussion'] as const
+type ContestTab = (typeof CONTEST_TABS)[number]
+
+/** 读取 ?tab=，未识别时回退到题目 Tab。 */
+function normalizeTab(value: unknown): ContestTab {
+  return typeof value === 'string' && (CONTEST_TABS as readonly string[]).includes(value)
+    ? (value as ContestTab)
+    : 'problems'
+}
+
+function commentIdFromHash(): number | null {
+  const match = /^#comment-(\d+)$/.exec(route.hash)
+  return match ? Number(match[1]) : null
+}
+
+// el-tabs 的 v-model 类型为 string，这里不额外收窄以保持模板类型兼容
+const activeTab = ref<string>(normalizeTab(route.query.tab))
+const commentSectionRef = ref<any>(null)
 const contest = ref<ContestRow | null>(null)
 const hasAccess = ref(true)
 const canManage = ref(false)
@@ -180,6 +198,42 @@ async function loadAll() {
   }
 }
 
+async function revealHashComment() {
+  const id = commentIdFromHash()
+  if (!id || activeTab.value !== 'discussion') return
+  await nextTick()
+  await commentSectionRef.value?.revealComment?.(id)
+}
+
+// ?tab=discussion 深链：读取 + 监听 + 回写（保留其他查询参数）
+watch(
+  () => route.query.tab,
+  (value) => {
+    const next = normalizeTab(value)
+    if (next === activeTab.value) return
+    activeTab.value = next
+  },
+)
+
+watch(activeTab, (tab) => {
+  if (normalizeTab(route.query.tab) !== tab) {
+    const query: LocationQueryRaw = { ...route.query }
+    if (tab === 'discussion') query.tab = 'discussion'
+    else delete query.tab
+    // 切回其他 Tab 时不再保留讨论楼层锚点
+    void router.replace({ query, hash: tab === 'discussion' ? route.hash : '' })
+  }
+  if (tab === 'discussion') void revealHashComment()
+})
+
+// 同一页面内点击其他楼层锚点时（URL hash 变化）重新定位并高亮
+watch(
+  () => route.hash,
+  () => {
+    void revealHashComment()
+  },
+)
+
 onMounted(() => {
   loadAll()
   ticker = window.setInterval(() => {
@@ -324,6 +378,7 @@ onBeforeUnmount(() => {
           <el-tab-pane :label="t('contestDetail.tabs.discussion')" name="discussion">
             <CommentSection
               v-if="activeTab === 'discussion'"
+              ref="commentSectionRef"
               target-type="contest"
               :target-id="contestId"
             />

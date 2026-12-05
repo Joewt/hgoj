@@ -9,24 +9,33 @@ use axum::http::HeaderMap;
 use axum::Json;
 use chrono::{Duration as ChronoDuration, Utc};
 use hgoj_db::comments::{
-    admin_batch_delete_comments, admin_list_comments, admin_moderate_comment,
-    check_duplicate_fingerprint, create_comment, delete_sensitive_word, edit_comment,
-    get_comment_by_id, get_comment_config, get_comment_meta, inspect_comment_target,
+    admin_batch_delete_comments, admin_batch_moderate_comments, admin_list_comments,
+    admin_moderate_comment, check_duplicate_fingerprint, create_comment, delete_sensitive_word,
+    edit_comment, get_comment_by_id, get_comment_config, get_comment_meta, inspect_comment_target,
     list_comment_replies, list_enabled_sensitive_word_rules, list_muted_users,
     list_sensitive_words, list_target_comments, mute_user, permanent_mute_timestamp,
     report_comment, set_comment_pinned, set_target_comments_locked, soft_delete_comment,
     toggle_comment_like, unmute_user, update_comment_config, update_sensitive_word,
     upsert_sensitive_words_batch, AdminCommentItem, AdminCommentsFilter,
-    BatchDeleteCommentsResponse, CommentItem, CommentListResponse, CreateCommentInput,
-    ModerateCommentAction, ModerateCommentInput, MutedUserItem, ReportCommentResponse,
-    SensitiveWordRow, ToggleLikeResponse,
+    BatchDeleteCommentsResponse, BatchModerateResponse, CommentItem, CommentListResponse,
+    CreateCommentInput, ModerateCommentAction, ModerateCommentInput, MutedUserItem,
+    ReportCommentResponse, SensitiveWordRow, ToggleLikeResponse,
+};
+use hgoj_db::discussions::{
+    create_discussion_channel, get_admin_comment_detail, get_admin_comment_summary,
+    get_my_comment_summary, list_discussion_channels, list_my_comments, list_public_comment_feed,
+    list_received_replies, update_discussion_channel, AdminCommentDetail, AdminCommentSummary,
+    CommentFeedItem, CreateDiscussionChannelInput, DiscussionChannelItem,
+    DiscussionChannelListResponse, MyCommentItem, MyCommentStatusFilter, MyCommentSummary,
+    ReceivedReplyItem, UpdateDiscussionChannelInput,
 };
 use hgoj_db::points::get_points_config;
 use hgoj_db::sessions::session_has_contest_access;
 use hgoj_db::settings::get_site_settings;
 use hgoj_domain::{
-    business_day_window_utc, evaluate_capabilities, evaluate_comment_content, AppError,
-    CommentConfig, CommentModerationMode, CommentReportReason, CommentSort, CommentStatus,
+    business_day_window_utc, evaluate_capabilities, evaluate_comment_content, AdminCommentSort,
+    AppError, CommentConfig, CommentEligibility, CommentEligibilityReason, CommentFeedScope,
+    CommentFeedSort, CommentModerationMode, CommentReportReason, CommentSort, CommentStatus,
     CommentTargetType, ModerationAction, PaginatedResponse, SensitiveWordAction,
 };
 use serde::{Deserialize, Serialize};
@@ -103,6 +112,8 @@ pub struct AdminListCommentsQuery {
     pub author_id: Option<i64>,
     pub client_ip: Option<String>,
     pub q: Option<String>,
+    pub only_actionable: Option<bool>,
+    pub sort: Option<AdminCommentSort>,
     pub page: Option<i64>,
     pub page_size: Option<i64>,
 }
@@ -195,6 +206,7 @@ pub async fn list_comments(
     let ctx = load_session_context(&state, &headers).await?;
     let viewer = ctx.user.as_ref();
     let cfg = get_comment_config(&state.pool).await?;
+    let site = get_site_settings(&state.pool).await?;
     let points_cfg = get_points_config(&state.pool).await?;
 
     let has_contest_access = match (query.target_type, ctx.session.as_ref()) {
@@ -238,12 +250,12 @@ pub async fn list_comments(
             viewer.map(|u| u.role),
             target.can_manage,
             cfg.edit_window_minutes,
+            site.avatar_provider,
         )
         .await?
     };
 
     let (user_lifetime_points, mute_until, mute_reason, can_comment) = if let Some(u) = viewer {
-        let site = get_site_settings(&state.pool).await?;
         let is_staff = u.role.is_teacher_or_admin();
         let email_restricted = site.email_verification_required && !u.email_verified && !is_staff;
         let caps = evaluate_capabilities(&points_cfg, u.lifetime_points, u.role)
@@ -326,6 +338,7 @@ pub async fn get_comment_replies(
 
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 50);
+    let site = get_site_settings(&state.pool).await?;
     let (items, total) = list_comment_replies(
         &state.pool,
         id,
@@ -337,6 +350,7 @@ pub async fn get_comment_replies(
         viewer.map(|u| u.role),
         target.can_manage,
         cfg.edit_window_minutes,
+        site.avatar_provider,
     )
     .await?;
 
@@ -525,6 +539,7 @@ pub async fn post_comment(
         Some(user.role),
         target.can_manage,
         cfg.edit_window_minutes,
+        site.avatar_provider,
     )
     .await?
     .ok_or_else(|| AppError::Internal("created comment missing".to_string()))?;
@@ -617,6 +632,7 @@ pub async fn patch_comment(
         Some(user.role),
         user.role.is_admin(),
         cfg.edit_window_minutes,
+        site.avatar_provider,
     )
     .await?
     .ok_or_else(|| AppError::not_found("评论不存在"))?;
@@ -925,6 +941,8 @@ pub async fn admin_list_comments_route(
             author_id: query.author_id,
             client_ip: query.client_ip.as_deref(),
             q: query.q.as_deref(),
+            only_actionable: query.only_actionable,
+            sort: query.sort.unwrap_or_default(),
             page,
             page_size,
         },
@@ -1179,4 +1197,342 @@ pub async fn admin_unmute_user(
 
     unmute_user(&state.pool, user_id).await?;
     Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+// ---------------------------------------------------------------------------
+// v3.14.0 global discussions / personal comment center / admin governance
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct CommentFeedQuery {
+    pub scope: Option<CommentFeedScope>,
+    pub sort: Option<CommentFeedSort>,
+    pub q: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct MyCommentsQuery {
+    pub target_type: Option<CommentTargetType>,
+    pub status: Option<MyCommentStatusFilter>,
+    pub q: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct MyCommentsResponse {
+    pub items: Vec<MyCommentItem>,
+    pub total: i64,
+    pub page: i64,
+    pub page_size: i64,
+    pub summary: MyCommentSummary,
+    pub eligibility: CommentEligibility,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct BatchModerateCommentsRequest {
+    pub comment_ids: Vec<i64>,
+    pub action: ModerateCommentAction,
+    #[serde(default)]
+    pub reason: String,
+}
+
+fn valid_search_q(raw: Option<&str>) -> Result<Option<&str>, AppError> {
+    let q = raw.map(str::trim).filter(|s| !s.is_empty());
+    if let Some(s) = q {
+        if s.chars().count() > 50 {
+            return Err(AppError::validation("搜索关键词最多 50 个字符", None));
+        }
+    }
+    Ok(q)
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/discussion-channels",
+    tag = "Comments",
+    responses((status = 200, body = DiscussionChannelListResponse))
+)]
+pub async fn public_discussion_channels(
+    State(state): State<AppState>,
+) -> ApiResult<Json<DiscussionChannelListResponse>> {
+    let cfg = get_comment_config(&state.pool).await?;
+    let items = list_discussion_channels(&state.pool, false).await?;
+    Ok(Json(DiscussionChannelListResponse {
+        items,
+        enabled: cfg.enabled,
+        moderation_mode: cfg.moderation_mode,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/comments/feed",
+    tag = "Comments",
+    params(CommentFeedQuery),
+    responses((status = 200, body = PaginatedResponse<CommentFeedItem>))
+)]
+pub async fn comment_feed(
+    State(state): State<AppState>,
+    Query(query): Query<CommentFeedQuery>,
+) -> ApiResult<Json<PaginatedResponse<CommentFeedItem>>> {
+    let cfg = get_comment_config(&state.pool).await?;
+    let site = get_site_settings(&state.pool).await?;
+    let q = valid_search_q(query.q.as_deref())?;
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 20);
+    let (items, total) = list_public_comment_feed(
+        &state.pool,
+        query.scope.unwrap_or_default(),
+        query.sort.unwrap_or_default(),
+        q,
+        page,
+        page_size,
+        site.avatar_provider,
+        cfg.lock_during_active_contest,
+    )
+    .await?;
+    Ok(Json(PaginatedResponse {
+        items,
+        total,
+        page,
+        page_size,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/comments/me",
+    tag = "Comments",
+    params(MyCommentsQuery),
+    responses((status = 200, body = MyCommentsResponse))
+)]
+pub async fn my_comments(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<MyCommentsQuery>,
+) -> ApiResult<Json<MyCommentsResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_user(&ctx, false)?;
+    let cfg = get_comment_config(&state.pool).await?;
+    let points_cfg = get_points_config(&state.pool).await?;
+    let site = get_site_settings(&state.pool).await?;
+    let q = valid_search_q(query.q.as_deref())?;
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 50);
+    let now = Utc::now();
+    let muted_until = user.comment_muted_until.filter(|until| *until > now);
+    let muted = muted_until.is_some();
+    let (items, total) = list_my_comments(
+        &state.pool,
+        user.id,
+        query.status.unwrap_or_default(),
+        query.target_type,
+        q,
+        page,
+        page_size,
+        user.role,
+        muted,
+        &cfg,
+    )
+    .await?;
+    let summary =
+        get_my_comment_summary(&state.pool, user.id, cfg.lock_during_active_contest).await?;
+    let is_staff = user.role.is_teacher_or_admin();
+    let email_restricted = site.email_verification_required && !user.email_verified && !is_staff;
+    let caps = evaluate_capabilities(&points_cfg, user.lifetime_points, user.role)
+        .with_email_restriction(email_restricted);
+    let reason = if !cfg.enabled {
+        CommentEligibilityReason::Disabled
+    } else if !is_staff && cfg.moderation_mode == CommentModerationMode::Readonly {
+        CommentEligibilityReason::Readonly
+    } else if muted_until.is_some() {
+        CommentEligibilityReason::Muted
+    } else if !caps.can_comment {
+        if email_restricted {
+            CommentEligibilityReason::EmailUnverified
+        } else {
+            CommentEligibilityReason::Points
+        }
+    } else {
+        CommentEligibilityReason::Ok
+    };
+    let eligibility = CommentEligibility {
+        can_comment: reason == CommentEligibilityReason::Ok,
+        reason,
+        mute_until: muted_until,
+        mute_reason: muted_until.map(|_| user.comment_mute_reason.clone()),
+        min_points_required: points_cfg.comment_min_lifetime_points,
+        my_lifetime_points: user.lifetime_points,
+        email_verified: user.email_verified,
+    };
+    Ok(Json(MyCommentsResponse {
+        items,
+        total,
+        page,
+        page_size,
+        summary,
+        eligibility,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/comments/me/replies",
+    tag = "Comments",
+    params(RepliesQuery),
+    responses((status = 200, body = PaginatedResponse<ReceivedReplyItem>))
+)]
+pub async fn my_received_replies(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<RepliesQuery>,
+) -> ApiResult<Json<PaginatedResponse<ReceivedReplyItem>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_user(&ctx, false)?;
+    let cfg = get_comment_config(&state.pool).await?;
+    let site = get_site_settings(&state.pool).await?;
+    let page = query.page.unwrap_or(1).max(1);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 50);
+    let (items, total) = list_received_replies(
+        &state.pool,
+        user.id,
+        page,
+        page_size,
+        site.avatar_provider,
+        cfg.lock_during_active_contest,
+    )
+    .await?;
+    Ok(Json(PaginatedResponse {
+        items,
+        total,
+        page,
+        page_size,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/discussion-channels",
+    tag = "Admin",
+    responses((status = 200, body = DiscussionChannelListResponse))
+)]
+pub async fn admin_discussion_channels(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<DiscussionChannelListResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+    let cfg = get_comment_config(&state.pool).await?;
+    let items = list_discussion_channels(&state.pool, true).await?;
+    Ok(Json(DiscussionChannelListResponse {
+        items,
+        enabled: cfg.enabled,
+        moderation_mode: cfg.moderation_mode,
+    }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/discussion-channels",
+    tag = "Admin",
+    request_body = CreateDiscussionChannelInput,
+    responses((status = 200, body = DiscussionChannelItem))
+)]
+pub async fn admin_create_discussion_channel(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<CreateDiscussionChannelInput>,
+) -> ApiResult<Json<DiscussionChannelItem>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, _admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let item = create_discussion_channel(&state.pool, &req).await?;
+    Ok(Json(item))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/api/v1/admin/discussion-channels/{id}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Channel ID")),
+    request_body = UpdateDiscussionChannelInput,
+    responses((status = 200, body = DiscussionChannelItem))
+)]
+pub async fn admin_update_discussion_channel(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(req): Json<UpdateDiscussionChannelInput>,
+) -> ApiResult<Json<DiscussionChannelItem>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, _admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let item = update_discussion_channel(&state.pool, id, &req).await?;
+    Ok(Json(item))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/comments/summary",
+    tag = "Admin",
+    responses((status = 200, body = AdminCommentSummary))
+)]
+pub async fn admin_comment_summary(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<AdminCommentSummary>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+    let cfg = get_comment_config(&state.pool).await?;
+    let summary = get_admin_comment_summary(&state.pool, &cfg).await?;
+    Ok(Json(summary))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/comments/{id}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Comment ID")),
+    responses((status = 200, body = AdminCommentDetail))
+)]
+pub async fn admin_comment_detail(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<AdminCommentDetail>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _admin) = require_admin(&ctx)?;
+    let detail = get_admin_comment_detail(&state.pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found("评论不存在"))?;
+    Ok(Json(detail))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/comments/batch-moderate",
+    tag = "Admin",
+    request_body = BatchModerateCommentsRequest,
+    responses((status = 200, body = BatchModerateResponse))
+)]
+pub async fn admin_batch_moderate(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(req): Json<BatchModerateCommentsRequest>,
+) -> ApiResult<Json<BatchModerateResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, admin) = require_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let result = admin_batch_moderate_comments(
+        &state.pool,
+        admin.id,
+        &req.comment_ids,
+        req.action,
+        &req.reason,
+    )
+    .await?;
+    Ok(Json(result))
 }

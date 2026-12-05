@@ -2,7 +2,17 @@
 import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Setting, User, SwitchButton, Lock, Menu, House, Collection, Tools } from '@element-plus/icons-vue'
+import {
+  Setting,
+  User,
+  SwitchButton,
+  Lock,
+  Menu,
+  House,
+  Collection,
+  ChatDotRound,
+  Tools,
+} from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
@@ -35,6 +45,8 @@ async function handleCommand(cmd: string) {
     router.push('/profile/overview')
   } else if (cmd === 'lists') {
     router.push('/profile/lists')
+  } else if (cmd === 'comments') {
+    router.push('/profile/comments')
   } else if (cmd === 'settings') {
     router.push('/profile/settings')
   } else if (cmd === 'password') {
@@ -64,6 +76,9 @@ async function handleCommand(cmd: string) {
             </router-link>
             <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
               {{ t('nav.contests') }}
+            </router-link>
+            <router-link to="/discussions" :class="{ active: route.path.startsWith('/discussions') }">
+              {{ t('nav.discussions') }}
             </router-link>
             <router-link to="/ranklist" :class="{ active: route.path.startsWith('/ranklist') }">
               {{ t('nav.ranklist') }}
@@ -126,6 +141,9 @@ async function handleCommand(cmd: string) {
                   <el-dropdown-item command="lists" :icon="Collection">
                     {{ t('nav.myLists') }}
                   </el-dropdown-item>
+                  <el-dropdown-item command="comments" :icon="ChatDotRound">
+                    {{ t('nav.myComments') }}
+                  </el-dropdown-item>
                   <el-dropdown-item v-if="auth.isTeacherOrAdmin" command="admin" :icon="Setting">
                     {{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}
                   </el-dropdown-item>
@@ -181,6 +199,9 @@ async function handleCommand(cmd: string) {
           </router-link>
           <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
             {{ t('nav.contests') }}
+          </router-link>
+          <router-link to="/discussions" :class="{ active: route.path.startsWith('/discussions') }">
+            {{ t('nav.discussions') }}
           </router-link>
           <router-link to="/ranklist" :class="{ active: route.path.startsWith('/ranklist') }">
             {{ t('nav.ranklist') }}

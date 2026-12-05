@@ -1,0 +1,2373 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HGOJ v3.14.0 全局讨论广场与首页社区热议 — 交互效果图</title>
+<style>
+/* ===== HGOJ v3.14.0 效果图：直接采用 frontend/src/styles/tokens.css 设计令牌 ===== */
+:root {
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --bg-hover: #f1f5f9;
+  --bg-active: #e2e8f0;
+  --bg-nav: rgba(255, 255, 255, 0.88);
+  --border-default: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --text-tertiary: #94a3b8;
+  --text-on-brand: #ffffff;
+  --brand-primary: #2563eb;
+  --brand-hover: #1d4ed8;
+  --accent-blue: #2563eb;
+  --accent-blue-bg: rgba(37, 99, 235, 0.1);
+  --accent-emerald: #16a34a;
+  --accent-emerald-bg: rgba(22, 163, 74, 0.1);
+  --accent-purple: #7c3aed;
+  --accent-purple-bg: rgba(124, 58, 237, 0.1);
+  --accent-amber: #d97706;
+  --accent-amber-bg: rgba(217, 119, 6, 0.1);
+  --accent-rose: #e11d48;
+  --accent-rose-bg: rgba(225, 29, 72, 0.1);
+  --accent-cyan: #0284c7;
+  --accent-cyan-bg: rgba(2, 132, 199, 0.1);
+  --verdict-ac: #16a34a;
+  --verdict-ac-bg: rgba(22, 163, 74, 0.12);
+  --verdict-wa: #dc2626;
+  --verdict-wa-bg: rgba(220, 38, 38, 0.12);
+  --verdict-tle: #d97706;
+  --verdict-tle-bg: rgba(217, 119, 6, 0.12);
+  --medal-gold: #b45309;
+  --medal-gold-bg: rgba(245, 158, 11, 0.18);
+  --medal-silver: #475569;
+  --medal-silver-bg: rgba(148, 163, 184, 0.22);
+  --medal-bronze: #9a3412;
+  --medal-bronze-bg: rgba(234, 88, 12, 0.16);
+  --level-1: #16a34a;
+  --level-2: #0891b2;
+  --level-3: #2563eb;
+  --level-4: #9333ea;
+  --level-5: #ea580c;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --fs-2xs: 11px; --fs-xs: 12px; --fs-sm: 13px; --fs-base: 14px; --fs-md: 15px;
+  --fs-lg: 16px; --fs-xl: 18px; --fs-2xl: 20px; --fs-3xl: 24px; --fs-4xl: 28px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --fw-bold: 700;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px;
+  --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 10px;
+  --radius-xl: 14px; --radius-pill: 999px;
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --duration-fast: 120ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --content-max-width: 1240px;
+  --nav-height: 56px;
+}
+
+html.dark {
+  --bg-canvas: #0b0f19;
+  --bg-surface: #111827;
+  --bg-subtle: #1e293b;
+  --bg-hover: #1a2333;
+  --bg-active: #243042;
+  --bg-nav: rgba(17, 24, 39, 0.88);
+  --border-default: #273244;
+  --border-strong: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-tertiary: #64748b;
+  --brand-primary: #3b82f6;
+  --brand-hover: #60a5fa;
+  --accent-blue: #60a5fa;
+  --accent-blue-bg: rgba(96, 165, 250, 0.14);
+  --accent-emerald: #4ade80;
+  --accent-emerald-bg: rgba(74, 222, 128, 0.14);
+  --accent-purple: #a78bfa;
+  --accent-purple-bg: rgba(167, 139, 250, 0.14);
+  --accent-amber: #fbbf24;
+  --accent-amber-bg: rgba(251, 191, 36, 0.14);
+  --accent-rose: #fb7185;
+  --accent-rose-bg: rgba(251, 113, 133, 0.14);
+  --accent-cyan: #38bdf8;
+  --accent-cyan-bg: rgba(56, 189, 248, 0.14);
+  --verdict-ac: #4ade80;
+  --verdict-ac-bg: rgba(74, 222, 128, 0.15);
+  --verdict-wa: #f87171;
+  --verdict-wa-bg: rgba(248, 113, 113, 0.15);
+  --verdict-tle: #fbbf24;
+  --verdict-tle-bg: rgba(251, 191, 36, 0.15);
+  --medal-gold: #fbbf24;
+  --medal-gold-bg: rgba(251, 191, 36, 0.18);
+  --medal-silver: #cbd5e1;
+  --medal-silver-bg: rgba(148, 163, 184, 0.22);
+  --medal-bronze: #fb923c;
+  --medal-bronze-bg: rgba(251, 146, 60, 0.18);
+  --level-1: #4ade80;
+  --level-2: #22d3ee;
+  --level-3: #60a5fa;
+  --level-4: #c084fc;
+  --level-5: #fb923c;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; text-decoration: none; }
+button, input, textarea { font-family: inherit; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); }
+
+/* ===== Demo Review Toolbar ===== */
+.demo-bar {
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-default);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.demo-bar-inner {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: 6px var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.demo-pill-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  padding: 2px;
+}
+.demo-pill {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.demo-pill:hover { color: var(--text-primary); background: var(--bg-hover); }
+.demo-pill.active {
+  background: var(--brand-primary);
+  color: var(--text-on-brand);
+}
+.demo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--fw-medium);
+}
+.demo-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent-emerald);
+}
+
+/* ===== Top Nav (exact PublicLayout) ===== */
+.top-nav {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: var(--nav-height);
+  background: var(--bg-nav);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-default);
+}
+.nav-inner {
+  max-width: var(--content-max-width);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.nav-left { display: flex; align-items: center; gap: var(--space-6); min-width: 0; }
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-lg);
+  letter-spacing: -0.01em;
+}
+.nav-links { display: flex; align-items: center; gap: 2px; }
+.nav-links a {
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-medium);
+  color: var(--text-secondary);
+  transition: all var(--duration-fast) var(--ease-standard);
+  cursor: pointer;
+}
+.nav-links a:hover { color: var(--text-primary); background: var(--bg-hover); }
+.nav-links a.active {
+  color: var(--brand-primary);
+  background: var(--accent-blue-bg);
+  font-weight: var(--fw-semibold);
+}
+.nav-right { display: flex; align-items: center; gap: var(--space-2); }
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.icon-btn:hover { color: var(--text-primary); border-color: var(--border-strong); background: var(--bg-hover); }
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 10px 3px 4px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+}
+
+/* ===== Shared Surfaces & Components ===== */
+.page-container {
+  max-width: var(--content-max-width);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5) var(--space-8);
+}
+.surface-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xs);
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.btn-primary {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--text-on-brand);
+}
+.btn-primary:hover { background: var(--brand-hover); border-color: var(--brand-hover); }
+.btn-sm { height: 28px; padding: 0 10px; font-size: var(--fs-xs); }
+.btn-ghost { border-color: transparent; background: transparent; color: var(--text-secondary); }
+.btn-ghost:hover { background: var(--bg-hover); color: var(--text-primary); border-color: transparent; }
+
+.avatar {
+  width: 24px; height: 24px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: var(--fw-bold); color: #fff;
+  flex-shrink: 0; user-select: none;
+}
+.avatar-md { width: 32px; height: 32px; font-size: 13px; }
+.avatar-sm { width: 24px; height: 24px; font-size: 11px; }
+
+.lv-badge {
+  display: inline-flex; align-items: center;
+  padding: 1px 6px; border-radius: var(--radius-xs);
+  font-size: var(--fs-2xs); font-weight: var(--fw-semibold);
+  background: var(--bg-subtle); border: 1px solid var(--border-default);
+}
+.lv-1 { color: var(--level-1); }
+.lv-2 { color: var(--level-2); }
+.lv-3 { color: var(--level-3); }
+.lv-4 { color: var(--level-4); }
+.lv-5 { color: var(--level-5); }
+
+.role-tag {
+  display: inline-flex; align-items: center;
+  padding: 1px 6px; border-radius: var(--radius-xs);
+  font-size: var(--fs-2xs); font-weight: var(--fw-semibold);
+}
+.role-admin { color: var(--accent-rose); background: var(--accent-rose-bg); }
+.role-teacher { color: var(--accent-purple); background: var(--accent-purple-bg); }
+.pin-tag {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 1px 7px; border-radius: var(--radius-xs);
+  font-size: var(--fs-2xs); font-weight: var(--fw-semibold);
+  color: var(--accent-amber); background: var(--accent-amber-bg);
+}
+
+/* Accent color helpers */
+.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.accent-blue { --ac: var(--accent-blue); --ac-bg: var(--accent-blue-bg); }
+.accent-emerald { --ac: var(--accent-emerald); --ac-bg: var(--accent-emerald-bg); }
+.accent-purple { --ac: var(--accent-purple); --ac-bg: var(--accent-purple-bg); }
+.accent-amber { --ac: var(--accent-amber); --ac-bg: var(--accent-amber-bg); }
+.accent-cyan { --ac: var(--accent-cyan); --ac-bg: var(--accent-cyan-bg); }
+
+/* ===== Discussions Page Header ===== */
+.plaza-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(135deg, var(--accent-blue-bg), var(--accent-purple-bg) 60%, var(--accent-emerald-bg)),
+    var(--bg-surface);
+  margin-bottom: var(--space-5);
+}
+.plaza-header h1 {
+  margin: 0 0 4px;
+  font-size: var(--fs-3xl);
+  font-weight: var(--fw-bold);
+  letter-spacing: -0.02em;
+}
+.plaza-header p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+.plaza-header-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-shrink: 0;
+}
+.kpi-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+}
+.kpi-item { text-align: center; min-width: 58px; }
+.kpi-val { display: block; font-size: var(--fs-xl); font-weight: var(--fw-bold); line-height: 1.2; }
+.kpi-lbl { display: block; font-size: var(--fs-2xs); color: var(--text-secondary); margin-top: 2px; }
+.kpi-div { width: 1px; height: 26px; background: var(--border-default); }
+
+/* ===== Discussions 2-Column Layout ===== */
+.plaza-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.plaza-sidebar {
+  position: sticky;
+  top: calc(var(--nav-height) + var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.side-card { padding: var(--space-3); }
+.side-title {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4px 10px 8px;
+}
+.channel-list { display: flex; flex-direction: column; gap: 3px; }
+.channel-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  text-align: left;
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.channel-btn:hover { background: var(--bg-hover); }
+.channel-btn.active {
+  background: var(--accent-blue-bg);
+  border-color: rgba(37, 99, 235, 0.25);
+  color: var(--brand-primary);
+  font-weight: var(--fw-semibold);
+}
+.channel-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.channel-count {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+}
+.channel-btn.active .channel-count {
+  background: var(--bg-surface);
+  color: var(--brand-primary);
+}
+.side-divider { height: 1px; background: var(--border-default); margin: 8px 6px; }
+
+.rules-card { padding: var(--space-4); }
+.rules-card h3 {
+  margin: 0 0 10px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  display: flex; align-items: center; gap: 6px;
+}
+.rules-list {
+  margin: 0; padding: 0; list-style: none;
+  display: flex; flex-direction: column; gap: 8px;
+  font-size: var(--fs-xs); color: var(--text-secondary);
+}
+.rules-list li { display: flex; align-items: flex-start; gap: 7px; line-height: 1.45; }
+.rules-bullet {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--brand-primary);
+  margin-top: 6px; flex-shrink: 0;
+}
+
+/* ===== Main Column: Channel Banner & CommentSection ===== */
+.channel-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-4);
+  border-left: 4px solid var(--ac, var(--brand-primary));
+}
+.cb-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.cb-title { font-size: var(--fs-xl); font-weight: var(--fw-bold); margin: 0; }
+.cb-today {
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold);
+  color: var(--ac, var(--brand-primary));
+  background: var(--ac-bg, var(--accent-blue-bg));
+  padding: 2px 8px; border-radius: var(--radius-pill);
+}
+.cb-desc { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+
+.comments-wrap { padding: var(--space-5); }
+.cs-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+.cs-count { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
+.seg-group {
+  display: inline-flex;
+  background: var(--bg-subtle);
+  padding: 2px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+}
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  padding: 5px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.seg-btn.active {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+/* Composer */
+.composer {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-canvas);
+  overflow: hidden;
+  margin-bottom: var(--space-5);
+}
+.composer-tabs {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+  font-size: var(--fs-xs);
+}
+.composer-tabs-left { display: flex; gap: 4px; }
+.ctab {
+  border: none; background: transparent; color: var(--text-secondary);
+  padding: 3px 10px; border-radius: var(--radius-sm); font-size: var(--fs-xs);
+  font-weight: var(--fw-medium); cursor: pointer;
+}
+.ctab.active { background: var(--bg-surface); color: var(--text-primary); box-shadow: var(--shadow-xs); }
+.composer textarea {
+  width: 100%; min-height: 86px; border: none; outline: none; resize: vertical;
+  background: var(--bg-surface); color: var(--text-primary);
+  padding: 12px 14px; font-size: var(--fs-sm); line-height: 1.6;
+}
+.composer-preview {
+  min-height: 86px; padding: 12px 14px; background: var(--bg-surface);
+  font-size: var(--fs-sm); color: var(--text-primary); line-height: 1.6;
+}
+.composer-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 12px; border-top: 1px solid var(--border-default);
+  background: var(--bg-surface); flex-wrap: wrap;
+}
+.spoiler-check {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--fs-xs); color: var(--text-secondary); cursor: pointer;
+}
+
+/* Comment Cards */
+.comment-list { display: flex; flex-direction: column; gap: var(--space-4); }
+.comment-card {
+  padding: var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+.comment-card.pinned {
+  border-color: rgba(217, 119, 6, 0.35);
+  background: linear-gradient(180deg, var(--accent-amber-bg) 0%, var(--bg-surface) 44px);
+}
+.c-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 10px; flex-wrap: wrap;
+}
+.c-author { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.c-name { font-weight: var(--fw-semibold); font-size: var(--fs-sm); }
+.c-time { font-size: var(--fs-xs); color: var(--text-tertiary); }
+.c-body {
+  font-size: var(--fs-base);
+  line-height: 1.68;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+}
+.c-body p { margin: 0 0 8px; }
+.c-body p:last-child { margin-bottom: 0; }
+.c-body code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: var(--bg-subtle);
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-default);
+}
+.c-body pre {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.spoiler-box {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+}
+.c-actions {
+  display: flex; align-items: center; gap: 14px;
+  font-size: var(--fs-xs); color: var(--text-secondary);
+}
+.act-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  border: none; background: transparent; color: var(--text-secondary);
+  font-size: var(--fs-xs); padding: 3px 6px; border-radius: var(--radius-sm);
+  cursor: pointer; transition: all var(--duration-fast) var(--ease-standard);
+}
+.act-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+.act-btn.liked { color: var(--brand-primary); background: var(--accent-blue-bg); font-weight: var(--fw-semibold); }
+
+/* Nested Replies */
+.replies-box {
+  margin-top: 12px;
+  padding-left: 14px;
+  border-left: 2px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.reply-item {
+  background: var(--bg-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  font-size: var(--fs-sm);
+}
+.reply-head {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 5px; flex-wrap: wrap;
+}
+.reply-to { color: var(--brand-primary); font-weight: var(--fw-medium); }
+.reply-more {
+  align-self: flex-start;
+  border: none; background: transparent; color: var(--brand-primary);
+  font-size: var(--fs-xs); font-weight: var(--fw-medium); cursor: pointer; padding: 2px 4px;
+}
+
+/* ===== Feed View ===== */
+.feed-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+}
+.feed-filters { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.filter-chip {
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.filter-chip.active {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--text-on-brand);
+}
+.feed-search {
+  height: 30px; width: 210px;
+  padding: 0 10px; border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-canvas); color: var(--text-primary);
+  font-size: var(--fs-xs); outline: none;
+}
+.feed-search:focus { border-color: var(--brand-primary); }
+
+.feed-list { display: flex; flex-direction: column; gap: var(--space-3); }
+.feed-card {
+  padding: var(--space-4) var(--space-5);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-standard);
+}
+.feed-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+.feed-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 8px; flex-wrap: wrap;
+}
+.source-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: var(--radius-pill);
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold);
+  color: var(--ac, var(--brand-primary));
+  background: var(--ac-bg, var(--accent-blue-bg));
+}
+.feed-excerpt {
+  margin: 0 0 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.feed-spoiler-hint {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle); border: 1px dashed var(--border-strong);
+  font-size: var(--fs-xs); color: var(--text-secondary);
+}
+.feed-bottom {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: var(--fs-xs); color: var(--text-secondary);
+}
+
+/* ===== Home Preview View (mirrors v3.12.0 HomeView + new RecentDiscussions) ===== */
+.hero-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 390px;
+  gap: var(--space-6);
+  align-items: center;
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(135deg, var(--accent-blue-bg), var(--accent-purple-bg) 55%, var(--accent-emerald-bg)),
+    var(--bg-surface);
+}
+.hero-title { margin: 0 0 8px; font-size: var(--fs-4xl); font-weight: var(--fw-bold); letter-spacing: -0.02em; }
+.hero-sub { margin: 0 0 18px; color: var(--text-secondary); font-size: var(--fs-md); }
+.hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.spotlight-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-sm);
+}
+.live-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 8px; border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs); font-weight: var(--fw-semibold);
+  color: var(--verdict-ac); background: var(--verdict-ac-bg);
+}
+.stats-band {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 230px;
+  margin-top: var(--space-4);
+}
+.stat-cell {
+  padding: var(--space-4) var(--space-5);
+  border-left: 1px solid var(--border-default);
+}
+.stat-cell:first-child { border-left: none; }
+.stat-lbl { font-size: var(--fs-xs); color: var(--text-secondary); }
+.stat-val { font-size: var(--fs-3xl); font-weight: var(--fw-bold); margin-top: 2px; }
+.stat-sub { font-size: var(--fs-2xs); color: var(--text-tertiary); }
+.rate-track { height: 7px; background: var(--bg-subtle); border-radius: var(--radius-pill); overflow: hidden; margin: 6px 0 4px; }
+.rate-fill { height: 100%; width: 63.4%; background: var(--verdict-ac); border-radius: var(--radius-pill); }
+
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  align-items: start;
+}
+.col-stack { display: flex; flex-direction: column; gap: var(--space-5); }
+.sec-card { overflow: hidden; }
+.sec-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border-default);
+}
+.sec-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-semibold); display: flex; align-items: center; gap: 8px; }
+.new-pill {
+  font-size: var(--fs-2xs); font-weight: var(--fw-bold);
+  color: var(--brand-primary); background: var(--accent-blue-bg);
+  padding: 2px 7px; border-radius: var(--radius-pill);
+}
+.sec-link { font-size: var(--fs-xs); color: var(--brand-primary); font-weight: var(--fw-medium); cursor: pointer; }
+.sec-link:hover { text-decoration: underline; }
+
+.sub-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.sub-table th, .sub-table td {
+  padding: 9px var(--space-4);
+  border-bottom: 1px solid var(--border-default);
+  text-align: left;
+}
+.sub-table th { font-size: var(--fs-xs); color: var(--text-secondary); font-weight: var(--fw-medium); background: var(--bg-subtle); }
+.sub-table tr:last-child td { border-bottom: none; }
+.verdict {
+  display: inline-block; padding: 2px 8px; border-radius: var(--radius-xs);
+  font-size: var(--fs-xs); font-weight: var(--fw-semibold);
+}
+.v-ac { color: var(--verdict-ac); background: var(--verdict-ac-bg); }
+.v-wa { color: var(--verdict-wa); background: var(--verdict-wa-bg); }
+.v-tle { color: var(--verdict-tle); background: var(--verdict-tle-bg); }
+
+.trend-bars {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px;
+  align-items: end; padding: var(--space-4) var(--space-5) var(--space-3);
+}
+.t-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.t-bar-wrap { width: 28px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; height: 84px; }
+.t-bar-total { background: var(--accent-blue-bg); border: 1px solid rgba(37, 99, 235, 0.25); border-radius: 4px 4px 0 0; position: relative; overflow: hidden; }
+.t-bar-ac { position: absolute; bottom: 0; left: 0; right: 0; background: var(--brand-primary); border-radius: 3px 3px 0 0; }
+.t-lbl { font-size: var(--fs-2xs); color: var(--text-tertiary); line-height: 1.2; }
+
+/* Home RecentDiscussions Card (v3.14.0 NEW) */
+.home-disc-highlight {
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.18), var(--shadow-sm);
+  border-color: rgba(37, 99, 235, 0.4);
+}
+.hd-list { display: flex; flex-direction: column; }
+.hd-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 11px var(--space-5);
+  border-bottom: 1px solid var(--border-default);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard);
+}
+.hd-row:last-child { border-bottom: none; }
+.hd-row:hover { background: var(--bg-hover); }
+.hd-main { min-width: 0; }
+.hd-line1 { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: nowrap; min-width: 0; }
+.hd-line1 .source-pill { flex-shrink: 0; }
+.hd-excerpt {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hd-line2 {
+  display: flex; align-items: center; gap: 8px;
+  font-size: var(--fs-xs); color: var(--text-secondary);
+}
+.hd-stats {
+  display: flex; align-items: center; gap: 12px;
+  font-size: var(--fs-xs); color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.rank-row, .ann-row, .list-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px var(--space-5);
+  border-bottom: 1px solid var(--border-default);
+  font-size: var(--fs-sm);
+}
+.rank-row:last-child, .ann-row:last-child, .list-row:last-child { border-bottom: none; }
+.medal {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: var(--fs-xs); font-weight: var(--fw-bold);
+}
+.m-1 { color: var(--medal-gold); background: var(--medal-gold-bg); }
+.m-2 { color: var(--medal-silver); background: var(--medal-silver-bg); }
+.m-3 { color: var(--medal-bronze); background: var(--medal-bronze-bg); }
+
+/* ===== VIEW 4: Profile My Comments (/profile/comments) ===== */
+.profile-grid {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.pmenu-card { padding: var(--space-3); }
+.pmenu-group { margin-bottom: var(--space-3); }
+.pmenu-group:last-child { margin-bottom: 0; }
+.pmenu-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 12px; border-radius: var(--radius-md);
+  font-size: var(--fs-sm); color: var(--text-secondary);
+  font-weight: var(--fw-medium); cursor: pointer;
+}
+.pmenu-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+.pmenu-item.active {
+  background: var(--accent-blue-bg); color: var(--brand-primary); font-weight: var(--fw-semibold);
+}
+.profile-main { display: flex; flex-direction: column; gap: var(--space-4); }
+.profile-summary-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.mini-kpi { padding: var(--space-4); }
+.mini-kpi-val { font-size: var(--fs-2xl); font-weight: var(--fw-bold); margin-top: 2px; }
+.mini-kpi-lbl { font-size: var(--fs-xs); color: var(--text-secondary); }
+.elig-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px; border-radius: var(--radius-lg);
+  background: var(--verdict-ac-bg); border: 1px solid rgba(22, 163, 74, 0.25);
+  font-size: var(--fs-xs); color: var(--verdict-ac); flex-wrap: wrap;
+}
+.tab-bar {
+  display: flex; align-items: center; gap: var(--space-5);
+  border-bottom: 1px solid var(--border-default);
+  padding: 0 var(--space-5);
+}
+.tab-btn {
+  position: relative; border: none; background: transparent;
+  padding: 13px 2px; font-size: var(--fs-sm); font-weight: var(--fw-medium);
+  color: var(--text-secondary); cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.tab-btn:hover { color: var(--text-primary); }
+.tab-btn.active { color: var(--brand-primary); font-weight: var(--fw-semibold); }
+.tab-btn.active::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 2px; background: var(--brand-primary); border-radius: 2px;
+}
+.tab-badge {
+  font-size: var(--fs-2xs); font-weight: var(--fw-semibold);
+  padding: 1px 6px; border-radius: var(--radius-pill);
+  background: var(--bg-subtle); color: var(--text-secondary);
+}
+.tab-badge-danger { background: var(--verdict-wa-bg); color: var(--verdict-wa); }
+.my-comment-list { padding: var(--space-4) var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
+.mc-card {
+  border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+  padding: var(--space-4); background: var(--bg-canvas);
+}
+.mc-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-bottom: 8px; flex-wrap: wrap;
+}
+.mc-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.st-tag {
+  display: inline-flex; align-items: center; padding: 2px 8px;
+  border-radius: var(--radius-xs); font-size: var(--fs-2xs); font-weight: var(--fw-semibold);
+}
+.st-published { color: var(--verdict-ac); background: var(--verdict-ac-bg); }
+.st-pending { color: var(--accent-amber); background: var(--accent-amber-bg); }
+.st-danger { color: var(--verdict-wa); background: var(--verdict-wa-bg); }
+.st-muted { color: var(--text-secondary); background: var(--bg-subtle); }
+.mod-reason-box {
+  margin-top: 8px; padding: 8px 12px; border-radius: var(--radius-md);
+  background: var(--verdict-wa-bg); color: var(--verdict-wa); font-size: var(--fs-xs);
+}
+.quote-box {
+  margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--border-strong);
+  background: var(--bg-surface); border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  font-size: var(--fs-xs); color: var(--text-secondary);
+}
+
+/* ===== VIEW 5: Admin Comments Workbench (/admin/comments) ===== */
+.admin-shell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  min-height: calc(100vh - var(--nav-height));
+}
+.admin-aside {
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-default);
+  padding: var(--space-4) var(--space-3);
+}
+.admin-group-lbl {
+  font-size: 11px; font-weight: var(--fw-semibold); color: var(--text-tertiary);
+  padding: 10px 10px 4px; letter-spacing: 0.04em;
+}
+.admin-nav-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 10px; border-radius: var(--radius-md);
+  font-size: var(--fs-sm); color: var(--text-secondary); margin-bottom: 2px;
+}
+.admin-nav-item.active {
+  background: var(--accent-blue-bg); color: var(--brand-primary); font-weight: var(--fw-semibold);
+}
+.admin-main { padding: var(--space-5) var(--space-6); min-width: 0; }
+.admin-kpi-grid {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3); margin-bottom: var(--space-4);
+}
+.akpi { padding: var(--space-3) var(--space-4); cursor: pointer; transition: border-color var(--duration-fast); }
+.akpi:hover { border-color: var(--border-strong); }
+.akpi-val { font-size: var(--fs-2xl); font-weight: var(--fw-bold); margin-top: 2px; }
+.akpi-lbl { font-size: var(--fs-xs); color: var(--text-secondary); }
+.batch-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px var(--space-5); background: var(--accent-blue-bg);
+  border-bottom: 1px solid rgba(37, 99, 235, 0.2); font-size: var(--fs-xs);
+}
+.admin-table { width: 100%; border-collapse: collapse; font-size: var(--fs-xs); }
+.admin-table th, .admin-table td {
+  padding: 10px 12px; border-bottom: 1px solid var(--border-default);
+  text-align: left; vertical-align: top;
+}
+.admin-table th {
+  background: var(--bg-subtle); color: var(--text-secondary); font-weight: var(--fw-semibold);
+}
+.admin-table tr:hover td { background: var(--bg-hover); }
+.admin-table tr:last-child td { border-bottom: none; }
+.rule-chip {
+  display: inline-block; padding: 1px 6px; border-radius: var(--radius-xs);
+  background: var(--accent-amber-bg); color: var(--accent-amber);
+  font-size: 11px; font-weight: var(--fw-medium); margin: 4px 4px 0 0;
+}
+.report-mini {
+  margin-top: 6px; padding: 5px 8px; border-radius: var(--radius-sm);
+  background: var(--verdict-wa-bg); color: var(--verdict-wa); font-size: 11px;
+}
+.switch-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 9px; border-radius: var(--radius-pill);
+  border: 1px solid var(--border-default); background: var(--bg-surface);
+  font-size: 11px; font-weight: var(--fw-semibold); cursor: pointer;
+}
+.switch-on { color: var(--verdict-ac); border-color: rgba(22, 163, 74, 0.35); background: var(--verdict-ac-bg); }
+.switch-warn { color: var(--accent-amber); border-color: rgba(217, 119, 6, 0.35); background: var(--accent-amber-bg); }
+
+/* Detail Drawer */
+.drawer-mask {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.42);
+  z-index: 300; display: flex; justify-content: flex-end;
+}
+.drawer-panel {
+  width: min(500px, 94vw); height: 100%; background: var(--bg-surface);
+  border-left: 1px solid var(--border-default); box-shadow: -8px 0 32px rgba(0,0,0,0.18);
+  display: flex; flex-direction: column;
+}
+.drawer-head {
+  padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--border-default);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.drawer-body { padding: var(--space-5); overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: var(--space-4); }
+.drawer-foot {
+  padding: var(--space-4) var(--space-5); border-top: 1px solid var(--border-default);
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+}
+.kv-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px;
+  padding: 12px; border-radius: var(--radius-md); background: var(--bg-subtle); font-size: var(--fs-xs);
+}
+
+html.clean-shot .top-nav,
+html.clean-shot .plaza-sidebar { position: static; }
+
+.hidden { display: none !important; }
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .plaza-grid { grid-template-columns: 1fr; }
+  .plaza-sidebar { position: static; }
+  .channel-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .channel-btn { width: auto; white-space: nowrap; }
+  .rules-card { display: none; }
+  .hero-band { grid-template-columns: 1fr; }
+  .stats-band { grid-template-columns: repeat(2, 1fr); }
+  .home-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .nav-links { display: none; }
+  .plaza-header { flex-direction: column; align-items: flex-start; }
+  .plaza-header-right { width: 100%; justify-content: space-between; }
+}
+</style>
+</head>
+<body>
+
+<!-- Demo Review Switcher -->
+<div class="demo-bar">
+  <div class="demo-bar-inner">
+    <div class="demo-tag">
+      <span class="demo-dot"></span>
+      <span>HGOJ v3.14.0 评审交互原型（静态演示数据）</span>
+    </div>
+    <div class="demo-pill-group" role="tablist" aria-label="原型视图切换">
+      <button class="demo-pill active" id="view-btn-plaza" onclick="switchPage('discussions')">讨论广场 · 频道</button>
+      <button class="demo-pill" id="view-btn-feed" onclick="switchPage('feed')">全站最新动态</button>
+      <button class="demo-pill" id="view-btn-home" onclick="switchPage('home')">首页 · 社区热议</button>
+      <button class="demo-pill" id="view-btn-profile" onclick="switchPage('profile')">个人中心 · 我的评论</button>
+      <button class="demo-pill" id="view-btn-admin" onclick="switchPage('admin')">管理后台 · 评论治理</button>
+    </div>
+  </div>
+</div>
+
+<!-- Top Navigation -->
+<header class="top-nav">
+  <div class="nav-inner">
+    <div class="nav-left">
+      <a class="brand" onclick="switchPage('home')" style="cursor:pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="28" height="28" fill="none">
+          <defs>
+            <linearGradient id="hgoj-bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2563eb" /><stop offset="100%" stop-color="#1e40af" />
+            </linearGradient>
+            <linearGradient id="hgoj-ac" x1="150" y1="330" x2="405" y2="145" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#22c55e" /><stop offset="100%" stop-color="#4ade80" />
+            </linearGradient>
+            <mask id="hgoj-cutout">
+              <rect width="512" height="512" fill="#ffffff" />
+              <path d="M155 245 L228 318 L411 135" stroke="#000000" stroke-width="92" stroke-linecap="butt" stroke-linejoin="miter" />
+            </mask>
+          </defs>
+          <rect width="512" height="512" rx="112" fill="url(#hgoj-bg)" />
+          <g mask="url(#hgoj-cutout)">
+            <rect x="114" y="106" width="66" height="300" rx="14" fill="#ffffff" />
+            <rect x="296" y="106" width="66" height="300" rx="14" fill="#ffffff" />
+          </g>
+          <path d="M168 258 L228 318 L398 148" stroke="url(#hgoj-ac)" stroke-width="54" stroke-linecap="butt" stroke-linejoin="miter" />
+        </svg>
+        <span>HGOJ</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a id="nav-home" onclick="switchPage('home')">首页</a>
+        <a>题库</a>
+        <a>题单</a>
+        <a>比赛</a>
+        <a id="nav-discussions" class="active" onclick="switchPage('discussions')">讨论</a>
+        <a>排名</a>
+        <a>提交</a>
+      </nav>
+    </div>
+    <div class="nav-right">
+      <button class="icon-btn" id="theme-toggle" onclick="toggleTheme()">☀ 亮色</button>
+      <button class="icon-btn" onclick="switchPage('admin')">管理后台</button>
+      <div class="user-chip" style="cursor:pointer" onclick="switchPage('profile')" title="进入个人中心 · 我的评论">
+        <span class="avatar avatar-sm" style="background:#2563eb">林</span>
+        <span>林晓宇</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ==================== VIEW 1 & 2: DISCUSSIONS PLAZA ==================== -->
+<main id="page-discussions" class="page-container">
+  <!-- Header Band -->
+  <section class="plaza-header">
+    <div>
+      <h1>讨论广场</h1>
+      <p>交流算法思路、学习路线与竞赛心得；复用全站反刷屏与内容安全治理体系，共创友善技术社区。</p>
+    </div>
+    <div class="plaza-header-right">
+      <div class="kpi-strip tabular-nums">
+        <div class="kpi-item">
+          <span class="kpi-val" style="color:var(--brand-primary)">19</span>
+          <span class="kpi-lbl">今日讨论</span>
+        </div>
+        <div class="kpi-div"></div>
+        <div class="kpi-item">
+          <span class="kpi-val">278</span>
+          <span class="kpi-lbl">累计主题</span>
+        </div>
+        <div class="kpi-div"></div>
+        <div class="kpi-item">
+          <span class="kpi-val" style="color:var(--accent-emerald)">4</span>
+          <span class="kpi-lbl">开放频道</span>
+        </div>
+      </div>
+      <button class="btn" onclick="switchPage('profile')">💬 我的评论</button>
+      <button class="btn btn-primary" onclick="focusComposer()">✎ 发布讨论</button>
+    </div>
+  </section>
+
+  <div class="plaza-grid">
+    <!-- Left Sidebar -->
+    <aside class="plaza-sidebar">
+      <div class="surface-card side-card">
+        <div class="side-title">讨论频道</div>
+        <div class="channel-list" id="channel-nav"></div>
+        <div class="side-divider"></div>
+        <div class="side-title">全站聚合</div>
+        <button class="channel-btn" id="btn-feed-mode" onclick="switchPage('feed')">
+          <span class="channel-left">
+            <span class="dot" style="background:var(--accent-cyan)"></span>
+            <span>全站最新动态</span>
+          </span>
+          <span class="channel-count tabular-nums">278</span>
+        </button>
+      </div>
+
+      <div class="surface-card rules-card">
+        <h3>🛡 社区规范与准入</h3>
+        <ul class="rules-list">
+          <li><span class="rules-bullet"></span><span>累计成长值达到 <strong>10</strong>（教师/管理员豁免）即可发言与举报，发言不计积分。</span></li>
+          <li><span class="rules-bullet"></span><span>支持 Markdown、代码块与 KaTeX 数学公式；发解题代码请勾选「剧透折叠」。</span></li>
+          <li><span class="rules-bullet"></span><span><strong>严禁赛中泄题</strong>：进行中的比赛题目请勿在广场求助或讨论思路。</span></li>
+          <li><span class="rules-bullet"></span><span>包含外链或联系方式的内容将自动进入人工审核队列。</span></li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- Right Main Content: Channel Mode -->
+    <section id="channel-panel">
+      <div class="surface-card channel-banner accent-blue" id="channel-banner">
+        <div>
+          <div class="cb-head">
+            <h2 class="cb-title" id="cb-title">综合交流</h2>
+            <span class="cb-today tabular-nums" id="cb-today">今日 +12</span>
+            <span class="role-tag role-admin hidden" id="cb-locked-badge">已锁定</span>
+          </div>
+          <p class="cb-desc" id="cb-desc">日常刷题闲聊、学习打卡、校园算法社团与竞赛见闻交流。</p>
+        </div>
+        <button class="btn btn-sm" id="btn-lock-toggle" onclick="toggleChannelLock()">🔒 锁定频道（管理员）</button>
+      </div>
+
+      <div class="surface-card comments-wrap">
+        <div class="cs-toolbar">
+          <div class="cs-count tabular-nums" id="cs-count">讨论 (128)</div>
+          <div class="seg-group">
+            <button class="seg-btn active" onclick="setSort(this, 'hot')">热门</button>
+            <button class="seg-btn" onclick="setSort(this, 'newest')">最新</button>
+            <button class="seg-btn" onclick="setSort(this, 'oldest')">最早</button>
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <div class="composer" id="composer-box">
+          <div class="composer-tabs">
+            <div class="composer-tabs-left">
+              <button class="ctab active" id="ctab-write" onclick="setComposerMode('write')">编辑</button>
+              <button class="ctab" id="ctab-preview" onclick="setComposerMode('preview')">预览</button>
+            </div>
+            <span style="color:var(--text-tertiary)">支持 Markdown · KaTeX · 代码块</span>
+          </div>
+          <textarea id="composer-input" placeholder="在当前频道分享你的想法、学习笔记或算法疑问…（Ctrl/⌘ + Enter 快速发布）" oninput="updateCharCount()"></textarea>
+          <div id="composer-preview" class="composer-preview hidden"></div>
+          <div class="composer-foot">
+            <label class="spoiler-check">
+              <input type="checkbox" id="composer-spoiler">
+              <span>包含思路/代码（剧透折叠）</span>
+            </label>
+            <div style="display:flex;align-items:center;gap:12px">
+              <span class="tabular-nums" style="font-size:12px;color:var(--text-tertiary)" id="char-count">0 / 2000</span>
+              <button class="btn btn-primary btn-sm" onclick="submitDemoComment()">发表评论</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Comment Cards -->
+        <div class="comment-list" id="comment-list"></div>
+      </div>
+    </section>
+
+    <!-- Right Main Content: Site-wide Feed Mode -->
+    <section id="feed-panel" class="hidden">
+      <div class="surface-card feed-toolbar">
+        <div class="feed-filters" id="feed-scope-pills">
+          <button class="filter-chip active" data-scope="all" onclick="setFeedScope(this, 'all')">全部来源</button>
+          <button class="filter-chip" data-scope="global" onclick="setFeedScope(this, 'global')">讨论广场</button>
+          <button class="filter-chip" data-scope="problem" onclick="setFeedScope(this, 'problem')">公开题目</button>
+          <button class="filter-chip" data-scope="contest" onclick="setFeedScope(this, 'contest')">已结束比赛</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <input class="feed-search" id="feed-search" placeholder="搜索讨论内容或作者…" oninput="renderFeed()">
+          <div class="seg-group">
+            <button class="seg-btn active" onclick="setFeedSort(this, 'newest')">最新</button>
+            <button class="seg-btn" onclick="setFeedSort(this, 'hot')">热门</button>
+          </div>
+        </div>
+      </div>
+      <div class="feed-list" id="feed-list"></div>
+    </section>
+  </div>
+</main>
+
+<!-- ==================== VIEW 3: HOME PAGE WITH RECENT DISCUSSIONS ==================== -->
+<main id="page-home" class="page-container hidden">
+  <section class="hero-band">
+    <div>
+      <h1 class="hero-title">湖南工学院在线判题系统</h1>
+      <p class="hero-sub">面向算法训练、课程实验与校内竞赛的现代化评测平台，支持 C / C++ / Java / Python / Go / Rust。</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary">开始刷题</button>
+        <button class="btn">查看比赛</button>
+        <button class="btn" onclick="switchPage('discussions')">进入讨论广场</button>
+      </div>
+    </div>
+    <div class="spotlight-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <span class="live-badge">● 进行中</span>
+        <span style="font-size:12px;color:var(--text-secondary)" class="tabular-nums">剩余 01:24:18</span>
+      </div>
+      <div style="font-size:16px;font-weight:700;margin-bottom:6px">2026 冬季算法新生赛（正式赛）</div>
+      <div style="font-size:12px;color:var(--text-secondary);margin-bottom:14px">ACM 赛制 · 8 题 · Rated · 142 人参赛</div>
+      <button class="btn btn-primary btn-sm" style="width:100%">进入比赛 →</button>
+    </div>
+  </section>
+
+  <section class="surface-card stats-band tabular-nums">
+    <div class="stat-cell">
+      <div class="stat-lbl">今日提交</div>
+      <div class="stat-val">1,284</div>
+      <div class="stat-sub">累计 128,930 次</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">今日通过</div>
+      <div class="stat-val" style="color:var(--verdict-ac)">814</div>
+      <div class="stat-sub">AC 提交数</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">公开题目</div>
+      <div class="stat-val" style="color:var(--brand-primary)">486</div>
+      <div class="stat-sub">覆盖 6 种语言</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-lbl">注册用户</div>
+      <div class="stat-val">2,317</div>
+      <div class="stat-sub">校内实训与社团</div>
+    </div>
+    <div class="stat-cell">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <span class="stat-lbl">今日通过率</span>
+        <span style="font-size:20px;font-weight:700;color:var(--verdict-ac)">63.4%</span>
+      </div>
+      <div class="rate-track"><div class="rate-fill"></div></div>
+      <div class="stat-sub">基于今日已完成评测</div>
+    </div>
+  </section>
+
+  <div class="home-grid">
+    <!-- Home Main Column -->
+    <div class="col-stack">
+      <!-- Recent Submissions -->
+      <section class="surface-card sec-card">
+        <div class="sec-head">
+          <h2>最近提交</h2>
+          <span class="sec-link">查看全部 →</span>
+        </div>
+        <table class="sub-table tabular-nums">
+          <thead><tr><th>#</th><th>题目</th><th>用户</th><th>语言</th><th>结果</th></tr></thead>
+          <tbody>
+            <tr><td class="mono">#12480</td><td>P1001 · A + B Problem</td><td>林晓宇</td><td>Rust</td><td><span class="verdict v-ac">Accepted</span></td></tr>
+            <tr><td class="mono">#12479</td><td>P1042 · 线段树区间加</td><td>chenhao</td><td>C++17</td><td><span class="verdict v-ac">Accepted</span></td></tr>
+            <tr><td class="mono">#12478</td><td>P1088 · 最短路计数</td><td>alice</td><td>Go</td><td><span class="verdict v-tle">Time Limit</span></td></tr>
+            <tr><td class="mono">#12477</td><td>P1024 · 最长上升子序列</td><td>stud2025</td><td>Python 3</td><td><span class="verdict v-wa">Wrong Answer</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 7-day Trend -->
+      <section class="surface-card sec-card">
+        <div class="sec-head">
+          <h2>近 7 日提交趋势</h2>
+          <span class="sec-link">提交状态 →</span>
+        </div>
+        <div class="trend-bars tabular-nums">
+          <div class="t-col"><div class="t-bar-wrap"><div class="t-bar-total" style="height:56px"><div class="t-bar-ac" style="height:32px"></div></div></div><span class="t-lbl">11-29</span></div>
+          <div class="t-col"><div class="t-bar-wrap"><div class="t-bar-total" style="height:68px"><div class="t-bar-ac" style="height:40px"></div></div></div><span class="t-lbl">11-30</span></div>
+          <div class="t-col"><div class="t-bar-wrap"><div class="t-bar-total" style="height:48px"><div class="t-bar-ac" style="height:28px"></div></div></div><span class="t-lbl">12-01</span></div>
+          <div class="t-col"><div class="t-bar-wrap"><div class="t-bar-total" style="height:76px"><div class="t-bar-ac" style="height:48px"></div></div></div><span class="t-lbl">12-02</span></div>
+          <div class="t-col"><div class="t-bar-wrap"><div class="t-bar-total" style="height:82px"><div class="t-bar-ac" style="height:54px"></div></div></div><span class="t-lbl">12-03</span></div>
+          <div class="t-col"><div class="t-bar-wrap"><div class="t-bar-total" style="height:64px"><div class="t-bar-ac" style="height:41px"></div></div></div><span class="t-lbl">12-04</span></div>
+          <div class="t-col"><div class="t-bar-wrap"><div class="t-bar-total" style="height:78px"><div class="t-bar-ac" style="height:51px"></div></div></div><span class="t-lbl">今日</span></div>
+        </div>
+      </section>
+
+      <!-- NEW v3.14.0: Recent Discussions Card -->
+      <section class="surface-card sec-card home-disc-highlight">
+        <div class="sec-head">
+          <h2>社区热议 <span class="new-pill">v3.14.0 NEW</span></h2>
+          <a class="sec-link" onclick="switchPage('discussions')">进入讨论广场 →</a>
+        </div>
+        <div class="hd-list" id="home-discussions-list"></div>
+      </section>
+    </div>
+
+    <!-- Home Side Column -->
+    <aside class="col-stack">
+      <section class="surface-card sec-card">
+        <div class="sec-head">
+          <h2>全站排名</h2>
+          <span class="sec-link">完整排名 →</span>
+        </div>
+        <div>
+          <div class="rank-row"><span style="display:flex;align-items:center;gap:10px"><span class="medal m-1">1</span><strong>林晓宇</strong><span class="lv-badge lv-4">Lv.4</span></span><span class="tabular-nums" style="color:var(--text-secondary)">通过 312 题</span></div>
+          <div class="rank-row"><span style="display:flex;align-items:center;gap:10px"><span class="medal m-2">2</span><strong>alice</strong><span class="lv-badge lv-4">Lv.4</span></span><span class="tabular-nums" style="color:var(--text-secondary)">通过 298 题</span></div>
+          <div class="rank-row"><span style="display:flex;align-items:center;gap:10px"><span class="medal m-3">3</span><strong>张伟</strong><span class="lv-badge lv-3">Lv.3</span></span><span class="tabular-nums" style="color:var(--text-secondary)">通过 276 题</span></div>
+          <div class="rank-row"><span style="display:flex;align-items:center;gap:10px"><span class="medal" style="color:var(--text-secondary)">4</span><span>chenhao</span><span class="lv-badge lv-3">Lv.3</span></span><span class="tabular-nums" style="color:var(--text-secondary)">通过 241 题</span></div>
+          <div class="rank-row"><span style="display:flex;align-items:center;gap:10px"><span class="medal" style="color:var(--text-secondary)">5</span><span>周明月</span><span class="lv-badge lv-2">Lv.2</span></span><span class="tabular-nums" style="color:var(--text-secondary)">通过 219 题</span></div>
+        </div>
+      </section>
+
+      <section class="surface-card sec-card">
+        <div class="sec-head"><h2>最新公告</h2></div>
+        <div>
+          <div class="ann-row"><span><span class="pin-tag" style="margin-right:6px">置顶</span>2026 冬季新生赛报名与评测说明</span><span style="font-size:12px;color:var(--text-tertiary)">12-03</span></div>
+          <div class="ann-row"><span>HGOJ 新增 Rust 判题语言支持</span><span style="font-size:12px;color:var(--text-tertiary)">12-02</span></div>
+          <div class="ann-row"><span>关于规范社区讨论与防泄题纪律的通知</span><span style="font-size:12px;color:var(--text-tertiary)">12-01</span></div>
+        </div>
+      </section>
+
+      <section class="surface-card sec-card">
+        <div class="sec-head"><h2>精选题单</h2><span class="sec-link">全部题单 →</span></div>
+        <div>
+          <div class="list-row"><span><strong>新生算法入门 20 题</strong><div style="font-size:12px;color:var(--text-secondary)">基础语法 · 模拟 · 排序</div></span><span class="tabular-nums" style="font-size:12px;color:var(--verdict-ac);font-weight:600">16 / 20</span></div>
+          <div class="list-row"><span><strong>动态规划核心专题</strong><div style="font-size:12px;color:var(--text-secondary)">背包 · 区间 DP · 树形 DP</div></span><span class="tabular-nums" style="font-size:12px;color:var(--brand-primary);font-weight:600">12 / 32</span></div>
+          <div class="list-row"><span><strong>图论进阶与最短路</strong><div style="font-size:12px;color:var(--text-secondary)">Dijkstra · 并查集 · 拓扑</div></span><span class="tabular-nums" style="font-size:12px;color:var(--text-secondary)">5 / 28</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<!-- ==================== VIEW 4: USER PROFILE · MY COMMENTS (/profile/comments) ==================== -->
+<main id="page-profile" class="page-container hidden">
+  <div class="profile-grid">
+    <aside class="surface-card pmenu-card">
+      <div class="pmenu-group">
+        <div class="side-title">我的</div>
+        <div class="pmenu-item"><span>📊 概览</span></div>
+        <div class="pmenu-item"><span>📄 提交记录</span></div>
+        <div class="pmenu-item"><span>📚 我的题单</span></div>
+        <div class="pmenu-item"><span>🪙 积分记录</span></div>
+        <div class="pmenu-item active"><span>💬 我的评论</span><span class="tab-badge tabular-nums">24</span></div>
+      </div>
+      <div class="side-divider"></div>
+      <div class="pmenu-group">
+        <div class="side-title">账号设置</div>
+        <div class="pmenu-item"><span>⚙ 资料与头像</span></div>
+        <div class="pmenu-item"><span>🔒 安全与通行密钥</span></div>
+      </div>
+    </aside>
+
+    <section class="profile-main">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div>
+          <h1 style="margin:0 0 2px;font-size:22px;font-weight:700">我的评论</h1>
+          <p style="margin:0;font-size:13px;color:var(--text-secondary)">集中管理你在全站讨论广场、公开题目与赛后讨论区发表的评论，以及收到的回复。</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="switchPage('discussions')">前往讨论广场 →</button>
+      </div>
+
+      <div class="profile-summary-grid tabular-nums">
+        <div class="surface-card mini-kpi"><div class="mini-kpi-lbl">我发布的评论</div><div class="mini-kpi-val">24</div></div>
+        <div class="surface-card mini-kpi"><div class="mini-kpi-lbl">累计获赞</div><div class="mini-kpi-val" style="color:var(--brand-primary)">142</div></div>
+        <div class="surface-card mini-kpi"><div class="mini-kpi-lbl">收到的回复</div><div class="mini-kpi-val" style="color:var(--accent-emerald)">19</div></div>
+        <div class="surface-card mini-kpi"><div class="mini-kpi-lbl">审核中</div><div class="mini-kpi-val" style="color:var(--accent-amber)">1</div></div>
+      </div>
+
+      <div class="elig-bar">
+        <span>✓ 当前账号发言权限正常（累计成长值 <strong>2,450</strong> · 已达准入门槛 10 · 邮箱已验证 · 未禁言）</span>
+        <span>发布后 <strong>15 分钟</strong> 内支持自助编辑，评论可随时软删除</span>
+      </div>
+
+      <div class="surface-card">
+        <div class="tab-bar">
+          <button class="tab-btn active" id="ptab-mine" onclick="setProfileTab('mine')">我发布的评论 <span class="tab-badge tabular-nums">24</span></button>
+          <button class="tab-btn" id="ptab-replies" onclick="setProfileTab('replies')">收到的回复 <span class="tab-badge tabular-nums">19</span></button>
+        </div>
+
+        <!-- Tab 1: My Posted Comments -->
+        <div id="profile-mine-panel">
+          <div class="feed-toolbar" style="margin-bottom:0;border-bottom:1px solid var(--border-default);border-radius:0;box-shadow:none;border-left:none;border-right:none;border-top:none">
+            <div class="feed-filters">
+              <button class="filter-chip active" onclick="setMyTargetFilter(this, 'all')">全部来源</button>
+              <button class="filter-chip" onclick="setMyTargetFilter(this, 'global')">讨论广场</button>
+              <button class="filter-chip" onclick="setMyTargetFilter(this, 'problem')">公开题目</button>
+              <button class="filter-chip" onclick="setMyTargetFilter(this, 'contest')">比赛讨论</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select class="feed-search" style="width:128px" id="my-status-filter" onchange="renderMyComments()">
+                <option value="all">全部状态</option>
+                <option value="published">已发布</option>
+                <option value="pending_review">审核中</option>
+                <option value="deleted_by_admin">管理员已删除</option>
+              </select>
+              <input class="feed-search" id="my-search" placeholder="搜索我的评论…" oninput="renderMyComments()">
+            </div>
+          </div>
+          <div class="my-comment-list" id="my-comments-list"></div>
+        </div>
+
+        <!-- Tab 2: Received Replies -->
+        <div id="profile-replies-panel" class="hidden">
+          <div class="my-comment-list" id="received-replies-list"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- ==================== VIEW 5: ADMIN COMMENTS WORKBENCH (/admin/comments) ==================== -->
+<div id="page-admin" class="admin-shell hidden">
+  <aside class="admin-aside">
+    <div class="admin-group-lbl">总览</div>
+    <div class="admin-nav-item"><span>运营总览</span></div>
+    <div class="admin-group-lbl">题库内容</div>
+    <div class="admin-nav-item"><span>题目与数据</span></div>
+    <div class="admin-nav-item"><span>分类与标签</span></div>
+    <div class="admin-nav-item"><span>专题与题单</span></div>
+    <div class="admin-group-lbl">竞赛判题</div>
+    <div class="admin-nav-item"><span>比赛管理</span></div>
+    <div class="admin-nav-item"><span>判题集群</span></div>
+    <div class="admin-group-lbl">用户社区</div>
+    <div class="admin-nav-item"><span>用户管理</span></div>
+    <div class="admin-nav-item"><span>积分与防刷</span></div>
+    <div class="admin-nav-item active"><span>评论治理</span><span class="tab-badge tab-badge-danger tabular-nums">7</span></div>
+    <div class="admin-nav-item"><span>公告管理</span></div>
+    <div class="admin-group-lbl">系统</div>
+    <div class="admin-nav-item"><span>站点设置</span></div>
+  </aside>
+
+  <section class="admin-main">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+      <div>
+        <h1 style="margin:0 0 2px;font-size:22px;font-weight:700">评论与讨论治理中心</h1>
+        <p style="margin:0;font-size:13px;color:var(--text-secondary)">统一审核题目、比赛与全局讨论广场评论，支持勾选批量处置、详情抽屉审计、编辑/置顶与讨论频道运维。</p>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-sm" onclick="switchPage('discussions')">↗ 前往讨论广场</button>
+        <button class="btn btn-sm" style="color:var(--verdict-wa);border-color:rgba(220,38,38,0.35)">⚠ 按 IP/用户应急清理</button>
+      </div>
+    </div>
+
+    <!-- Governance KPI Summary -->
+    <div class="admin-kpi-grid tabular-nums">
+      <div class="surface-card akpi" onclick="setAdminTab('queue')"><div class="akpi-lbl">待审核</div><div class="akpi-val" style="color:var(--accent-amber)">3</div></div>
+      <div class="surface-card akpi" onclick="setAdminTab('queue')"><div class="akpi-lbl">未处理举报</div><div class="akpi-val" style="color:var(--verdict-wa)">4</div></div>
+      <div class="surface-card akpi" onclick="setAdminTab('queue')"><div class="akpi-lbl">自动折叠</div><div class="akpi-val" style="color:var(--accent-rose)">1</div></div>
+      <div class="surface-card akpi" onclick="setAdminTab('all')"><div class="akpi-lbl">今日新增评论</div><div class="akpi-val" style="color:var(--brand-primary)">19</div></div>
+      <div class="surface-card akpi" onclick="setAdminTab('words')"><div class="akpi-lbl">当前禁言用户</div><div class="akpi-val">2</div></div>
+      <div class="surface-card akpi" onclick="setAdminTab('config')"><div class="akpi-lbl">全局风控模式</div><div class="akpi-val" style="font-size:15px;color:var(--verdict-ac);margin-top:6px">● 自动过滤</div></div>
+    </div>
+
+    <div class="surface-card" style="overflow:hidden">
+      <div class="tab-bar">
+        <button class="tab-btn active" id="atab-queue" onclick="setAdminTab('queue')">审核与举报队列 <span class="tab-badge tab-badge-danger tabular-nums">7</span></button>
+        <button class="tab-btn" id="atab-all" onclick="setAdminTab('all')">全站评论管理 <span class="tab-badge tabular-nums">278</span></button>
+        <button class="tab-btn" id="atab-channels" onclick="setAdminTab('channels')">讨论频道 <span class="tab-badge tabular-nums">4</span></button>
+        <button class="tab-btn" id="atab-words" onclick="setAdminTab('words')">敏感词与禁言</button>
+        <button class="tab-btn" id="atab-config" onclick="setAdminTab('config')">风控策略配置</button>
+      </div>
+
+      <!-- Admin Tab 1 & 2: Queue / All Comments -->
+      <div id="admin-comments-panel">
+        <div class="feed-toolbar" style="margin-bottom:0;border:none;border-bottom:1px solid var(--border-default);border-radius:0;box-shadow:none">
+          <div class="feed-filters" id="admin-filter-left">
+            <button class="filter-chip active" onclick="setAdminQueueMode(this, 'actionable')">全部待办 (7)</button>
+            <button class="filter-chip" onclick="setAdminQueueMode(this, 'pending_review')">待审核 (3)</button>
+            <button class="filter-chip" onclick="setAdminQueueMode(this, 'reported')">未处理举报 (4)</button>
+            <button class="filter-chip" onclick="setAdminQueueMode(this, 'hidden_by_reports')">自动折叠 (1)</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select class="feed-search" style="width:118px" id="admin-target-filter" onchange="renderAdminComments()">
+              <option value="all">全部目标</option>
+              <option value="global">讨论广场</option>
+              <option value="problem">公开题目</option>
+              <option value="contest">比赛讨论</option>
+            </select>
+            <input class="feed-search" style="width:170px" id="admin-q" placeholder="关键词 / 作者 / IP…" oninput="renderAdminComments()">
+          </div>
+        </div>
+
+        <!-- Batch Action Bar -->
+        <div class="batch-bar" id="admin-batch-bar">
+          <span>已勾选 <strong id="admin-selected-count" class="tabular-nums">2</strong> 条评论（支持一次最多批量处置 100 条）</span>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-sm" style="color:var(--verdict-ac);border-color:rgba(22,163,74,0.4)" onclick="adminBatchAction('approve')">✓ 批量审核通过</button>
+            <button class="btn btn-sm" style="color:var(--verdict-wa);border-color:rgba(220,38,38,0.4)" onclick="adminBatchAction('delete')">✕ 批量删除</button>
+          </div>
+        </div>
+
+        <div style="overflow-x:auto">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th style="width:34px"><input type="checkbox" id="admin-select-all" onchange="toggleSelectAllAdmin(this.checked)"></th>
+                <th style="width:56px">#</th>
+                <th style="width:205px">作者 / 所属目标 / IP</th>
+                <th>评论正文 / 风控命中 / 举报明细</th>
+                <th style="width:94px">状态</th>
+                <th style="width:115px">时间</th>
+                <th style="width:210px;text-align:right">全生命周期操作</th>
+              </tr>
+            </thead>
+            <tbody id="admin-comments-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Admin Tab 3: Discussion Channels Management -->
+      <div id="admin-channels-panel" class="hidden">
+        <div class="feed-toolbar" style="margin-bottom:0;border:none;border-bottom:1px solid var(--border-default);border-radius:0;box-shadow:none">
+          <span style="font-size:13px;color:var(--text-secondary)">管理全局讨论广场频道：支持排序、双语简介、可见性与独立锁评开关（不提供物理删除以保护历史评论）。</span>
+          <button class="btn btn-primary btn-sm">+ 新增讨论频道</button>
+        </div>
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th style="width:50px">ID</th>
+              <th style="width:110px">Slug</th>
+              <th style="width:190px">频道名称（中 / 英）</th>
+              <th>频道简介</th>
+              <th style="width:76px">排序</th>
+              <th style="width:92px">主题 / 今日</th>
+              <th style="width:94px">前端可见</th>
+              <th style="width:98px">频道锁评</th>
+              <th style="width:70px;text-align:right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="admin-channels-tbody"></tbody>
+        </table>
+      </div>
+
+      <!-- Admin Tab 4 & 5 Placeholders -->
+      <div id="admin-extra-panel" class="hidden" style="padding:36px;text-align:center;color:var(--text-secondary);font-size:13px">
+        复用既有 v3.7.0「敏感词库 / 禁言用户管理（增补用户 360 详情页链接）」与「风控策略热配置」完整面板。
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Admin Comment Detail Drawer -->
+<div id="admin-drawer" class="drawer-mask hidden" onclick="if(event.target===this) closeAdminDrawer()">
+  <div class="drawer-panel">
+    <div class="drawer-head">
+      <strong style="font-size:15px" id="drawer-title">评论详情 #842</strong>
+      <button class="btn btn-sm btn-ghost" onclick="closeAdminDrawer()">✕ 关闭</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+    <div class="drawer-foot" id="drawer-foot"></div>
+  </div>
+</div>
+
+<script>
+const CHANNELS = [
+  {
+    id: 1, slug: 'general', name: '综合交流', accent: 'blue', count: 128, today: 12, locked: false,
+    desc: '日常刷题闲聊、学习打卡、校园算法社团与竞赛见闻交流。',
+    comments: [
+      {
+        id: 101, pinned: true, author: '李老师', avatar: '李', avatarBg: '#7c3aed', role: 'admin', lv: 5,
+        time: '2026-12-04 19:20', likes: 46, liked: true, spoiler: false,
+        body: '<p>欢迎来到 <strong>HGOJ 全局讨论广场</strong>！大家可以在这里自由交流日常刷题打卡、算法学习路线与社团活动。</p><p>温馨提醒：进行中的比赛请勿在广场讨论任何赛题思路；贴长代码请勾选「剧透折叠」方便其他同学独立思考。</p>',
+        replies: [
+          { author: '林晓宇', avatar: '林', avatarBg: '#2563eb', lv: 4, time: '12-04 19:35', replyTo: null, text: '终于有全局讨论区了！以后打卡和问通用数据结构问题不用到处找题挂评论了。' },
+          { author: 'alice', avatar: 'A', avatarBg: '#16a34a', lv: 4, time: '12-04 20:02', replyTo: '林晓宇', text: '同感！希望周末赛后大家也能把复盘笔记发到「经验分享」频道。' },
+        ]
+      },
+      {
+        id: 102, pinned: false, author: '周明月', avatar: '周', avatarBg: '#0891b2', role: 'user', lv: 2,
+        time: '18 分钟前', likes: 15, liked: false, spoiler: false,
+        body: '<p>2026 年 12 月刷题打卡第 5 天 ✅ 刚把 <code>动态规划核心专题</code> 里的背包系列全部 AC，准备明天开始啃区间 DP，有没有一起组队打卡的同学？</p>',
+        replies: [
+          { author: 'chenhao', avatar: 'C', avatarBg: '#d97706', lv: 3, time: '11 分钟前', replyTo: null, text: '算我一个！区间 DP 推荐先做石子合并，状态转移方程最直观。' },
+        ]
+      },
+      {
+        id: 103, pinned: false, author: '张伟', avatar: '张', avatarBg: '#16a34a', role: 'user', lv: 3,
+        time: '2 小时前', likes: 23, liked: false, spoiler: true,
+        body: '<p>整理了一份 C++20 竞赛快读与 <code>std::views</code> 常用写法模板：</p><pre>ios::sync_with_stdio(false);\ncin.tie(nullptr);</pre><p>在大数据量读入题里能把耗时压到原来的 1/4 左右。</p>',
+        replies: []
+      }
+    ]
+  },
+  {
+    id: 2, slug: 'help', name: '算法求助', accent: 'emerald', count: 86, today: 5, locked: false,
+    desc: '通用算法思想探讨、复杂度分析与调试排错（进行中的比赛题目请勿在此求助）。',
+    comments: [
+      {
+        id: 201, pinned: false, author: 'stud2025', avatar: 'S', avatarBg: '#0284c7', role: 'user', lv: 1,
+        time: '36 分钟前', likes: 9, liked: false, spoiler: false,
+        body: '<p>请教大家：写 <strong>Dijkstra</strong> 求最短路时，为什么用小根堆取出队头节点后要加一句 <code>if (d > dist[u]) continue;</code>？不加的话时间复杂度会退化到什么量级？</p>',
+        replies: [
+          { author: '林晓宇', avatar: '林', avatarBg: '#2563eb', lv: 4, time: '24 分钟前', replyTo: null, text: '因为同一个点可能以更短距离多次入堆，不跳过过期状态会导致每个过期条目都重扫一遍邻边，在稠密图里最坏会退化到 O(M^2 log M) 直接 TLE。' },
+          { author: '王助教', avatar: '王', avatarBg: '#9333ea', lv: 4, role: 'teacher', time: '15 分钟前', replyTo: 'stud2025', text: '补充一点：等价写法是维护 vis[u] 数组，第一次出堆时标记已确定最短路，后续重复出堆直接 continue。' },
+        ]
+      }
+    ]
+  },
+  {
+    id: 3, slug: 'sharing', name: '经验分享', accent: 'purple', count: 45, today: 2, locked: false,
+    desc: '学习路线、数据结构模板总结、备赛心得与效率工具分享。',
+    comments: [
+      {
+        id: 301, pinned: true, author: 'alice', avatar: 'A', avatarBg: '#16a34a', role: 'user', lv: 4,
+        time: '昨天 21:10', likes: 38, liked: true, spoiler: false,
+        body: '<p><strong>从 0 到省赛银牌：大一一年刷题路线复盘</strong></p><p>前三个月把《新生算法入门 20 题》和基础 STL 练熟，第四个月开始打周赛并坚持赛后补题 2~3 道，成长曲线比盲目刷水题快得多。</p>',
+        replies: []
+      }
+    ]
+  },
+  {
+    id: 4, slug: 'feedback', name: '站务反馈', accent: 'amber', count: 19, today: 0, locked: false,
+    desc: '平台 Bug 反馈、功能建议、题面勘误与判题环境咨询。',
+    comments: [
+      {
+        id: 401, pinned: false, author: 'chenhao', avatar: 'C', avatarBg: '#d97706', role: 'user', lv: 3,
+        time: '12-03 16:40', likes: 12, liked: false, spoiler: false,
+        body: '<p>反馈一个小建议：Rust 判题已经支持了非常赞！能否在题目详情页代码编辑器的语言下拉菜单里标出 <code>rustc</code> 版本号方便大家确认语法特性？</p>',
+        replies: [
+          { author: '李老师', avatar: '李', avatarBg: '#7c3aed', role: 'admin', lv: 5, time: '12-03 17:05', replyTo: 'chenhao', text: '好建议，已记入下个 PATCH 需求池，感谢反馈！' }
+        ]
+      }
+    ]
+  }
+];
+
+const FEED_ITEMS = [
+  {
+    id: 901, scope: 'global', badge: '#综合交流', accent: 'blue', targetHint: 'discussions?channel=general',
+    author: '周明月', avatar: '周', avatarBg: '#0891b2', lv: 2, role: 'user',
+    time: '18 分钟前', likes: 15, replies: 4, spoiler: false,
+    excerpt: '2026 年 12 月刷题打卡第 5 天 ✅ 刚把《动态规划核心专题》里的背包系列全部 AC，准备明天开始啃区间 DP，有没有一起组队打卡的同学？'
+  },
+  {
+    id: 902, scope: 'problem', badge: 'P1042 · 线段树区间加', accent: 'cyan', targetHint: 'problems/1042?tab=discussion',
+    author: 'chenhao', avatar: 'C', avatarBg: '#d97706', lv: 3, role: 'user',
+    time: '31 分钟前', likes: 22, replies: 7, spoiler: true,
+    excerpt: ''
+  },
+  {
+    id: 903, scope: 'global', badge: '#算法求助', accent: 'emerald', targetHint: 'discussions?channel=help',
+    author: 'stud2025', avatar: 'S', avatarBg: '#0284c7', lv: 1, role: 'user',
+    time: '36 分钟前', likes: 9, replies: 2, spoiler: false,
+    excerpt: '请教大家：写 Dijkstra 求最短路时，为什么用小根堆取出队头节点后要加一句 if (d > dist[u]) continue;？不加的话复杂度会退化到什么量级？'
+  },
+  {
+    id: 904, scope: 'contest', badge: 'C6 · 11 月校内月赛', accent: 'purple', targetHint: 'contests/6?tab=discussion',
+    author: '林晓宇', avatar: '林', avatarBg: '#2563eb', lv: 4, role: 'user',
+    time: '2 小时前', likes: 34, replies: 11, spoiler: false,
+    excerpt: '这场的 E 题构造很有意思！把奇偶下标拆开之后本质上是一个贪心配对问题，赛后补题 20 分钟就过了，大家对 F 题的树上差分有更简洁的写法吗？'
+  },
+  {
+    id: 905, scope: 'problem', badge: 'P1001 · A + B Problem', accent: 'cyan', targetHint: 'problems/1001?tab=discussion',
+    author: 'alice', avatar: 'A', avatarBg: '#16a34a', lv: 4, role: 'user',
+    time: '5 小时前', likes: 19, replies: 3, spoiler: false,
+    excerpt: '刚用新上线的 Rust 语言提交了一发，编译速度很快！提醒刚接触 Rust 的同学，读入多组数据时用 BufRead::lock() 会比标准 stdin().read_line() 省很多开销。'
+  }
+];
+
+let currentPage = 'discussions';
+let activeChannelSlug = 'general';
+let currentSort = 'hot';
+let feedScope = 'all';
+let feedSort = 'newest';
+const revealedSpoilers = new Set();
+
+function renderChannelNav() {
+  const nav = document.getElementById('channel-nav');
+  nav.innerHTML = CHANNELS.map(ch => {
+    const active = currentPage === 'discussions' && ch.slug === activeChannelSlug;
+    return `
+      <button class="channel-btn ${active ? 'active' : ''}" onclick="selectChannel('${ch.slug}')">
+        <span class="channel-left">
+          <span class="dot" style="background:var(--accent-${ch.accent})"></span>
+          <span>${ch.name}</span>
+          ${ch.locked ? '<span style="font-size:11px;color:var(--accent-amber)">🔒</span>' : ''}
+        </span>
+        <span class="channel-count tabular-nums">${ch.count}</span>
+      </button>
+    `;
+  }).join('');
+  document.getElementById('btn-feed-mode').classList.toggle('active', currentPage === 'feed');
+}
+
+function renderChannelContent() {
+  const ch = CHANNELS.find(c => c.slug === activeChannelSlug) || CHANNELS[0];
+  const banner = document.getElementById('channel-banner');
+  banner.className = `surface-card channel-banner accent-${ch.accent}`;
+  document.getElementById('cb-title').textContent = ch.name;
+  document.getElementById('cb-today').textContent = `今日 +${ch.today}`;
+  document.getElementById('cb-desc').textContent = ch.desc;
+  document.getElementById('cb-locked-badge').classList.toggle('hidden', !ch.locked);
+  document.getElementById('btn-lock-toggle').textContent = ch.locked ? '🔓 解锁频道（管理员）' : '🔒 锁定频道（管理员）';
+  document.getElementById('cs-count').textContent = `讨论 (${ch.count})`;
+
+  let items = [...ch.comments];
+  if (currentSort === 'newest') items.sort((a, b) => (b.pinned - a.pinned) || (b.id - a.id));
+  else if (currentSort === 'oldest') items.sort((a, b) => (b.pinned - a.pinned) || (a.id - b.id));
+  else items.sort((a, b) => (b.pinned - a.pinned) || (b.likes - a.likes));
+
+  const list = document.getElementById('comment-list');
+  list.innerHTML = items.map(c => {
+    const isSpoilerHidden = c.spoiler && !revealedSpoilers.has(c.id);
+    const roleHtml = c.role === 'admin'
+      ? '<span class="role-tag role-admin">管理员</span>'
+      : c.role === 'teacher'
+        ? '<span class="role-tag role-teacher">教师</span>'
+        : '';
+    const repliesHtml = c.replies.length ? `
+      <div class="replies-box">
+        ${c.replies.map(r => `
+          <div class="reply-item">
+            <div class="reply-head">
+              <span class="avatar avatar-sm" style="background:${r.avatarBg}">${r.avatar}</span>
+              <strong style="font-size:13px">${r.author}</strong>
+              <span class="lv-badge lv-${r.lv}">Lv.${r.lv}</span>
+              ${r.role === 'admin' ? '<span class="role-tag role-admin">管理员</span>' : r.role === 'teacher' ? '<span class="role-tag role-teacher">教师</span>' : ''}
+              ${r.replyTo ? `<span style="color:var(--text-tertiary)">回复</span><span class="reply-to">@${r.replyTo}</span>` : ''}
+              <span class="c-time">${r.time}</span>
+            </div>
+            <div style="color:var(--text-primary);line-height:1.6">${r.text}</div>
+          </div>
+        `).join('')}
+      </div>` : '';
+
+    return `
+      <article class="comment-card ${c.pinned ? 'pinned' : ''}">
+        <div class="c-meta">
+          <div class="c-author">
+            <span class="avatar avatar-md" style="background:${c.avatarBg}">${c.avatar}</span>
+            <span class="c-name">${c.author}</span>
+            <span class="lv-badge lv-${c.lv}">Lv.${c.lv}</span>
+            ${roleHtml}
+            ${c.pinned ? '<span class="pin-tag">📌 置顶</span>' : ''}
+          </div>
+          <span class="c-time tabular-nums">${c.time}</span>
+        </div>
+        <div class="c-body">
+          ${isSpoilerHidden
+            ? `<div class="spoiler-box"><span>⚠ 该评论包含解题思路或代码，已默认折叠防剧透</span><button class="btn btn-sm" onclick="revealSpoiler(${c.id})">点击展开</button></div>`
+            : c.body}
+        </div>
+        <div class="c-actions">
+          <button class="act-btn ${c.liked ? 'liked' : ''}" onclick="toggleLike(${c.id})">▲ 赞 ${c.likes}</button>
+          <button class="act-btn">💬 回复 (${c.replies.length})</button>
+          <button class="act-btn">⚑ 举报</button>
+        </div>
+        ${repliesHtml}
+      </article>
+    `;
+  }).join('');
+}
+
+function renderFeed() {
+  const q = (document.getElementById('feed-search').value || '').trim().toLowerCase();
+  let items = FEED_ITEMS.filter(it => {
+    if (feedScope !== 'all' && it.scope !== feedScope) return false;
+    if (q && !it.excerpt.toLowerCase().includes(q) && !it.author.toLowerCase().includes(q) && !it.badge.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  if (feedSort === 'hot') items.sort((a, b) => b.likes - a.likes);
+  const el = document.getElementById('feed-list');
+  el.innerHTML = items.map(it => `
+    <article class="surface-card feed-card" onclick="openFeedTarget('${it.scope}', '${it.targetHint}')">
+      <div class="feed-top">
+        <span class="source-pill accent-${it.accent}">${it.badge}</span>
+        <span class="c-time tabular-nums">${it.time}</span>
+      </div>
+      ${it.spoiler
+        ? `<div class="feed-spoiler-hint">🔒 含思路/代码（剧透保护），点击进入原讨论区查看</div>`
+        : `<p class="feed-excerpt">${it.excerpt}</p>`}
+      <div class="feed-bottom">
+        <span style="display:flex;align-items:center;gap:7px">
+          <span class="avatar avatar-sm" style="background:${it.avatarBg}">${it.avatar}</span>
+          <strong style="color:var(--text-primary)">${it.author}</strong>
+          <span class="lv-badge lv-${it.lv}">Lv.${it.lv}</span>
+        </span>
+        <span class="tabular-nums" style="display:flex;gap:14px">
+          <span>▲ ${it.likes}</span>
+          <span>💬 ${it.replies}</span>
+        </span>
+      </div>
+    </article>
+  `).join('') || '<div class="surface-card" style="padding:36px;text-align:center;color:var(--text-secondary)">未找到匹配的公开讨论</div>';
+}
+
+function renderHomeDiscussions() {
+  const el = document.getElementById('home-discussions-list');
+  el.innerHTML = FEED_ITEMS.map(it => `
+    <div class="hd-row" onclick="openFeedTarget('${it.scope}', '${it.targetHint}')">
+      <div class="hd-main">
+        <div class="hd-line1">
+          <span class="source-pill accent-${it.accent}">${it.badge}</span>
+          <span class="hd-excerpt">${it.spoiler ? '🔒 含思路/代码（点击进入原讨论查看）' : it.excerpt}</span>
+        </div>
+        <div class="hd-line2">
+          <span class="avatar avatar-sm" style="width:18px;height:18px;font-size:10px;background:${it.avatarBg}">${it.avatar}</span>
+          <span>${it.author}</span>
+          <span>·</span>
+          <span>${it.time}</span>
+        </div>
+      </div>
+      <div class="hd-stats tabular-nums">
+        <span>▲ ${it.likes}</span>
+        <span>💬 ${it.replies}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+const MY_COMMENTS = [
+  {
+    id: 501, targetType: 'global', badge: '#综合交流', accent: 'blue', kind: '主题',
+    status: 'published', spoiler: false, likes: 15, replies: 4, time: '18 分钟前', canEdit: true,
+    content: '2026 年 12 月刷题打卡第 5 天 ✅ 刚把《动态规划核心专题》里的背包系列全部 AC，准备明天开始啃区间 DP，有没有一起组队打卡的同学？',
+    modReason: ''
+  },
+  {
+    id: 502, targetType: 'global', badge: '#经验分享', accent: 'purple', kind: '主题',
+    status: 'pending_review', spoiler: false, likes: 0, replies: 0, time: '42 分钟前', canEdit: false,
+    content: '整理了一份校内算法队常用模板仓库说明与本地编译脚本，附带一份 OI Wiki 链接供大家参考（包含外部链接已自动进入人工审核）。',
+    modReason: ''
+  },
+  {
+    id: 503, targetType: 'problem', badge: 'P1042 · 线段树区间加', accent: 'cyan', kind: '回复 @chenhao',
+    status: 'published', spoiler: true, likes: 8, replies: 2, time: '昨天 22:15', canEdit: false,
+    content: 'pushdown 下传懒标记时记得先乘后加，或者在区间加场景下用 int64 防止 sum 累加溢出 32 位整数上限。',
+    modReason: ''
+  },
+  {
+    id: 504, targetType: 'contest', badge: 'C6 · 11 月校内月赛', accent: 'purple', kind: '主题',
+    status: 'published', spoiler: false, likes: 34, replies: 11, time: '12-02 20:10', canEdit: false,
+    content: '这场的 E 题构造很有意思！把奇偶下标拆开之后本质上是一个贪心配对问题，赛后补题 20 分钟就过了。',
+    modReason: ''
+  },
+  {
+    id: 505, targetType: 'global', badge: '#算法求助', accent: 'emerald', kind: '主题',
+    status: 'deleted_by_admin', spoiler: false, likes: 0, replies: 0, time: '11-29 14:05', canEdit: false,
+    content: '（该评论已被管理员删除）',
+    modReason: '包含非站内外部群号引流信息，请使用站内讨论广场交流。'
+  }
+];
+
+const RECEIVED_REPLIES = [
+  {
+    id: 601, badge: '#综合交流', accent: 'blue', author: 'chenhao', avatar: 'C', avatarBg: '#d97706', lv: 3, time: '11 分钟前',
+    replyText: '算我一个！区间 DP 推荐先做石子合并，状态转移方程最直观，今晚八点一起开刷？',
+    quoted: '我：2026 年 12 月刷题打卡第 5 天 ✅ 刚把《动态规划核心专题》里的背包系列全部 AC…'
+  },
+  {
+    id: 602, badge: 'C6 · 11 月校内月赛', accent: 'purple', author: 'alice', avatar: 'A', avatarBg: '#16a34a', lv: 4, time: '1 小时前',
+    replyText: 'F 题用树上差分 + DFS 序只需要 35 行代码，比倍增 LCA 写起来稳很多，我把思路贴在比赛讨论区第 3 楼了！',
+    quoted: '我：这场的 E 题构造很有意思！… 大家对 F 题的树上差分有更简洁的写法吗？'
+  },
+  {
+    id: 603, badge: '#算法求助', accent: 'emerald', author: '王助教', avatar: '王', avatarBg: '#9333ea', lv: 4, role: 'teacher', time: '昨天 19:40',
+    replyText: '补充一点：等价写法是维护 vis[u] 数组，第一次出堆时标记已确定最短路，后续重复出堆直接 continue。',
+    quoted: '我：因为同一个点可能以更短距离多次入堆，不跳过过期状态在稠密图里会退化…'
+  }
+];
+
+const ADMIN_COMMENTS = [
+  {
+    id: 842, targetType: 'global', badge: '#经验分享', accent: 'purple', author: '林晓宇', username: 'linxy', ip: '10.18.42.19',
+    status: 'pending_review', pinned: false, spoiler: false, likes: 0, replies: 0, time: '42 分钟前',
+    content: '整理了一份校内算法队常用模板仓库说明与本地编译脚本，附带一份 https://oi-wiki.org 链接供大家参考。',
+    rules: ['external_link_review'], reports: [], selected: true, modReason: ''
+  },
+  {
+    id: 839, targetType: 'problem', badge: 'P1042 · 线段树区间加', accent: 'cyan', author: 'guest_99', username: 'guest_99', ip: '192.168.12.88',
+    status: 'hidden_by_reports', pinned: false, spoiler: false, likes: 1, replies: 0, time: '1 小时前',
+    content: '代写课程设计、实验报告与算法作业，加微信号 abc123456 包过测试点！',
+    rules: ['contact_heuristic', 'auto_hidden_3_reports'],
+    reports: [
+      { reporter: 'alice', reason: '广告/水军', detail: '疑似代写广告引流' },
+      { reporter: 'linxy', reason: '广告/水军', detail: '刷屏发微信号' },
+      { reporter: 'chenhao', reason: '违法违规', detail: '学术不端代写广告' }
+    ],
+    selected: true, modReason: ''
+  },
+  {
+    id: 835, targetType: 'global', badge: '#算法求助', accent: 'emerald', author: 'stud2025', username: 'stud2025', ip: '10.18.19.7',
+    status: 'published', pinned: false, spoiler: false, likes: 9, replies: 2, time: '2 小时前',
+    content: '请教大家：写 Dijkstra 求最短路时，为什么用小根堆取出队头节点后要加一句 if (d > dist[u]) continue;？',
+    rules: [], reports: [{ reporter: 'zhangw', reason: '其他', detail: '误点测试举报，内容正常' }],
+    selected: false, modReason: ''
+  },
+  {
+    id: 828, targetType: 'contest', badge: 'C6 · 11 月校内月赛', accent: 'purple', author: '林晓宇', username: 'linxy', ip: '10.18.42.19',
+    status: 'published', pinned: true, spoiler: false, likes: 34, replies: 11, time: '12-02 20:10',
+    content: '这场的 E 题构造很有意思！把奇偶下标拆开之后本质上是一个贪心配对问题，赛后补题 20 分钟就过了。',
+    rules: [], reports: [], selected: false, modReason: ''
+  }
+];
+
+let profileTab = 'mine';
+let myTargetFilter = 'all';
+let adminTab = 'queue';
+let adminQueueMode = 'actionable';
+
+function statusBadgeHtml(st) {
+  if (st === 'published') return '<span class="st-tag st-published">已发布</span>';
+  if (st === 'pending_review') return '<span class="st-tag st-pending">待审核</span>';
+  if (st === 'hidden_by_reports') return '<span class="st-tag st-danger">举报折叠</span>';
+  if (st === 'deleted_by_admin') return '<span class="st-tag st-danger">管理员已删</span>';
+  return '<span class="st-tag st-muted">作者已删</span>';
+}
+
+function setProfileTab(tab) {
+  profileTab = tab;
+  document.getElementById('ptab-mine').classList.toggle('active', tab === 'mine');
+  document.getElementById('ptab-replies').classList.toggle('active', tab === 'replies');
+  document.getElementById('profile-mine-panel').classList.toggle('hidden', tab !== 'mine');
+  document.getElementById('profile-replies-panel').classList.toggle('hidden', tab !== 'replies');
+  if (tab === 'mine') renderMyComments();
+  else renderReceivedReplies();
+}
+
+function setMyTargetFilter(btn, f) {
+  myTargetFilter = f;
+  btn.parentElement.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderMyComments();
+}
+
+function renderMyComments() {
+  const st = document.getElementById('my-status-filter').value;
+  const q = (document.getElementById('my-search').value || '').trim().toLowerCase();
+  const items = MY_COMMENTS.filter(c => {
+    if (myTargetFilter !== 'all' && c.targetType !== myTargetFilter) return false;
+    if (st !== 'all' && c.status !== st) return false;
+    if (q && !c.content.toLowerCase().includes(q) && !c.badge.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById('my-comments-list').innerHTML = items.map(c => `
+    <div class="mc-card">
+      <div class="mc-top">
+        <div class="mc-left">
+          <span class="source-pill accent-${c.accent}">${c.badge}</span>
+          <span class="tab-badge">${c.kind}</span>
+          ${c.spoiler ? '<span class="st-tag st-muted">含剧透</span>' : ''}
+          ${statusBadgeHtml(c.status)}
+        </div>
+        <span class="c-time tabular-nums">${c.time}</span>
+      </div>
+      <div style="font-size:13.5px;color:var(--text-primary);line-height:1.6">${c.content}</div>
+      ${c.modReason ? `<div class="mod-reason-box">管理员删除原因：${c.modReason}</div>` : ''}
+      <div class="feed-bottom" style="margin-top:10px">
+        <span class="tabular-nums" style="display:flex;gap:14px"><span>▲ ${c.likes}</span><span>💬 ${c.replies}</span></span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-sm" onclick="switchPage('discussions')">查看原讨论</button>
+          ${c.canEdit ? '<button class="btn btn-sm">✎ 编辑</button>' : ''}
+          ${c.status !== 'deleted_by_admin' ? `<button class="btn btn-sm" style="color:var(--verdict-wa)" onclick="deleteMyComment(${c.id})">删除</button>` : ''}
+        </div>
+      </div>
+    </div>
+  `).join('') || '<div style="padding:28px;text-align:center;color:var(--text-secondary)">暂无符合条件的评论</div>';
+}
+
+function deleteMyComment(id) {
+  const idx = MY_COMMENTS.findIndex(x => x.id === id);
+  if (idx >= 0) { MY_COMMENTS.splice(idx, 1); renderMyComments(); }
+}
+
+function renderReceivedReplies() {
+  document.getElementById('received-replies-list').innerHTML = RECEIVED_REPLIES.map(r => `
+    <div class="mc-card">
+      <div class="mc-top">
+        <div class="mc-left">
+          <span class="avatar avatar-sm" style="background:${r.avatarBg}">${r.avatar}</span>
+          <strong style="font-size:13px">${r.author}</strong>
+          <span class="lv-badge lv-${r.lv}">Lv.${r.lv}</span>
+          ${r.role === 'teacher' ? '<span class="role-tag role-teacher">教师</span>' : ''}
+          <span style="font-size:12px;color:var(--text-tertiary)">回复了你 ·</span>
+          <span class="source-pill accent-${r.accent}">${r.badge}</span>
+        </div>
+        <span class="c-time tabular-nums">${r.time}</span>
+      </div>
+      <div style="font-size:13.5px;color:var(--text-primary);line-height:1.6">${r.replyText}</div>
+      <div class="quote-box">${r.quoted}</div>
+      <div style="display:flex;justify-content:flex-end">
+        <button class="btn btn-sm btn-primary" onclick="switchPage('discussions')">前往原讨论回复 →</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function setAdminTab(tab) {
+  adminTab = tab;
+  ['queue', 'all', 'channels', 'words', 'config'].forEach(t => {
+    document.getElementById('atab-' + t).classList.toggle('active', t === tab);
+  });
+  document.getElementById('admin-comments-panel').classList.toggle('hidden', tab !== 'queue' && tab !== 'all');
+  document.getElementById('admin-channels-panel').classList.toggle('hidden', tab !== 'channels');
+  document.getElementById('admin-extra-panel').classList.toggle('hidden', tab !== 'words' && tab !== 'config');
+  document.getElementById('admin-filter-left').classList.toggle('hidden', tab === 'all');
+  if (tab === 'queue' || tab === 'all') renderAdminComments();
+  if (tab === 'channels') renderAdminChannels();
+}
+
+function setAdminQueueMode(btn, m) {
+  adminQueueMode = m;
+  btn.parentElement.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAdminComments();
+}
+
+function renderAdminComments() {
+  const tf = document.getElementById('admin-target-filter').value;
+  const q = (document.getElementById('admin-q').value || '').trim().toLowerCase();
+  const rows = ADMIN_COMMENTS.filter(c => {
+    if (adminTab === 'queue') {
+      if (adminQueueMode === 'actionable' && !(c.status === 'pending_review' || c.status === 'hidden_by_reports' || c.reports.length > 0)) return false;
+      if (adminQueueMode === 'pending_review' && c.status !== 'pending_review') return false;
+      if (adminQueueMode === 'reported' && c.reports.length === 0) return false;
+      if (adminQueueMode === 'hidden_by_reports' && c.status !== 'hidden_by_reports') return false;
+    }
+    if (tf !== 'all' && c.targetType !== tf) return false;
+    if (q && !c.content.toLowerCase().includes(q) && !c.author.toLowerCase().includes(q) && !c.ip.includes(q)) return false;
+    return true;
+  });
+
+  const selCount = rows.filter(r => r.selected).length;
+  document.getElementById('admin-batch-bar').classList.toggle('hidden', selCount === 0);
+  document.getElementById('admin-selected-count').textContent = selCount;
+
+  document.getElementById('admin-comments-tbody').innerHTML = rows.map(c => `
+    <tr>
+      <td><input type="checkbox" ${c.selected ? 'checked' : ''} onchange="toggleAdminRow(${c.id}, this.checked)"></td>
+      <td class="mono" style="color:var(--text-secondary)">#${c.id}</td>
+      <td>
+        <div style="margin-bottom:4px"><strong>${c.author}</strong> <span style="color:var(--text-tertiary)">@${c.username}</span></div>
+        <div style="margin-bottom:3px"><span class="source-pill accent-${c.accent}" style="font-size:11px;padding:1px 7px">${c.badge}</span></div>
+        <div class="mono" style="color:var(--text-tertiary);font-size:11px">IP: ${c.ip}</div>
+      </td>
+      <td>
+        <div style="color:var(--text-primary);line-height:1.5;cursor:pointer" onclick="openAdminDrawer(${c.id})">
+          ${c.pinned ? '<span class="pin-tag" style="margin-right:5px">📌 置顶</span>' : ''}${c.content}
+        </div>
+        ${c.rules.map(r => `<span class="rule-chip">${r}</span>`).join('')}
+        ${c.reports.length ? `<div class="report-mini">⚑ ${c.reports.length} 条未处理举报：${c.reports[0].reason}（@${c.reports[0].reporter}：${c.reports[0].detail}）</div>` : ''}
+      </td>
+      <td>${statusBadgeHtml(c.status)}</td>
+      <td class="tabular-nums" style="color:var(--text-secondary)">${c.time}</td>
+      <td style="text-align:right;white-space:nowrap">
+        <button class="btn btn-sm btn-ghost" onclick="openAdminDrawer(${c.id})">详情</button>
+        ${c.status === 'published' ? `<button class="btn btn-sm btn-ghost" onclick="toggleAdminPin(${c.id})">${c.pinned ? '取消置顶' : '置顶'}</button>` : `<button class="btn btn-sm" style="color:var(--verdict-ac)" onclick="adminSingleApprove(${c.id})">通过</button>`}
+        <button class="btn btn-sm" style="color:var(--verdict-wa)" onclick="adminSingleDelete(${c.id})">删评</button>
+      </td>
+    </tr>
+  `).join('') || '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--text-secondary)">当前筛选条件下暂无评论</td></tr>';
+}
+
+function toggleAdminRow(id, checked) {
+  const r = ADMIN_COMMENTS.find(x => x.id === id);
+  if (r) { r.selected = checked; renderAdminComments(); }
+}
+function toggleSelectAllAdmin(checked) {
+  ADMIN_COMMENTS.forEach(x => { x.selected = checked; });
+  renderAdminComments();
+}
+function adminSingleApprove(id) {
+  const r = ADMIN_COMMENTS.find(x => x.id === id);
+  if (r) { r.status = 'published'; r.reports = []; r.selected = false; renderAdminComments(); }
+}
+function adminSingleDelete(id) {
+  const r = ADMIN_COMMENTS.find(x => x.id === id);
+  if (r) { r.status = 'deleted_by_admin'; r.reports = []; r.selected = false; renderAdminComments(); }
+}
+function toggleAdminPin(id) {
+  const r = ADMIN_COMMENTS.find(x => x.id === id);
+  if (r) { r.pinned = !r.pinned; renderAdminComments(); }
+}
+function adminBatchAction(act) {
+  ADMIN_COMMENTS.filter(x => x.selected).forEach(r => {
+    r.status = act === 'approve' ? 'published' : 'deleted_by_admin';
+    r.reports = [];
+    r.selected = false;
+  });
+  renderAdminComments();
+}
+
+function openAdminDrawer(id) {
+  const c = ADMIN_COMMENTS.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('drawer-title').textContent = `评论详情 #${c.id}`;
+  document.getElementById('drawer-body').innerHTML = `
+    <div class="kv-grid">
+      <div><span style="color:var(--text-tertiary)">作者：</span><strong>${c.author}</strong> (@${c.username})</div>
+      <div><span style="color:var(--text-tertiary)">状态：</span>${statusBadgeHtml(c.status)}</div>
+      <div><span style="color:var(--text-tertiary)">所属目标：</span><span class="source-pill accent-${c.accent}" style="font-size:11px">${c.badge}</span></div>
+      <div><span style="color:var(--text-tertiary)">客户端 IP：</span><span class="mono">${c.ip}</span></div>
+      <div><span style="color:var(--text-tertiary)">发布时间：</span>${c.time}</div>
+      <div><span style="color:var(--text-tertiary)">互动计数：</span>▲ ${c.likes} · 💬 ${c.replies}</div>
+    </div>
+    <div>
+      <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">完整评论正文</div>
+      <div class="mc-card" style="font-size:13.5px;line-height:1.65">${c.content}</div>
+    </div>
+    ${c.rules.length ? `<div><div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">命中的风控规则</div>${c.rules.map(r => `<span class="rule-chip">${r}</span>`).join('')}</div>` : ''}
+    <div>
+      <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px">举报明细 (${c.reports.length})</div>
+      ${c.reports.length ? c.reports.map(rep => `<div class="report-mini" style="margin-bottom:6px"><strong>${rep.reason}</strong> · @${rep.reporter}：${rep.detail}</div>`).join('') : '<div style="font-size:12px;color:var(--text-tertiary)">暂无举报记录</div>'}
+    </div>
+  `;
+  document.getElementById('drawer-foot').innerHTML = `
+    <button class="btn btn-sm" onclick="closeAdminDrawer()">✎ 编辑正文</button>
+    <button class="btn btn-sm" style="color:var(--verdict-ac)" onclick="adminSingleApprove(${c.id});closeAdminDrawer()">✓ 审核通过/恢复</button>
+    <button class="btn btn-sm" style="color:var(--verdict-wa)" onclick="adminSingleDelete(${c.id});closeAdminDrawer()">✕ 删评并处分（禁言/扣分）</button>
+  `;
+  document.getElementById('admin-drawer').classList.remove('hidden');
+}
+
+function closeAdminDrawer() {
+  document.getElementById('admin-drawer').classList.add('hidden');
+}
+
+function renderAdminChannels() {
+  document.getElementById('admin-channels-tbody').innerHTML = CHANNELS.map((ch, i) => `
+    <tr>
+      <td class="mono">${ch.id}</td>
+      <td class="mono">${ch.slug}</td>
+      <td><span style="display:inline-flex;align-items:center;gap:7px"><span class="dot" style="background:var(--accent-${ch.accent})"></span><strong>${ch.name}</strong></span></td>
+      <td style="color:var(--text-secondary)">${ch.desc}</td>
+      <td class="tabular-nums">${(i + 1) * 10}</td>
+      <td class="tabular-nums">${ch.count} / <span style="color:var(--brand-primary)">+${ch.today}</span></td>
+      <td><button class="switch-pill switch-on">● 可见</button></td>
+      <td><button class="switch-pill ${ch.locked ? 'switch-warn' : ''}" onclick="toggleChannelLockById(${ch.id})">${ch.locked ? '🔒 已锁定' : '开放中'}</button></td>
+      <td style="text-align:right"><button class="btn btn-sm btn-ghost">编辑</button></td>
+    </tr>
+  `).join('');
+}
+
+function toggleChannelLockById(id) {
+  const ch = CHANNELS.find(c => c.id === id);
+  if (ch) { ch.locked = !ch.locked; renderAdminChannels(); renderChannelNav(); }
+}
+
+function switchPage(page) {
+  currentPage = page;
+  document.getElementById('page-discussions').classList.toggle('hidden', page !== 'discussions' && page !== 'feed');
+  document.getElementById('page-home').classList.toggle('hidden', page !== 'home');
+  document.getElementById('page-profile').classList.toggle('hidden', page !== 'profile');
+  document.getElementById('page-admin').classList.toggle('hidden', page !== 'admin');
+  document.getElementById('channel-panel').classList.toggle('hidden', page !== 'discussions');
+  document.getElementById('feed-panel').classList.toggle('hidden', page !== 'feed');
+
+  document.getElementById('view-btn-plaza').classList.toggle('active', page === 'discussions');
+  document.getElementById('view-btn-feed').classList.toggle('active', page === 'feed');
+  document.getElementById('view-btn-home').classList.toggle('active', page === 'home');
+  document.getElementById('view-btn-profile').classList.toggle('active', page === 'profile');
+  document.getElementById('view-btn-admin').classList.toggle('active', page === 'admin');
+
+  document.getElementById('nav-home').classList.toggle('active', page === 'home');
+  document.getElementById('nav-discussions').classList.toggle('active', page === 'discussions' || page === 'feed');
+
+  renderChannelNav();
+  if (page === 'discussions') renderChannelContent();
+  if (page === 'feed') renderFeed();
+  if (page === 'profile') setProfileTab(profileTab);
+  if (page === 'admin') setAdminTab(adminTab);
+}
+
+function selectChannel(slug) {
+  activeChannelSlug = slug;
+  switchPage('discussions');
+}
+
+function openFeedTarget(scope, hint) {
+  if (scope === 'global') {
+    const slug = hint.split('channel=')[1] || 'general';
+    selectChannel(slug);
+  } else {
+    switchPage('discussions');
+  }
+}
+
+function toggleChannelLock() {
+  const ch = CHANNELS.find(c => c.slug === activeChannelSlug);
+  if (ch) { ch.locked = !ch.locked; renderChannelNav(); renderChannelContent(); }
+}
+
+function setSort(btn, s) {
+  currentSort = s;
+  btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderChannelContent();
+}
+
+function setFeedScope(btn, s) {
+  feedScope = s;
+  btn.parentElement.querySelectorAll('.filter-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFeed();
+}
+
+function setFeedSort(btn, s) {
+  feedSort = s;
+  btn.parentElement.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderFeed();
+}
+
+function revealSpoiler(id) {
+  revealedSpoilers.add(id);
+  renderChannelContent();
+}
+
+function toggleLike(id) {
+  for (const ch of CHANNELS) {
+    const c = ch.comments.find(x => x.id === id);
+    if (c) { c.liked = !c.liked; c.likes += c.liked ? 1 : -1; break; }
+  }
+  renderChannelContent();
+}
+
+function setComposerMode(mode) {
+  const ta = document.getElementById('composer-input');
+  const pv = document.getElementById('composer-preview');
+  document.getElementById('ctab-write').classList.toggle('active', mode === 'write');
+  document.getElementById('ctab-preview').classList.toggle('active', mode === 'preview');
+  ta.classList.toggle('hidden', mode !== 'write');
+  pv.classList.toggle('hidden', mode === 'write');
+  if (mode === 'preview') {
+    const val = ta.value.trim();
+    pv.innerHTML = val ? val.replace(/</g, '&lt;').replace(/\n/g, '<br>') : '<span style="color:var(--text-tertiary)">暂无预览内容</span>';
+  }
+}
+
+function updateCharCount() {
+  document.getElementById('char-count').textContent = `${document.getElementById('composer-input').value.length} / 2000`;
+}
+
+function focusComposer() {
+  if (currentPage !== 'discussions') switchPage('discussions');
+  const el = document.getElementById('composer-input');
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  setTimeout(() => el.focus(), 200);
+}
+
+function submitDemoComment() {
+  const ta = document.getElementById('composer-input');
+  const txt = ta.value.trim();
+  if (!txt) return;
+  const ch = CHANNELS.find(c => c.slug === activeChannelSlug);
+  ch.comments.unshift({
+    id: Date.now(), pinned: false, author: '林晓宇', avatar: '林', avatarBg: '#2563eb', role: 'user', lv: 4,
+    time: '刚刚', likes: 0, liked: false, spoiler: document.getElementById('composer-spoiler').checked,
+    body: '<p>' + txt.replace(/</g, '&lt;').replace(/\n/g, '<br>') + '</p>',
+    replies: []
+  });
+  ch.count += 1; ch.today += 1;
+  ta.value = '';
+  document.getElementById('composer-spoiler').checked = false;
+  updateCharCount();
+  setComposerMode('write');
+  renderChannelNav();
+  renderChannelContent();
+}
+
+function applyTheme(dark) {
+  document.documentElement.classList.toggle('dark', dark);
+  document.getElementById('theme-toggle').textContent = dark ? '☾ 暗色' : '☀ 亮色';
+}
+
+function toggleTheme() {
+  applyTheme(!document.documentElement.classList.contains('dark'));
+}
+
+// Init from query params (?theme=dark&page=home&channel=help&clean=1)
+(function init() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('clean') === '1') {
+    document.documentElement.classList.add('clean-shot');
+    const bar = document.querySelector('.demo-bar');
+    if (bar) bar.classList.add('hidden');
+  }
+  applyTheme(params.get('theme') === 'dark');
+  const ch = params.get('channel');
+  if (ch && CHANNELS.some(c => c.slug === ch)) activeChannelSlug = ch;
+  renderHomeDiscussions();
+  const page = params.get('page');
+  if (['home', 'feed', 'profile', 'admin'].includes(page)) switchPage(page);
+  else switchPage('discussions');
+  if (params.get('drawer') === '1' && page === 'admin') openAdminDrawer(839);
+})();
+</script>
+</body>
+</html>

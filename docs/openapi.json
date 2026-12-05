@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.13.0"
+    "version": "3.14.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -239,6 +239,32 @@
             }
           },
           {
+            "name": "only_actionable",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AdminCommentSort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -298,6 +324,35 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BatchDeleteCommentsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/batch-moderate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_batch_moderate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchModerateCommentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchModerateResponse"
                 }
               }
             }
@@ -532,6 +587,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SensitiveWordRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/summary": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_comment_summary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommentSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/comments/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_comment_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Comment ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminCommentDetail"
                 }
               }
             }
@@ -995,6 +1100,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContestRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/discussion-channels": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_discussion_channels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscussionChannelListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_create_discussion_channel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDiscussionChannelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscussionChannelItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/discussion-channels/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_update_discussion_channel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Channel ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDiscussionChannelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscussionChannelItem"
                 }
               }
             }
@@ -3419,6 +3611,223 @@
         }
       }
     },
+    "/api/v1/comments/feed": {
+      "get": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "comment_feed",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CommentFeedScope"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CommentFeedSort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_CommentFeedItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/me": {
+      "get": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "my_comments",
+        "parameters": [
+          {
+            "name": "target_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CommentTargetType"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/MyCommentStatusFilter"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCommentsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/comments/me/replies": {
+      "get": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "my_received_replies",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_ReceivedReplyItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/comments/target-lock": {
       "patch": {
         "tags": [
@@ -4097,6 +4506,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedResponse_SubmissionSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discussion-channels": {
+      "get": {
+        "tags": [
+          "Comments"
+        ],
+        "operationId": "public_discussion_channels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscussionChannelListResponse"
                 }
               }
             }
@@ -5858,7 +6286,7 @@
           }
         }
       },
-      "AdminCommentItem": {
+      "AdminCommentDetail": {
         "type": "object",
         "required": [
           "id",
@@ -5869,6 +6297,161 @@
           "author_nickname",
           "author_role",
           "content_md",
+          "contains_spoiler",
+          "is_pinned",
+          "status",
+          "like_count",
+          "reply_count",
+          "report_count",
+          "client_ip",
+          "matched_rules",
+          "moderation_reason",
+          "created_at",
+          "reports"
+        ],
+        "properties": {
+          "author_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "author_nickname": {
+            "type": "string"
+          },
+          "author_role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "author_username": {
+            "type": "string"
+          },
+          "client_ip": {
+            "type": "string"
+          },
+          "contains_spoiler": {
+            "type": "boolean"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_pinned": {
+            "type": "boolean"
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "matched_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "moderated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "moderated_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "moderated_by_nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moderation_reason": {
+            "type": "string"
+          },
+          "parent_excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parent_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "reply_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "report_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentReportItem"
+            }
+          },
+          "root_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentStatus"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/CommentTargetType"
+          }
+        }
+      },
+      "AdminCommentItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "author_id",
+          "author_username",
+          "author_nickname",
+          "author_role",
+          "content_excerpt",
           "contains_spoiler",
           "is_pinned",
           "status",
@@ -5902,11 +6485,18 @@
           "contains_spoiler": {
             "type": "boolean"
           },
-          "content_md": {
+          "content_excerpt": {
             "type": "string"
           },
           "created_at": {
             "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date-time"
           },
           "id": {
@@ -5946,9 +6536,21 @@
               "$ref": "#/components/schemas/CommentReportItem"
             }
           },
+          "parent_excerpt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "reply_count": {
             "type": "integer",
             "format": "int32"
+          },
+          "reply_to_nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "report_count": {
             "type": "integer",
@@ -5968,8 +6570,78 @@
             "type": "integer",
             "format": "int64"
           },
+          "target_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "target_type": {
             "$ref": "#/components/schemas/CommentTargetType"
+          }
+        }
+      },
+      "AdminCommentSort": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "most_liked",
+          "most_reported"
+        ]
+      },
+      "AdminCommentSummary": {
+        "type": "object",
+        "required": [
+          "pending_review_count",
+          "open_reports_count",
+          "hidden_by_reports_count",
+          "actionable_count",
+          "today_count",
+          "muted_users_count",
+          "total_channels",
+          "enabled",
+          "moderation_mode"
+        ],
+        "properties": {
+          "actionable_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "hidden_by_reports_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "moderation_mode": {
+            "$ref": "#/components/schemas/CommentModerationMode"
+          },
+          "muted_users_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "open_reports_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending_review_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_channels": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -7019,6 +7691,45 @@
           }
         }
       },
+      "BatchModerateCommentsRequest": {
+        "type": "object",
+        "required": [
+          "comment_ids",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ModerateCommentAction"
+          },
+          "comment_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "BatchModerateResponse": {
+        "type": "object",
+        "required": [
+          "approved_count",
+          "deleted_count"
+        ],
+        "properties": {
+          "approved_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "deleted_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "BatchUpdateProblemsRequest": {
         "type": "object",
         "required": [
@@ -7285,6 +7996,13 @@
           "solved_problem"
         ],
         "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Gravatar-compatible avatar resolved server-side; never exposes the email itself."
+          },
           "id": {
             "type": "integer",
             "format": "int64"
@@ -7384,6 +8102,139 @@
             "type": "boolean"
           }
         }
+      },
+      "CommentEligibility": {
+        "type": "object",
+        "required": [
+          "can_comment",
+          "reason",
+          "min_points_required",
+          "my_lifetime_points",
+          "email_verified"
+        ],
+        "properties": {
+          "can_comment": {
+            "type": "boolean"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "min_points_required": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mute_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mute_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "my_lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CommentEligibilityReason"
+          }
+        }
+      },
+      "CommentEligibilityReason": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "muted",
+          "points",
+          "email_unverified",
+          "readonly",
+          "disabled"
+        ]
+      },
+      "CommentFeedItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "target_title",
+          "author",
+          "excerpt",
+          "contains_spoiler",
+          "like_count",
+          "reply_count",
+          "created_at"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/CommentAuthorView"
+          },
+          "contains_spoiler": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reply_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "target_accent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_title": {
+            "type": "string"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/CommentTargetType"
+          }
+        }
+      },
+      "CommentFeedScope": {
+        "type": "string",
+        "enum": [
+          "all",
+          "global",
+          "problem",
+          "contest"
+        ]
+      },
+      "CommentFeedSort": {
+        "type": "string",
+        "enum": [
+          "newest",
+          "hot"
+        ]
       },
       "CommentItem": {
         "type": "object",
@@ -7606,6 +8457,20 @@
           "detail": {
             "type": "string"
           },
+          "handled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "handled_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "handled_note": {
             "type": "string"
           },
@@ -7672,7 +8537,8 @@
         "type": "string",
         "enum": [
           "problem",
-          "contest"
+          "contest",
+          "global"
         ]
       },
       "ConfirmPasswordResetRequest": {
@@ -8266,6 +9132,45 @@
           }
         }
       },
+      "CreateDiscussionChannelInput": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "name_en",
+          "accent"
+        ],
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "comments_locked": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "description_en": {
+            "type": "string"
+          },
+          "is_visible": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "CreateJudgeTokenRequest": {
         "type": "object",
         "required": [
@@ -8718,6 +9623,87 @@
           }
         }
       },
+      "DiscussionChannelItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "name_en",
+          "description",
+          "description_en",
+          "accent",
+          "sort_order",
+          "is_visible",
+          "comments_locked",
+          "comment_count",
+          "today_count"
+        ],
+        "properties": {
+          "accent": {
+            "type": "string"
+          },
+          "comment_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "comments_locked": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "description_en": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_visible": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sort_order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "today_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DiscussionChannelListResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "enabled",
+          "moderation_mode"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DiscussionChannelItem"
+            }
+          },
+          "moderation_mode": {
+            "$ref": "#/components/schemas/CommentModerationMode"
+          }
+        }
+      },
       "DrainJudgeRequest": {
         "type": "object",
         "required": [
@@ -9019,7 +10005,9 @@
           "trend",
           "announcements",
           "recent_submissions",
-          "featured_lists"
+          "featured_lists",
+          "comments_enabled",
+          "recent_discussions"
         ],
         "properties": {
           "announcements": {
@@ -9027,6 +10015,9 @@
             "items": {
               "$ref": "#/components/schemas/AnnouncementRow"
             }
+          },
+          "comments_enabled": {
+            "type": "boolean"
           },
           "featured_lists": {
             "type": "array",
@@ -9036,6 +10027,12 @@
           },
           "overview": {
             "$ref": "#/components/schemas/StatsOverview"
+          },
+          "recent_discussions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CommentFeedItem"
+            }
           },
           "recent_submissions": {
             "type": "array",
@@ -9603,6 +10600,192 @@
           }
         }
       },
+      "MyCommentItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_type",
+          "target_id",
+          "target_accessible",
+          "content_md",
+          "contains_spoiler",
+          "is_pinned",
+          "status",
+          "like_count",
+          "reply_count",
+          "can_edit",
+          "can_delete",
+          "created_at"
+        ],
+        "properties": {
+          "can_delete": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "contains_spoiler": {
+            "type": "boolean"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_pinned": {
+            "type": "boolean"
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moderation_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reply_to_nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "root_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentStatus"
+          },
+          "target_accent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_accessible": {
+            "type": "boolean"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/CommentTargetType"
+          }
+        }
+      },
+      "MyCommentStatusFilter": {
+        "type": "string",
+        "enum": [
+          "all",
+          "published",
+          "pending",
+          "hidden_or_deleted"
+        ]
+      },
+      "MyCommentSummary": {
+        "type": "object",
+        "required": [
+          "total_comments",
+          "published_count",
+          "pending_count",
+          "total_likes",
+          "received_replies_count"
+        ],
+        "properties": {
+          "pending_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "published_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "received_replies_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_comments": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_likes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "MyCommentsResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "summary",
+          "eligibility"
+        ],
+        "properties": {
+          "eligibility": {
+            "$ref": "#/components/schemas/CommentEligibility"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyCommentItem"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/MyCommentSummary"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "MyPointsSummaryResponse": {
         "type": "object",
         "required": [
@@ -9680,7 +10863,7 @@
                 "author_username",
                 "author_nickname",
                 "author_role",
-                "content_md",
+                "content_excerpt",
                 "contains_spoiler",
                 "is_pinned",
                 "status",
@@ -9714,11 +10897,18 @@
                 "contains_spoiler": {
                   "type": "boolean"
                 },
-                "content_md": {
+                "content_excerpt": {
                   "type": "string"
                 },
                 "created_at": {
                   "type": "string",
+                  "format": "date-time"
+                },
+                "edited_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
                   "format": "date-time"
                 },
                 "id": {
@@ -9758,9 +10948,21 @@
                     "$ref": "#/components/schemas/CommentReportItem"
                   }
                 },
+                "parent_excerpt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "reply_count": {
                   "type": "integer",
                   "format": "int32"
+                },
+                "reply_to_nickname": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "report_count": {
                   "type": "integer",
@@ -9779,6 +10981,18 @@
                 "target_id": {
                   "type": "integer",
                   "format": "int64"
+                },
+                "target_slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "target_type": {
                   "$ref": "#/components/schemas/CommentTargetType"
@@ -10108,6 +11322,96 @@
                 },
                 "title": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_CommentFeedItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "target_type",
+                "target_id",
+                "target_title",
+                "author",
+                "excerpt",
+                "contains_spoiler",
+                "like_count",
+                "reply_count",
+                "created_at"
+              ],
+              "properties": {
+                "author": {
+                  "$ref": "#/components/schemas/CommentAuthorView"
+                },
+                "contains_spoiler": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "like_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "reply_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "target_accent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "target_slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_title": {
+                  "type": "string"
+                },
+                "target_type": {
+                  "$ref": "#/components/schemas/CommentTargetType"
                 }
               }
             }
@@ -10795,6 +12099,94 @@
                 "user_status": {
                   "type": "string",
                   "description": "Per-user status when logged in: \"solved\", \"attempted\", or \"none\"."
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_ReceivedReplyItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "author",
+                "excerpt",
+                "contains_spoiler",
+                "quoted_excerpt",
+                "target_type",
+                "target_id",
+                "target_title",
+                "target_accessible",
+                "created_at"
+              ],
+              "properties": {
+                "author": {
+                  "$ref": "#/components/schemas/CommentAuthorView"
+                },
+                "contains_spoiler": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "quoted_excerpt": {
+                  "type": "string"
+                },
+                "target_accent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_accessible": {
+                  "type": "boolean"
+                },
+                "target_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "target_slug": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target_title": {
+                  "type": "string"
+                },
+                "target_type": {
+                  "$ref": "#/components/schemas/CommentTargetType"
                 }
               }
             }
@@ -12452,6 +13844,68 @@
           }
         }
       },
+      "ReceivedReplyItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "excerpt",
+          "contains_spoiler",
+          "quoted_excerpt",
+          "target_type",
+          "target_id",
+          "target_title",
+          "target_accessible",
+          "created_at"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/CommentAuthorView"
+          },
+          "contains_spoiler": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quoted_excerpt": {
+            "type": "string"
+          },
+          "target_accent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_accessible": {
+            "type": "boolean"
+          },
+          "target_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target_slug": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_title": {
+            "type": "string"
+          },
+          "target_type": {
+            "$ref": "#/components/schemas/CommentTargetType"
+          }
+        }
+      },
       "RegisterRequest": {
         "type": "object",
         "required": [
@@ -13899,6 +15353,60 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "UpdateDiscussionChannelInput": {
+        "type": "object",
+        "properties": {
+          "accent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "comments_locked": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_visible": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name_en": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sort_order": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           }
         }
       },

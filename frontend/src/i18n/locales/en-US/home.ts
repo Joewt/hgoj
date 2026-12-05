@@ -80,4 +80,11 @@ export default {
     viewAll: 'Submissions',
     empty: 'No trend data yet',
   },
+  discussions: {
+    title: 'Community highlights',
+    viewAll: 'Open discussions',
+    empty: 'No public discussions yet',
+    emptyHint: 'Start the first topic in the discussions plaza and share algorithm ideas with your peers.',
+    spoiler: 'Contains ideas / code (spoiler protected). Open the original thread to read it',
+  },
 }

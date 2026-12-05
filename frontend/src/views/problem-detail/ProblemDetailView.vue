@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { Promotion, VideoPlay } from '@element-plus/icons-vue'
@@ -44,7 +44,13 @@ const selectedLangId = ref<number>(Number(localStorage.getItem('hgoj_last_lang')
 const sourceCode = ref('')
 const fontSize = ref(14)
 const isSplitLayout = ref(true)
-const leftTab = ref<'statement' | 'discussion'>('statement')
+
+/** 读取 ?tab=discussion（仅练习题目有讨论 Tab；比赛题目讨论区在比赛详情页）。 */
+function tabFromQuery(): 'statement' | 'discussion' {
+  return route.query.tab === 'discussion' && !contestId.value ? 'discussion' : 'statement'
+}
+
+const leftTab = ref<'statement' | 'discussion'>(tabFromQuery())
 const leftRatio = ref(48)
 const showDrawer = ref(false)
 const drawerTab = ref<'run' | 'submit'>('submit')
@@ -358,7 +364,7 @@ function stopDrag() {
   window.removeEventListener('mouseup', stopDrag)
 }
 
-onMounted(async () => {
+async function loadProblem() {
   loading.value = true
   try {
     const [probData, langRes] = await Promise.all([
@@ -389,6 +395,40 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+
+// ?tab=discussion 深链：读取 + 监听 + 回写（保留其他查询参数）
+watch(
+  () => route.query.tab,
+  () => {
+    const next = tabFromQuery()
+    if (next !== leftTab.value) leftTab.value = next
+  },
+)
+
+watch(leftTab, (tab) => {
+  if (tabFromQuery() === tab) return
+  const query: LocationQueryRaw = { ...route.query }
+  if (tab === 'discussion') query.tab = 'discussion'
+  else delete query.tab
+  // 切回题面时不再保留楼层锚点
+  void router.replace({ query, hash: tab === 'discussion' ? route.hash : '' })
+})
+
+const problemRouteKey = computed(() =>
+  [route.params.contestId ?? '', route.params.label ?? '', route.params.id ?? ''].join('/'),
+)
+
+// 题目 / 比赛题目标识变化时重新拉取数据（组件被复用，不会自动重新挂载）；
+// 仅 query/hash 变化（切 Tab、锚点）不会重置数据，避免讨论区被卸载。
+watch(problemRouteKey, () => {
+  problem.value = null
+  leftTab.value = tabFromQuery()
+  void loadProblem()
+})
+
+onMounted(() => {
+  void loadProblem()
 })
 
 onBeforeUnmount(() => {

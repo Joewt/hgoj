@@ -68,6 +68,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/comments/batch-moderate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_batch_moderate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/comments/config": {
         parameters: {
             query?: never;
@@ -146,6 +162,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["admin_update_sensitive_word"];
+        trace?: never;
+    };
+    "/api/v1/admin/comments/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_comment_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_comment_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/comments/{id}/moderate": {
@@ -306,6 +354,38 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/discussion-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_discussion_channels"];
+        put?: never;
+        post: operations["admin_create_discussion_channel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/discussion-channels/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin_update_discussion_channel"];
         trace?: never;
     };
     "/api/v1/admin/email-logs": {
@@ -1236,6 +1316,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/comments/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["comment_feed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["my_comments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/comments/me/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["my_received_replies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/comments/target-lock": {
         parameters: {
             query?: never;
@@ -1452,6 +1580,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_contest_submissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/discussion-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["public_discussion_channels"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2034,7 +2178,7 @@ export interface components {
             /** Format: int64 */
             deleted: number;
         };
-        AdminCommentItem: {
+        AdminCommentDetail: {
             /** Format: int64 */
             author_id: number;
             author_nickname: string;
@@ -2045,6 +2189,50 @@ export interface components {
             content_md: string;
             /** Format: date-time */
             created_at: string;
+            /** Format: date-time */
+            edited_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            is_pinned: boolean;
+            /** Format: int32 */
+            like_count: number;
+            matched_rules: string[];
+            /** Format: date-time */
+            moderated_at?: string | null;
+            /** Format: int64 */
+            moderated_by?: number | null;
+            moderated_by_nickname?: string | null;
+            moderation_reason: string;
+            parent_excerpt?: string | null;
+            /** Format: int64 */
+            parent_id?: number | null;
+            /** Format: int32 */
+            reply_count: number;
+            /** Format: int32 */
+            report_count: number;
+            reports: components["schemas"]["CommentReportItem"][];
+            /** Format: int64 */
+            root_id?: number | null;
+            status: components["schemas"]["CommentStatus"];
+            /** Format: int64 */
+            target_id: number;
+            target_slug?: string | null;
+            target_title?: string | null;
+            target_type: components["schemas"]["CommentTargetType"];
+        };
+        AdminCommentItem: {
+            /** Format: int64 */
+            author_id: number;
+            author_nickname: string;
+            author_role: components["schemas"]["UserRole"];
+            author_username: string;
+            client_ip: string;
+            contains_spoiler: boolean;
+            content_excerpt: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at?: string | null;
             /** Format: int64 */
             id: number;
             is_pinned: boolean;
@@ -2057,8 +2245,10 @@ export interface components {
             /** Format: int64 */
             open_report_count: number;
             open_reports: components["schemas"]["CommentReportItem"][];
+            parent_excerpt?: string | null;
             /** Format: int32 */
             reply_count: number;
+            reply_to_nickname?: string | null;
             /** Format: int32 */
             report_count: number;
             /** Format: int64 */
@@ -2066,7 +2256,29 @@ export interface components {
             status: components["schemas"]["CommentStatus"];
             /** Format: int64 */
             target_id: number;
+            target_slug?: string | null;
+            target_title?: string | null;
             target_type: components["schemas"]["CommentTargetType"];
+        };
+        /** @enum {string} */
+        AdminCommentSort: "newest" | "most_liked" | "most_reported";
+        AdminCommentSummary: {
+            /** Format: int64 */
+            actionable_count: number;
+            enabled: boolean;
+            /** Format: int64 */
+            hidden_by_reports_count: number;
+            moderation_mode: components["schemas"]["CommentModerationMode"];
+            /** Format: int64 */
+            muted_users_count: number;
+            /** Format: int64 */
+            open_reports_count: number;
+            /** Format: int64 */
+            pending_review_count: number;
+            /** Format: int64 */
+            today_count: number;
+            /** Format: int64 */
+            total_channels: number;
         };
         AdminContentMetrics: {
             /** Format: int64 */
@@ -2385,6 +2597,17 @@ export interface components {
             created_count: number;
             users: components["schemas"]["GeneratedUserCredential"][];
         };
+        BatchModerateCommentsRequest: {
+            action: components["schemas"]["ModerateCommentAction"];
+            comment_ids: number[];
+            reason?: string;
+        };
+        BatchModerateResponse: {
+            /** Format: int64 */
+            approved_count: number;
+            /** Format: int64 */
+            deleted_count: number;
+        };
         BatchUpdateProblemsRequest: {
             add_tag_ids?: number[] | null;
             /** Format: int64 */
@@ -2461,6 +2684,8 @@ export interface components {
             throughput_per_min: number;
         };
         CommentAuthorView: {
+            /** @description Gravatar-compatible avatar resolved server-side; never exposes the email itself. */
+            avatar_url?: string | null;
             /** Format: int64 */
             id: number;
             /** Format: int32 */
@@ -2498,6 +2723,43 @@ export interface components {
             rate_limit_daily_user: number;
             review_external_links: boolean;
         };
+        CommentEligibility: {
+            can_comment: boolean;
+            email_verified: boolean;
+            /** Format: int32 */
+            min_points_required: number;
+            mute_reason?: string | null;
+            /** Format: date-time */
+            mute_until?: string | null;
+            /** Format: int32 */
+            my_lifetime_points: number;
+            reason: components["schemas"]["CommentEligibilityReason"];
+        };
+        /** @enum {string} */
+        CommentEligibilityReason: "ok" | "muted" | "points" | "email_unverified" | "readonly" | "disabled";
+        CommentFeedItem: {
+            author: components["schemas"]["CommentAuthorView"];
+            contains_spoiler: boolean;
+            /** Format: date-time */
+            created_at: string;
+            excerpt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            like_count: number;
+            /** Format: int32 */
+            reply_count: number;
+            target_accent?: string | null;
+            /** Format: int64 */
+            target_id: number;
+            target_slug?: string | null;
+            target_title: string;
+            target_type: components["schemas"]["CommentTargetType"];
+        };
+        /** @enum {string} */
+        CommentFeedScope: "all" | "global" | "problem" | "contest";
+        /** @enum {string} */
+        CommentFeedSort: "newest" | "hot";
         CommentItem: {
             author: components["schemas"]["CommentAuthorView"];
             can_delete: boolean;
@@ -2559,6 +2821,10 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             detail: string;
+            /** Format: date-time */
+            handled_at?: string | null;
+            /** Format: int64 */
+            handled_by?: number | null;
             handled_note: string;
             /** Format: int64 */
             id: number;
@@ -2578,7 +2844,7 @@ export interface components {
         /** @enum {string} */
         CommentStatus: "published" | "pending_review" | "hidden_by_reports" | "deleted_by_author" | "deleted_by_admin";
         /** @enum {string} */
-        CommentTargetType: "problem" | "contest";
+        CommentTargetType: "problem" | "contest" | "global";
         ConfirmPasswordResetRequest: {
             code: string;
             email: string;
@@ -2754,6 +3020,18 @@ export interface components {
             id: number;
             status: components["schemas"]["SubmissionStatus"];
         };
+        CreateDiscussionChannelInput: {
+            accent: string;
+            comments_locked?: boolean;
+            description?: string;
+            description_en?: string;
+            is_visible?: boolean;
+            name: string;
+            name_en: string;
+            slug: string;
+            /** Format: int32 */
+            sort_order?: number;
+        };
         CreateJudgeTokenRequest: {
             name: string;
         };
@@ -2880,6 +3158,29 @@ export interface components {
         DisconnectJudgeRequest: {
             reason?: string | null;
         };
+        DiscussionChannelItem: {
+            accent: string;
+            /** Format: int64 */
+            comment_count: number;
+            comments_locked: boolean;
+            description: string;
+            description_en: string;
+            /** Format: int64 */
+            id: number;
+            is_visible: boolean;
+            name: string;
+            name_en: string;
+            slug: string;
+            /** Format: int32 */
+            sort_order: number;
+            /** Format: int64 */
+            today_count: number;
+        };
+        DiscussionChannelListResponse: {
+            enabled: boolean;
+            items: components["schemas"]["DiscussionChannelItem"][];
+            moderation_mode: components["schemas"]["CommentModerationMode"];
+        };
         DrainJudgeRequest: {
             draining: boolean;
         };
@@ -2971,8 +3272,10 @@ export interface components {
          */
         HomeStatsResponse: {
             announcements: components["schemas"]["AnnouncementRow"][];
+            comments_enabled: boolean;
             featured_lists: components["schemas"]["ProblemListSummaryRow"][];
             overview: components["schemas"]["StatsOverview"];
+            recent_discussions: components["schemas"]["CommentFeedItem"][];
             recent_submissions: components["schemas"]["SubmissionSummary"][];
             spotlight?: components["schemas"]["HomeContestSpotlight"] | null;
             trend: components["schemas"]["DailySubmissionStat"][];
@@ -3137,6 +3440,60 @@ export interface components {
             user_id: number;
             username: string;
         };
+        MyCommentItem: {
+            can_delete: boolean;
+            can_edit: boolean;
+            contains_spoiler: boolean;
+            content_md: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            is_pinned: boolean;
+            /** Format: int32 */
+            like_count: number;
+            moderation_reason?: string | null;
+            /** Format: int32 */
+            reply_count: number;
+            reply_to_nickname?: string | null;
+            /** Format: int64 */
+            root_id?: number | null;
+            status: components["schemas"]["CommentStatus"];
+            target_accent?: string | null;
+            target_accessible: boolean;
+            /** Format: int64 */
+            target_id: number;
+            target_slug?: string | null;
+            target_title?: string | null;
+            target_type: components["schemas"]["CommentTargetType"];
+        };
+        /** @enum {string} */
+        MyCommentStatusFilter: "all" | "published" | "pending" | "hidden_or_deleted";
+        MyCommentSummary: {
+            /** Format: int64 */
+            pending_count: number;
+            /** Format: int64 */
+            published_count: number;
+            /** Format: int64 */
+            received_replies_count: number;
+            /** Format: int64 */
+            total_comments: number;
+            /** Format: int64 */
+            total_likes: number;
+        };
+        MyCommentsResponse: {
+            eligibility: components["schemas"]["CommentEligibility"];
+            items: components["schemas"]["MyCommentItem"][];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            summary: components["schemas"]["MyCommentSummary"];
+            /** Format: int64 */
+            total: number;
+        };
         MyPointsSummaryResponse: {
             capabilities: components["schemas"]["PointsCapabilities"];
             daily_bonus_claimed: boolean;
@@ -3167,9 +3524,11 @@ export interface components {
                 author_username: string;
                 client_ip: string;
                 contains_spoiler: boolean;
-                content_md: string;
+                content_excerpt: string;
                 /** Format: date-time */
                 created_at: string;
+                /** Format: date-time */
+                edited_at?: string | null;
                 /** Format: int64 */
                 id: number;
                 is_pinned: boolean;
@@ -3182,8 +3541,10 @@ export interface components {
                 /** Format: int64 */
                 open_report_count: number;
                 open_reports: components["schemas"]["CommentReportItem"][];
+                parent_excerpt?: string | null;
                 /** Format: int32 */
                 reply_count: number;
+                reply_to_nickname?: string | null;
                 /** Format: int32 */
                 report_count: number;
                 /** Format: int64 */
@@ -3191,6 +3552,8 @@ export interface components {
                 status: components["schemas"]["CommentStatus"];
                 /** Format: int64 */
                 target_id: number;
+                target_slug?: string | null;
+                target_title?: string | null;
                 target_type: components["schemas"]["CommentTargetType"];
             }[];
             /** Format: int64 */
@@ -3293,6 +3656,33 @@ export interface components {
                 /** Format: date-time */
                 published_at: string;
                 title: string;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_CommentFeedItem: {
+            items: {
+                author: components["schemas"]["CommentAuthorView"];
+                contains_spoiler: boolean;
+                /** Format: date-time */
+                created_at: string;
+                excerpt: string;
+                /** Format: int64 */
+                id: number;
+                /** Format: int32 */
+                like_count: number;
+                /** Format: int32 */
+                reply_count: number;
+                target_accent?: string | null;
+                /** Format: int64 */
+                target_id: number;
+                target_slug?: string | null;
+                target_title: string;
+                target_type: components["schemas"]["CommentTargetType"];
             }[];
             /** Format: int64 */
             page: number;
@@ -3494,6 +3884,31 @@ export interface components {
                 title: string;
                 /** @description Per-user status when logged in: "solved", "attempted", or "none". */
                 user_status: string;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_ReceivedReplyItem: {
+            items: {
+                author: components["schemas"]["CommentAuthorView"];
+                contains_spoiler: boolean;
+                /** Format: date-time */
+                created_at: string;
+                excerpt: string;
+                /** Format: int64 */
+                id: number;
+                quoted_excerpt: string;
+                target_accent?: string | null;
+                target_accessible: boolean;
+                /** Format: int64 */
+                target_id: number;
+                target_slug?: string | null;
+                target_title: string;
+                target_type: components["schemas"]["CommentTargetType"];
             }[];
             /** Format: int64 */
             page: number;
@@ -3993,6 +4408,23 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        ReceivedReplyItem: {
+            author: components["schemas"]["CommentAuthorView"];
+            contains_spoiler: boolean;
+            /** Format: date-time */
+            created_at: string;
+            excerpt: string;
+            /** Format: int64 */
+            id: number;
+            quoted_excerpt: string;
+            target_accent?: string | null;
+            target_accessible: boolean;
+            /** Format: int64 */
+            target_id: number;
+            target_slug?: string | null;
+            target_title: string;
+            target_type: components["schemas"]["CommentTargetType"];
+        };
         RegisterRequest: {
             captcha_code?: string | null;
             captcha_id?: string | null;
@@ -4391,6 +4823,17 @@ export interface components {
             start_at?: string | null;
             title?: string | null;
         };
+        UpdateDiscussionChannelInput: {
+            accent?: string | null;
+            comments_locked?: boolean | null;
+            description?: string | null;
+            description_en?: string | null;
+            is_visible?: boolean | null;
+            name?: string | null;
+            name_en?: string | null;
+            /** Format: int32 */
+            sort_order?: number | null;
+        };
         UpdateLanguageRequest: {
             enabled?: boolean | null;
             /** Format: int32 */
@@ -4664,6 +5107,8 @@ export interface operations {
                 author_id?: number | null;
                 client_ip?: string | null;
                 q?: string | null;
+                only_actionable?: boolean | null;
+                sort?: components["schemas"]["AdminCommentSort"] | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -4702,6 +5147,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatchDeleteCommentsResponse"];
+                };
+            };
+        };
+    };
+    admin_batch_moderate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchModerateCommentsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchModerateResponse"];
                 };
             };
         };
@@ -4894,6 +5362,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SensitiveWordRow"];
+                };
+            };
+        };
+    };
+    admin_comment_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommentSummary"];
+                };
+            };
+        };
+    };
+    admin_comment_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCommentDetail"];
                 };
             };
         };
@@ -5197,6 +5706,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContestRow"];
+                };
+            };
+        };
+    };
+    admin_discussion_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionChannelListResponse"];
+                };
+            };
+        };
+    };
+    admin_create_discussion_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateDiscussionChannelInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionChannelItem"];
+                };
+            };
+        };
+    };
+    admin_update_discussion_channel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDiscussionChannelInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionChannelItem"];
                 };
             };
         };
@@ -6812,6 +7389,78 @@ export interface operations {
             };
         };
     };
+    comment_feed: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["CommentFeedScope"] | null;
+                sort?: components["schemas"]["CommentFeedSort"] | null;
+                q?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_CommentFeedItem"];
+                };
+            };
+        };
+    };
+    my_comments: {
+        parameters: {
+            query?: {
+                target_type?: components["schemas"]["CommentTargetType"] | null;
+                status?: components["schemas"]["MyCommentStatusFilter"] | null;
+                q?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCommentsResponse"];
+                };
+            };
+        };
+    };
+    my_received_replies: {
+        parameters: {
+            query?: {
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_ReceivedReplyItem"];
+                };
+            };
+        };
+    };
     set_comment_target_lock: {
         parameters: {
             query?: never;
@@ -7180,6 +7829,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponse_SubmissionSummary"];
+                };
+            };
+        };
+    };
+    public_discussion_channels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscussionChannelListResponse"];
                 };
             };
         };

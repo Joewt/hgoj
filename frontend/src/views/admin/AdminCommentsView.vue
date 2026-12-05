@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -15,107 +15,152 @@ import {
   api,
   extractApiError,
   type AdminCommentItem,
+  type AdminCommentSort,
+  type AdminCommentSummary,
   type AdminUserItem,
   type CommentConfig,
   type CommentStatus,
   type CommentTargetType,
+  type DiscussionChannelItem,
   type MutedUserItem,
   type SensitiveWordAction,
   type SensitiveWordRow,
 } from '@/api/client'
-import { formatDateTime } from '@/i18n/datetime'
+import AdminCommentDetailDrawer from './components/AdminCommentDetailDrawer.vue'
+import AdminDiscussionChannelsTab from './components/AdminDiscussionChannelsTab.vue'
+import { commentTargetDisplayName, commentTargetHref } from '@/utils/commentTargets'
+import { formatDateTime, formatNumber } from '@/i18n/datetime'
 
 const { t } = useI18n()
 
-const activeTab = ref<'queue' | 'all' | 'words' | 'config'>('queue')
+const MAX_BATCH = 100
+const PAGE_SIZES = [20, 50, 100]
 
-// Queue tab (pending_review / hidden_by_reports / open reports)
-const queueFilter = ref<'pending_review' | 'reported' | 'hidden_by_reports'>('pending_review')
+type TabName = 'queue' | 'all' | 'channels' | 'wordsAndMutes' | 'config'
+type QueueFilter = 'actionable' | 'pending_review' | 'reported' | 'hidden_by_reports'
+
+const activeTab = ref<TabName>('queue')
+
+// ---------------------------------------------------------------------------
+// Governance summary (KPI + deduplicated badges)
+// ---------------------------------------------------------------------------
+const summary = ref<AdminCommentSummary | null>(null)
+const summaryLoading = ref(false)
+
+const commentsEnabled = computed(() => summary.value?.enabled !== false)
+const globalModeKey = computed(() => {
+  const s = summary.value
+  if (!s) return ''
+  return s.enabled ? s.moderation_mode : 'disabled'
+})
+
+const queueBadge = computed(() => summary.value?.actionable_count ?? 0)
+const mutedBadge = computed(() => summary.value?.muted_users_count ?? 0)
+
+async function fetchSummary() {
+  summaryLoading.value = true
+  try {
+    const { data, error } = await api.GET('/api/v1/admin/comments/summary')
+    if (error || !data) {
+      ElMessage.error(extractApiError(error, 'common.hints.loadFailed'))
+      return
+    }
+    summary.value = data
+  } finally {
+    summaryLoading.value = false
+  }
+}
+
+function gotoQueue(filter: QueueFilter) {
+  const wasQueue = activeTab.value === 'queue'
+  queueFilter.value = filter
+  if (wasQueue) applyQueueFilter()
+  else activeTab.value = 'queue'
+}
+
+function gotoAllToday() {
+  allQ.value = ''
+  allIp.value = ''
+  allStatus.value = ''
+  allTargetType.value = ''
+  allTargetId.value = null
+  allChannelId.value = null
+  allSort.value = 'newest'
+  const wasAll = activeTab.value === 'all'
+  if (wasAll) applyAllFilter()
+  else activeTab.value = 'all'
+}
+
+// ---------------------------------------------------------------------------
+// Queue tab (pending review / open reports / auto-collapsed / all actionable)
+// ---------------------------------------------------------------------------
+const queueFilter = ref<QueueFilter>('actionable')
 const queueLoading = ref(false)
 const queueItems = ref<AdminCommentItem[]>([])
 const queueTotal = ref(0)
 const queuePage = ref(1)
 const queuePageSize = ref(20)
+const queueSelected = ref<number[]>([])
 
+async function fetchQueue() {
+  queueLoading.value = true
+  try {
+    const query: {
+      page: number
+      page_size: number
+      status?: CommentStatus
+      has_open_reports?: boolean
+      only_actionable?: boolean
+    } = { page: queuePage.value, page_size: queuePageSize.value }
+    if (queueFilter.value === 'actionable') query.only_actionable = true
+    else if (queueFilter.value === 'reported') query.has_open_reports = true
+    else query.status = queueFilter.value
+
+    const { data, error } = await api.GET('/api/v1/admin/comments', { params: { query } })
+    if (error || !data) {
+      ElMessage.error(extractApiError(error, 'common.hints.loadFailed'))
+      return
+    }
+    queueItems.value = data.items
+    queueTotal.value = data.total
+    queueSelected.value = []
+  } finally {
+    queueLoading.value = false
+  }
+}
+
+function onQueueSelection(rows: AdminCommentItem[]) {
+  queueSelected.value = rows.map((row) => row.id)
+}
+
+function applyQueueFilter() {
+  if (queuePage.value === 1) void fetchQueue()
+  else queuePage.value = 1
+}
+
+watch(queuePage, fetchQueue)
+watch(queuePageSize, () => {
+  if (queuePage.value === 1) void fetchQueue()
+  else queuePage.value = 1
+})
+
+// ---------------------------------------------------------------------------
 // All comments tab
+// ---------------------------------------------------------------------------
 const allLoading = ref(false)
 const allItems = ref<AdminCommentItem[]>([])
 const allTotal = ref(0)
 const allPage = ref(1)
 const allPageSize = ref(20)
 const allQ = ref('')
+const allIp = ref('')
 const allStatus = ref<CommentStatus | ''>('')
 const allTargetType = ref<CommentTargetType | ''>('')
-const allIp = ref('')
-
-// Moderation delete / penalty dialog
-const modDialogVisible = ref(false)
-const modSubmitting = ref(false)
-const modTarget = ref<AdminCommentItem | null>(null)
-const modForm = reactive({
-  reason: '',
-  mute_option: 'none' as 'none' | '24h' | '168h' | '720h' | 'permanent',
-  penalty_points: 0,
-})
-
-// Batch cleanup dialog
-const batchVisible = ref(false)
-const batchSubmitting = ref(false)
-const batchForm = reactive({
-  client_ip: '',
-  author_id: null as number | null,
-  hours: 24,
-  reason: '',
-})
-
-// Sensitive words & Mutes tab
-const wordsLoading = ref(false)
-const words = ref<SensitiveWordRow[]>([])
-const wordSearch = ref('')
-const wordDialogVisible = ref(false)
-const wordSubmitting = ref(false)
-const wordForm = reactive<{
-  rawText: string
-  action: SensitiveWordAction
-  category: string
-}>({
-  rawText: '',
-  action: 'block',
-  category: 'general',
-})
-
-const mutesLoading = ref(false)
-const mutedUsers = ref<MutedUserItem[]>([])
-const muteDialogVisible = ref(false)
-const muteSubmitting = ref(false)
-const searchingUsers = ref(false)
-const userOptions = ref<AdminUserItem[]>([])
-const muteForm = reactive({
-  user_id: null as number | null,
-  duration: '24h' as '24h' | '168h' | '720h' | 'permanent',
-  reason: '',
-})
-
-// Config tab
-const configLoading = ref(false)
-const savingConfig = ref(false)
-const cfg = reactive<CommentConfig>({
-  enabled: true,
-  moderation_mode: 'auto',
-  min_length: 2,
-  max_length: 2000,
-  max_lines: 40,
-  max_links: 2,
-  cooldown_seconds: 15,
-  rate_limit_10m_user: 5,
-  rate_limit_daily_user: 30,
-  rate_limit_10m_ip: 15,
-  daily_report_limit: 10,
-  edit_window_minutes: 15,
-  review_external_links: true,
-  auto_hide_report_threshold: 3,
-  lock_during_active_contest: true,
-})
+const allTargetId = ref<number | null>(null)
+const allChannelId = ref<number | null>(null)
+const allSort = ref<AdminCommentSort>('newest')
+const allSelected = ref<number[]>([])
+const channels = ref<DiscussionChannelItem[]>([])
 
 const allStatuses: CommentStatus[] = [
   'published',
@@ -125,58 +170,155 @@ const allStatuses: CommentStatus[] = [
   'deleted_by_admin',
 ]
 
-async function fetchQueue() {
-  queueLoading.value = true
-  try {
-    const query =
-      queueFilter.value === 'reported'
-        ? { has_open_reports: true, page: queuePage.value, page_size: queuePageSize.value }
-        : {
-            status: queueFilter.value as CommentStatus,
-            page: queuePage.value,
-            page_size: queuePageSize.value,
-          }
-    const { data, error } = await api.GET('/api/v1/admin/comments', { params: { query } })
-    if (error) {
-      ElMessage.error(extractApiError(error, 'common.hints.loadFailed'))
-      return
-    }
-    if (data) {
-      queueItems.value = data.items
-      queueTotal.value = data.total
-    }
-  } finally {
-    queueLoading.value = false
-  }
+const allSorts: AdminCommentSort[] = ['newest', 'most_liked', 'most_reported']
+
+const showChannelPicker = computed(() => allTargetType.value === 'global')
+
+async function fetchChannels() {
+  const { data } = await api.GET('/api/v1/admin/discussion-channels')
+  if (data) channels.value = data.items
 }
 
 async function fetchAllComments() {
   allLoading.value = true
   try {
+    const targetId =
+      allTargetType.value === 'global' ? (allChannelId.value ?? undefined) : (allTargetId.value ?? undefined)
     const { data, error } = await api.GET('/api/v1/admin/comments', {
       params: {
         query: {
           q: allQ.value.trim() || undefined,
           status: allStatus.value || undefined,
           target_type: allTargetType.value || undefined,
+          target_id: targetId,
           client_ip: allIp.value.trim() || undefined,
+          sort: allSort.value,
           page: allPage.value,
           page_size: allPageSize.value,
         },
       },
     })
-    if (error) {
+    if (error || !data) {
       ElMessage.error(extractApiError(error, 'common.hints.loadFailed'))
       return
     }
-    if (data) {
-      allItems.value = data.items
-      allTotal.value = data.total
-    }
+    allItems.value = data.items
+    allTotal.value = data.total
+    allSelected.value = []
   } finally {
     allLoading.value = false
   }
 }
+
+function onAllSelection(rows: AdminCommentItem[]) {
+  allSelected.value = rows.map((row) => row.id)
+}
+
+function onTargetTypeChange() {
+  allTargetId.value = null
+  allChannelId.value = null
+  applyAllFilter()
+}
+
+function applyAllFilter() {
+  if (allPage.value === 1) void fetchAllComments()
+  else allPage.value = 1
+}
+
+watch(allPage, fetchAllComments)
+watch(allPageSize, () => {
+  if (allPage.value === 1) void fetchAllComments()
+  else allPage.value = 1
+})
+
+// ---------------------------------------------------------------------------
+// Batch moderation (queue + all tabs)
+// ---------------------------------------------------------------------------
+const batchDialog = reactive<{
+  visible: boolean
+  action: 'approve' | 'delete'
+  context: 'queue' | 'all'
+  reason: string
+  submitting: boolean
+}>({
+  visible: false,
+  action: 'approve',
+  context: 'queue',
+  reason: '',
+  submitting: false,
+})
+const batchIds = ref<number[]>([])
+
+function currentSelection(context: 'queue' | 'all'): number[] {
+  return context === 'queue' ? queueSelected.value : allSelected.value
+}
+
+function openBatchModerate(action: 'approve' | 'delete', context: 'queue' | 'all') {
+  const ids = [...new Set(currentSelection(context))]
+  if (ids.length === 0) {
+    ElMessage.warning(t('adminComments.selection.empty'))
+    return
+  }
+  if (ids.length > MAX_BATCH) {
+    ElMessage.warning(t('adminComments.selection.limitExceeded'))
+    return
+  }
+  batchIds.value = ids
+  batchDialog.action = action
+  batchDialog.context = context
+  batchDialog.reason = ''
+  batchDialog.visible = true
+}
+
+async function submitBatchModerate() {
+  const reason = batchDialog.reason.trim()
+  if (batchDialog.action === 'delete' && !reason) {
+    ElMessage.warning(t('adminComments.batchModerate.deleteReasonRequired'))
+    return
+  }
+  batchDialog.submitting = true
+  try {
+    const { data, error } = await api.POST('/api/v1/admin/comments/batch-moderate', {
+      body: {
+        comment_ids: batchIds.value,
+        action: batchDialog.action,
+        reason,
+      },
+    })
+    if (error || !data) throw new Error(extractApiError(error, 'common.hints.operationFailed'))
+    ElMessage.success(
+      t(
+        batchDialog.action === 'approve'
+          ? 'adminComments.batchModerate.approveSuccess'
+          : 'adminComments.batchModerate.deleteSuccess',
+        {
+          count:
+            batchDialog.action === 'approve'
+              ? formatNumber(data.approved_count)
+              : formatNumber(data.deleted_count),
+        },
+      ),
+    )
+    batchDialog.visible = false
+    await Promise.all([fetchSummary(), batchDialog.context === 'queue' ? fetchQueue() : fetchAllComments()])
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : t('common.hints.operationFailed'))
+  } finally {
+    batchDialog.submitting = false
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Single-comment moderation
+// ---------------------------------------------------------------------------
+const modDialogVisible = ref(false)
+const modSubmitting = ref(false)
+const modTarget = ref<AdminCommentItem | null>(null)
+const modForm = reactive({
+  reason: '',
+  mute_option: 'none' as 'none' | '24h' | '168h' | '720h' | 'permanent',
+  penalty_points: 0,
+})
 
 async function quickApprove(row: AdminCommentItem) {
   const { error } = await api.POST('/api/v1/admin/comments/{id}/moderate', {
@@ -214,6 +356,11 @@ function openDeleteModal(row: AdminCommentItem) {
 
 async function handleModerateDelete() {
   if (!modTarget.value) return
+  const reason = modForm.reason.trim()
+  if (!reason) {
+    ElMessage.warning(t('adminComments.moderate.reasonRequired'))
+    return
+  }
   modSubmitting.value = true
   try {
     const muteHours =
@@ -228,7 +375,7 @@ async function handleModerateDelete() {
       params: { path: { id: modTarget.value.id } },
       body: {
         action: 'delete',
-        reason: modForm.reason.trim(),
+        reason,
         mute_hours: muteHours,
         permanent_mute: modForm.mute_option === 'permanent',
         penalty_points: Math.max(0, Math.round(modForm.penalty_points)),
@@ -245,39 +392,173 @@ async function handleModerateDelete() {
   }
 }
 
+async function togglePin(row: AdminCommentItem) {
+  const { data, error } = await api.POST('/api/v1/comments/{id}/pin', {
+    params: { path: { id: row.id } },
+    body: { pinned: !row.is_pinned },
+  })
+  if (error || !data) {
+    ElMessage.error(extractApiError(error, 'common.hints.operationFailed'))
+    return
+  }
+  ElMessage.success(t(data.is_pinned ? 'comments.messages.pinned' : 'comments.messages.unpinned'))
+  await refreshCurrentList()
+}
+
+// ---------------------------------------------------------------------------
+// Edit comment (full body is only available via the detail endpoint)
+// ---------------------------------------------------------------------------
+const editVisible = ref(false)
+const editLoading = ref(false)
+const editSubmitting = ref(false)
+const editId = ref<number | null>(null)
+const editForm = reactive({ content_md: '', contains_spoiler: false })
+
+async function openEdit(row: AdminCommentItem) {
+  if (!commentsEnabled.value) {
+    ElMessage.warning(t('adminComments.edit.closed'))
+    return
+  }
+  editId.value = row.id
+  editForm.content_md = ''
+  editForm.contains_spoiler = row.contains_spoiler
+  editVisible.value = true
+  editLoading.value = true
+  try {
+    const { data, error } = await api.GET('/api/v1/admin/comments/{id}', {
+      params: { path: { id: row.id } },
+    })
+    if (error || !data) throw new Error(extractApiError(error, 'adminComments.edit.loadFailed'))
+    editForm.content_md = data.content_md
+    editForm.contains_spoiler = data.contains_spoiler
+  } catch (e: unknown) {
+    editVisible.value = false
+    ElMessage.error(e instanceof Error ? e.message : t('adminComments.edit.loadFailed'))
+  } finally {
+    editLoading.value = false
+  }
+}
+
+async function submitEdit() {
+  if (editId.value == null) return
+  if (!editForm.content_md.trim()) {
+    ElMessage.warning(t('adminComments.edit.empty'))
+    return
+  }
+  editSubmitting.value = true
+  try {
+    const { error } = await api.PATCH('/api/v1/comments/{id}', {
+      params: { path: { id: editId.value } },
+      body: {
+        content_md: editForm.content_md,
+        contains_spoiler: editForm.contains_spoiler,
+      },
+    })
+    if (error) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
+    ElMessage.success(t('adminComments.edit.success'))
+    editVisible.value = false
+    await refreshCurrentList()
+  } catch (e: unknown) {
+    ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
+  } finally {
+    editSubmitting.value = false
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Detail drawer
+// ---------------------------------------------------------------------------
+const drawerVisible = ref(false)
+const drawerCommentId = ref<number | null>(null)
+
+function openDetail(row: AdminCommentItem) {
+  drawerCommentId.value = row.id
+  drawerVisible.value = true
+}
+
+async function refreshAfterDrawer() {
+  await Promise.all([fetchSummary(), refreshCurrentList()])
+}
+
+// ---------------------------------------------------------------------------
+// Batch cleanup by IP / user (emergency tool, kept from previous version)
+// ---------------------------------------------------------------------------
+const batchCleanupVisible = ref(false)
+const batchCleanupSubmitting = ref(false)
+const batchCleanupForm = reactive({
+  client_ip: '',
+  author_id: null as number | null,
+  hours: 24,
+  reason: '',
+})
+
 function openBatchCleanup(prefillIp = '', prefillAuthorId: number | null = null) {
-  batchForm.client_ip = prefillIp
-  batchForm.author_id = prefillAuthorId
-  batchForm.hours = 24
-  batchForm.reason = ''
-  batchVisible.value = true
+  batchCleanupForm.client_ip = prefillIp
+  batchCleanupForm.author_id = prefillAuthorId
+  batchCleanupForm.hours = 24
+  batchCleanupForm.reason = ''
+  batchCleanupVisible.value = true
 }
 
 async function handleBatchCleanupSubmit() {
-  if (!batchForm.client_ip.trim() && !batchForm.author_id) {
+  if (!batchCleanupForm.client_ip.trim() && !batchCleanupForm.author_id) {
     ElMessage.warning(t('adminComments.batch.targetRequired'))
     return
   }
-  batchSubmitting.value = true
+  if (!batchCleanupForm.reason.trim()) {
+    ElMessage.warning(t('adminComments.batch.reasonRequired'))
+    return
+  }
+  batchCleanupSubmitting.value = true
   try {
     const { data, error } = await api.POST('/api/v1/admin/comments/batch-delete', {
       body: {
-        client_ip: batchForm.client_ip.trim() || null,
-        author_id: batchForm.author_id || null,
-        hours: Math.max(1, Math.round(batchForm.hours)),
-        reason: batchForm.reason.trim(),
+        client_ip: batchCleanupForm.client_ip.trim() || null,
+        author_id: batchCleanupForm.author_id || null,
+        hours: Math.max(1, Math.round(batchCleanupForm.hours)),
+        reason: batchCleanupForm.reason.trim(),
       },
     })
     if (error || !data) throw new Error(extractApiError(error, 'common.hints.operationFailed'))
-    ElMessage.success(t('adminComments.batch.success', { count: data.deleted_count }))
-    batchVisible.value = false
-    await refreshCurrentList()
+    ElMessage.success(t('adminComments.batch.success', { count: formatNumber(data.deleted_count) }))
+    batchCleanupVisible.value = false
+    await Promise.all([fetchSummary(), refreshCurrentList()])
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('common.hints.operationFailed'))
   } finally {
-    batchSubmitting.value = false
+    batchCleanupSubmitting.value = false
   }
 }
+
+// ---------------------------------------------------------------------------
+// Sensitive words & mutes
+// ---------------------------------------------------------------------------
+const wordsLoading = ref(false)
+const words = ref<SensitiveWordRow[]>([])
+const wordSearch = ref('')
+const wordDialogVisible = ref(false)
+const wordSubmitting = ref(false)
+const wordForm = reactive<{
+  rawText: string
+  action: SensitiveWordAction
+  category: string
+}>({
+  rawText: '',
+  action: 'block',
+  category: 'general',
+})
+
+const mutesLoading = ref(false)
+const mutedUsers = ref<MutedUserItem[]>([])
+const muteDialogVisible = ref(false)
+const muteSubmitting = ref(false)
+const searchingUsers = ref(false)
+const userOptions = ref<AdminUserItem[]>([])
+const muteForm = reactive({
+  user_id: null as number | null,
+  duration: '24h' as '24h' | '168h' | '720h' | 'permanent',
+  reason: '',
+})
 
 async function fetchWordsAndMutes() {
   wordsLoading.value = true
@@ -386,7 +667,7 @@ function openMuteDialog() {
   muteForm.duration = '24h'
   muteForm.reason = ''
   muteDialogVisible.value = true
-  searchUsers('')
+  void searchUsers('')
 }
 
 async function handleMuteSubmit() {
@@ -415,7 +696,7 @@ async function handleMuteSubmit() {
     if (error) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
     ElMessage.success(t('adminComments.mutes.mutedSuccess'))
     muteDialogVisible.value = false
-    await fetchWordsAndMutes()
+    await Promise.all([fetchWordsAndMutes(), fetchSummary()])
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
@@ -435,13 +716,36 @@ async function handleUnmute(row: MutedUserItem) {
     })
     if (error) throw new Error(extractApiError(error, 'common.hints.operationFailed'))
     ElMessage.success(t('adminComments.mutes.unmutedSuccess'))
-    await fetchWordsAndMutes()
+    await Promise.all([fetchWordsAndMutes(), fetchSummary()])
   } catch (e: unknown) {
     if (e !== 'cancel') {
       ElMessage.error(e instanceof Error ? e.message : t('common.hints.operationFailed'))
     }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Risk & policy config
+// ---------------------------------------------------------------------------
+const configLoading = ref(false)
+const savingConfig = ref(false)
+const cfg = reactive<CommentConfig>({
+  enabled: true,
+  moderation_mode: 'auto',
+  min_length: 2,
+  max_length: 2000,
+  max_lines: 40,
+  max_links: 2,
+  cooldown_seconds: 15,
+  rate_limit_10m_user: 5,
+  rate_limit_daily_user: 30,
+  rate_limit_10m_ip: 15,
+  daily_report_limit: 10,
+  edit_window_minutes: 15,
+  review_external_links: true,
+  auto_hide_report_threshold: 3,
+  lock_during_active_contest: true,
+})
 
 async function fetchConfig() {
   configLoading.value = true
@@ -466,6 +770,7 @@ async function handleSaveConfig() {
     if (error) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
     if (data) Object.assign(cfg, data)
     ElMessage.success(t('adminComments.messages.configSaved'))
+    await fetchSummary()
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
@@ -473,9 +778,38 @@ async function handleSaveConfig() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
 async function refreshCurrentList() {
   if (activeTab.value === 'queue') await fetchQueue()
-  if (activeTab.value === 'all') await fetchAllComments()
+  else if (activeTab.value === 'all') await fetchAllComments()
+}
+
+function targetRef(row: AdminCommentItem) {
+  return {
+    targetType: row.target_type,
+    targetId: row.target_id,
+    targetTitle: row.target_title,
+    targetSlug: row.target_slug,
+    targetAccessible: true,
+  }
+}
+
+function translate(key: string, named?: Record<string, unknown>): string {
+  return named ? t(key, named) : t(key)
+}
+
+function targetLabel(row: AdminCommentItem): string {
+  return commentTargetDisplayName(
+    targetRef(row),
+    translate,
+    row.target_type === 'global' ? row.target_title : null,
+  )
+}
+
+function targetHref(row: AdminCommentItem): string {
+  return commentTargetHref(targetRef(row))
 }
 
 function statusTagType(status: CommentStatus): 'success' | 'warning' | 'danger' | 'info' {
@@ -496,34 +830,37 @@ function isPermanentUntil(iso: string): boolean {
   return new Date(iso).getUTCFullYear() >= 9000
 }
 
-function applyQueueFilter() {
-  if (queuePage.value === 1) {
-    fetchQueue()
-  } else {
-    queuePage.value = 1
-  }
+
+function reportReasonLabel(reason: string): string {
+  return t(`comments.report.reasons.${reason}`)
 }
 
-function applyAllFilter() {
-  if (allPage.value === 1) {
-    fetchAllComments()
-  } else {
-    allPage.value = 1
-  }
+function statusLabel(status: CommentStatus): string {
+  return t(`adminComments.statuses.${status}`)
 }
 
-watch(queueFilter, applyQueueFilter)
-watch(queuePage, fetchQueue)
-watch([allStatus, allTargetType], applyAllFilter)
-watch(allPage, fetchAllComments)
-watch(activeTab, (tab) => {
-  if (tab === 'queue') fetchQueue()
-  if (tab === 'all') fetchAllComments()
-  if (tab === 'words') fetchWordsAndMutes()
-  if (tab === 'config') fetchConfig()
+function sortLabel(sort: AdminCommentSort): string {
+  return t(`adminComments.filters.sorts.${sort}`)
+}
+
+const modeText = computed(() => {
+  const key = globalModeKey.value
+  if (!key) return '—'
+  return t(`adminComments.kpi.modes.${key}`)
 })
 
-onMounted(fetchQueue)
+watch(activeTab, (tab) => {
+  if (tab === 'queue') void fetchQueue()
+  else if (tab === 'all') void fetchAllComments()
+  else if (tab === 'wordsAndMutes') void fetchWordsAndMutes()
+  else if (tab === 'config') void fetchConfig()
+})
+
+onMounted(() => {
+  void fetchSummary()
+  void fetchQueue()
+  void fetchChannels()
+})
 </script>
 
 <template>
@@ -533,65 +870,140 @@ onMounted(fetchQueue)
         <h1 class="title">{{ t('adminComments.title') }}</h1>
         <p class="sub">{{ t('adminComments.subtitle') }}</p>
       </div>
+      <el-button size="small" :icon="Refresh" :loading="summaryLoading" @click="fetchSummary">
+        {{ t('common.actions.refresh') }}
+      </el-button>
+    </div>
+
+    <div class="kpi-bar surface-card">
+      <div class="kpi-head">
+        <span class="kpi-caption">{{ t('adminComments.kpi.clickHint') }}</span>
+      </div>
+      <div class="kpi-grid">
+        <button type="button" class="kpi-card" @click="gotoQueue('pending_review')">
+          <span class="kpi-label">{{ t('adminComments.kpi.pendingReview') }}</span>
+          <span class="kpi-value tabular-nums">{{ formatNumber(summary?.pending_review_count ?? 0) }}</span>
+        </button>
+        <button type="button" class="kpi-card" @click="gotoQueue('reported')">
+          <span class="kpi-label">{{ t('adminComments.kpi.openReports') }}</span>
+          <span class="kpi-value tabular-nums">{{ formatNumber(summary?.open_reports_count ?? 0) }}</span>
+        </button>
+        <button type="button" class="kpi-card" @click="gotoQueue('hidden_by_reports')">
+          <span class="kpi-label">{{ t('adminComments.kpi.hiddenByReports') }}</span>
+          <span class="kpi-value tabular-nums">{{ formatNumber(summary?.hidden_by_reports_count ?? 0) }}</span>
+        </button>
+        <button type="button" class="kpi-card" @click="gotoAllToday">
+          <span class="kpi-label">{{ t('adminComments.kpi.todayComments') }}</span>
+          <span class="kpi-value tabular-nums">{{ formatNumber(summary?.today_count ?? 0) }}</span>
+        </button>
+        <button type="button" class="kpi-card" @click="activeTab = 'wordsAndMutes'">
+          <span class="kpi-label">{{ t('adminComments.kpi.mutedUsers') }}</span>
+          <span class="kpi-value tabular-nums">{{ formatNumber(summary?.muted_users_count ?? 0) }}</span>
+        </button>
+        <button type="button" class="kpi-card" @click="activeTab = 'config'">
+          <span class="kpi-label">{{ t('adminComments.kpi.globalMode') }}</span>
+          <span class="kpi-value kpi-mode">{{ modeText }}</span>
+        </button>
+      </div>
     </div>
 
     <div class="surface-card board-card">
       <el-tabs v-model="activeTab">
         <!-- Tab 1: Moderation & Reports Queue -->
-        <el-tab-pane :label="t('adminComments.tabs.queue')" name="queue">
+        <el-tab-pane name="queue" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminComments.tabs.queue') }}
+              <el-badge v-if="queueBadge > 0" :value="queueBadge" type="danger" class="tab-badge" />
+            </span>
+          </template>
+
           <div class="filter-bar">
-            <el-radio-group v-model="queueFilter" size="small">
-              <el-radio-button value="pending_review">{{ t('adminComments.queue.pendingReview') }}</el-radio-button>
-              <el-radio-button value="reported">{{ t('adminComments.queue.openReports') }}</el-radio-button>
-              <el-radio-button value="hidden_by_reports">{{ t('adminComments.queue.hiddenByReports') }}</el-radio-button>
-            </el-radio-group>
+            <div class="filter-left">
+              <el-radio-group v-model="queueFilter" size="small" @change="applyQueueFilter">
+                <el-radio-button value="actionable">{{ t('adminComments.queue.onlyActionable') }}</el-radio-button>
+                <el-radio-button value="pending_review">{{ t('adminComments.queue.pendingReview') }}</el-radio-button>
+                <el-radio-button value="reported">{{ t('adminComments.queue.openReports') }}</el-radio-button>
+                <el-radio-button value="hidden_by_reports">{{ t('adminComments.queue.hiddenByReports') }}</el-radio-button>
+              </el-radio-group>
+              <span v-if="queueFilter === 'actionable'" class="hint">{{ t('adminComments.queue.actionableHint') }}</span>
+            </div>
             <el-button size="small" :icon="Refresh" @click="fetchQueue">
               {{ t('common.actions.refresh') }}
             </el-button>
           </div>
 
+          <div class="bulk-bar">
+            <span class="bulk-count">{{ t('adminComments.selection.selected', { count: queueSelected.length }) }}</span>
+            <el-button
+              size="small"
+              type="success"
+              plain
+              :disabled="queueSelected.length === 0"
+              @click="openBatchModerate('approve', 'queue')"
+            >
+              {{ t('adminComments.batchModerate.approveButton') }}
+            </el-button>
+            <el-button
+              size="small"
+              type="danger"
+              plain
+              :disabled="queueSelected.length === 0"
+              @click="openBatchModerate('delete', 'queue')"
+            >
+              {{ t('adminComments.batchModerate.deleteButton') }}
+            </el-button>
+            <span class="bulk-hint">{{ t('adminComments.selection.crossPageHint') }}</span>
+          </div>
+
           <div class="scroll-x">
-          <el-table v-loading="queueLoading" :data="queueItems" class="w-full" size="small">
-              <el-table-column :label="t('adminComments.columns.authorTarget')" min-width="180">
+            <el-table
+              v-loading="queueLoading"
+              :data="queueItems"
+              class="w-full"
+              size="small"
+              @selection-change="onQueueSelection"
+            >
+              <el-table-column type="selection" width="44" />
+              <el-table-column :label="t('adminComments.columns.authorTarget')" min-width="170">
                 <template #default="{ row }">
-                  <div>
-                    <router-link :to="`/users/${row.author_id}`" class="link">{{ row.author_nickname }}</router-link>
-                    <span class="sub-id">@{{ row.author_username }}</span>
-                  </div>
-                  <div class="sub-line mono">
-                    <router-link
-                      :to="row.target_type === 'problem' ? `/problems/${row.target_id}` : `/contests/${row.target_id}`"
-                      class="link"
-                    >
-                      {{ row.target_type === 'problem' ? `P${row.target_id}` : `C${row.target_id}` }}
-                    </router-link>
-                    <span v-if="row.client_ip"> · IP: {{ row.client_ip }}</span>
-                  </div>
+                  <router-link :to="'/admin/users/' + row.author_id" class="link">
+                    {{ row.author_nickname }}
+                  </router-link>
+                  <span class="sub-id">@{{ row.author_username }}</span>
+                  <div class="sub-line mono">{{ row.client_ip || '—' }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('adminComments.columns.target')" min-width="180">
+                <template #default="{ row }">
+                  <router-link :to="targetHref(row)" class="link">{{ targetLabel(row) }}</router-link>
+                  <div class="sub-line mono">#{{ row.id }}<span v-if="row.reply_to_nickname"> · {{ row.reply_to_nickname }}</span></div>
                 </template>
               </el-table-column>
               <el-table-column :label="t('adminComments.columns.content')" min-width="300">
                 <template #default="{ row }">
-                  <div class="content-preview">{{ row.content_md }}</div>
+                  <div v-if="row.contains_spoiler" class="content-preview spoiler">
+                    {{ t('adminComments.columns.spoilerHint') }}
+                  </div>
+                  <div v-else class="content-preview">{{ row.content_excerpt }}</div>
                   <div v-if="row.matched_rules.length > 0" class="rule-tags">
-                    <el-tag v-for="r in row.matched_rules" :key="r" size="small" type="warning" effect="plain">
-                      {{ r }}
+                    <el-tag v-for="rule in row.matched_rules" :key="rule" size="small" type="warning" effect="plain">
+                      {{ rule }}
                     </el-tag>
                   </div>
                   <div v-if="row.open_reports.length > 0" class="reports-box">
                     <div v-for="rep in row.open_reports" :key="rep.id" class="report-line">
-                      <el-tag size="small" type="danger" effect="plain">
-                        {{ t(`comments.report.reasons.${rep.reason}`) }}
-                      </el-tag>
-                      <span>@{{ rep.reporter_username }}</span>
+                      <el-tag size="small" type="danger" effect="plain">{{ reportReasonLabel(rep.reason) }}</el-tag>
+                      <span class="sub-id">@{{ rep.reporter_username }}</span>
                       <span v-if="rep.detail" class="sub-id">{{ rep.detail }}</span>
                     </div>
                   </div>
                 </template>
               </el-table-column>
-              <el-table-column :label="t('adminComments.columns.status')" width="120">
+              <el-table-column :label="t('adminComments.columns.status')" width="110">
                 <template #default="{ row }">
                   <el-tag size="small" :type="statusTagType(row.status)" effect="plain">
-                    {{ t(`adminComments.statuses.${row.status}`) }}
+                    {{ statusLabel(row.status) }}
                   </el-tag>
                 </template>
               </el-table-column>
@@ -600,22 +1012,27 @@ onMounted(fetchQueue)
                   <span class="tabular-nums text-xs">{{ formatDateTime(row.created_at) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column :label="t('common.fields.actions')" width="260" align="right">
+              <el-table-column :label="t('common.fields.actions')" width="250" align="right">
                 <template #default="{ row }">
-                  <el-button size="small" type="success" plain @click="quickApprove(row)">
-                    {{ t('adminComments.actions.approve') }}
-                  </el-button>
-                  <el-button
-                    v-if="row.open_report_count > 0"
-                    size="small"
-                    plain
-                    @click="quickDismissReports(row)"
-                  >
-                    {{ t('adminComments.actions.dismissReports') }}
-                  </el-button>
-                  <el-button size="small" type="danger" plain @click="openDeleteModal(row)">
-                    {{ t('adminComments.actions.deletePunish') }}
-                  </el-button>
+                  <div class="row-actions">
+                    <el-button link size="small" @click="openDetail(row)">
+                      {{ t('adminComments.actions.detail') }}
+                    </el-button>
+                    <el-button size="small" type="success" plain @click="quickApprove(row)">
+                      {{ t('adminComments.actions.approve') }}
+                    </el-button>
+                    <el-button
+                      v-if="row.open_report_count > 0"
+                      size="small"
+                      plain
+                      @click="quickDismissReports(row)"
+                    >
+                      {{ t('adminComments.actions.dismissReports') }}
+                    </el-button>
+                    <el-button size="small" type="danger" plain @click="openDeleteModal(row)">
+                      {{ t('adminComments.actions.deletePunish') }}
+                    </el-button>
+                  </div>
                 </template>
               </el-table-column>
             </el-table>
@@ -624,16 +1041,21 @@ onMounted(fetchQueue)
           <div class="pager">
             <el-pagination
               v-model:current-page="queuePage"
-              :page-size="queuePageSize"
+              v-model:page-size="queuePageSize"
+              :page-sizes="PAGE_SIZES"
               :total="queueTotal"
-              layout="total, prev, pager, next"
+              layout="total, sizes, prev, pager, next"
               background
             />
           </div>
         </el-tab-pane>
 
-        <!-- Tab 2: All Comments & Batch Cleanup -->
-        <el-tab-pane :label="t('adminComments.tabs.all')" name="all">
+        <!-- Tab 2: All Comments -->
+        <el-tab-pane name="all" lazy>
+          <template #label>
+            <span class="tab-label">{{ t('adminComments.tabs.all') }}</span>
+          </template>
+
           <div class="filter-bar">
             <div class="filter-left">
               <el-input
@@ -642,7 +1064,7 @@ onMounted(fetchQueue)
                 clearable
                 :prefix-icon="Search"
                 :placeholder="t('adminComments.filters.searchPlaceholder')"
-                style="width: 210px"
+                class="filter-search"
                 @keyup.enter="applyAllFilter"
                 @clear="applyAllFilter"
               />
@@ -651,7 +1073,7 @@ onMounted(fetchQueue)
                 size="small"
                 clearable
                 :placeholder="t('adminComments.filters.ipPlaceholder')"
-                style="width: 145px"
+                class="filter-ip"
                 @keyup.enter="applyAllFilter"
                 @clear="applyAllFilter"
               />
@@ -660,24 +1082,52 @@ onMounted(fetchQueue)
                 size="small"
                 clearable
                 :placeholder="t('adminComments.filters.allTargets')"
-                style="width: 120px"
+                class="filter-select"
+                @change="onTargetTypeChange"
               >
                 <el-option value="problem" :label="t('adminComments.targets.problem')" />
                 <el-option value="contest" :label="t('adminComments.targets.contest')" />
+                <el-option value="global" :label="t('adminComments.targets.global')" />
               </el-select>
+              <el-select
+                v-if="showChannelPicker"
+                v-model="allChannelId"
+                size="small"
+                clearable
+                :placeholder="t('adminComments.filters.channelPlaceholder')"
+                class="filter-select"
+                @change="applyAllFilter"
+              >
+                <el-option v-for="ch in channels" :key="ch.id" :value="ch.id" :label="ch.name" />
+              </el-select>
+              <el-input-number
+                v-else
+                v-model="allTargetId"
+                size="small"
+                :min="1"
+                :controls="false"
+                :placeholder="t('adminComments.filters.targetIdPlaceholder')"
+                class="filter-id"
+                @change="applyAllFilter"
+              />
               <el-select
                 v-model="allStatus"
                 size="small"
                 clearable
                 :placeholder="t('adminComments.filters.allStatuses')"
-                style="width: 140px"
+                class="filter-select"
+                @change="applyAllFilter"
               >
-                <el-option
-                  v-for="st in allStatuses"
-                  :key="st"
-                  :value="st"
-                  :label="t(`adminComments.statuses.${st}`)"
-                />
+                <el-option v-for="st in allStatuses" :key="st" :value="st" :label="statusLabel(st)" />
+              </el-select>
+              <el-select
+                v-model="allSort"
+                size="small"
+                :placeholder="t('adminComments.filters.sort')"
+                class="filter-select"
+                @change="applyAllFilter"
+              >
+                <el-option v-for="sort in allSorts" :key="sort" :value="sort" :label="sortLabel(sort)" />
               </el-select>
               <el-button size="small" :icon="Refresh" @click="fetchAllComments">
                 {{ t('common.actions.refresh') }}
@@ -688,35 +1138,71 @@ onMounted(fetchQueue)
             </el-button>
           </div>
 
+          <div class="bulk-bar">
+            <span class="bulk-count">{{ t('adminComments.selection.selected', { count: allSelected.length }) }}</span>
+            <el-button
+              size="small"
+              type="success"
+              plain
+              :disabled="allSelected.length === 0"
+              @click="openBatchModerate('approve', 'all')"
+            >
+              {{ t('adminComments.batchModerate.approveRestoreButton') }}
+            </el-button>
+            <el-button
+              size="small"
+              type="danger"
+              plain
+              :disabled="allSelected.length === 0"
+              @click="openBatchModerate('delete', 'all')"
+            >
+              {{ t('adminComments.batchModerate.deleteButton') }}
+            </el-button>
+            <span class="bulk-hint">{{ t('adminComments.selection.crossPageHint') }}</span>
+          </div>
+
           <div class="scroll-x">
-          <el-table v-loading="allLoading" :data="allItems" class="w-full" size="small">
+            <el-table
+              v-loading="allLoading"
+              :data="allItems"
+              row-key="id"
+              class="w-full"
+              size="small"
+              @selection-change="onAllSelection"
+            >
+              <el-table-column type="selection" width="44" />
               <el-table-column prop="id" label="#" width="70">
                 <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
               </el-table-column>
-              <el-table-column :label="t('adminComments.columns.authorTarget')" min-width="180">
+              <el-table-column :label="t('adminComments.columns.authorTarget')" min-width="150">
                 <template #default="{ row }">
-                  <div>
-                    <router-link :to="`/users/${row.author_id}`" class="link">{{ row.author_nickname }}</router-link>
-                    <span class="sub-id">@{{ row.author_username }}</span>
-                  </div>
-                  <div class="sub-line mono">
-                    {{ row.target_type === 'problem' ? `P${row.target_id}` : `C${row.target_id}` }}
-                    <span v-if="row.client_ip"> · {{ row.client_ip }}</span>
-                  </div>
+                  <router-link :to="'/admin/users/' + row.author_id" class="link">
+                    {{ row.author_nickname }}
+                  </router-link>
+                  <span class="sub-id">@{{ row.author_username }}</span>
+                  <div class="sub-line mono">{{ row.client_ip || '—' }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column :label="t('adminComments.columns.target')" min-width="170">
+                <template #default="{ row }">
+                  <router-link :to="targetHref(row)" class="link">{{ targetLabel(row) }}</router-link>
                 </template>
               </el-table-column>
               <el-table-column :label="t('adminComments.columns.content')" min-width="280">
                 <template #default="{ row }">
-                  <div class="content-preview">{{ row.content_md }}</div>
+                  <div v-if="row.contains_spoiler" class="content-preview spoiler">
+                    {{ t('adminComments.columns.spoilerHint') }}
+                  </div>
+                  <div v-else class="content-preview">{{ row.content_excerpt }}</div>
                   <div v-if="row.moderation_reason" class="sub-line">
                     {{ t('adminComments.columns.modReason') }}: {{ row.moderation_reason }}
                   </div>
                 </template>
               </el-table-column>
-              <el-table-column :label="t('adminComments.columns.status')" width="120">
+              <el-table-column :label="t('adminComments.columns.status')" width="110">
                 <template #default="{ row }">
                   <el-tag size="small" :type="statusTagType(row.status)" effect="plain">
-                    {{ t(`adminComments.statuses.${row.status}`) }}
+                    {{ statusLabel(row.status) }}
                   </el-tag>
                 </template>
               </el-table-column>
@@ -725,35 +1211,48 @@ onMounted(fetchQueue)
                   <span class="tabular-nums text-xs">{{ formatDateTime(row.created_at) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column :label="t('common.fields.actions')" width="230" align="right">
+              <el-table-column :label="t('common.fields.actions')" width="320" align="right">
                 <template #default="{ row }">
-                  <el-button
-                    v-if="row.status !== 'published'"
-                    size="small"
-                    type="success"
-                    plain
-                    @click="quickApprove(row)"
-                  >
-                    {{ t('adminComments.actions.restore') }}
-                  </el-button>
-                  <el-button
-                    v-if="row.status !== 'deleted_by_admin'"
-                    size="small"
-                    type="danger"
-                    plain
-                    @click="openDeleteModal(row)"
-                  >
-                    {{ t('adminComments.actions.deletePunish') }}
-                  </el-button>
-                  <el-button
-                    v-if="row.client_ip"
-                    size="small"
-                    text
-                    type="danger"
-                    @click="openBatchCleanup(row.client_ip, null)"
-                  >
-                    {{ t('adminComments.actions.cleanIp') }}
-                  </el-button>
+                  <div class="row-actions">
+                    <el-button link size="small" @click="openDetail(row)">
+                      {{ t('adminComments.actions.detail') }}
+                    </el-button>
+                    <el-button
+                      v-if="row.status !== 'published'"
+                      link
+                      size="small"
+                      type="success"
+                      @click="quickApprove(row)"
+                    >
+                      {{ t('adminComments.actions.restore') }}
+                    </el-button>
+                    <el-button link size="small" :disabled="!commentsEnabled" @click="openEdit(row)">
+                      {{ t('adminComments.actions.edit') }}
+                    </el-button>
+                    <el-button
+                      v-if="row.root_id == null && row.status === 'published'"
+                      link
+                      size="small"
+                      @click="togglePin(row)"
+                    >
+                      {{ row.is_pinned ? t('adminComments.actions.unpin') : t('adminComments.actions.pin') }}
+                    </el-button>
+                    <el-button
+                      v-if="row.status !== 'deleted_by_admin'"
+                      link
+                      size="small"
+                      type="danger"
+                      @click="openDeleteModal(row)"
+                    >
+                      {{ t('adminComments.actions.deletePunish') }}
+                    </el-button>
+                    <el-button link size="small" type="danger" @click="openBatchCleanup(row.client_ip, null)">
+                      {{ t('adminComments.actions.cleanIp') }}
+                    </el-button>
+                    <el-button link size="small" type="danger" @click="openBatchCleanup('', row.author_id)">
+                      {{ t('adminComments.actions.cleanUser') }}
+                    </el-button>
+                  </div>
                 </template>
               </el-table-column>
             </el-table>
@@ -762,16 +1261,31 @@ onMounted(fetchQueue)
           <div class="pager">
             <el-pagination
               v-model:current-page="allPage"
-              :page-size="allPageSize"
+              v-model:page-size="allPageSize"
+              :page-sizes="PAGE_SIZES"
               :total="allTotal"
-              layout="total, prev, pager, next"
+              layout="total, sizes, prev, pager, next"
               background
             />
           </div>
         </el-tab-pane>
 
-        <!-- Tab 3: Sensitive Words & User Mutes -->
-        <el-tab-pane :label="t('adminComments.tabs.wordsAndMutes')" name="words">
+        <!-- Tab 3: Discussion Channels -->
+        <el-tab-pane name="channels" lazy>
+          <template #label>
+            <span class="tab-label">{{ t('adminComments.tabs.channels') }}</span>
+          </template>
+          <AdminDiscussionChannelsTab @changed="fetchSummary" />
+        </el-tab-pane>
+
+        <!-- Tab 4: Sensitive Words & User Mutes -->
+        <el-tab-pane name="wordsAndMutes" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminComments.tabs.wordsAndMutes') }}
+              <el-badge v-if="mutedBadge > 0" :value="mutedBadge" type="warning" class="tab-badge" />
+            </span>
+          </template>
           <div class="split-2">
             <div class="panel-box">
               <div class="panel-head">
@@ -782,7 +1296,7 @@ onMounted(fetchQueue)
                     size="small"
                     clearable
                     :placeholder="t('adminComments.words.searchPlaceholder')"
-                    style="width: 150px"
+                    class="filter-search-sm"
                     @keyup.enter="fetchWordsAndMutes"
                     @clear="fetchWordsAndMutes"
                   />
@@ -793,7 +1307,7 @@ onMounted(fetchQueue)
               </div>
               <p class="panel-desc">{{ t('adminComments.words.desc') }}</p>
               <div class="scroll-x">
-              <el-table v-loading="wordsLoading" :data="words" size="small" class="w-full">
+                <el-table v-loading="wordsLoading" :data="words" size="small" class="w-full">
                   <el-table-column prop="word" :label="t('adminComments.words.word')" min-width="120" />
                   <el-table-column :label="t('adminComments.words.action')" width="130">
                     <template #default="{ row }">
@@ -820,7 +1334,15 @@ onMounted(fetchQueue)
                   </el-table-column>
                   <el-table-column width="60" align="right">
                     <template #default="{ row }">
-                      <el-button size="small" text type="danger" :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="handleDeleteWord(row)" />
+                      <el-button
+                        size="small"
+                        text
+                        type="danger"
+                        :icon="Delete"
+                        :title="t('common.actions.delete')"
+                        :aria-label="t('common.actions.delete')"
+                        @click="handleDeleteWord(row)"
+                      />
                     </template>
                   </el-table-column>
                 </el-table>
@@ -835,25 +1357,31 @@ onMounted(fetchQueue)
                 </el-button>
               </div>
               <div class="scroll-x">
-              <el-table v-loading="mutesLoading" :data="mutedUsers" size="small" class="w-full">
+                <el-table v-loading="mutesLoading" :data="mutedUsers" size="small" class="w-full">
                   <el-table-column :label="t('common.fields.user')" min-width="140">
                     <template #default="{ row }">
                       <strong>{{ row.nickname }}</strong>
                       <span class="sub-id">@{{ row.username }}</span>
+                      <div>
+                        <router-link :to="'/admin/users/' + row.user_id" class="link small-link">
+                          {{ t('adminComments.mutes.viewUser') }}
+                        </router-link>
+                      </div>
                     </template>
                   </el-table-column>
                   <el-table-column :label="t('adminComments.mutes.until')" width="150">
                     <template #default="{ row }">
                       <span class="tabular-nums text-xs">
-                        {{
-                          isPermanentUntil(row.comment_muted_until)
-                            ? t('adminComments.mutes.permanent')
-                            : formatDateTime(row.comment_muted_until)
-                        }}
+                        {{ isPermanentUntil(row.comment_muted_until) ? t('adminComments.mutes.permanent') : formatDateTime(row.comment_muted_until) }}
                       </span>
                     </template>
                   </el-table-column>
-                  <el-table-column prop="comment_mute_reason" :label="t('adminComments.mutes.reason')" min-width="120" show-overflow-tooltip />
+                  <el-table-column
+                    prop="comment_mute_reason"
+                    :label="t('adminComments.mutes.reason')"
+                    min-width="120"
+                    show-overflow-tooltip
+                  />
                   <el-table-column width="90" align="right">
                     <template #default="{ row }">
                       <el-button size="small" type="success" text @click="handleUnmute(row)">
@@ -867,8 +1395,11 @@ onMounted(fetchQueue)
           </div>
         </el-tab-pane>
 
-        <!-- Tab 4: Risk & Policy Config -->
-        <el-tab-pane :label="t('adminComments.tabs.config')" name="config">
+        <!-- Tab 5: Risk & Policy Config -->
+        <el-tab-pane name="config" lazy>
+          <template #label>
+            <span class="tab-label">{{ t('adminComments.tabs.config') }}</span>
+          </template>
           <div v-loading="configLoading" class="config-wrap">
             <div class="enable-banner">
               <div>
@@ -950,12 +1481,19 @@ onMounted(fetchQueue)
       </el-tabs>
     </div>
 
-    <!-- Moderate Delete + Mute + Points Penalty Dialog -->
+    <AdminCommentDetailDrawer
+      v-model="drawerVisible"
+      :comment-id="drawerCommentId"
+      :comment-config-enabled="commentsEnabled"
+      @updated="refreshAfterDrawer"
+    />
+
+    <!-- Single comment: delete + mute + points penalty -->
     <el-dialog v-model="modDialogVisible" :title="t('adminComments.moderate.title')" width="480px">
       <el-form v-if="modTarget" label-position="top">
         <div class="quote-box">
           <strong>{{ modTarget.author_nickname }} (@{{ modTarget.author_username }})</strong>
-          <div style="margin-top: 4px">{{ modTarget.content_md }}</div>
+          <div class="quote-content">{{ modTarget.content_excerpt }}</div>
         </div>
         <el-form-item :label="t('adminComments.moderate.reason')">
           <el-input v-model="modForm.reason" :placeholder="t('adminComments.moderate.reasonPlaceholder')" />
@@ -970,7 +1508,7 @@ onMounted(fetchQueue)
           </el-select>
         </el-form-item>
         <el-form-item :label="t('adminComments.moderate.penaltyPoints')">
-          <el-input-number v-model="modForm.penalty_points" :min="0" :max="10000" style="width: 180px" />
+          <el-input-number v-model="modForm.penalty_points" :min="0" :max="10000" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -981,31 +1519,100 @@ onMounted(fetchQueue)
       </template>
     </el-dialog>
 
-    <!-- Batch Cleanup Dialog -->
-    <el-dialog v-model="batchVisible" :title="t('adminComments.batch.title')" width="460px">
+    <!-- Batch moderate (approve / delete selected) -->
+    <el-dialog
+      v-model="batchDialog.visible"
+      :title="batchDialog.action === 'approve' ? t('adminComments.batchModerate.approveTitle') : t('adminComments.batchModerate.deleteTitle')"
+      width="480px"
+    >
+      <p class="dialog-hint">
+        {{
+          batchDialog.action === 'approve'
+            ? t('adminComments.batchModerate.approveHint', { count: batchIds.length })
+            : t('adminComments.batchModerate.deleteHint', { count: batchIds.length })
+        }}
+      </p>
       <el-form label-position="top">
-        <el-form-item :label="t('adminComments.batch.clientIp')">
-          <el-input v-model="batchForm.client_ip" placeholder="e.g. 203.0.113.10" />
-        </el-form-item>
-        <el-form-item :label="t('adminComments.batch.authorId')">
-          <el-input-number v-model="batchForm.author_id" :min="1" :controls="false" class="w-full" />
-        </el-form-item>
-        <el-form-item :label="t('adminComments.batch.hours')">
-          <el-input-number v-model="batchForm.hours" :min="1" :max="8760" style="width: 180px" />
-        </el-form-item>
-        <el-form-item :label="t('adminComments.batch.reason')">
-          <el-input v-model="batchForm.reason" :placeholder="t('adminComments.batch.reasonPlaceholder')" />
+        <el-form-item
+          :label="batchDialog.action === 'approve' ? t('adminComments.batchModerate.approveReason') : t('adminComments.batchModerate.deleteReason')"
+        >
+          <el-input
+            v-model="batchDialog.reason"
+            type="textarea"
+            :rows="3"
+            :placeholder="
+              batchDialog.action === 'approve'
+                ? t('adminComments.batchModerate.approveReasonPlaceholder')
+                : t('adminComments.batchModerate.deleteReasonPlaceholder')
+            "
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="batchVisible = false">{{ t('common.actions.cancel') }}</el-button>
-        <el-button type="danger" :loading="batchSubmitting" @click="handleBatchCleanupSubmit">
+        <el-button @click="batchDialog.visible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button
+          :type="batchDialog.action === 'approve' ? 'success' : 'danger'"
+          :loading="batchDialog.submitting"
+          @click="submitBatchModerate"
+        >
+          {{ t('adminComments.batchModerate.confirm') }}
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- Edit comment body (full text loaded from the detail endpoint) -->
+    <el-dialog v-model="editVisible" :title="t('adminComments.edit.title')" width="560px">
+      <div v-loading="editLoading">
+        <el-form label-position="top">
+          <el-form-item :label="t('adminComments.edit.content')">
+            <el-input
+              v-model="editForm.content_md"
+              type="textarea"
+              :rows="8"
+              :placeholder="t('adminComments.edit.contentPlaceholder')"
+            />
+          </el-form-item>
+          <el-checkbox v-model="editForm.contains_spoiler">
+            {{ t('adminComments.edit.spoiler') }}
+          </el-checkbox>
+        </el-form>
+      </div>
+      <template #footer>
+        <el-button @click="editVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="primary" :loading="editSubmitting" @click="submitEdit">
+          {{ t('adminComments.edit.submit') }}
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- Batch cleanup by IP / user -->
+    <el-dialog v-model="batchCleanupVisible" :title="t('adminComments.batch.title')" width="460px">
+      <el-form label-position="top">
+        <el-form-item :label="t('adminComments.batch.clientIp')">
+          <el-input
+            v-model="batchCleanupForm.client_ip"
+            :placeholder="t('adminComments.batch.clientIpPlaceholder')"
+          />
+        </el-form-item>
+        <el-form-item :label="t('adminComments.batch.authorId')">
+          <el-input-number v-model="batchCleanupForm.author_id" :min="1" :controls="false" class="w-full" />
+        </el-form-item>
+        <el-form-item :label="t('adminComments.batch.hours')">
+          <el-input-number v-model="batchCleanupForm.hours" :min="1" :max="8760" />
+        </el-form-item>
+        <el-form-item :label="t('adminComments.batch.reason')">
+          <el-input v-model="batchCleanupForm.reason" :placeholder="t('adminComments.batch.reasonPlaceholder')" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="batchCleanupVisible = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button type="danger" :loading="batchCleanupSubmitting" @click="handleBatchCleanupSubmit">
           {{ t('adminComments.batch.confirm') }}
         </el-button>
       </template>
     </el-dialog>
 
-    <!-- Batch Add Sensitive Words Dialog -->
+    <!-- Batch add sensitive words -->
     <el-dialog v-model="wordDialogVisible" :title="t('adminComments.words.addTitle')" width="480px">
       <el-form label-position="top">
         <el-form-item :label="t('adminComments.words.wordsInput')">
@@ -1037,7 +1644,7 @@ onMounted(fetchQueue)
       </template>
     </el-dialog>
 
-    <!-- Mute User Dialog -->
+    <!-- Mute user -->
     <el-dialog v-model="muteDialogVisible" :title="t('adminComments.mutes.addTitle')" width="460px">
       <el-form label-position="top">
         <el-form-item :label="t('common.fields.user')">
@@ -1048,12 +1655,13 @@ onMounted(fetchQueue)
             clearable
             :remote-method="searchUsers"
             :loading="searchingUsers"
-            :placeholder="t('adminComments.mutes.searchUser')" class="w-full"
+            :placeholder="t('adminComments.mutes.searchUser')"
+            class="w-full"
           >
             <el-option
               v-for="u in userOptions"
               :key="u.id"
-              :label="`${u.nickname} (@${u.username})`"
+              :label="u.nickname + ' (@' + u.username + ')'"
               :value="u.id"
             />
           </el-select>
@@ -1081,43 +1689,332 @@ onMounted(fetchQueue)
 </template>
 
 <style scoped>
-.top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
-.board-card { padding: 14px 20px 20px; }
-.filter-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-.filter-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.link { color: var(--brand-primary); text-decoration: none; font-weight: 600; }
-.sub-id { margin-left: 5px; font-size: var(--fs-xs); color: var(--text-secondary); }
-.sub-line { font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 3px; }
-.content-preview { font-size: var(--fs-sm); line-height: 1.5; white-space: pre-wrap; max-height: 110px; overflow: auto; }
-.rule-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
-.reports-box { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-default); display: flex; flex-direction: column; gap: 4px; }
-.report-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-xs); }
-.pager { padding-top: 14px; display: flex; justify-content: flex-end; }
-.split-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
-.panel-box { padding: 14px; border-radius: var(--radius-md); border: 1px solid var(--border-default); }
-.panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.panel-head h3 { margin: 0; font-size: var(--fs-base); font-weight: 700; }
-.panel-desc { margin: 0 0 10px; font-size: var(--fs-xs); color: var(--text-secondary); }
-.config-wrap { display: flex; flex-direction: column; gap: 16px; }
-.enable-banner {
-  display: flex; justify-content: space-between; align-items: center; gap: 16px;
-  padding: 14px 16px; border-radius: var(--radius-md); background: var(--bg-subtle); border: 1px solid var(--border-default);
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
 }
-.enable-title { font-size: var(--fs-base); font-weight: 700; }
-.enable-hint { font-size: var(--fs-xs); color: var(--text-secondary); margin-top: 3px; }
-.section-block { padding: 14px 16px; border-radius: var(--radius-md); border: 1px solid var(--border-default); }
-.section-block h3 { margin: 0 0 12px; font-size: var(--fs-base); font-weight: 700; }
-.mode-radios { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
-.switches-row { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.title {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+}
+.sub {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+.kpi-bar {
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-4);
+}
+.kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+.kpi-caption {
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.kpi-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
+}
+.kpi-card:hover {
+  border-color: var(--brand-primary);
+  background: var(--bg-hover);
+}
+.kpi-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.kpi-label {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.kpi-value {
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-tight);
+}
+.kpi-mode {
+  font-size: var(--fs-base);
+}
+.board-card {
+  padding: var(--space-3) var(--space-5) var(--space-5);
+}
+.tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.tab-badge {
+  margin-top: -2px;
+}
+.filter-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+.filter-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.filter-search {
+  width: 210px;
+}
+.filter-search-sm {
+  width: 150px;
+}
+.filter-ip {
+  width: 145px;
+}
+.filter-select {
+  width: 140px;
+}
+.filter-id {
+  width: 120px;
+}
+.hint {
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+}
+.bulk-count {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.bulk-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-tertiary);
+}
+.link {
+  color: var(--brand-primary);
+  text-decoration: none;
+  font-weight: var(--fw-semibold);
+}
+.small-link {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-regular);
+}
+.sub-id {
+  margin-left: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.sub-line {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  margin-top: var(--space-1);
+}
+.content-preview {
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  white-space: pre-wrap;
+  max-height: 110px;
+  overflow: auto;
+}
+.content-preview.spoiler {
+  color: var(--text-tertiary);
+  font-style: italic;
+}
+.rule-tags {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin-top: var(--space-1);
+}
+.reports-box {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px dashed var(--border-default);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.report-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.pager {
+  padding-top: var(--space-3);
+  display: flex;
+  justify-content: flex-end;
+}
+.split-2 {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: var(--space-4);
+}
+.panel-box {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+}
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+.panel-head h3 {
+  margin: 0;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
+}
+.panel-desc {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.cluster {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.config-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.enable-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+}
+.enable-title {
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
+}
+.enable-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  margin-top: var(--space-1);
+}
+.section-block {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+}
+.section-block h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
+}
+.mode-radios {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+.switches-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
 .quote-box {
-  padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg-subtle); border: 1px solid var(--border-default);
-  font-size: var(--fs-xs); margin-bottom: 12px; max-height: 120px; overflow: auto; white-space: pre-wrap;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  font-size: var(--fs-xs);
+  margin-bottom: var(--space-3);
+  max-height: 120px;
+  overflow: auto;
+}
+.quote-content {
+  margin-top: var(--space-1);
+  white-space: pre-wrap;
+}
+.dialog-hint {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+  line-height: var(--lh-relaxed);
 }
 @media (max-width: 1023.98px) {
-  .split-2, .grid-3 { grid-template-columns: 1fr; }
+  .split-2,
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767.98px) {
+  .grid-2,
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .filter-search,
+  .filter-ip,
+  .filter-select,
+  .filter-id {
+    width: 100%;
+  }
 }
 </style>

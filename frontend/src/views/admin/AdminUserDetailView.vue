@@ -25,6 +25,7 @@ import { useBreakpoint } from '@/composables/useBreakpoint'
 import { formatDateTime, formatNumber } from '@/i18n/datetime'
 import { useAuthStore } from '@/stores/auth'
 import { formatDelta, reasonTagType } from '@/views/profile/usePointsProgress'
+import AdminUserCommentsTab from './components/AdminUserCommentsTab.vue'
 import UserPasskeysPanel from './components/UserPasskeysPanel.vue'
 
 const { t } = useI18n()
@@ -38,7 +39,7 @@ const userId = computed(() => Number(route.params.id))
 const loading = ref(true)
 const loadError = ref('')
 const detail = ref<AdminUserDetail | null>(null)
-const activeTab = ref<'overview' | 'lists' | 'points' | 'passkeys' | 'submissions'>('overview')
+const activeTab = ref<'overview' | 'lists' | 'points' | 'passkeys' | 'submissions' | 'comments'>('overview')
 
 const activity = ref<UserActivityResponse | null>(null)
 const activityLoading = ref(false)
@@ -792,6 +793,19 @@ onMounted(() => {
               />
             </div>
           </el-tab-pane>
+
+          <el-tab-pane :label="t('adminUsers.detail.tabs.comments')" name="comments" lazy>
+            <AdminUserCommentsTab
+              :key="detail.id"
+              :user-id="detail.id"
+              :user-name="detail.nickname"
+              :is-muted="detail.is_muted"
+              :muted-until="detail.comment_muted_until ?? null"
+              :mute-reason="detail.comment_mute_reason"
+              @mute-changed="loadDetail"
+            />
+          </el-tab-pane>
+
         </el-tabs>
       </div>
 

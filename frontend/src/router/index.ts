@@ -63,6 +63,12 @@ const router = createRouter({
           component: () => import('@/views/problem-detail/ProblemDetailView.vue'),
         },
         {
+          path: 'discussions',
+          name: 'discussions',
+          meta: { titleKey: 'nav.discussions' },
+          component: () => import('@/views/discussions/DiscussionsView.vue'),
+        },
+        {
           path: 'ranklist',
           name: 'ranklist',
           meta: { titleKey: 'nav.ranklist' },
@@ -109,6 +115,12 @@ const router = createRouter({
               name: 'profile-points',
               meta: { titleKey: 'profile.menu.points' },
               component: () => import('@/views/profile/sections/PointsSection.vue'),
+            },
+            {
+              path: 'comments',
+              name: 'profile-comments',
+              meta: { titleKey: 'profile.menu.comments' },
+              component: () => import('@/views/profile/sections/CommentsSection.vue'),
             },
             {
               path: 'settings',

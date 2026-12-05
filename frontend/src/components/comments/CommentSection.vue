@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { InputInstance } from 'element-plus'
 import {
   ChatDotRound,
   Delete,
@@ -27,6 +28,7 @@ import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/i18n/datetime'
 import MarkdownView from '@/components/MarkdownView.vue'
 import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 
@@ -46,6 +48,19 @@ const sort = ref<CommentSort>('hot')
 const page = ref(1)
 const pageSize = ref(15)
 const togglingLock = ref(false)
+
+// Composer focus + deep-link anchoring (#comment-{id})
+const sectionRoot = ref<HTMLElement | null>(null)
+const composerWrap = ref<HTMLElement | null>(null)
+const composerInput = ref<InputInstance | null>(null)
+const highlightedId = ref<number | null>(null)
+const hashFocusPending = ref(false)
+const HIGHLIGHT_MS = 2000
+/** Deep links may point at an older topic: scan a bounded number of pages before giving up. */
+const HASH_SCAN_MAX_PAGES = 5
+let highlightTimer: number | null = null
+let suppressPageWatcher = false
+let pendingHashId: number | null = null
 
 // Root composer
 const newContent = ref('')
@@ -93,6 +108,29 @@ const isPermanentMute = computed(() => {
   return new Date(until).getUTCFullYear() >= 9000
 })
 
+/**
+ * Target lock banner. The API only reports `locked_by_staff` for `global` channels,
+ * but the problem/contest copy is additionally gated by target type so a global
+ * channel can never surface problem- or contest-specific wording.
+ */
+const lockBanner = computed<{ type: 'warning' | 'info'; key: string } | null>(() => {
+  const reason = listData.value?.lock_reason
+  if (!reason) return null
+  if (reason === 'locked_by_staff') return { type: 'warning', key: 'comments.banners.lockedByStaff' }
+  if (reason === 'active_contest' && props.targetType === 'problem') {
+    return { type: 'warning', key: 'comments.banners.lockedActiveContest' }
+  }
+  if (reason === 'contest_not_ended' && props.targetType === 'contest') {
+    return { type: 'info', key: 'comments.banners.lockedContestNotEnded' }
+  }
+  return null
+})
+
+/** Active-contest anti-leak lock also hides the composer area (no comments are returned). */
+const hideComposerArea = computed(
+  () => props.targetType === 'problem' && listData.value?.lock_reason === 'active_contest',
+)
+
 async function fetchComments() {
   if (!props.targetId) return
   loading.value = true
@@ -115,6 +153,10 @@ async function fetchComments() {
     if (data) {
       listData.value = data
       expandedReplies.value = {}
+      if (hashFocusPending.value) {
+        hashFocusPending.value = false
+        void focusHashTarget()
+      }
     }
   } finally {
     loading.value = false
@@ -399,21 +441,187 @@ function placeholderText(status: CommentItem['status']): string {
   return t('comments.placeholders.hiddenByReports')
 }
 
+function parseCommentHash(hash: string): number | null {
+  const match = /^#comment-(\d+)$/.exec(hash)
+  if (!match) return null
+  const id = Number(match[1])
+  return Number.isSafeInteger(id) && id > 0 ? id : null
+}
+
+function currentCommentHash(): string {
+  return route.hash || (typeof window === 'undefined' ? '' : window.location.hash)
+}
+
+function clearHighlightTimer() {
+  if (highlightTimer !== null) {
+    window.clearTimeout(highlightTimer)
+    highlightTimer = null
+  }
+}
+
+function scrollIntoView(el: HTMLElement | null, block: ScrollLogicalPosition = 'center') {
+  // jsdom (unit tests) does not implement scrollIntoView; never let anchoring throw.
+  if (el && typeof el.scrollIntoView === 'function') {
+    el.scrollIntoView({ block, behavior: 'smooth' })
+  }
+}
+
+async function highlightComment(commentId: number): Promise<boolean> {
+  const el = sectionRoot.value?.querySelector<HTMLElement>(`#comment-${commentId}`)
+  if (!el) return false
+  scrollIntoView(el)
+  highlightedId.value = commentId
+  clearHighlightTimer()
+  highlightTimer = window.setTimeout(() => {
+    highlightedId.value = null
+    highlightTimer = null
+  }, HIGHLIGHT_MS)
+  return true
+}
+
+/**
+ * Locate a comment that is not on the current page. The public API has no
+ * "get comment by id" endpoint, so this walks a bounded number of pages with the
+ * active sort instead of unbounded full-corpus paging.
+ */
+async function findCommentPage(commentId: number): Promise<number | null> {
+  if (!props.targetId) return null
+  const total = listData.value?.total ?? 0
+  const maxPage = Math.min(Math.ceil(total / pageSize.value), HASH_SCAN_MAX_PAGES)
+  for (let candidate = 1; candidate <= maxPage; candidate += 1) {
+    if (candidate === page.value) continue
+    const { data } = await api.GET('/api/v1/comments', {
+      params: {
+        query: {
+          target_type: props.targetType,
+          target_id: props.targetId,
+          sort: sort.value,
+          page: candidate,
+          page_size: pageSize.value,
+        },
+      },
+    })
+    const found = data?.items.some(
+      (item) => item.id === commentId || item.replies.some((reply) => reply.id === commentId),
+    )
+    if (found) return candidate
+  }
+  return null
+}
+
+async function expandHiddenReplies() {
+  const collapsible = (listData.value?.items ?? []).filter(
+    (item) =>
+      !expandedReplies.value[item.id] && item.reply_count > getDisplayedReplies(item).length,
+  )
+  if (collapsible.length === 0) return
+  await Promise.allSettled(collapsible.map((item) => loadAllReplies(item.id)))
+}
+
+/**
+ * Scroll to a single comment (root topic or reply floor) and flash it briefly.
+ * Falls back to a bounded page scan and to expanding collapsed reply floors, so
+ * deep links to older topics or nested replies still land. Returns whether the
+ * comment was found.
+ */
+async function revealComment(commentId: number): Promise<boolean> {
+  if (!Number.isSafeInteger(commentId) || commentId <= 0) return false
+  await nextTick()
+  if (await highlightComment(commentId)) return true
+  const targetPage = await findCommentPage(commentId)
+  if (targetPage && targetPage !== page.value) {
+    suppressPageWatcher = true
+    page.value = targetPage
+    try {
+      await fetchComments()
+    } finally {
+      suppressPageWatcher = false
+    }
+    await nextTick()
+    if (await highlightComment(commentId)) return true
+  }
+  await expandHiddenReplies()
+  await nextTick()
+  return highlightComment(commentId)
+}
+
+/** Landing behaviour for deep links such as `/problems/1?tab=discussion#comment-123`. */
+async function focusHashTarget(): Promise<void> {
+  const commentId = parseCommentHash(currentCommentHash())
+  if (!commentId) return
+  // `route.hash`, the window `hashchange` event and parent pages can all request the
+  // same anchor in one tick; reveal a given id only once at a time.
+  if (pendingHashId === commentId) return
+  pendingHashId = commentId
+  try {
+    await revealComment(commentId)
+  } finally {
+    if (pendingHashId === commentId) pendingHashId = null
+  }
+}
+
+/**
+ * Scroll to the root composer and focus the textarea. Used by parent pages
+ * (e.g. the discussion plaza "post" button); silently no-ops when the composer
+ * is not rendered (guest, muted, locked or insufficient growth level).
+ */
+async function focusComposer(): Promise<void> {
+  if (!composerWrap.value) {
+    scrollIntoView(sectionRoot.value, 'start')
+    return
+  }
+  composerMode.value = 'write'
+  await nextTick()
+  scrollIntoView(composerWrap.value)
+  if (composerInput.value) {
+    composerInput.value.focus()
+    return
+  }
+  composerWrap.value.querySelector<HTMLTextAreaElement>('textarea')?.focus()
+}
+
+function handleWindowHashChange() {
+  hashFocusPending.value = true
+  void focusHashTarget()
+}
+
+defineExpose({ focusComposer, revealComment })
+
 watch([() => props.targetType, () => props.targetId], () => {
   page.value = 1
+  // A target switch (e.g. another discussion channel) keeps the list anchor-free unless
+  // the parent also updates the hash; stale anchors must not scan the new target.
   fetchComments()
 })
 watch(sort, () => {
   page.value = 1
   fetchComments()
 })
-watch(page, fetchComments)
+watch(page, () => {
+  if (!suppressPageWatcher) fetchComments()
+})
+watch(
+  () => route.hash,
+  () => {
+    hashFocusPending.value = true
+    void focusHashTarget()
+  },
+)
 
-onMounted(fetchComments)
+onMounted(() => {
+  hashFocusPending.value = true
+  window.addEventListener('hashchange', handleWindowHashChange)
+  fetchComments()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('hashchange', handleWindowHashChange)
+  clearHighlightTimer()
+})
 </script>
 
 <template>
-  <div v-loading="loading" class="comment-section">
+  <div ref="sectionRoot" v-loading="loading" class="comment-section">
     <div class="cs-header">
       <div class="cs-title">
         <el-icon><ChatDotRound /></el-icon>
@@ -448,24 +656,10 @@ onMounted(fetchComments)
       class="cs-alert"
     />
     <el-alert
-      v-else-if="listData?.lock_reason === 'active_contest'"
-      type="warning"
+      v-else-if="lockBanner"
+      :type="lockBanner.type"
       :closable="false"
-      :title="t('comments.banners.lockedActiveContest')"
-      class="cs-alert"
-    />
-    <el-alert
-      v-else-if="listData?.lock_reason === 'contest_not_ended'"
-      type="info"
-      :closable="false"
-      :title="t('comments.banners.lockedContestNotEnded')"
-      class="cs-alert"
-    />
-    <el-alert
-      v-else-if="listData?.lock_reason === 'locked_by_staff'"
-      type="warning"
-      :closable="false"
-      :title="t('comments.banners.lockedByStaff')"
+      :title="t(lockBanner.key)"
       class="cs-alert"
     />
     <el-alert
@@ -484,7 +678,7 @@ onMounted(fetchComments)
     />
 
     <!-- Composer or eligibility notice -->
-    <template v-if="listData && listData.enabled && listData.lock_reason !== 'active_contest'">
+    <template v-if="listData && listData.enabled && !hideComposerArea">
       <div v-if="!auth.isLoggedIn" class="cs-notice">
         <span>{{ t('comments.notices.loginToComment') }}</span>
         <el-button
@@ -536,7 +730,7 @@ onMounted(fetchComments)
         <router-link to="/profile" class="cs-link">{{ t('comments.notices.viewPoints') }}</router-link>
       </div>
 
-      <div v-else-if="listData.can_comment" class="cs-composer">
+      <div v-else-if="listData.can_comment" ref="composerWrap" class="cs-composer">
         <div class="composer-tabs">
           <button
             type="button"
@@ -558,6 +752,7 @@ onMounted(fetchComments)
         </div>
         <el-input
           v-if="composerMode === 'write'"
+          ref="composerInput"
           v-model="newContent"
           type="textarea"
           :rows="4"
@@ -581,16 +776,30 @@ onMounted(fetchComments)
     <!-- Comments List -->
     <SkeletonBlock v-if="loading && !listData" preset="list" :rows="3" :loading="true" />
     <EmptyState
-      v-else-if="listData && listData.items.length === 0 && listData.lock_reason !== 'active_contest'"
+      v-else-if="listData && listData.items.length === 0 && !hideComposerArea"
       compact
       :title="t('comments.empty')"
       description=""
     />
 
     <div v-else-if="listData" class="cs-list">
-      <article v-for="item in listData.items" :key="item.id" class="comment-card">
+      <article
+        v-for="item in listData.items"
+        :id="`comment-${item.id}`"
+        :key="item.id"
+        class="comment-card"
+        :class="{ 'is-highlighted': highlightedId === item.id }"
+      >
         <div class="c-meta">
           <div class="c-author">
+            <router-link :to="`/users/${item.author.id}`" class="author-avatar">
+              <UserAvatar
+                :url="item.author.avatar_url"
+                :username="item.author.username"
+                :name="item.author.nickname"
+                size="xs"
+              />
+            </router-link>
             <router-link :to="`/users/${item.author.id}`" class="author-link">
               {{ item.author.nickname }}
             </router-link>
@@ -698,9 +907,23 @@ onMounted(fetchComments)
 
         <!-- Replies -->
         <div v-if="getDisplayedReplies(item).length > 0 || replyingTo?.rootId === item.id" class="replies-box">
-          <div v-for="rep in getDisplayedReplies(item)" :key="rep.id" class="reply-item">
+          <div
+            v-for="rep in getDisplayedReplies(item)"
+            :id="`comment-${rep.id}`"
+            :key="rep.id"
+            class="reply-item"
+            :class="{ 'is-highlighted': highlightedId === rep.id }"
+          >
             <div class="c-meta">
               <div class="c-author">
+                <router-link :to="`/users/${rep.author.id}`" class="author-avatar">
+                  <UserAvatar
+                    :url="rep.author.avatar_url"
+                    :username="rep.author.username"
+                    :name="rep.author.nickname"
+                    size="xs"
+                  />
+                </router-link>
                 <router-link :to="`/users/${rep.author.id}`" class="author-link">
                   {{ rep.author.nickname }}
                 </router-link>
@@ -981,6 +1204,16 @@ onMounted(fetchComments)
   border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
   background: var(--bg-surface);
+  scroll-margin-top: calc(var(--nav-height) + var(--space-3));
+  transition:
+    background var(--duration-slow) var(--ease-standard),
+    border-color var(--duration-slow) var(--ease-standard);
+}
+.comment-card.is-highlighted,
+.reply-item.is-highlighted {
+  border-color: var(--brand-primary);
+  background: var(--bg-active);
+  box-shadow: var(--focus-ring);
 }
 .c-meta {
   display: flex;
@@ -995,6 +1228,11 @@ onMounted(fetchComments)
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+.author-avatar {
+  display: inline-flex;
+  flex: none;
+  text-decoration: none;
 }
 .author-link {
   color: var(--text-primary);
@@ -1083,6 +1321,10 @@ onMounted(fetchComments)
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--bg-subtle);
+  scroll-margin-top: calc(var(--nav-height) + var(--space-3));
+  transition:
+    background var(--duration-slow) var(--ease-standard),
+    border-color var(--duration-slow) var(--ease-standard);
 }
 .reply-to {
   font-size: var(--fs-xs);

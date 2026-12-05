@@ -1,4 +1,5 @@
 use crate::AppError;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use utoipa::ToSchema;
@@ -9,6 +10,235 @@ use utoipa::ToSchema;
 pub enum CommentTargetType {
     Problem,
     Contest,
+    Global,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CommentFeedScope {
+    #[default]
+    All,
+    Global,
+    Problem,
+    Contest,
+}
+
+impl CommentFeedScope {
+    pub fn to_target_type(self) -> Option<CommentTargetType> {
+        match self {
+            Self::All => None,
+            Self::Global => Some(CommentTargetType::Global),
+            Self::Problem => Some(CommentTargetType::Problem),
+            Self::Contest => Some(CommentTargetType::Contest),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum CommentFeedSort {
+    #[default]
+    Newest,
+    Hot,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum AdminCommentSort {
+    #[default]
+    Newest,
+    MostLiked,
+    MostReported,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CommentEligibilityReason {
+    Ok,
+    Muted,
+    Points,
+    EmailUnverified,
+    Readonly,
+    Disabled,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct CommentEligibility {
+    pub can_comment: bool,
+    pub reason: CommentEligibilityReason,
+    pub mute_until: Option<DateTime<Utc>>,
+    pub mute_reason: Option<String>,
+    pub min_points_required: i32,
+    pub my_lifetime_points: i32,
+    pub email_verified: bool,
+}
+
+pub const DISCUSSION_CHANNEL_ACCENTS: &[&str] =
+    &["blue", "emerald", "purple", "amber", "rose", "cyan"];
+pub const MAX_DISCUSSION_CHANNELS: i64 = 20;
+pub const COMMENT_FEED_PAGE_SIZE_MAX: i64 = 20;
+pub const COMMENT_ME_PAGE_SIZE_MAX: i64 = 50;
+pub const ADMIN_COMMENT_PAGE_SIZE_MAX: i64 = 100;
+
+/// Validate and normalize a discussion channel slug: 2..=32 lowercase alphanumeric / hyphen,
+/// must start and end with alphanumeric, and cannot use reserved words (`feed`, `all`).
+pub fn validate_channel_slug(raw: &str) -> Result<String, AppError> {
+    let s = raw.trim().to_ascii_lowercase();
+    let len = s.len();
+    if !(2..=32).contains(&len) {
+        return Err(AppError::validation(
+            "频道标识（slug）长度须在 2 到 32 个字符之间",
+            None,
+        ));
+    }
+    let bytes = s.as_bytes();
+    if !bytes[0].is_ascii_lowercase() && !bytes[0].is_ascii_digit() {
+        return Err(AppError::validation(
+            "频道标识须以小写字母或数字开头和结尾",
+            None,
+        ));
+    }
+    if !bytes[len - 1].is_ascii_lowercase() && !bytes[len - 1].is_ascii_digit() {
+        return Err(AppError::validation(
+            "频道标识须以小写字母或数字开头和结尾",
+            None,
+        ));
+    }
+    if !bytes
+        .iter()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-')
+    {
+        return Err(AppError::validation(
+            "频道标识仅允许小写字母、数字和连字符（-）",
+            None,
+        ));
+    }
+    if matches!(s.as_str(), "feed" | "all") {
+        return Err(AppError::validation(
+            "频道标识不能使用保留字（feed / all）",
+            None,
+        ));
+    }
+    Ok(s)
+}
+
+/// Validate discussion channel accent token against the design-token whitelist.
+pub fn validate_channel_accent(raw: &str) -> Result<String, AppError> {
+    let s = raw.trim().to_ascii_lowercase();
+    if DISCUSSION_CHANNEL_ACCENTS.contains(&s.as_str()) {
+        Ok(s)
+    } else {
+        Err(AppError::validation(
+            "频道色标仅支持 blue / emerald / purple / amber / rose / cyan",
+            None,
+        ))
+    }
+}
+
+/// Validate bilingual channel names (`name`: 1..=40 chars, `name_en`: 1..=60 chars).
+pub fn validate_channel_name(name: &str, name_en: &str) -> Result<(String, String), AppError> {
+    let zh = name.trim();
+    let en = name_en.trim();
+    let zh_len = zh.chars().count();
+    let en_len = en.chars().count();
+    if !(1..=40).contains(&zh_len) {
+        return Err(AppError::validation(
+            "频道中文名称长度须在 1 到 40 个字符之间",
+            None,
+        ));
+    }
+    if !(1..=60).contains(&en_len) {
+        return Err(AppError::validation(
+            "频道英文名称长度须在 1 到 60 个字符之间",
+            None,
+        ));
+    }
+    Ok((zh.to_string(), en.to_string()))
+}
+
+/// Build a safe plain-text excerpt for feed / list views.
+/// Always returns an empty string when `contains_spoiler` is true to prevent spoiler leaks.
+pub fn build_comment_excerpt(content_md: &str, contains_spoiler: bool, max_chars: usize) -> String {
+    if contains_spoiler || max_chars == 0 {
+        return String::new();
+    }
+    let mut out = String::with_capacity(content_md.len().min(max_chars * 4));
+    let mut in_fence = false;
+    for raw_line in content_md.lines() {
+        let trimmed = raw_line.trim();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_fence = !in_fence;
+            if in_fence {
+                out.push_str(" [code] ");
+            }
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        let line = trimmed.trim_start_matches(['#', '>', '-', '*', '+']).trim();
+        if line.is_empty() {
+            continue;
+        }
+        // Strip basic inline Markdown link syntax `[label](url)` -> `label`
+        let mut chars = line.chars().peekable();
+        while let Some(ch) = chars.next() {
+            if ch == '[' {
+                let mut label = String::new();
+                let mut closed = false;
+                for c2 in chars.by_ref() {
+                    if c2 == ']' {
+                        closed = true;
+                        break;
+                    }
+                    label.push(c2);
+                }
+                if closed && chars.peek() == Some(&'(') {
+                    chars.next();
+                    for c3 in chars.by_ref() {
+                        if c3 == ')' {
+                            break;
+                        }
+                    }
+                    out.push_str(&label);
+                } else {
+                    out.push('[');
+                    out.push_str(&label);
+                    if closed {
+                        out.push(']');
+                    }
+                }
+            } else if matches!(ch, '`' | '*' | '_' | '~') {
+                // Skip emphasis / inline code delimiters while keeping text
+            } else {
+                out.push(ch);
+            }
+        }
+        out.push(' ');
+    }
+
+    // Collapse whitespace
+    let mut collapsed = String::with_capacity(out.len());
+    let mut prev_space = true;
+    for ch in out.chars() {
+        if ch.is_whitespace() {
+            if !prev_space {
+                collapsed.push(' ');
+                prev_space = true;
+            }
+        } else {
+            collapsed.push(ch);
+            prev_space = false;
+        }
+    }
+    let clean = collapsed.trim();
+    let count = clean.chars().count();
+    if count <= max_chars {
+        clean.to_string()
+    } else {
+        let truncated: String = clean.chars().take(max_chars).collect();
+        format!("{}…", truncated.trim_end())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, sqlx::Type, ToSchema)]
@@ -876,5 +1106,45 @@ mod tests {
 
         cfg.max_length = 10;
         assert!(cfg.validate().is_err());
+    }
+
+    #[test]
+    fn channel_slug_accent_and_name_validation() {
+        assert_eq!(validate_channel_slug("General").unwrap(), "general");
+        assert_eq!(validate_channel_slug("icpc-2026").unwrap(), "icpc-2026");
+        assert_eq!(validate_channel_slug("a1").unwrap(), "a1");
+        // Reject too short, leading/trailing hyphen, reserved words, invalid chars
+        assert!(validate_channel_slug("a").is_err());
+        assert!(validate_channel_slug("-abc").is_err());
+        assert!(validate_channel_slug("abc-").is_err());
+        assert!(validate_channel_slug("feed").is_err());
+        assert!(validate_channel_slug("all").is_err());
+        assert!(validate_channel_slug("bad_slug").is_err());
+
+        for a in DISCUSSION_CHANNEL_ACCENTS {
+            assert_eq!(validate_channel_accent(a).unwrap(), *a);
+        }
+        assert!(validate_channel_accent("red").is_err());
+
+        let (zh, en) = validate_channel_name(" 综合交流 ", " General ").unwrap();
+        assert_eq!(zh, "综合交流");
+        assert_eq!(en, "General");
+        assert!(validate_channel_name("", "General").is_err());
+        assert!(validate_channel_name("综合", "   ").is_err());
+    }
+
+    #[test]
+    fn comment_excerpt_redacts_spoiler_and_strips_markdown() {
+        assert_eq!(build_comment_excerpt("完整 AC 代码在这里", true, 120), "");
+        let md = "## 思路\n使用 **Dijkstra** 参考 [OI Wiki](https://oi-wiki.org)\n```cpp\nint x = 1;\n```\n复杂度 `O(m log n)`";
+        let ex = build_comment_excerpt(md, false, 180);
+        assert!(ex.contains("Dijkstra"));
+        assert!(ex.contains("OI Wiki"));
+        assert!(!ex.contains("https://oi-wiki.org"));
+        assert!(!ex.contains("int x = 1"));
+        assert!(ex.contains("[code]"));
+
+        let short = build_comment_excerpt("一二三四五六七八九十", false, 5);
+        assert_eq!(short, "一二三四五…");
     }
 }

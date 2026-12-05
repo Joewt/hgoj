@@ -10,8 +10,8 @@ use hgoj_db::admin_overview::{
 };
 use hgoj_db::announcements::AnnouncementRow;
 use hgoj_db::comments::{
-    AdminCommentItem, BatchDeleteCommentsResponse, CommentAuthorView, CommentItem,
-    CommentListResponse, CommentReportItem, ModerateCommentAction, MutedUserItem,
+    AdminCommentItem, BatchDeleteCommentsResponse, BatchModerateResponse, CommentAuthorView,
+    CommentItem, CommentListResponse, CommentReportItem, ModerateCommentAction, MutedUserItem,
     ReportCommentResponse, SensitiveWordRow, ToggleLikeResponse,
 };
 use hgoj_db::contests::{
@@ -19,6 +19,11 @@ use hgoj_db::contests::{
     HomeContestSpotlight, ScoreboardResponse,
 };
 use hgoj_db::custom_runs::CustomRunRow;
+use hgoj_db::discussions::{
+    AdminCommentDetail, AdminCommentSummary, CommentFeedItem, CreateDiscussionChannelInput,
+    DiscussionChannelItem, DiscussionChannelListResponse, MyCommentItem, MyCommentStatusFilter,
+    MyCommentSummary, ReceivedReplyItem, UpdateDiscussionChannelInput,
+};
 use hgoj_db::email_logs::EmailSendLogRow;
 use hgoj_db::judges::{JudgeTokenRow, QueueDepthStats};
 use hgoj_db::models::{
@@ -37,14 +42,15 @@ use hgoj_db::ranklist::{
 };
 use hgoj_db::settings::{DailySubmissionStat, StatsOverview};
 use hgoj_domain::{
-    AvatarProvider, CaptchaProvider, CommentConfig, CommentModerationMode, CommentReportReason,
-    CommentReportStatus, CommentSort, CommentStatus, CommentTargetType, ContestRuleConfig,
-    CustomRunEvent, ErrorBody, ErrorEnvelope, GrowthLevelInfo, JudgeCaseDetail, JudgeJobType,
-    JudgeNodeMetrics, JudgeNodeStatus, JudgeResult, JudgeStage, MedalCutoffs, MedalKind, MedalMode,
-    OiScoreStrategy, PaginatedResponse, PenaltyMode, PointReason, PointsCapabilities, PointsConfig,
-    ProblemListKind, ProblemListVisibility, RunningJobSnapshot, ScoreboardProblemCell,
-    ScoreboardProblemStat, ScoreboardRow, ScoringRule, SensitiveWordAction, SubmissionEvent,
-    SubmissionStatus, TieBreaker, TimePrecision, UserRole,
+    AdminCommentSort, AvatarProvider, CaptchaProvider, CommentConfig, CommentEligibility,
+    CommentEligibilityReason, CommentFeedScope, CommentFeedSort, CommentModerationMode,
+    CommentReportReason, CommentReportStatus, CommentSort, CommentStatus, CommentTargetType,
+    ContestRuleConfig, CustomRunEvent, ErrorBody, ErrorEnvelope, GrowthLevelInfo, JudgeCaseDetail,
+    JudgeJobType, JudgeNodeMetrics, JudgeNodeStatus, JudgeResult, JudgeStage, MedalCutoffs,
+    MedalKind, MedalMode, OiScoreStrategy, PaginatedResponse, PenaltyMode, PointReason,
+    PointsCapabilities, PointsConfig, ProblemListKind, ProblemListVisibility, RunningJobSnapshot,
+    ScoreboardProblemCell, ScoreboardProblemStat, ScoreboardRow, ScoringRule, SensitiveWordAction,
+    SubmissionEvent, SubmissionStatus, TieBreaker, TimePrecision, UserRole,
 };
 use utoipa::OpenApi;
 
@@ -52,7 +58,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.13.0",
+        version = "3.14.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -210,6 +216,16 @@ use utoipa::OpenApi;
         comments::admin_list_muted_users,
         comments::admin_mute_user,
         comments::admin_unmute_user,
+        comments::public_discussion_channels,
+        comments::comment_feed,
+        comments::my_comments,
+        comments::my_received_replies,
+        comments::admin_discussion_channels,
+        comments::admin_create_discussion_channel,
+        comments::admin_update_discussion_channel,
+        comments::admin_comment_summary,
+        comments::admin_comment_detail,
+        comments::admin_batch_moderate,
     ),
     components(schemas(
         ErrorEnvelope,
@@ -303,6 +319,25 @@ use utoipa::OpenApi;
         SensitiveWordRow,
         MutedUserItem,
         BatchDeleteCommentsResponse,
+        CommentFeedItem,
+        DiscussionChannelItem,
+        DiscussionChannelListResponse,
+        CreateDiscussionChannelInput,
+        UpdateDiscussionChannelInput,
+        MyCommentItem,
+        MyCommentStatusFilter,
+        MyCommentSummary,
+        ReceivedReplyItem,
+        AdminCommentSummary,
+        AdminCommentDetail,
+        BatchModerateResponse,
+        comments::MyCommentsResponse,
+        comments::BatchModerateCommentsRequest,
+        CommentEligibility,
+        CommentEligibilityReason,
+        CommentFeedScope,
+        CommentFeedSort,
+        AdminCommentSort,
         ModerateCommentAction,
         PaginatedResponse<CommentItem>,
         PaginatedResponse<AdminCommentItem>,

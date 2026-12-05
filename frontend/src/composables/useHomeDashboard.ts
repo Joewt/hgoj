@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   api,
   type AnnouncementRow,
+  type CommentFeedItem,
   type DailySubmissionStat,
   type HomeContestSpotlight,
   type PracticeRanklistItem,
@@ -53,6 +54,10 @@ export function useHomeDashboard() {
   const spotlight = ref<HomeContestSpotlight | null>(null)
   const recentSubmissions = ref<SubmissionSummary[]>([])
   const featuredLists = ref<ProblemListSummary[]>([])
+  /** 全站评论区总开关：false 时首页隐藏「社区热议」卡片。 */
+  const commentsEnabled = ref(true)
+  /** 首页「社区热议」聚合动态（随 stats/home 一次返回，不额外发请求）。 */
+  const recentDiscussions = ref<CommentFeedItem[]>([])
 
   const rankTab = ref<RankTab>('practice')
   const rankLoading = ref(true)
@@ -83,6 +88,9 @@ export function useHomeDashboard() {
       spotlight.value = data.spotlight ?? null
       recentSubmissions.value = data.recent_submissions
       featuredLists.value = data.featured_lists
+      // 旧版后端未返回这两个字段时保持向后兼容：默认开启评论、动态为空。
+      commentsEnabled.value = data.comments_enabled ?? true
+      recentDiscussions.value = data.recent_discussions ?? []
     } catch {
       homeError.value = true
     } finally {
@@ -181,6 +189,8 @@ export function useHomeDashboard() {
     spotlight,
     recentSubmissions,
     featuredLists,
+    commentsEnabled,
+    recentDiscussions,
     rankTab,
     rankLoading,
     rankError,

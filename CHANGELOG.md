@@ -23,6 +23,30 @@
 
 ---
 
+## [3.14.0] - 2026-12-05
+
+> 需求文档：[docs/releases/v3.14.0/PRD.md](docs/releases/v3.14.0/PRD.md) ｜ 技术设计：[docs/releases/v3.14.0/DESIGN.md](docs/releases/v3.14.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.14.0/TASKS.md](docs/releases/v3.14.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.14.0/RELEASE_NOTES.md](docs/releases/v3.14.0/RELEASE_NOTES.md)
+
+### Added
+- **全局讨论广场**：新增 `global` 评论目标类型与双语讨论频道（综合交流 / 算法求助 / 经验分享 / 站务反馈），`/discussions` 支持频道楼中楼、色标/主题数/今日新增/锁评，复用 `CommentSection` 的 Markdown/KaTeX、剧透折叠、楼中楼、点赞、举报与编辑窗口。
+- **全站公开动态流** `GET /api/v1/comments/feed`：来源/排序（近 30 天热门）/关键词（1–50 字符）/分页（≤20），卡片携带 `#comment-{id}` 锚点深链；题目/比赛页支持 `?tab=discussion` 读取、监听与回写。
+- **首页「社区热议」**：`GET /api/v1/stats/home` 增加 `comments_enabled` 与 `recent_discussions`，首屏请求数保持不变。
+- **用户端「我的评论」** `/profile/comments`：统计 + 可判定资格原因（ok/muted/points/email_unverified/readonly/disabled），「我发布的评论」支持来源/状态筛选、搜索、展开全文、删评原因、窗口内编辑与软删除；「收到的回复」跨站聚合（根评论须已发布）。
+- **管理端评论治理**：`/admin/comments` 升级为 5 Tab（队列 / 全站 / 讨论频道 / 敏感词 / 风控），新增 KPI 与去重待办、批量通过/删除（≤100、事务内维护 `reply_count` 与举报）、详情抽屉（`GET /api/v1/admin/comments/{id}`）、编辑/置顶、三目标统一解析；新增讨论频道 CRUD（含隐藏频道、上限 20、slug/accent/name_en 校验）。
+- **用户 360 评论 Tab**：`/admin/users/:id` 新增第 6 个「评论」Tab，支持筛选、详情、恢复/删除、快捷禁言/解禁与清理近期评论。
+- **作者头像**：`CommentAuthorView` 新增服务端计算的 `avatar_url`（邮箱不出服务端）。
+
+### Changed
+- `GET /api/v1/admin/comments` 支持 `only_actionable`、`sort`（最新/点赞/未处理举报），响应新增 `target_title/target_slug/reply_to_nickname/parent_excerpt/edited_at/content_excerpt`；`AdminCommentItem.content_md` 由 `content_excerpt` 替代，完整正文走详情接口。
+- 公开动态流、首页热议与「收到的回复」统一 `comment_visibility_predicate`：隐藏题、进行中比赛题、隐藏赛、非公开赛、密码赛、封榜未解榜、隐藏频道、根评论已删除均排除；隐藏频道仅管理端可见。
+- 剧透评论在 feed/首页/回复摘要中始终不返回正文，仅保留 `contains_spoiler` 占位信号。
+
+### Database
+- `0015_global_discussions.sql`：`comment_target_type` 追加 `global`；新增 `discussion_channels`（名称/英文名/accent CHECK）与 4 个种子频道；新增全局/来源最新索引、热门索引与回复覆盖索引。枚举值不可回滚，升级前需备份。
+
+### Security
+- 管理端写接口全部 `require_admin` + `verify_csrf`（教师 403）；`moderation_reason` 仅作者本人可见；公开接口不返回邮箱与客户端 IP；搜索关键词统一 `like_pattern` 转义并限制长度。
+
 ## [3.13.0] - 2026-12-03
 
 > 需求文档：[`docs/releases/v3.13.0/PRD.md`](docs/releases/v3.13.0/PRD.md) ｜ 技术设计：[`docs/releases/v3.13.0/DESIGN.md`](docs/releases/v3.13.0/DESIGN.md) ｜ 实施清单：[`docs/releases/v3.13.0/TASKS.md`](docs/releases/v3.13.0/TASKS.md) ｜ 发布说明：[`docs/releases/v3.13.0/RELEASE_NOTES.md`](docs/releases/v3.13.0/RELEASE_NOTES.md)
