@@ -141,6 +141,12 @@ scripts/
 ## 6. 常用开发与验收命令
 
 ```bash
+# 一键本地 Docker Linux CI（与 GitHub Actions 同款：static/backend含audit与Linux沙箱回归/PG18+Redis7集成/frontend含pnpm audit/desktop全6语言E2E）
+# 支持 --arch native（默认）| arm64 | amd64（生产/CI 同款 x86_64）| both（双架构全验）
+bash scripts/local-ci.sh
+bash scripts/local-ci.sh --arch amd64 backend desktop
+bash scripts/local-ci.sh --arch both backend
+
 # 后端编译与单元测试
 cd backend && cargo check --workspace
 cd backend && cargo clippy --workspace --all-targets -- -D warnings

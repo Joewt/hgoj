@@ -311,6 +311,7 @@ fn sample_rss_kb(pid: u32) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use super::*;
 
     #[tokio::test]

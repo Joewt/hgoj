@@ -8,6 +8,15 @@ description: >-
 
 # HGOJ v3 Full-Stack Testing Runbook
 
+## 0. Recommended: One-Command Docker Linux CI (`scripts/local-ci.sh`)
+Prefer running tests inside Docker via `scripts/local-ci.sh` (using `scripts/Dockerfile.ci`) to mirror GitHub Actions Ubuntu CI (including `cargo audit`, `pnpm audit --prod`, real Linux `sandbox_regression`, PG18+Redis7 integration, and desktop Linux WebKitGTK + all 6 languages `HGOJ_REQUIRE_ALL_LANGS=1`) without polluting macOS host `target/` or `node_modules/`:
+```bash
+bash scripts/local-ci.sh                           # native Docker arch (arm64 on Apple Silicon)
+bash scripts/local-ci.sh --arch amd64              # exact GitHub Actions / prod linux/amd64 (x86_64 seccomp)
+bash scripts/local-ci.sh --arch both backend       # dual-arch linux/arm64 + linux/amd64 backend & sandbox verification
+bash scripts/local-ci.sh static backend desktop    # run specific stages only
+```
+
 ## 1. Backend Testing (Rust Workspace)
 
 ### 1.1 Fast Offline Unit Tests

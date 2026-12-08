@@ -179,30 +179,39 @@ async fn handle_pty_socket(mut socket: WebSocket, state: ServerState) {
         .settings
         .as_ref()
         .and_then(|s| s.get().workbench.terminal_shell);
-    let mut cmd = build_shell_command(
+    let cmd = build_shell_command(
         &cwd,
         &state.toolchains.all_bin_dirs(),
         preferred_shell.as_deref(),
     );
-    let mut child = match pair.slave.spawn_command(cmd.clone()) {
+    let mut child = match pair.slave.spawn_command(cmd) {
         Ok(c) => c,
-        Err(_) => {
-            // Fallback to /bin/sh on Unix if $SHELL failed
+        Err(first_err) => {
             #[cfg(unix)]
             {
-                cmd = CommandBuilder::new("/bin/sh");
-                cmd.cwd(&cwd);
-            }
-            match pair.slave.spawn_command(cmd) {
-                Ok(c) => c,
-                Err(e) => {
-                    let _ = send_json_and_close(
-                        &mut socket,
-                        json!({"type":"error","message":format!("启动终端 shell 失败: {e}")}),
-                    )
-                    .await;
-                    return;
+                let _ = first_err;
+                let mut fallback = CommandBuilder::new("/bin/sh");
+                fallback.cwd(&cwd);
+                match pair.slave.spawn_command(fallback) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let _ = send_json_and_close(
+                            &mut socket,
+                            json!({"type":"error","message":format!("启动终端 shell 失败: {e}")}),
+                        )
+                        .await;
+                        return;
+                    }
                 }
+            }
+            #[cfg(not(unix))]
+            {
+                let _ = send_json_and_close(
+                    &mut socket,
+                    json!({"type":"error","message":format!("启动终端 shell 失败: {first_err}")}),
+                )
+                .await;
+                return;
             }
         }
     };

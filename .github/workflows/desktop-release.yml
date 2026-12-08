@@ -132,19 +132,45 @@ jobs:
             --arch "${{ matrix.toolchain_arch }}" \
             --out desktop/hgoj-tauri/resources/toolchains
 
+      - name: Export optional signing credentials only when configured
+        shell: bash
+        env:
+          _TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          _TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          _APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          _APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          _APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          _APPLE_ID: ${{ secrets.APPLE_ID }}
+          _APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          _APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Tauri bundler treats even an empty APPLE_CERTIFICATE="" as set and fails `security import -f pkcs12`.
+          # Only export signing env vars when the corresponding secret is actually populated.
+          export_if_set() {
+            local name="$1"
+            local val="$2"
+            if [ -n "$val" ]; then
+              {
+                echo "${name}<<__HGOJ_EOF__"
+                printf '%s\n' "$val"
+                echo "__HGOJ_EOF__"
+              } >> "$GITHUB_ENV"
+            fi
+          }
+          export_if_set TAURI_SIGNING_PRIVATE_KEY "${_TAURI_SIGNING_PRIVATE_KEY:-}"
+          export_if_set TAURI_SIGNING_PRIVATE_KEY_PASSWORD "${_TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
+          export_if_set APPLE_CERTIFICATE "${_APPLE_CERTIFICATE:-}"
+          export_if_set APPLE_CERTIFICATE_PASSWORD "${_APPLE_CERTIFICATE_PASSWORD:-}"
+          export_if_set APPLE_SIGNING_IDENTITY "${_APPLE_SIGNING_IDENTITY:-}"
+          export_if_set APPLE_ID "${_APPLE_ID:-}"
+          export_if_set APPLE_PASSWORD "${_APPLE_PASSWORD:-}"
+          export_if_set APPLE_TEAM_ID "${_APPLE_TEAM_ID:-}"
+
       - name: Build and bundle HGOJ Desktop via Tauri Action
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HGOJ_DEFAULT_UPSTREAM: ${{ steps.meta.outputs.default_upstream }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
           projectPath: desktop/hgoj-tauri
           args: --target ${{ matrix.target }}
