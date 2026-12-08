@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { buildDesktopWsUrl, type CompileDiagnostic } from '@/utils/desktop'
+import { resolveDesktopWsUrl, type CompileDiagnostic } from '@/utils/desktop'
 
 export interface DebugVariable {
   name: string
@@ -150,7 +150,8 @@ async function startDebug() {
   emit('active-line', null)
   setStatus('starting')
 
-  const sock = new WebSocket(buildDesktopWsUrl('dap'))
+  const wsUrl = await resolveDesktopWsUrl('dap')
+  const sock = new WebSocket(wsUrl)
   ws = sock
 
   sock.onopen = () => {

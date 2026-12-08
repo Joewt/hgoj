@@ -264,8 +264,24 @@ export function diffOutputs(actual: string, expected: string): OutputDiffSummary
   return { kind: 'mismatch', diffCount, rows }
 }
 
-/** 构造同源桌面 WS 地址（自动复用当前页 `http://127.0.0.1:<port>` 与本地代理 Cookie）。 */
-export function buildDesktopWsUrl(channel: 'pty' | 'lsp' | 'dap'): string {
+/** 构造同源桌面 WS 地址（自动复用当前页 `http://127.0.0.1:<port>`，可选携带一次性握手票据）。 */
+export function buildDesktopWsUrl(channel: 'pty' | 'lsp' | 'dap', ticket?: string): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${proto}//${window.location.host}/desktop/ws/${channel}`
+  const base = `${proto}//${window.location.host}/desktop/ws/${channel}`
+  return ticket ? `${base}?ticket=${encodeURIComponent(ticket)}` : base
+}
+
+/** 签发一次性桌面 WS 握手票据并构造连接地址（兼容 macOS WKWebView 不在 `ws://` 携带 SameSite=Strict Cookie 的场景）。 */
+export async function resolveDesktopWsUrl(channel: 'pty' | 'lsp' | 'dap'): Promise<string> {
+  if (isDesktop()) {
+    try {
+      const ticket = await invokeDesktop<string>('wb_issue_ws_ticket')
+      if (ticket) {
+        return buildDesktopWsUrl(channel, ticket)
+      }
+    } catch {
+      // fallback to cookie-authenticated ws url (e.g. unit test mocks)
+    }
+  }
+  return buildDesktopWsUrl(channel)
 }

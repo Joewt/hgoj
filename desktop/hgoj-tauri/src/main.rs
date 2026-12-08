@@ -191,6 +191,7 @@ fn main() {
             commands::wb_update_toolchain_pack,
             commands::wb_install_toolchain_pack,
             commands::wb_uninstall_toolchain_pack,
+            commands::wb_issue_ws_ticket,
         ])
         .setup(move |app| {
             let dist_dir = resolve_dist_dir(app.handle());

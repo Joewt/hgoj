@@ -10,7 +10,7 @@ import { go } from '@codemirror/lang-go'
 import { rust } from '@codemirror/lang-rust'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { useThemeStore } from '@/stores/theme'
-import { buildDesktopWsUrl, type CompileDiagnostic } from '@/utils/desktop'
+import { resolveDesktopWsUrl, type CompileDiagnostic } from '@/utils/desktop'
 
 const props = withDefaults(
   defineProps<{
@@ -43,6 +43,7 @@ const themeStore = useThemeStore()
 
 let view: EditorView | null = null
 let lspSocket: WebSocket | null = null
+let lspConnectSeq = 0
 let lspSeq = 1
 let lspDocVersion = 1
 let lspMainUri = ''
@@ -153,6 +154,7 @@ function fontExtension(size: number) {
 }
 
 function disconnectLsp() {
+  lspConnectSeq += 1
   if (lspChangeTimer) {
     clearTimeout(lspChangeTimer)
     lspChangeTimer = null
@@ -175,14 +177,17 @@ function sendLspJson(payload: Record<string, unknown>) {
   }
 }
 
-function connectLsp() {
+async function connectLsp() {
   disconnectLsp()
   if (!props.lspEnabled || !props.workspaceId || typeof WebSocket === 'undefined') {
     return
   }
+  const gen = lspConnectSeq
   emit('lsp-status', 'indexing')
   try {
-    const ws = new WebSocket(buildDesktopWsUrl('lsp'))
+    const wsUrl = await resolveDesktopWsUrl('lsp')
+    if (gen !== lspConnectSeq) return
+    const ws = new WebSocket(wsUrl)
     lspSocket = ws
     ws.onopen = () => {
       ws.send(

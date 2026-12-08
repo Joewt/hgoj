@@ -84,6 +84,7 @@ export default {
     connecting: 'Connecting to local PTY...',
     connected: 'PTY connected',
     exited: 'Terminal session exited',
+    connectFailed: 'Failed to connect to local PTY. Click "New tab" to retry.',
   },
   debug: {
     start: 'Start debug',

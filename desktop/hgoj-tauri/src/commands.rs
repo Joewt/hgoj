@@ -515,6 +515,12 @@ pub async fn wb_uninstall_toolchain_pack(
     state.toolchains.uninstall_pack(&pack)
 }
 
+/// 签发一次性本地 WebSocket 握手票据（供 PTY / LSP / DAP 通道兼容 macOS WKWebView）。
+#[tauri::command]
+pub async fn wb_issue_ws_ticket(state: State<'_, DesktopAppState>) -> Result<String, String> {
+    Ok(state.auth.issue_ws_ticket())
+}
+
 fn close_workbench_windows(app: &AppHandle) {
     for (label, win) in app.webview_windows() {
         if label.starts_with("workbench-") {

@@ -16,6 +16,18 @@
 
 ---
 
+## [3.16.2] - 2026-12-08
+
+> 发布说明：[docs/releases/v3.16.2/RELEASE_NOTES.md](docs/releases/v3.16.2/RELEASE_NOTES.md)
+
+### Fixed
+- **桌面工作台内置 PTY 终端与本地 WS 通道修复**：
+  - 桌面端新增一次性 30 秒有效 WebSocket 握手票据命令 `wb_issue_ws_ticket` 与 `LocalAuthState::verify_ws_request`（仍强制 `Origin` / `Sec-Fetch-Site` 同源校验，同时兼容原有本地代理 Cookie），解决 macOS WKWebView 在 `ws://127.0.0.1` 升级时不携带 `SameSite=Strict` Cookie 导致 PTY / LSP / DAP 被 403 拒绝的问题，并补充 WS 拒绝与 PTY 启动日志。
+  - 修复 `WorkbenchTerminal.vue` 向 `tabs.value.push(...)` 后继续修改原始非响应式对象导致终端输出不刷新、一直停留在「正在连接本地 PTY…」的 Vue 3 响应式问题；改为按连接状态区分展示连接中 / 已就绪 / 连接失败 / 已退出，并增强 `ArrayBuffer` / `Uint8Array` / `Blob` 二进制帧解码与 ANSI/OSC 序列清理。
+  - 补齐 `auth::tests::verify_ws_request_accepts_single_use_ticket_and_rejects_replay` 与 Vitest `WorkbenchTerminal` 响应式渲染及票据握手单测。
+
+---
+
 ## [3.16.1] - 2026-12-08
 
 > 需求文档：[docs/releases/v3.16.1/PRD.md](docs/releases/v3.16.1/PRD.md) ｜ 技术设计：[docs/releases/v3.16.1/DESIGN.md](docs/releases/v3.16.1/DESIGN.md) ｜ 实施清单：[docs/releases/v3.16.1/TASKS.md](docs/releases/v3.16.1/TASKS.md) ｜ 发布说明：[docs/releases/v3.16.1/RELEASE_NOTES.md](docs/releases/v3.16.1/RELEASE_NOTES.md)

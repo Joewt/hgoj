@@ -5,15 +5,16 @@
 //!
 //! 所有通道在 HTTP Upgrade 阶段均复用 `LocalAuthState::verify_api_request`（`hgoj_desktop_auth` Cookie + Origin）。
 
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::State;
 use axum::extract::ws::rejection::WebSocketUpgradeRejection;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, Response, StatusCode};
 use axum::response::IntoResponse;
 use futures_util::{SinkExt, StreamExt};
@@ -74,10 +75,21 @@ fn default_rows() -> u16 {
 
 pub async fn ws_pty_handler(
     State(state): State<ServerState>,
+    Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
     ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Response<Body> {
-    if let Err(err) = state.auth.verify_api_request(&headers) {
+    let ticket = params.get("ticket").map(String::as_str);
+    if let Err(err) = state.auth.verify_ws_request(&headers, ticket) {
+        state.logger.warn(
+            "ws",
+            &format!(
+                "pty rejected code={} has_ticket={} has_cookie={}",
+                err.code(),
+                ticket.is_some(),
+                headers.contains_key(axum::http::header::COOKIE)
+            ),
+        );
         return json_error(StatusCode::FORBIDDEN, err.code(), err.message());
     }
     let Ok(ws) = ws else {
@@ -93,10 +105,21 @@ pub async fn ws_pty_handler(
 
 pub async fn ws_lsp_handler(
     State(state): State<ServerState>,
+    Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
     ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Response<Body> {
-    if let Err(err) = state.auth.verify_api_request(&headers) {
+    let ticket = params.get("ticket").map(String::as_str);
+    if let Err(err) = state.auth.verify_ws_request(&headers, ticket) {
+        state.logger.warn(
+            "ws",
+            &format!(
+                "lsp rejected code={} has_ticket={} has_cookie={}",
+                err.code(),
+                ticket.is_some(),
+                headers.contains_key(axum::http::header::COOKIE)
+            ),
+        );
         return json_error(StatusCode::FORBIDDEN, err.code(), err.message());
     }
     let Ok(ws) = ws else {
@@ -112,10 +135,21 @@ pub async fn ws_lsp_handler(
 
 pub async fn ws_dap_handler(
     State(state): State<ServerState>,
+    Query(params): Query<HashMap<String, String>>,
     headers: HeaderMap,
     ws: Result<WebSocketUpgrade, WebSocketUpgradeRejection>,
 ) -> Response<Body> {
-    if let Err(err) = state.auth.verify_api_request(&headers) {
+    let ticket = params.get("ticket").map(String::as_str);
+    if let Err(err) = state.auth.verify_ws_request(&headers, ticket) {
+        state.logger.warn(
+            "ws",
+            &format!(
+                "dap rejected code={} has_ticket={} has_cookie={}",
+                err.code(),
+                ticket.is_some(),
+                headers.contains_key(axum::http::header::COOKIE)
+            ),
+        );
         return json_error(StatusCode::FORBIDDEN, err.code(), err.message());
     }
     let Ok(ws) = ws else {
@@ -221,6 +255,10 @@ async fn handle_pty_socket(mut socket: WebSocket, state: ServerState) {
     if pid > 0 {
         register_child_pid(pid, "pty");
     }
+    state.logger.info(
+        "ws",
+        &format!("pty started workspace={} pid={pid}", init.workspace),
+    );
 
     let Ok(mut reader) = pair.master.try_clone_reader() else {
         let _ = child.kill();

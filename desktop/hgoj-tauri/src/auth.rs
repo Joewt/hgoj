@@ -18,6 +18,7 @@ use subtle::ConstantTimeEq;
 
 pub const DESKTOP_AUTH_COOKIE_NAME: &str = "hgoj_desktop_auth";
 const BOOTSTRAP_TTL: Duration = Duration::from_secs(60);
+const WS_TICKET_TTL: Duration = Duration::from_secs(30);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LocalAuthError {
@@ -45,6 +46,7 @@ pub struct LocalAuthState {
     local_origin: String,
     cookie_secret: String,
     bootstrap_tokens: Mutex<HashMap<String, Instant>>,
+    ws_tickets: Mutex<HashMap<String, Instant>>,
 }
 
 impl LocalAuthState {
@@ -53,6 +55,7 @@ impl LocalAuthState {
             local_origin: format!("http://127.0.0.1:{port}"),
             cookie_secret: generate_secret_32(),
             bootstrap_tokens: Mutex::new(HashMap::new()),
+            ws_tickets: Mutex::new(HashMap::new()),
         }
     }
 
@@ -104,8 +107,61 @@ impl LocalAuthState {
         )
     }
 
-    /// 校验 `/api/*` 与 `/healthz` 请求是否来自本应用的 WebView。
-    pub fn verify_api_request(&self, headers: &HeaderMap) -> Result<(), LocalAuthError> {
+    /// 签发一次性 WebSocket 握手票据（30s 有效、用后即废），
+    /// 解决 macOS WKWebView 在 `ws://127.0.0.1` 升级时不携带 `SameSite=Strict` Cookie 的兼容性问题。
+    pub fn issue_ws_ticket(&self) -> String {
+        let ticket = generate_secret_32();
+        let now = Instant::now();
+        let mut guard = self.ws_tickets.lock().expect("ws_tickets lock");
+        guard.retain(|_, exp| *exp > now);
+        guard.insert(ticket.clone(), now + WS_TICKET_TTL);
+        ticket
+    }
+
+    pub fn consume_ws_ticket(&self, provided: &str) -> bool {
+        if provided.is_empty() {
+            return false;
+        }
+        let now = Instant::now();
+        let mut guard = self.ws_tickets.lock().expect("ws_tickets lock");
+        guard.retain(|_, exp| *exp > now);
+
+        let mut matched_key: Option<String> = None;
+        for key in guard.keys() {
+            if constant_time_str_eq(key, provided) {
+                matched_key = Some(key.clone());
+            }
+        }
+        if let Some(k) = matched_key {
+            guard.remove(&k);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// 校验本地 WebSocket 握手：强制 Origin / Sec-Fetch-Site，并通过一次性票据或本地代理 Cookie 鉴权。
+    pub fn verify_ws_request(
+        &self,
+        headers: &HeaderMap,
+        ticket: Option<&str>,
+    ) -> Result<(), LocalAuthError> {
+        self.verify_origin_headers(headers)?;
+        if let Some(t) = ticket
+            && self.consume_ws_ticket(t)
+        {
+            return Ok(());
+        }
+        let Some(cookie_val) = extract_cookie(headers, DESKTOP_AUTH_COOKIE_NAME) else {
+            return Err(LocalAuthError::TokenInvalid);
+        };
+        if !constant_time_str_eq(&cookie_val, &self.cookie_secret) {
+            return Err(LocalAuthError::TokenInvalid);
+        }
+        Ok(())
+    }
+
+    fn verify_origin_headers(&self, headers: &HeaderMap) -> Result<(), LocalAuthError> {
         if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok())
             && !origin.eq_ignore_ascii_case(&self.local_origin)
         {
@@ -120,6 +176,12 @@ impl LocalAuthState {
         {
             return Err(LocalAuthError::OriginRejected);
         }
+        Ok(())
+    }
+
+    /// 校验 `/api/*` 与 `/healthz` 请求是否来自本应用的 WebView。
+    pub fn verify_api_request(&self, headers: &HeaderMap) -> Result<(), LocalAuthError> {
+        self.verify_origin_headers(headers)?;
 
         let Some(cookie_val) = extract_cookie(headers, DESKTOP_AUTH_COOKIE_NAME) else {
             return Err(LocalAuthError::TokenInvalid);
@@ -250,5 +312,34 @@ mod tests {
         assert_eq!(sanitize_next_path(Some("https://evil.example")), "/");
         assert_eq!(sanitize_next_path(Some("//evil.example")), "/");
         assert_eq!(sanitize_next_path(Some("/a\r\nSet-Cookie: x")), "/");
+    }
+
+    #[test]
+    fn verify_ws_request_accepts_single_use_ticket_and_rejects_replay() {
+        let auth = LocalAuthState::new(43210);
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("http://127.0.0.1:43210"),
+        );
+
+        let ticket = auth.issue_ws_ticket();
+        assert_eq!(auth.verify_ws_request(&headers, Some(&ticket)), Ok(()));
+        // Replay must fail when no cookie is present
+        assert_eq!(
+            auth.verify_ws_request(&headers, Some(&ticket)),
+            Err(LocalAuthError::TokenInvalid)
+        );
+
+        // Wrong origin must still be rejected even with a fresh ticket
+        let fresh = auth.issue_ws_ticket();
+        headers.insert(
+            header::ORIGIN,
+            HeaderValue::from_static("https://evil.example"),
+        );
+        assert_eq!(
+            auth.verify_ws_request(&headers, Some(&fresh)),
+            Err(LocalAuthError::OriginRejected)
+        );
     }
 }

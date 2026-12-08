@@ -80,6 +80,7 @@ export default {
     connecting: '正在连接本地 PTY…',
     connected: 'PTY 已就绪',
     exited: '终端会话已退出',
+    connectFailed: '连接本地 PTY 失败，请点击「新建终端」重试',
   },
   debug: {
     start: '开始调试',

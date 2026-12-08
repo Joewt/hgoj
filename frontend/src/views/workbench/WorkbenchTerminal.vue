@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessageBox } from 'element-plus'
-import { buildDesktopWsUrl } from '@/utils/desktop'
+import { resolveDesktopWsUrl } from '@/utils/desktop'
 
 interface TermTab {
   id: number
@@ -22,19 +22,38 @@ const activeTabId = ref<number>(0)
 const commandInput = ref('')
 const outputEl = ref<HTMLElement | null>(null)
 let nextTabSeq = 1
+let unmounted = false
 const decoder = new TextDecoder('utf-8')
 
 function stripAnsi(raw: string): string {
-  // Strip ANSI escape sequences for clean accessible text rendering while preserving line breaks.
+  // Strip ANSI CSI/OSC/charset sequences and normalize CRLF for clean text rendering.
   // eslint-disable-next-line no-control-regex
-  return raw.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07]*\x07/g, '')
+  return raw
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '')
+}
+
+function findTab(id: number): TermTab | undefined {
+  return tabs.value.find((tab) => tab.id === id)
 }
 
 function currentTab(): TermTab | undefined {
-  return tabs.value.find((tab) => tab.id === activeTabId.value)
+  return findTab(activeTabId.value)
 }
 
-function appendOutput(tab: TermTab, chunk: string) {
+const currentTabOutput = computed(() => {
+  const tab = currentTab()
+  if (!tab) return ''
+  if (tab.output) return tab.output
+  if (tab.status === 'connecting') return t('workbench.terminal.connecting')
+  if (tab.status === 'connected') return t('workbench.terminal.connected')
+  return `[${t('workbench.terminal.exited')}]`
+})
+
+function appendOutput(tabId: number, chunk: string) {
+  const tab = findTab(tabId)
+  if (!tab) return
   const merged = tab.output + stripAnsi(chunk)
   tab.output = merged.length > 120000 ? merged.slice(-100000) : merged
   void nextTick(() => {
@@ -44,22 +63,25 @@ function appendOutput(tab: TermTab, chunk: string) {
   })
 }
 
-function createTab() {
+async function createTab() {
   const id = nextTabSeq++
-  const tab: TermTab = {
+  tabs.value.push({
     id,
     title: `Shell #${id}`,
     status: 'connecting',
     output: '',
     ws: null,
-  }
-  tabs.value.push(tab)
+  })
   activeTabId.value = id
 
   if (typeof WebSocket === 'undefined') return
-  const ws = new WebSocket(buildDesktopWsUrl('pty'))
+  const wsUrl = await resolveDesktopWsUrl('pty')
+  const reactiveTab = findTab(id)
+  if (unmounted || !reactiveTab) return
+
+  const ws = new WebSocket(wsUrl)
   ws.binaryType = 'arraybuffer'
-  tab.ws = ws
+  reactiveTab.ws = ws
 
   ws.onopen = () => {
     ws.send(
@@ -72,29 +94,68 @@ function createTab() {
     )
   }
   ws.onmessage = (ev) => {
-    if (ev.data instanceof ArrayBuffer) {
-      appendOutput(tab, decoder.decode(new Uint8Array(ev.data), { stream: true }))
+    const target = findTab(id)
+    if (!target) return
+    if (
+      ev.data instanceof ArrayBuffer ||
+      ArrayBuffer.isView(ev.data) ||
+      Object.prototype.toString.call(ev.data) === '[object ArrayBuffer]'
+    ) {
+      const bytes = ArrayBuffer.isView(ev.data)
+        ? new Uint8Array(ev.data.buffer, ev.data.byteOffset, ev.data.byteLength)
+        : new Uint8Array(ev.data as ArrayBuffer)
+      if (target.status === 'connecting') {
+        target.status = 'connected'
+      }
+      appendOutput(id, decoder.decode(bytes, { stream: true }))
+      return
+    }
+    if (typeof Blob !== 'undefined' && ev.data instanceof Blob) {
+      void ev.data.arrayBuffer().then((buf) => {
+        const cur = findTab(id)
+        if (!cur) return
+        if (cur.status === 'connecting') {
+          cur.status = 'connected'
+        }
+        appendOutput(id, decoder.decode(new Uint8Array(buf), { stream: true }))
+      })
       return
     }
     if (typeof ev.data === 'string') {
       try {
         const msg = JSON.parse(ev.data) as { type?: string; message?: string }
         if (msg.type === 'ready') {
-          tab.status = 'connected'
+          target.status = 'connected'
         } else if (msg.type === 'exit') {
-          tab.status = 'exited'
-          appendOutput(tab, `\n[${t('workbench.terminal.exited')}]\n`)
+          target.status = 'exited'
+          appendOutput(id, `\n[${t('workbench.terminal.exited')}]\n`)
         } else if (msg.type === 'error') {
-          tab.status = 'exited'
-          appendOutput(tab, `\n${msg.message ?? 'PTY error'}\n`)
+          target.status = 'exited'
+          appendOutput(id, `\n${msg.message ?? 'PTY error'}\n`)
         }
       } catch {
-        appendOutput(tab, ev.data)
+        appendOutput(id, ev.data)
       }
     }
   }
+  ws.onerror = () => {
+    const target = findTab(id)
+    if (target && target.status === 'connecting') {
+      target.status = 'exited'
+      appendOutput(id, `${t('workbench.terminal.connectFailed')}\n`)
+    }
+  }
   ws.onclose = () => {
-    tab.status = 'exited'
+    const target = findTab(id)
+    if (!target) return
+    if (target.status === 'connecting') {
+      target.status = 'exited'
+      if (!target.output) {
+        appendOutput(id, `${t('workbench.terminal.connectFailed')}\n`)
+      }
+    } else {
+      target.status = 'exited'
+    }
   }
 }
 
@@ -151,10 +212,11 @@ async function handlePaste(ev: ClipboardEvent) {
 }
 
 onMounted(() => {
-  createTab()
+  void createTab()
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   for (const tab of tabs.value) {
     try {
       tab.ws?.send(JSON.stringify({ type: 'close' }))
@@ -190,7 +252,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <pre ref="outputEl" class="term-output mono">{{ currentTab()?.output || t('workbench.terminal.connecting') }}</pre>
+    <pre ref="outputEl" class="term-output mono">{{ currentTabOutput }}</pre>
 
     <form class="term-input-row" @submit.prevent="sendCommandLine">
       <span class="term-prompt mono">$</span>

@@ -9,6 +9,7 @@ import appRouter from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import { detectLocalIncludesClient, diffOutputs } from '@/utils/desktop'
 import WorkbenchView from '@/views/workbench/WorkbenchView.vue'
+import WorkbenchTerminal from '@/views/workbench/WorkbenchTerminal.vue'
 
 const stubs = {
   'el-select': {
@@ -447,5 +448,76 @@ describe('WorkbenchView behavior', () => {
     const auth = useAuthStore()
     await auth.logout()
     expect(invoke).toHaveBeenCalledWith('close_all_workbenches', undefined)
+  })
+
+  it('connects WorkbenchTerminal with WS ticket and reactively renders PTY output & errors', async () => {
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === 'wb_issue_ws_ticket') return 'ticket-abc-123'
+      return undefined
+    })
+    window.__TAURI_INTERNALS__ = { invoke }
+
+    const createdSockets: Array<{
+      url: string
+      binaryType: string
+      readyState: number
+      sent: unknown[]
+      onopen: (() => void) | null
+      onmessage: ((ev: { data: unknown }) => void) | null
+      onerror: (() => void) | null
+      onclose: (() => void) | null
+      send: (data: unknown) => void
+      close: () => void
+    }> = []
+
+    const OrigWebSocket = globalThis.WebSocket
+    class FakeWebSocket {
+      static OPEN = 1
+      url: string
+      binaryType = ''
+      readyState = 1
+      sent: unknown[] = []
+      onopen: (() => void) | null = null
+      onmessage: ((ev: { data: unknown }) => void) | null = null
+      onerror: (() => void) | null = null
+      onclose: (() => void) | null = null
+      constructor(url: string) {
+        this.url = url
+        createdSockets.push(this)
+      }
+      send(data: unknown) {
+        this.sent.push(data)
+      }
+      close() {
+        this.readyState = 3
+      }
+    }
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+
+    try {
+      const wrapper = mount(WorkbenchTerminal, {
+        props: { workspaceId: 'p-1001' },
+        global: { plugins: [i18n], stubs },
+      })
+      await flushPromises()
+
+      expect(createdSockets.length).toBe(1)
+      expect(createdSockets[0].url).toContain('/desktop/ws/pty?ticket=ticket-abc-123')
+      expect(wrapper.find('.term-output').text()).toBe(i18n.global.t('workbench.terminal.connecting'))
+
+      createdSockets[0].onopen?.()
+      expect(createdSockets[0].sent[0]).toContain('"workspace":"p-1001"')
+
+      createdSockets[0].onmessage?.({ data: JSON.stringify({ type: 'ready' }) })
+      await flushPromises()
+      expect(wrapper.find('.term-output').text()).toBe(i18n.global.t('workbench.terminal.connected'))
+
+      const payload = new TextEncoder().encode('\x1b[32muser@hgoj % \x1b[0mhello\r\n').buffer
+      createdSockets[0].onmessage?.({ data: payload })
+      await flushPromises()
+      expect(wrapper.find('.term-output').text()).toContain('user@hgoj % hello')
+    } finally {
+      vi.stubGlobal('WebSocket', OrigWebSocket)
+    }
   })
 })
