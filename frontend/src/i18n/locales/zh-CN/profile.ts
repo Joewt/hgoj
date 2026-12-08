@@ -252,6 +252,8 @@ export default {
       hint: '使用设备生物识别或密码管理器（Apple 密码、1Password、Windows Hello 等）一键免密登录，抗钓鱼且无需人机验证。',
       countLabel: '已绑定 {count} / {max} 个',
       disabledNotice: '当前站点尚未开启通行密钥功能。',
+      desktopBindNotice: '桌面客户端暂不支持在应用内绑定新通行密钥，请在系统浏览器中完成绑定；此处仍可查看、重命名或删除已有密钥。',
+      openInBrowser: '在系统浏览器中绑定',
       unsupportedNotice: '当前浏览器或非 HTTPS 连接环境不支持通行密钥（WebAuthn）。',
       unverifiedLock: '出于账号安全要求，请先在上方完成邮箱验证，方可绑定通行密钥。',
       addButton: '添加通行密钥',

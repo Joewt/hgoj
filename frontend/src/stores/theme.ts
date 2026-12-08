@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { broadcastDesktopMessage } from '@/utils/desktop'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
@@ -45,7 +46,7 @@ export const useThemeStore = defineStore('theme', () => {
     listenerBound = true
   }
 
-  function setMode(next: ThemeMode) {
+  function setMode(next: ThemeMode, broadcast = true) {
     mode.value = next
     try {
       localStorage.setItem(STORAGE_KEY, next)
@@ -54,6 +55,9 @@ export const useThemeStore = defineStore('theme', () => {
     }
     ensureSystemListener()
     applyResolved(resolveDark(next))
+    if (broadcast) {
+      broadcastDesktopMessage({ type: 'theme_changed', mode: next })
+    }
   }
 
   function initTheme() {

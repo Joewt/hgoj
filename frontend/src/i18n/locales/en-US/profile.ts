@@ -256,6 +256,8 @@ export default {
       hint: 'Sign in quickly and securely with biometrics or a password manager (Apple Passwords, 1Password, Windows Hello, etc.) — phishing-resistant and captcha-free.',
       countLabel: '{count} / {max} registered',
       disabledNotice: 'Passkey authentication is currently disabled on this site.',
+      desktopBindNotice: 'Adding a new passkey is not supported inside the desktop app. Please bind passkeys in your system browser; you can still view, rename, or delete existing ones here.',
+      openInBrowser: 'Bind in system browser',
       unsupportedNotice: 'Passkeys (WebAuthn) are not supported in this browser or non-HTTPS environment.',
       unverifiedLock: 'For account security, please verify your email address above before adding a passkey.',
       addButton: 'Add passkey',

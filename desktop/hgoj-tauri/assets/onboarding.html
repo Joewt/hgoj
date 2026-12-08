@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>连接 HGOJ 服务器</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0;
+      --text: #0f172a; --muted: #475569; --brand: #2563eb; --brand-hover: #1d4ed8;
+      --ok: #15803d; --err: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120; --surface: #111827; --border: #1e293b;
+        --text: #f1f5f9; --muted: #94a3b8; --brand: #3b82f6; --brand-hover: #2563eb;
+        --ok: #4ade80; --err: #f87171;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      background: var(--bg); color: var(--text); padding: 24px;
+    }
+    .card {
+      width: 100%; max-width: 480px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 14px; padding: 28px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, .06);
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p.sub { margin: 0 0 20px; font-size: 14px; color: var(--muted); line-height: 1.6; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    input[type="url"] {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--bg); color: var(--text); font-size: 14px;
+    }
+    .presets { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .chip {
+      border: 1px solid var(--border); background: transparent; color: var(--muted);
+      border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--brand); color: var(--brand); }
+    .status { min-height: 22px; margin: 14px 0; font-size: 13px; }
+    .status.ok { color: var(--ok); }
+    .status.err { color: var(--err); }
+    .actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; }
+    button.primary {
+      background: var(--brand); color: #fff; border: none; border-radius: 8px;
+      padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    button.primary:hover { background: var(--brand-hover); }
+    button.primary:disabled { opacity: .6; cursor: not-allowed; }
+    button.ghost {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px; font-size: 14px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>欢迎使用 HGOJ Desktop</h1>
+    <p class="sub">请选择或输入要连接的 HGOJ 服务器地址（支持官方站点或校内/自建 HTTP 实例）。健康检查通过后即可进入。</p>
+    <label for="upstream">服务器地址</label>
+    <input id="upstream" type="url" value="https://hgoj.ac" placeholder="https://hgoj.ac 或 http://10.0.0.8:8080" />
+    <div class="presets">
+      <button class="chip" type="button" data-url="https://hgoj.ac">官方站点 (hgoj.ac)</button>
+      <button class="chip" type="button" data-url="http://127.0.0.1:18080">本地演示 (127.0.0.1:18080)</button>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <div class="actions">
+      <button id="checkBtn" class="ghost" type="button">检查连接</button>
+      <button id="saveBtn" class="primary" type="button">验证并进入</button>
+    </div>
+  </main>
+  <script>
+    const invoke = (cmd, args = {}) => window.__TAURI_INTERNALS__.invoke(cmd, args);
+    const input = document.getElementById('upstream');
+    const statusEl = document.getElementById('status');
+    const checkBtn = document.getElementById('checkBtn');
+    const saveBtn = document.getElementById('saveBtn');
+
+    function setStatus(text, kind = '') {
+      statusEl.textContent = text;
+      statusEl.className = 'status ' + kind;
+    }
+
+    document.querySelectorAll('.chip').forEach((btn) => {
+      btn.addEventListener('click', () => { input.value = btn.dataset.url; });
+    });
+
+    async function loadCurrent() {
+      try {
+        const res = await invoke('get_settings');
+        if (res && res.settings && res.settings.upstream) {
+          input.value = res.settings.upstream;
+        }
+      } catch (_) {}
+    }
+
+    async function verify(enterAfter) {
+      const upstream = input.value.trim();
+      checkBtn.disabled = true;
+      saveBtn.disabled = true;
+      setStatus('正在检查服务器健康状态…');
+      try {
+        const res = await invoke('check_health', { upstream });
+        if (!res.ok) {
+          setStatus(res.message || '连接失败，请检查地址与网络', 'err');
+          return;
+        }
+        const ver = res.site_version ? `（站点版本 v${res.site_version}）` : '';
+        setStatus(`连接成功${ver}`, 'ok');
+        if (enterAfter) {
+          await invoke('complete_onboarding', { upstream: res.upstream });
+        }
+      } catch (e) {
+        setStatus(String(e), 'err');
+      } finally {
+        checkBtn.disabled = false;
+        saveBtn.disabled = false;
+      }
+    }
+
+    checkBtn.addEventListener('click', () => verify(false));
+    saveBtn.addEventListener('click', () => verify(true));
+    loadCurrent();
+  </script>
+</body>
+</html>

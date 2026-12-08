@@ -59,5 +59,13 @@ export default {
     passkey_limit_reached: '每个账号最多绑定 10 个通行密钥，请先删除不再使用的密钥',
     passkey_verification_failed: '通行密钥校验失败，请重试或改用账号密码登录',
     passkey_already_registered: '该通行密钥已绑定，请勿重复添加',
+    device_code_invalid: '设备授权码无效或已被使用，请重新发起',
+    device_code_expired: '设备授权已超时过期，请在桌面端重新发起登录',
+    slow_down: '轮询过于频繁，请稍候再试',
+    desktop_auth_invalid: '本地桌面代理鉴权失败，请重启客户端',
+    origin_rejected: '非法的本地请求来源',
+    upstream_unreachable: '无法连接到目标 HGOJ 服务器，请检查网络或服务器地址',
+    upstream_timeout: '目标服务器响应超时，请稍后重试',
+    body_too_large: '上传内容超过 64 MB 大小限制',
   },
 }

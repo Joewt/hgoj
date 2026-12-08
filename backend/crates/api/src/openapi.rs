@@ -1,8 +1,8 @@
 use crate::mail::EmailPurpose;
 use crate::redis_bus::ClusterRollingMetrics;
 use crate::routes::{
-    admin, admin_dashboard, auth, comments, contests, extras, fps, judges, passkeys, points,
-    problem_lists, problems, ranklist, runs, submissions, taxonomy_admin,
+    admin, admin_dashboard, auth, comments, contests, device_auth, extras, fps, judges, passkeys,
+    points, problem_lists, problems, ranklist, runs, submissions, taxonomy_admin,
 };
 use hgoj_db::admin_overview::{
     AdminContentMetrics, AdminJudgingMetrics, AdminLevelBucket, AdminOverviewResponse,
@@ -58,7 +58,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.14.0",
+        version = "3.16.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -74,6 +74,9 @@ use utoipa::OpenApi;
         auth::login,
         auth::logout,
         auth::change_password,
+        device_auth::start_device_auth,
+        device_auth::approve_device_auth,
+        device_auth::exchange_device_token,
         passkeys::create_passkey_bind_ticket,
         passkeys::start_passkey_register,
         passkeys::finish_passkey_register,
@@ -464,6 +467,12 @@ use utoipa::OpenApi;
         admin::RejudgeRequest,
         admin::RejudgeResponse,
         admin::UpdateLanguageRequest,
+        device_auth::DeviceAuthStartRequest,
+        device_auth::DeviceAuthStartResponse,
+        device_auth::DeviceAuthApproveRequest,
+        device_auth::DeviceAuthApproveResponse,
+        device_auth::DeviceAuthTokenRequest,
+        device_auth::DeviceAuthTokenResponse,
     ))
 )]
 pub struct ApiDoc;
@@ -483,6 +492,9 @@ mod tests {
         for expected in [
             "/api/v1/health",
             "/api/v1/auth/login",
+            "/api/v1/auth/device/start",
+            "/api/v1/auth/device/approve",
+            "/api/v1/auth/device/token",
             "/api/v1/problems",
             "/api/v1/submissions",
             "/api/v1/contests",

@@ -6,6 +6,7 @@ import AdminLayout from '@/layouts/AdminLayout.vue'
 import { FORCE_PASSWORD_PATH } from '@/views/profile/menu'
 import { autoReloadOnce, clearFatalError, isChunkLoadError, markFatalError } from '@/utils/appFatal'
 import { finishNavigation, startNavigation } from '@/utils/navigationProgress'
+import { isDesktop } from '@/utils/desktop'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -149,6 +150,12 @@ const router = createRouter({
           component: () => import('@/views/LoginView.vue'),
         },
         {
+          path: 'device-auth',
+          name: 'device-auth',
+          meta: { titleKey: 'nav.deviceAuth' },
+          component: () => import('@/views/DeviceAuthView.vue'),
+        },
+        {
           path: 'register',
           name: 'register',
           meta: { titleKey: 'nav.register' },
@@ -279,11 +286,32 @@ const router = createRouter({
         },
       ],
     },
+    {
+      path: '/workbench/problem/:problemId',
+      name: 'workbench-problem',
+      meta: { desktopOnly: true, titleKey: 'nav.workbench' },
+      component: () => import('@/views/workbench/WorkbenchView.vue'),
+    },
+    {
+      path: '/workbench/contest/:contestId/:label',
+      name: 'workbench-contest-problem',
+      meta: { desktopOnly: true, titleKey: 'nav.workbench' },
+      component: () => import('@/views/workbench/WorkbenchView.vue'),
+    },
   ],
 })
 
 router.beforeEach(async (to) => {
   startNavigation()
+  if (to.meta.desktopOnly && !isDesktop()) {
+    if (to.name === 'workbench-contest-problem' && to.params.contestId && to.params.label) {
+      return `/contests/${to.params.contestId}/problems/${to.params.label}`
+    }
+    if (to.name === 'workbench-problem' && to.params.problemId) {
+      return `/problems/${to.params.problemId}`
+    }
+    return '/problems'
+  }
   const auth = useAuthStore()
   if (!auth.initialized) {
     // fetchMe 内部已做超时与异常兜底：认证引导失败也必须放行导航，

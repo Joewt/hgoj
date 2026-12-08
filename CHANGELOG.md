@@ -9,17 +9,36 @@
 
 ## [Unreleased]
 
-### Added
-- **独立判题集群编排** `deploy/docker-compose.judge.yml`：仅包含 3 个 `hgoj-judge` worker（每个 3 并发，合计 9 判题位）与其数据卷，通过 `JUDGE_HUB_URL` / `JUDGE_TOKEN` 接入已部署的 demo 或生产环境；配套 `deploy/judge-cluster.env.example` 与 `deploy/README.md` 使用说明，不含 PostgreSQL / Redis / API / Web。
-
-### Fixed
-- **判题机拉取大测试数据超时**：`TestdataCache` 的 HTTP 总超时原为 60s，24MB 测试数据经公网/Cloudflare 下载约需 75s，导致 2139 等题 `internal_error`；现默认 300s，可用 `JUDGE_HTTP_TIMEOUT_SECS` 调整，并补充 15s 连接超时与完整错误链。
-- **判题机 `wss://` 控制面连接崩溃**：`hgoj-judge` 同时链接 rustls 的 `ring` 与 `aws-lc-rs` 后端时无法自动确定进程级 `CryptoProvider`，连接 `wss://` 会在握手前 panic；现于启动时显式安装 `ring` provider，外部判题节点可通过 TLS 控制面接入。
-
 ### Planned
 - 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
 - 前后端性能：Element Plus 按需引入与 `manualChunks` 拆包，压缩首屏入口包体积。
-- TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；Element Plus 按需引入与拆包优化。
+- TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存。
+
+---
+
+## [3.16.0] - 2026-12-08
+
+> 合并发布 **v3.15.0（桌面客户端 + 系统浏览器设备授权）** 与 **v3.16.0（桌面工作台）** 全部能力。  
+> 桌面端文档：[v3.15.0 PRD](docs/releases/v3.15.0/PRD.md) · [v3.15.0 安装指南](docs/releases/v3.15.0/INSTALL.md) ｜ 工作台文档：[v3.16.0 PRD](docs/releases/v3.16.0/PRD.md) · [技术设计](docs/releases/v3.16.0/DESIGN.md) · [实施清单](docs/releases/v3.16.0/TASKS.md) · [下载指引](docs/releases/v3.16.0/DOWNLOAD.md) · [发布说明](docs/releases/v3.16.0/RELEASE_NOTES.md)
+
+### Added
+- **HGOJ 桌面客户端（Tauri 2，`desktop/hgoj-tauri`）**：复用现有 Vue 3 前端，进程内 `127.0.0.1:0` 回环反代持有上游 `hgoj_sid` 会话（不回流 WebView）；采用一次性引导令牌 `/__desktop_auth` + `HttpOnly; SameSite=Strict` 本地代理 Cookie + Origin 校验，天然兼容 `fetch`、3 条 SSE 流与导出下载；支持首次引导页、独立设置窗口、系统托盘、判题完成/比赛开始系统通知、单实例唤起、`hgoj://` 深链与外壳自动更新检查。
+- **系统浏览器设备授权登录（Device Authorization）**：新增 `POST /api/v1/auth/device/{start,approve,token}` 与 `/device-auth` 授权确认页；桌面端登录一键拉起系统默认浏览器完成 Cloudflare Turnstile 与 Passkey 验证，后端以 SHA-256 哈希存储一次性 `device_code` 并在桌面端轮询换取正式会话。
+- **独立桌面工作台窗口（公开题 + 比赛题双入口）**：新增 `/workbench/problem/:problemId` 与 `/workbench/contest/:contestId/:label`（`meta.desktopOnly`，Web 端自动重定向回普通题目页）；题目详情页工具栏提供仅桌面端可见的「打开工作台」按钮及 `hgoj://workbench/...` 深链；比赛模式强制经 `/api/v1/contests/{id}/problems/{label}` 加载题面（防隐藏题泄题）、顶部常驻横幅、严格按 `allowed_language_ids` 过滤语言、提交透传 `contest_id` 并尊重 `is_masked` 遮罩。
+- **6 语言本地编译/运行/格式化 + LSP + DAP + 内置 PTY 终端**：覆盖 C / C++（三平台统一 GCC 14，支持 `#include <bits/stdc++.h>`）/ Python / Java / Go / Rust，编译参数严格对齐 `language.rs`；新增受本地代理 Cookie 保护的 `/desktop/ws/{pty,lsp,dap}` 回环通道、CodeMirror 断点槽与诊断跳转、过滤寄存器的变量树/调用栈/监视求值面板、多文件标签/自动保存/旧 `localStorage` 草稿一次性迁移、`#include "..."` 提交前预警、超时与内存上限进程组强杀及本地失败一键切换云端运行。
+- **分架构打包、设置页工作台偏好与工具链解耦更新**：`.github/workflows/desktop-release.yml` 将 macOS 拆分为独立 `aarch64` 与 `x64`（加 Windows `x64`、Linux `x64` 共 4 架构）；`ToolchainManager` 支持惰性 SHA-256 校验、macOS Xcode CLT 检测引导、`HGOJ_TOOLCHAIN_DIR` 离线目录以及 `toolchains-<arch>.json` 按语言包下载校验与原子切换；设置窗口扩展工作台默认语言、超时/内存上限、LSP 开关、自定义 Shell 与工具链更新管理。
+- **独立判题集群编排** `deploy/docker-compose.judge.yml`：仅包含 3 个 `hgoj-judge` worker（合计 9 判题位）与其数据卷，通过 `JUDGE_HUB_URL` / `JUDGE_TOKEN` 接入远端环境。
+
+### Fixed
+- **判题机拉取大测试数据超时**：`TestdataCache` 的 HTTP 总超时默认提升至 300s（可用 `JUDGE_HTTP_TIMEOUT_SECS` 调整），补充 15s 连接超时与完整错误链。
+- **判题机 `wss://` 控制面连接崩溃**：启动时显式安装 rustls `ring` CryptoProvider，解决同时链接 `ring` 与 `aws-lc-rs` 时的握手前 panic。
+- **macOS `/usr/bin/java(c)` 占位桩误判**：未安装 JDK 时不再把系统占位脚本误报为可用 Java 编译器。
+
+### Database
+- `0016_device_auth.sql`：新增 `device_auth_requests` 表（`device_code_hash` 唯一索引、`user_code` 索引与部分过期索引），支持幂等执行，无破坏性字段变更。
+
+### Security
+- Tauri 2 显式声明应用白名单命令 ACL（`permissions/desktop-commands.toml` + `capabilities/default.json`），仅授权 `http://127.0.0.1:*` 回环窗口调用白名单命令；`/desktop/ws/{pty,lsp,dap}` 在 WebSocket Upgrade 前校验本地代理 Cookie 与 Origin（未授权返回 `403`）；日志脱敏自动擦除 `Cookie` / `Authorization` / `device_code` / `csrf_token`。
 
 ---
 

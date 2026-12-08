@@ -1,0 +1,33 @@
+[[permission]]
+identifier = "allow-desktop-commands"
+description = "Allows HGOJ Desktop loopback windows (http://127.0.0.1:*) to invoke whitelisted desktop shell and workbench commands."
+commands.allow = [
+  "get_settings",
+  "set_settings",
+  "reset_settings",
+  "complete_onboarding",
+  "check_health",
+  "check_update",
+  "copy_diagnostics",
+  "open_logs_dir",
+  "open_download_item",
+  "open_external_url",
+  "open_workbench",
+  "close_all_workbenches",
+  "wb_init_workspace",
+  "wb_list_files",
+  "wb_read_file",
+  "wb_write_file",
+  "wb_rename_file",
+  "wb_delete_file",
+  "wb_open_in_external_editor",
+  "wb_compile",
+  "wb_run_local",
+  "wb_format_code",
+  "wb_detect_local_includes",
+  "wb_get_toolchains",
+  "wb_repair_toolchain",
+  "wb_install_macos_clt",
+  "wb_check_toolchain_updates",
+  "wb_update_toolchain_pack"
+]

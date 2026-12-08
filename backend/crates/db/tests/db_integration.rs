@@ -19,6 +19,11 @@ use hgoj_db::custom_runs::{
     claim_next_custom_run, create_custom_run, finish_custom_run, get_custom_run,
     has_queued_custom_runs, requeue_custom_run_by_token, FinishCustomRunInput,
 };
+use hgoj_db::device_auth::{
+    approve_device_auth_request, create_device_auth_request, find_device_auth_by_user_code,
+    poll_and_consume_device_auth, purge_stale_device_auth_requests, ApproveDeviceAuthOutcome,
+    ConsumeDeviceAuthOutcome, CreateDeviceAuthInput,
+};
 use hgoj_db::discussions::{
     create_discussion_channel, get_admin_comment_detail, get_admin_comment_summary,
     get_my_comment_summary, list_discussion_channels, list_my_comments, list_public_comment_feed,
@@ -1634,4 +1639,118 @@ async fn global_discussions_feed_personal_and_admin_flow() {
     .await
     .unwrap();
     assert!(unlocked_feed.iter().any(|i| i.target_id == active_problem));
+}
+
+#[tokio::test]
+async fn device_auth_lifecycle_single_use_and_expiration() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+    let user = make_user(&pool, "devauth", UserRole::User).await;
+    let hash_hex = format!(
+        "{:064x}",
+        Uuid::new_v4().as_u128() ^ (Uuid::new_v4().as_u128() >> 1)
+    );
+    let user_code = format!(
+        "{}-{}",
+        Uuid::new_v4().simple().to_string()[..4].to_uppercase(),
+        Uuid::new_v4().simple().to_string()[4..8].to_uppercase()
+    );
+
+    let created = create_device_auth_request(
+        &pool,
+        &CreateDeviceAuthInput {
+            device_code_hash: hash_hex.clone(),
+            user_code: user_code.clone(),
+            client_name: "HGOJ Desktop (macOS)".into(),
+            ip_address: "127.0.0.1".into(),
+            expires_at: Utc::now() + Duration::minutes(10),
+        },
+    )
+    .await
+    .expect("create device auth request");
+    assert_eq!(created.status, "pending");
+    assert!(find_device_auth_by_user_code(&pool, &user_code)
+        .await
+        .unwrap()
+        .is_some());
+
+    // Pending before approval
+    assert!(matches!(
+        poll_and_consume_device_auth(&pool, &hash_hex)
+            .await
+            .unwrap(),
+        ConsumeDeviceAuthOutcome::Pending
+    ));
+
+    // Approve once succeeds; second approval is rejected
+    match approve_device_auth_request(&pool, &user_code, user.id)
+        .await
+        .unwrap()
+    {
+        ApproveDeviceAuthOutcome::Approved(row) => {
+            assert_eq!(row.status, "approved");
+            assert_eq!(row.user_id, Some(user.id));
+        }
+        other => panic!("expected Approved, got {other:?}"),
+    }
+    assert!(matches!(
+        approve_device_auth_request(&pool, &user_code, user.id)
+            .await
+            .unwrap(),
+        ApproveDeviceAuthOutcome::AlreadyProcessed
+    ));
+
+    // Consume once succeeds; second consumption is rejected
+    match poll_and_consume_device_auth(&pool, &hash_hex)
+        .await
+        .unwrap()
+    {
+        ConsumeDeviceAuthOutcome::Consumed(row) => {
+            assert_eq!(row.status, "consumed");
+            assert_eq!(row.user_id, Some(user.id));
+            assert!(row.consumed_at.is_some());
+        }
+        other => panic!("expected Consumed, got {other:?}"),
+    }
+    assert!(matches!(
+        poll_and_consume_device_auth(&pool, &hash_hex)
+            .await
+            .unwrap(),
+        ConsumeDeviceAuthOutcome::AlreadyConsumed
+    ));
+
+    // Expired request cannot be approved or consumed
+    let exp_hash = format!("{:064x}", Uuid::new_v4().as_u128());
+    let exp_code = format!(
+        "{}-{}",
+        Uuid::new_v4().simple().to_string()[..4].to_uppercase(),
+        Uuid::new_v4().simple().to_string()[4..8].to_uppercase()
+    );
+    create_device_auth_request(
+        &pool,
+        &CreateDeviceAuthInput {
+            device_code_hash: exp_hash.clone(),
+            user_code: exp_code.clone(),
+            client_name: "Expired Desktop".into(),
+            ip_address: "127.0.0.1".into(),
+            expires_at: Utc::now() - Duration::hours(2),
+        },
+    )
+    .await
+    .unwrap();
+    assert!(matches!(
+        approve_device_auth_request(&pool, &exp_code, user.id)
+            .await
+            .unwrap(),
+        ApproveDeviceAuthOutcome::Expired
+    ));
+    assert!(matches!(
+        poll_and_consume_device_auth(&pool, &exp_hash)
+            .await
+            .unwrap(),
+        ConsumeDeviceAuthOutcome::Expired
+    ));
+    let purged = purge_stale_device_auth_requests(&pool).await.unwrap();
+    assert!(purged >= 1);
 }

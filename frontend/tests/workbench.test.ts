@@ -1,0 +1,352 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
+import { i18n } from '@/i18n'
+import { api } from '@/api/client'
+import appRouter from '@/router'
+import { useAuthStore } from '@/stores/auth'
+import { detectLocalIncludesClient, diffOutputs } from '@/utils/desktop'
+import WorkbenchView from '@/views/workbench/WorkbenchView.vue'
+
+const stubs = {
+  'el-select': {
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+    template: '<select class="stub-select" :value="modelValue"><slot /></select>',
+  },
+  'el-option': {
+    props: ['label', 'value'],
+    template: '<option :value="value">{{ label }}</option>',
+  },
+  'el-button': {
+    props: ['disabled', 'loading', 'type'],
+    emits: ['click'],
+    template: '<button :disabled="disabled" @click="$emit(\'click\', $event)"><slot /></button>',
+  },
+  'el-button-group': { template: '<div><slot /></div>' },
+  'el-input': {
+    props: ['modelValue', 'type'],
+    emits: ['update:modelValue'],
+    template:
+      '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
+  'el-tag': { template: '<span class="stub-tag"><slot /></span>' },
+  'el-alert': {
+    props: ['title', 'description'],
+    template: '<div class="stub-alert">{{ title }} {{ description }}<slot /></div>',
+  },
+  'el-icon': { template: '<i><slot /></i>' },
+  'el-dialog': {
+    props: ['modelValue'],
+    template: '<div v-if="modelValue" class="stub-dialog"><slot /></div>',
+  },
+  'el-table': { template: '<table><slot /></table>' },
+  'el-table-column': { template: '<col />' },
+  MarkdownView: { props: ['content'], template: '<div class="stub-md">{{ content }}</div>' },
+  ResultBadge: { props: ['status', 'result'], template: '<span class="stub-badge">{{ status }}</span>' },
+  TestcaseGrid: { template: '<div class="stub-tc-grid" />' },
+  SkeletonBlock: { template: '<div class="stub-skeleton" />' },
+  WorkbenchEditor: {
+    props: ['modelValue', 'languageCode', 'workspaceId', 'fileName', 'breakpoints'],
+    emits: ['update:modelValue', 'toggle-breakpoint', 'lsp-status', 'lsp-diagnostics', 'save'],
+    template: '<div class="stub-editor">{{ modelValue }}</div>',
+  },
+  WorkbenchTerminal: { template: '<div class="stub-terminal" />' },
+  WorkbenchDebugPanel: {
+    template: '<div class="stub-debug" />',
+    methods: { startDebug() {}, continueRun() {}, stepOver() {}, stepInto() {}, stepOut() {} },
+  },
+}
+
+const sampleProblem = {
+  id: 1001,
+  title: 'A + B Problem',
+  statement_md: 'Compute a + b.',
+  input_md: 'Two integers.',
+  output_md: 'Sum.',
+  sample_input: '1 2\n',
+  sample_output: '3\n',
+  hint_md: '',
+  time_limit_ms: 1000,
+  memory_limit_kb: 262144,
+  is_visible: true,
+  is_special_judge: false,
+  difficulty: 10,
+  accepted_count: 10,
+  submission_count: 20,
+  created_at: '2026-01-01T00:00:00Z',
+  updated_at: '2026-01-01T00:00:00Z',
+}
+
+const sampleLanguages = [
+  { id: 1, code: 'cpp', name: 'C++ 17', is_enabled: true },
+  { id: 2, code: 'python', name: 'Python 3', is_enabled: true },
+  { id: 3, code: 'rust', name: 'Rust', is_enabled: true },
+]
+
+function makeWorkbenchRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/workbench/problem/:problemId', name: 'workbench-problem', component: WorkbenchView },
+      {
+        path: '/workbench/contest/:contestId/:label',
+        name: 'workbench-contest-problem',
+        component: WorkbenchView,
+      },
+      { path: '/submissions/:id', component: { template: '<div />' } },
+      { path: '/login', component: { template: '<div />' } },
+    ],
+  })
+}
+
+describe('workbench pure helpers', () => {
+  it('detects C/C++ local quoted includes and ignores standard headers or other languages', () => {
+    const src = `#include <bits/stdc++.h>\n#include "helper.h"\n  #include "algo/geo.hpp"\n#include "helper.h"\n`
+    expect(detectLocalIncludesClient('cpp', src)).toEqual(['helper.h', 'algo/geo.hpp'])
+    expect(detectLocalIncludesClient('c', '#include "a.h"\n')).toEqual(['a.h'])
+    expect(detectLocalIncludesClient('python', '#include "a.h"\n')).toEqual([])
+  })
+
+  it('diffs outputs accurately for exact, whitespace-only, and mismatch cases', () => {
+    expect(diffOutputs('1 2\n3\n', '1 2\r\n3\r\n').kind).toBe('exact')
+    expect(diffOutputs('1 2  \n3\n\n', '1 2\n3').kind).toBe('whitespace')
+    const mismatch = diffOutputs('1 2\n4\n', '1 2\n3\n')
+    expect(mismatch.kind).toBe('mismatch')
+    expect(mismatch.diffCount).toBe(1)
+    expect(mismatch.rows[1]).toEqual({ line: 2, actual: '4', expected: '3', same: false })
+  })
+})
+
+describe('workbench router desktopOnly guard', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    delete window.__HGOJ_DESKTOP__
+    const auth = useAuthStore()
+    auth.initialized = true
+  })
+
+  afterEach(() => {
+    delete window.__HGOJ_DESKTOP__
+  })
+
+  it('redirects /workbench/* back to web problem pages when not in desktop mode', async () => {
+    await appRouter.push('/workbench/problem/1001')
+    expect(appRouter.currentRoute.value.path).toBe('/problems/1001')
+
+    await appRouter.push('/workbench/contest/7/B')
+    expect(appRouter.currentRoute.value.path).toBe('/contests/7/problems/B')
+  })
+
+  it('allows /workbench/* navigation when running inside desktop runtime', async () => {
+    window.__HGOJ_DESKTOP__ = { version: '3.16.0' }
+    await appRouter.push('/workbench/problem/1001')
+    expect(appRouter.currentRoute.value.name).toBe('workbench-problem')
+  })
+})
+
+describe('WorkbenchView behavior', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    window.__HGOJ_DESKTOP__ = { version: '3.16.0' }
+    vi.restoreAllMocks()
+  })
+
+  afterEach(() => {
+    delete window.__HGOJ_DESKTOP__
+    delete window.__TAURI_INTERNALS__
+  })
+
+  it('loads public problem, migrates legacy draft, and runs local diff', async () => {
+    localStorage.setItem('hgoj_draft_1001_1', 'int main(){return 0;}')
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === 'wb_init_workspace') {
+        return {
+          workspace_id: 'p-1001',
+          root_dir: '/tmp/p-1001',
+          main_file: 'main.cpp',
+          files: [{ name: 'main.cpp', path: 'main.cpp', size: 21, is_main: true }],
+          migrated_from_legacy: true,
+        }
+      }
+      if (cmd === 'wb_read_file') return 'int main(){return 0;}'
+      if (cmd === 'wb_write_file') return undefined
+      if (cmd === 'wb_run_local') {
+        return {
+          compile: {
+            ok: true,
+            command: 'g++',
+            stdout: '',
+            stderr: '',
+            elapsed_ms: 42,
+            diagnostics: [],
+            binary_path: null,
+            temp_dir: null,
+            fallback_to_cloud: false,
+            error: null,
+          },
+          run: {
+            exit_code: 0,
+            stdout: '3\n',
+            stderr: '',
+            stdout_truncated: false,
+            stderr_truncated: false,
+            timed_out: false,
+            memory_exceeded: false,
+            elapsed_ms: 8,
+            peak_memory_kb: 2048,
+          },
+        }
+      }
+      return undefined
+    })
+    window.__TAURI_INTERNALS__ = { invoke }
+
+    vi.spyOn(api, 'GET').mockImplementation((async (path: string) => {
+      if (path === '/api/v1/problems/{id}') return { data: sampleProblem, error: undefined }
+      if (path === '/api/v1/languages') return { data: sampleLanguages, error: undefined }
+      return { data: undefined, error: undefined }
+    }) as never)
+
+    const router = makeWorkbenchRouter()
+    await router.push('/workbench/problem/1001')
+    await router.isReady()
+
+    const wrapper = mount(WorkbenchView, {
+      global: { plugins: [i18n, router], stubs, directives: { loading: {} } },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('.wb-contest-banner').exists()).toBe(false)
+    expect(invoke).toHaveBeenCalledWith(
+      'wb_init_workspace',
+      expect.objectContaining({
+        workspaceId: 'p-1001',
+        langCode: 'cpp',
+        legacyDraft: 'int main(){return 0;}',
+      }),
+    )
+
+    // Trigger local run from the Test tab action button
+    const runBtn = wrapper.findAll('.wb-test-actions button')[0]
+    await runBtn.trigger('click')
+    await flushPromises()
+
+    expect(invoke).toHaveBeenCalledWith(
+      'wb_run_local',
+      expect.objectContaining({ workspaceId: 'p-1001', stdinText: '1 2\n' }),
+    )
+    expect(wrapper.text()).toContain('3')
+    expect(wrapper.text()).toContain(i18n.global.t('workbench.test.diffMatch'))
+  })
+
+  it('uses contest problem API, filters allowed languages, and warns on local includes before submit', async () => {
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === 'wb_init_workspace') {
+        return {
+          workspace_id: 'c-5-A',
+          root_dir: '/tmp/c-5-A',
+          main_file: 'main.cpp',
+          files: [{ name: 'main.cpp', path: 'main.cpp', size: 30, is_main: true }],
+          migrated_from_legacy: false,
+        }
+      }
+      if (cmd === 'wb_read_file') return '#include "local.h"\nint main(){}\n'
+      return undefined
+    })
+    window.__TAURI_INTERNALS__ = { invoke }
+
+    const auth = useAuthStore()
+    auth.initialized = true
+    auth.user = {
+      id: 1,
+      username: 'alice',
+      email: 'alice@hgoj.ac',
+      email_verified: true,
+      nickname: 'Alice',
+      school: null,
+      role: 'user',
+      must_change_password: false,
+      points_balance: 0,
+      lifetime_points: 0,
+      avatar_url: null,
+      bio: null,
+    }
+
+    const getSpy = vi.spyOn(api, 'GET').mockImplementation((async (path: string) => {
+      if (path === '/api/v1/contests/{id}/problems/{label}') {
+        return { data: { contest_id: 5, label: 'A', problem: sampleProblem }, error: undefined }
+      }
+      if (path === '/api/v1/contests/{id}') {
+        return {
+          data: {
+            contest: { id: 5, title: 'Weekly #5', allowed_language_ids: [1, 3] },
+            can_manage: false,
+            has_access: true,
+            server_time: '2026-01-01T00:00:00Z',
+          },
+          error: undefined,
+        }
+      }
+      if (path === '/api/v1/languages') return { data: sampleLanguages, error: undefined }
+      return { data: undefined, error: undefined }
+    }) as never)
+
+    const postSpy = vi.spyOn(api, 'POST').mockResolvedValue({
+      data: { id: 999 },
+      error: undefined,
+    } as never)
+
+    const confirmSpy = vi
+      .spyOn(ElMessageBox, 'confirm')
+      .mockResolvedValue('confirm' as never)
+
+    const router = makeWorkbenchRouter()
+    await router.push('/workbench/contest/5/A')
+    await router.isReady()
+
+    const wrapper = mount(WorkbenchView, {
+      global: { plugins: [i18n, router], stubs, directives: { loading: {} } },
+    })
+    await flushPromises()
+
+    // Must never leak hidden problem via /api/v1/problems/{id}
+    expect(getSpy).not.toHaveBeenCalledWith('/api/v1/problems/{id}', expect.anything())
+    expect(wrapper.find('.wb-contest-banner').exists()).toBe(true)
+
+    // Language select filtered to allowed_language_ids [1, 3]
+    const options = wrapper.findAll('.wb-lang-select option')
+    expect(options.length).toBe(2)
+
+    // Click submit button (last button in .wb-actions)
+    const actionButtons = wrapper.findAll('.wb-actions button')
+    await actionButtons[actionButtons.length - 1].trigger('click')
+    await flushPromises()
+
+    expect(confirmSpy).toHaveBeenCalled()
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/submissions', {
+      body: expect.objectContaining({
+        problem_id: 1001,
+        contest_id: 5,
+        language_id: 1,
+      }),
+    })
+  })
+
+  it('closes all workbench windows on desktop logout', async () => {
+    const invoke = vi.fn().mockResolvedValue(undefined)
+    window.__TAURI_INTERNALS__ = { invoke }
+    vi.spyOn(api, 'POST').mockResolvedValue({ data: { ok: true }, error: undefined } as never)
+    vi.spyOn(api, 'GET').mockResolvedValue({
+      data: { user: null, csrf_token: 'tok', site: useAuthStore().site },
+      error: undefined,
+    } as never)
+
+    const auth = useAuthStore()
+    await auth.logout()
+    expect(invoke).toHaveBeenCalledWith('close_all_workbenches', undefined)
+  })
+})

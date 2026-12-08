@@ -17,6 +17,12 @@ import { useSubmissionEvents } from '@/composables/useSubmissionEvents'
 import CodeEditor from '@/components/CodeEditor.vue'
 import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import { loadHideTagsPref } from '@/utils/difficulty'
+import {
+  DESKTOP_CHANNEL_NAME,
+  isDesktop,
+  openWorkbenchInDesktop,
+  type DesktopSyncMessage,
+} from '@/utils/desktop'
 import { CODE_TEMPLATES } from '@/constants/codeTemplates'
 import ProblemStatementPanel from './ProblemStatementPanel.vue'
 import EditorToolbar from './EditorToolbar.vue'
@@ -35,6 +41,8 @@ const contestLabel = computed(() =>
 )
 const problemId = computed(() => (problem.value ? problem.value.id : Number(route.params.id || 0)))
 const isPracticeEmailRestricted = computed(() => auth.isEmailRestricted && !contestId.value)
+const inDesktop = computed(() => isDesktop())
+let desktopSyncChannel: BroadcastChannel | null = null
 
 const loading = ref(true)
 const submitting = ref(false)
@@ -427,14 +435,54 @@ watch(problemRouteKey, () => {
   void loadProblem()
 })
 
+async function handleOpenWorkbench() {
+  if (!problem.value) return
+  try {
+    await openWorkbenchInDesktop(
+      contestId.value && contestLabel.value
+        ? {
+            kind: 'contest',
+            contestId: contestId.value,
+            label: contestLabel.value,
+            title: `${contestLabel.value}. ${problem.value.title}`,
+          }
+        : {
+            kind: 'problem',
+            problemId: problem.value.id,
+            title: `#${problem.value.id} ${problem.value.title}`,
+          },
+    )
+  } catch (e: unknown) {
+    const msg = typeof e === 'string' && e ? e : e instanceof Error ? e.message : t('workbench.openFailed')
+    ElMessage.error(msg)
+  }
+}
+
 onMounted(() => {
   void loadProblem()
+  if (isDesktop() && typeof BroadcastChannel !== 'undefined') {
+    try {
+      desktopSyncChannel = new BroadcastChannel(DESKTOP_CHANNEL_NAME)
+      desktopSyncChannel.onmessage = (ev: MessageEvent<DesktopSyncMessage>) => {
+        const msg = ev.data
+        if (msg?.type === 'submission_created' && msg.problemId === problemId.value) {
+          drawerTab.value = 'submit'
+          showDrawer.value = true
+          subscribe(msg.submissionId)
+        }
+      }
+    } catch {
+      desktopSyncChannel = null
+    }
+  }
 })
 
 onBeforeUnmount(() => {
   stopDrag()
   stop()
   stopCustomPoll()
+  desktopSyncChannel?.close()
+  desktopSyncChannel = null
 })
 </script>
 
@@ -468,9 +516,11 @@ onBeforeUnmount(() => {
           :is-logged-in="auth.isLoggedIn"
           :running-custom="runningCustom"
           :submitting="submitting"
+          :show-workbench="inDesktop"
           @change-lang="onLangChange"
           @reset-template="resetTemplate"
           @open-custom-run="showDrawer = true; drawerTab = 'run'"
+          @open-workbench="handleOpenWorkbench"
           @submit="handleSubmit"
         />
 

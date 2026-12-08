@@ -62,5 +62,13 @@ export default {
     passkey_verification_failed:
       'Passkey verification failed; please try again or sign in with password.',
     passkey_already_registered: 'This passkey is already registered.',
+    device_code_invalid: 'The device authorization code is invalid or already used.',
+    device_code_expired: 'Device authorization expired. Please start again from the desktop app.',
+    slow_down: 'Polling too frequently. Please wait a moment.',
+    desktop_auth_invalid: 'Desktop local proxy authentication failed. Please restart the app.',
+    origin_rejected: 'Invalid local request origin.',
+    upstream_unreachable: 'Cannot reach the configured HGOJ server. Check your network or server URL.',
+    upstream_timeout: 'Upstream server response timed out.',
+    body_too_large: 'Upload payload exceeds the 64 MB limit.',
   },
 }

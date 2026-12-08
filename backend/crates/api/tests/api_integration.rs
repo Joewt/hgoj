@@ -1633,3 +1633,178 @@ async fn global_discussions_api_contract_and_rbac() {
     );
     assert!(me_hidden["items"][0]["target_title"].is_null());
 }
+
+#[tokio::test]
+async fn device_auth_end_to_end_csrf_single_use_and_expiry() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+
+    // Create an authenticated browser user
+    let username = uniq("devuser");
+    let email = format!("{username}@hgoj.test");
+    let pw_hash = hash_password("StrongPass123!").unwrap();
+    create_user(
+        &server.state.pool,
+        CreateUserInput {
+            username: &username,
+            email: &email,
+            email_verified: true,
+            password_hash: &pw_hash,
+            nickname: &username,
+            school: None,
+            role: UserRole::User,
+        },
+    )
+    .await
+    .unwrap();
+
+    let mut browser = TestClient::new(&server);
+    browser.init_session().await;
+    let login_resp = browser
+        .post(
+            "/api/v1/auth/login",
+            json!({ "identifier": username, "password": "StrongPass123!" }),
+        )
+        .await;
+    assert_eq!(login_resp.status(), StatusCode::OK);
+    let login_body: Value = login_resp.json().await.unwrap();
+    browser.csrf = login_body["csrf_token"].as_str().unwrap().to_string();
+    let browser_sid = browser.sid.clone().expect("browser session cookie");
+
+    // 1. Desktop client starts device authorization without login or CSRF
+    let http = Client::new();
+    let start_resp = http
+        .post(format!("{}/api/v1/auth/device/start", server.base_url))
+        .json(&json!({ "client_name": "HGOJ Desktop (macOS)" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(start_resp.status(), StatusCode::OK);
+    let started: Value = start_resp.json().await.unwrap();
+    let device_code = started["device_code"].as_str().unwrap().to_string();
+    let user_code = started["user_code"].as_str().unwrap().to_string();
+    assert_eq!(
+        started["verification_path"].as_str(),
+        Some(format!("/device-auth?code={user_code}").as_str())
+    );
+
+    // 2. Polling before approval returns 202 authorization_pending
+    let pending_resp = http
+        .post(format!("{}/api/v1/auth/device/token", server.base_url))
+        .json(&json!({ "device_code": device_code }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(pending_resp.status(), StatusCode::ACCEPTED);
+    let pending_body: Value = pending_resp.json().await.unwrap();
+    assert_eq!(
+        pending_body["status"].as_str(),
+        Some("authorization_pending")
+    );
+
+    // 3. Unauthenticated approval is rejected (401)
+    let unauth_approve = http
+        .post(format!("{}/api/v1/auth/device/approve", server.base_url))
+        .json(&json!({ "user_code": user_code }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauth_approve.status(), StatusCode::UNAUTHORIZED);
+
+    // 4. Approval missing CSRF header is rejected (403)
+    let no_csrf_approve = http
+        .post(format!("{}/api/v1/auth/device/approve", server.base_url))
+        .header("cookie", format!("hgoj_sid={browser_sid}"))
+        .json(&json!({ "user_code": user_code }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(no_csrf_approve.status(), StatusCode::FORBIDDEN);
+
+    // 5. Authenticated browser with valid CSRF approves (case/whitespace tolerant)
+    let approve_resp = browser
+        .post(
+            "/api/v1/auth/device/approve",
+            json!({ "user_code": user_code.to_lowercase() }),
+        )
+        .await;
+    assert_eq!(approve_resp.status(), StatusCode::OK);
+    let approve_body: Value = approve_resp.json().await.unwrap();
+    assert_eq!(approve_body["status"].as_str(), Some("approved"));
+    assert_eq!(
+        approve_body["client_name"].as_str(),
+        Some("HGOJ Desktop (macOS)")
+    );
+
+    // 6. Desktop exchanges device_code -> 200 + fresh independent session cookie + csrf_token
+    let mut desktop = TestClient::new(&server);
+    let token_resp = http
+        .post(format!("{}/api/v1/auth/device/token", server.base_url))
+        .json(&json!({ "device_code": device_code }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(token_resp.status(), StatusCode::OK);
+    desktop.absorb_cookies(&token_resp);
+    let token_body: Value = token_resp.json().await.unwrap();
+    assert_eq!(token_body["status"].as_str(), Some("approved"));
+    assert_eq!(
+        token_body["user"]["username"].as_str(),
+        Some(username.as_str())
+    );
+    desktop.csrf = token_body["csrf_token"].as_str().unwrap().to_string();
+    let desktop_sid = desktop.sid.clone().expect("desktop session cookie");
+    assert_ne!(
+        desktop_sid, browser_sid,
+        "desktop must get an independent session"
+    );
+
+    // 7. Re-exchanging same device_code fails (strictly single-use)
+    let replay_resp = http
+        .post(format!("{}/api/v1/auth/device/token", server.base_url))
+        .json(&json!({ "device_code": device_code }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(replay_resp.status(), StatusCode::BAD_REQUEST);
+
+    // 8. Both desktop and original browser sessions remain authenticated
+    let desktop_me: Value = desktop.get("/api/v1/auth/me").await.json().await.unwrap();
+    assert_eq!(
+        desktop_me["user"]["username"].as_str(),
+        Some(username.as_str())
+    );
+    let browser_me: Value = browser.get("/api/v1/auth/me").await.json().await.unwrap();
+    assert_eq!(
+        browser_me["user"]["username"].as_str(),
+        Some(username.as_str())
+    );
+
+    // 9. Expired device code returns 410 Gone
+    let start2: Value = http
+        .post(format!("{}/api/v1/auth/device/start", server.base_url))
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let expired_code = start2["device_code"].as_str().unwrap().to_string();
+    let expired_user_code = start2["user_code"].as_str().unwrap().to_string();
+    sqlx::query(
+        "UPDATE device_auth_requests SET expires_at = now() - interval '1 minute' WHERE user_code = $1",
+    )
+    .bind(&expired_user_code)
+    .execute(&server.state.pool)
+    .await
+    .unwrap();
+    let exp_resp = http
+        .post(format!("{}/api/v1/auth/device/token", server.base_url))
+        .json(&json!({ "device_code": expired_code }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(exp_resp.status(), StatusCode::GONE);
+}

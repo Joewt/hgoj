@@ -8,6 +8,7 @@ import { formatDateTime } from '@/i18n/datetime'
 import { useAuthStore } from '@/stores/auth'
 import { useLocaleStore } from '@/stores/locale'
 import { maskEmail } from '@/utils/avatar'
+import { isDesktop, openExternalInDesktop } from '@/utils/desktop'
 import {
   formatPasskeyEnvironment,
   isPasskeySupported,
@@ -24,18 +25,28 @@ const loading = ref(false)
 const items = ref<PasskeyItem[]>([])
 const maxCount = ref(10)
 
+const desktopMode = computed(() => isDesktop())
 const passkeySupported = isPasskeySupported()
 const passkeyActive = computed(() => Boolean(auth.site.passkey_active))
 const isEmailVerified = computed(() => Boolean(auth.user?.email_verified))
 const isLimitReached = computed(() => items.value.length >= maxCount.value)
 const canAddPasskey = computed(
   () =>
+    !desktopMode.value &&
     passkeyActive.value &&
     passkeySupported &&
     isEmailVerified.value &&
     !isLimitReached.value &&
     !auth.user?.must_change_password,
 )
+
+async function openPasskeyBindInBrowser() {
+  try {
+    await openExternalInDesktop('/profile/security#passkeys')
+  } catch {
+    ElMessage.warning(t('auth.desktop.openBrowserFailed'))
+  }
+}
 const maskedEmail = computed(() => maskEmail(auth.user?.email ?? ''))
 
 // Bind dialog state
@@ -360,15 +371,24 @@ onBeforeUnmount(() => {
         </div>
         <p class="hint">{{ t('profile.security.passkeys.hint') }}</p>
       </div>
-      <el-button
-        v-if="passkeyActive"
-        type="primary"
-        :icon="Plus"
-        :disabled="!canAddPasskey"
-        @click="openAddDialog"
-      >
-        {{ t('profile.security.passkeys.addButton') }}
-      </el-button>
+      <div v-if="passkeyActive" class="pk-header-actions">
+        <el-button
+          v-if="desktopMode"
+          type="primary"
+          plain
+          @click="openPasskeyBindInBrowser"
+        >
+          {{ t('profile.security.passkeys.openInBrowser') }}
+        </el-button>
+        <el-button
+          type="primary"
+          :icon="Plus"
+          :disabled="!canAddPasskey"
+          @click="openAddDialog"
+        >
+          {{ t('profile.security.passkeys.addButton') }}
+        </el-button>
+      </div>
     </div>
 
     <el-alert
@@ -377,6 +397,14 @@ onBeforeUnmount(() => {
       :closable="false"
       show-icon
       :title="t('profile.security.passkeys.disabledNotice')"
+      class="pk-alert"
+    />
+    <el-alert
+      v-else-if="desktopMode"
+      type="info"
+      :closable="false"
+      show-icon
+      :title="t('profile.security.passkeys.desktopBindNotice')"
       class="pk-alert"
     />
     <el-alert
@@ -602,6 +630,13 @@ onBeforeUnmount(() => {
   gap: var(--space-4);
   flex-wrap: wrap;
   margin-bottom: var(--space-3);
+}
+
+.pk-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .pk-title-group {

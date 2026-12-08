@@ -1060,6 +1060,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/device/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a pending device authorization request from an authenticated browser session. */
+        post: operations["approve_device_auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a system-browser device authorization flow for desktop clients. */
+        post: operations["start_device_auth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/device/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Poll device authorization status and exchange an approved device code for a fresh session cookie. */
+        post: operations["exchange_device_token"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email-code": {
         parameters: {
             query?: never;
@@ -3144,6 +3195,36 @@ export interface components {
             date: string;
             /** Format: int64 */
             total: number;
+        };
+        DeviceAuthApproveRequest: {
+            user_code: string;
+        };
+        DeviceAuthApproveResponse: {
+            client_name: string;
+            status: string;
+        };
+        DeviceAuthStartRequest: {
+            /** @description Human-readable client label shown on the confirmation page (e.g. `HGOJ Desktop (macOS)`). */
+            client_name?: string | null;
+        };
+        DeviceAuthStartResponse: {
+            device_code: string;
+            /** Format: int64 */
+            expires_in: number;
+            /** Format: int32 */
+            interval: number;
+            user_code: string;
+            verification_path: string;
+        };
+        DeviceAuthTokenRequest: {
+            device_code: string;
+        };
+        DeviceAuthTokenResponse: {
+            csrf_token?: string | null;
+            site?: components["schemas"]["SiteSettings"] | null;
+            /** @description `"authorization_pending"` (HTTP 202) or `"approved"` (HTTP 200). */
+            status: string;
+            user?: components["schemas"]["UserInfo"] | null;
         };
         DifficultyProgressItem: {
             /** Format: int64 */
@@ -6987,6 +7068,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaptchaResponse"];
+                };
+            };
+        };
+    };
+    approve_device_auth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceAuthApproveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAuthApproveResponse"];
+                };
+            };
+        };
+    };
+    start_device_auth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceAuthStartRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAuthStartResponse"];
+                };
+            };
+        };
+    };
+    exchange_device_token: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceAuthTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Approved and exchanged for a new desktop session */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAuthTokenResponse"];
+                };
+            };
+            /** @description Waiting for user confirmation in browser */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceAuthTokenResponse"];
+                };
+            };
+            /** @description Invalid or already consumed device code */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Device code expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Polling too fast */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };

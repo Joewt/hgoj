@@ -10,6 +10,7 @@ import {
   type UserInfo,
 } from '@/api/client'
 import { runPasskeyAuthentication } from '@/utils/passkey'
+import { closeAllWorkbenchesInDesktop } from '@/utils/desktop'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<UserInfo | null>(null)
@@ -158,6 +159,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
     user.value = null
     csrfToken.value = ''
+    void closeAllWorkbenchesInDesktop()
     await fetchMe()
   }
 
@@ -169,6 +171,24 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = data.user ?? null
     csrfToken.value = data.csrf_token
     return data
+  }
+
+  function applyDeviceLogin(payload: {
+    user?: UserInfo | null
+    csrf_token?: string | null
+    site?: Schemas['SiteSettings'] | null
+  }) {
+    if (payload.user !== undefined) {
+      user.value = payload.user
+    }
+    if (payload.csrf_token) {
+      csrfToken.value = payload.csrf_token
+    }
+    if (payload.site) {
+      site.value = payload.site
+    }
+    initialized.value = true
+    bootstrapFailed.value = false
   }
 
   function clearUser() {
@@ -192,6 +212,7 @@ export const useAuthStore = defineStore('auth', () => {
     register,
     logout,
     changePassword,
+    applyDeviceLogin,
     clearUser,
   }
 })

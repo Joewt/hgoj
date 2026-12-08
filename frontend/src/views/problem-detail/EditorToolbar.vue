@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Promotion, VideoPlay } from '@element-plus/icons-vue'
+import { Monitor, Promotion, VideoPlay } from '@element-plus/icons-vue'
 import type { LanguageRow } from '@/api/client'
 
 defineProps<{
@@ -10,6 +10,7 @@ defineProps<{
   isLoggedIn: boolean
   runningCustom: boolean
   submitting: boolean
+  showWorkbench?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   (e: 'update:fontSize', v: number): void
   (e: 'reset-template'): void
   (e: 'open-custom-run'): void
+  (e: 'open-workbench'): void
   (e: 'submit'): void
 }>()
 
@@ -55,6 +57,15 @@ const { t } = useI18n()
     </div>
 
     <div class="toolbar-right cluster">
+      <el-button
+        v-if="showWorkbench"
+        size="small"
+        plain
+        @click="emit('open-workbench')"
+      >
+        <el-icon class="btn-icon"><Monitor /></el-icon>
+        {{ t('workbench.openButton') }}
+      </el-button>
       <el-button
         size="small"
         plain

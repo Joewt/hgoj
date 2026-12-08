@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HGOJ Desktop 设置与关于</title>
+  <style>
+    :root {
+      --bg: #f8fafc; --surface: #ffffff; --border: #e2e8f0;
+      --text: #0f172a; --muted: #475569; --brand: #2563eb; --ok: #15803d; --err: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120; --surface: #111827; --border: #1e293b;
+        --text: #f1f5f9; --muted: #94a3b8; --brand: #3b82f6; --ok: #4ade80; --err: #f87171;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    section { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    h2 { margin: 0 0 12px; font-size: 15px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .row:last-child { border-bottom: none; }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    label { font-size: 13px; font-weight: 600; }
+    .hint { font-size: 12px; color: var(--muted); }
+    input[type="url"], input[type="text"], input[type="number"], select {
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+      background: var(--bg); color: var(--text); font-size: 13px; width: 100%;
+    }
+    .inline { display: flex; gap: 8px; align-items: center; }
+    button {
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      border-radius: 8px; padding: 7px 13px; font-size: 13px; cursor: pointer;
+    }
+    button.primary { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
+    button.sm { padding: 4px 9px; font-size: 12px; }
+    .msg { font-size: 13px; min-height: 20px; }
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--err); }
+    .kv { display: grid; grid-template-columns: 140px 1fr; gap: 6px 12px; font-size: 13px; }
+    .kv dt { color: var(--muted); }
+    .kv dd { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+    table.tc { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+    table.tc th, table.tc td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+    table.tc th { color: var(--muted); font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>HGOJ Desktop 设置</h1>
+      <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    </header>
+
+    <section>
+      <h2>服务器连接</h2>
+      <div class="field">
+        <label for="upstream">服务器地址</label>
+        <div class="inline">
+          <input id="upstream" type="url" />
+          <button id="checkBtn" type="button">测试</button>
+        </div>
+        <span id="envHint" class="hint">修改服务器地址会清空当前登录态并立即生效，无需重启应用。</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>工作台与本地运行偏好</h2>
+      <div class="row">
+        <div><div>工作台默认语言</div><div class="hint">新建题目工作区时的首选语言（比赛模式下遵循比赛语言白名单）</div></div>
+        <select id="wbDefaultLang" style="width:160px">
+          <option value="cpp">C++ (GCC 14)</option>
+          <option value="c">C (GCC 14)</option>
+          <option value="python">Python 3</option>
+          <option value="java">Java 21</option>
+          <option value="go">Go</option>
+          <option value="rust">Rust</option>
+        </select>
+      </div>
+      <div class="row">
+        <div><div>本地运行超时上限（秒）</div><div class="hint">1–30 秒，超时后自动强杀子进程组（防死循环跑炸本机）</div></div>
+        <input id="wbTimeoutSecs" type="number" min="1" max="30" style="width:110px" />
+      </div>
+      <div class="row">
+        <div><div>本地运行内存上限（MB）</div><div class="hint">64–4096 MB，超出后自动终止子进程组</div></div>
+        <input id="wbMemoryMb" type="number" min="64" max="4096" step="64" style="width:110px" />
+      </div>
+      <div class="row">
+        <div><div>启用 LSP 补全与诊断</div><div class="hint">低配机器可关闭以节省内存，仍保留本地编译、运行与调试</div></div>
+        <input id="wbLspEnabled" type="checkbox" />
+      </div>
+      <div class="row">
+        <div><div>自定义终端 Shell（可选）</div><div class="hint">留空使用系统默认 Shell（macOS/Linux 用 $SHELL，Windows 用 PowerShell）</div></div>
+        <input id="wbTermShell" type="text" style="width:260px" placeholder="例如 /bin/zsh 或 pwsh.exe" />
+      </div>
+      <div class="field" style="margin-top:10px">
+        <label for="wbToolchainManifest">工具链解耦更新清单地址（可选，toolchains.json）</label>
+        <input id="wbToolchainManifest" type="url" placeholder="https://downloads.hgoj.ac/desktop/toolchains/toolchains-darwin-aarch64.json" />
+        <span class="hint">内网/机房部署也可通过环境变量 HGOJ_TOOLCHAIN_DIR 指向离线工具链目录。</span>
+      </div>
+      <div class="inline" style="flex-wrap:wrap">
+        <button id="refreshTcBtn" type="button">刷新本地工具链状态</button>
+        <button id="checkTcUpdBtn" type="button">检查工具链更新</button>
+      </div>
+      <table class="tc">
+        <thead>
+          <tr><th>语言包</th><th>本地版本</th><th>判题版本</th><th>状态</th><th>操作</th></tr>
+        </thead>
+        <tbody id="tcBody">
+          <tr><td colspan="5" class="hint">正在探测本地工具链…</td></tr>
+        </tbody>
+      </table>
+      <p class="hint" style="margin:10px 0 0">
+        GCC / GDB 等内置工具链遵循 GPLv3（含 Runtime Library Exception）及各自上游开源许可协议。
+      </p>
+    </section>
+
+    <section>
+      <h2>通知与桌面行为</h2>
+      <div class="row">
+        <div><div>判题结束通知</div><div class="hint">提交评测完成时弹出系统通知（封榜/OI 遮罩不泄露成绩）</div></div>
+        <input id="notifJudge" type="checkbox" />
+      </div>
+      <div class="row">
+        <div><div>比赛提醒通知</div><div class="hint">公开比赛开始前 10 分钟与开赛时提醒</div></div>
+        <input id="notifContest" type="checkbox" />
+      </div>
+      <div class="row">
+        <div><div>关闭窗口行为</div><div class="hint">点击窗口关闭按钮时驻留托盘或直接退出</div></div>
+        <select id="closeAction" style="width:160px">
+          <option value="tray">收进系统托盘</option>
+          <option value="quit">直接退出应用</option>
+        </select>
+      </div>
+      <div class="row">
+        <div><div>开机自动启动</div><div class="hint">登录系统时自动启动桌面端</div></div>
+        <input id="autostart" type="checkbox" />
+      </div>
+      <div class="row">
+        <div><div>默认下载目录</div><div class="hint">导出榜单 CSV、测试数据 zip 与 FPS 的保存位置（留空用系统默认）</div></div>
+        <input id="downloadDir" type="text" style="width:280px" placeholder="系统默认下载目录" />
+      </div>
+    </section>
+
+    <section>
+      <h2>自动更新</h2>
+      <div class="row">
+        <div><div>启用自动检查更新</div><div class="hint">内网环境可关闭，或配置私有清单地址（外壳更新与工具链更新解耦）</div></div>
+        <input id="updEnabled" type="checkbox" />
+      </div>
+      <div class="row">
+        <div><div>更新通道</div></div>
+        <select id="updChannel" style="width:160px">
+          <option value="stable">stable（正式版）</option>
+          <option value="beta">beta（内测版）</option>
+        </select>
+      </div>
+      <div class="field" style="margin-top:10px">
+        <label for="updEndpoint">自定义外壳更新清单地址（可选）</label>
+        <input id="updEndpoint" type="url" placeholder="https://downloads.hgoj.ac/desktop/stable/latest.json" />
+      </div>
+      <div class="inline">
+        <button id="checkUpdateBtn" type="button">立即检查外壳更新</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>关于与诊断</h2>
+      <dl class="kv" id="aboutKv">
+        <dt>客户端版本</dt><dd id="appVersion">-</dd>
+        <dt>站点版本</dt><dd id="siteVersion">检测中…</dd>
+        <dt>平台与架构</dt><dd id="platform">-</dd>
+        <dt>配置文件</dt><dd id="configPath">-</dd>
+        <dt>日志目录</dt><dd id="logsDir">-</dd>
+      </dl>
+      <div class="inline" style="margin-top:14px;flex-wrap:wrap">
+        <button id="openLogsBtn" type="button">打开日志目录</button>
+        <button id="copyDiagBtn" type="button">复制脱敏诊断信息</button>
+        <button id="resetBtn" type="button">恢复默认设置</button>
+        <button id="saveBtn" class="primary" type="button" style="margin-left:auto">保存设置</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const invoke = (cmd, args = {}) => window.__TAURI_INTERNALS__.invoke(cmd, args);
+    const $ = (id) => document.getElementById(id);
+    let remoteUpdates = {};
+
+    function showMsg(text, kind = 'ok') {
+      const el = $('msg');
+      el.textContent = text;
+      el.className = 'msg ' + kind;
+    }
+
+    function render(data) {
+      const s = data.settings;
+      const wb = s.workbench || {};
+      $('upstream').value = s.upstream || '';
+      $('upstream').disabled = Boolean(data.upstream_from_env);
+      if (data.upstream_from_env) {
+        $('envHint').textContent = '当前服务器地址由环境变量 HGOJ_UPSTREAM 指定，不可在此覆盖。';
+      }
+      $('wbDefaultLang').value = wb.default_language || 'cpp';
+      $('wbTimeoutSecs').value = wb.timeout_secs ?? 5;
+      $('wbMemoryMb').value = wb.memory_limit_mb ?? 512;
+      $('wbLspEnabled').checked = wb.lsp_enabled !== false;
+      $('wbTermShell').value = wb.terminal_shell || '';
+      $('wbToolchainManifest').value = wb.toolchains_manifest_url || '';
+
+      $('notifJudge').checked = Boolean(s.notifications.judge);
+      $('notifContest').checked = Boolean(s.notifications.contest);
+      $('closeAction').value = s.close_action || 'tray';
+      $('autostart').checked = Boolean(s.autostart);
+      $('downloadDir').value = s.download_dir || '';
+      $('updEnabled').checked = Boolean(s.updater.enabled);
+      $('updChannel').value = s.updater.channel || 'stable';
+      $('updEndpoint').value = s.updater.endpoint || '';
+      $('appVersion').textContent = data.app_version;
+      $('siteVersion').textContent = data.site_version || '未知';
+      $('platform').textContent = data.platform;
+      $('configPath').textContent = data.config_path;
+      $('logsDir').textContent = data.logs_dir;
+    }
+
+    async function loadToolchains() {
+      const tbody = $('tcBody');
+      try {
+        const overview = await invoke('wb_get_toolchains');
+        tbody.innerHTML = '';
+        for (const p of overview.packs) {
+          const tr = document.createElement('tr');
+          const statusText = !p.integrity_ok ? '校验损坏' : !p.available ? '未检测到' : p.version_mismatch ? '版本差异' : '正常';
+          const upd = remoteUpdates[p.pack];
+          tr.innerHTML = `
+            <td class="mono">${p.pack} (${p.languages.join('/')})</td>
+            <td class="mono">${p.local_version || '-'}</td>
+            <td class="mono">${p.judge_version}</td>
+            <td>${statusText}</td>
+            <td class="inline"></td>
+          `;
+          const actTd = tr.lastElementChild;
+          const repBtn = document.createElement('button');
+          repBtn.type = 'button';
+          repBtn.className = 'sm';
+          repBtn.textContent = '修复';
+          repBtn.addEventListener('click', async () => {
+            try {
+              const msg = await invoke('wb_repair_toolchain', { pack: p.pack });
+              showMsg(msg, 'ok');
+              await loadToolchains();
+            } catch (e) {
+              showMsg(String(e), 'err');
+            }
+          });
+          actTd.appendChild(repBtn);
+          if (upd && upd.needs_update) {
+            const updBtn = document.createElement('button');
+            updBtn.type = 'button';
+            updBtn.className = 'sm primary';
+            updBtn.textContent = `更新 ${upd.available_version}`;
+            updBtn.addEventListener('click', async () => {
+              showMsg(`正在下载并校验 ${p.pack} 工具链包…`);
+              try {
+                const msg = await invoke('wb_update_toolchain_pack', {
+                  pack: p.pack,
+                  archiveUrl: upd.url,
+                  sha256: upd.sha256,
+                });
+                showMsg(msg, 'ok');
+                delete remoteUpdates[p.pack];
+                await loadToolchains();
+              } catch (e) {
+                showMsg(String(e), 'err');
+              }
+            });
+            actTd.appendChild(updBtn);
+          }
+          tbody.appendChild(tr);
+        }
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" class="hint">加载工具链状态失败: ${e}</td></tr>`;
+      }
+    }
+
+    async function load() {
+      try {
+        const data = await invoke('get_settings');
+        render(data);
+        await loadToolchains();
+      } catch (e) {
+        showMsg('加载设置失败: ' + e, 'err');
+      }
+    }
+
+    $('checkBtn').addEventListener('click', async () => {
+      showMsg('正在检查连接…');
+      const res = await invoke('check_health', { upstream: $('upstream').value.trim() });
+      showMsg(res.ok ? `连接成功${res.site_version ? '（站点 v' + res.site_version + '）' : ''}` : res.message, res.ok ? 'ok' : 'err');
+    });
+
+    $('saveBtn').addEventListener('click', async () => {
+      try {
+        const patch = {
+          upstream: $('upstream').disabled ? null : $('upstream').value.trim(),
+          notifications: { judge: $('notifJudge').checked, contest: $('notifContest').checked },
+          close_action: $('closeAction').value,
+          autostart: $('autostart').checked,
+          download_dir: $('downloadDir').value.trim() || null,
+          updater: {
+            enabled: $('updEnabled').checked,
+            channel: $('updChannel').value,
+            endpoint: $('updEndpoint').value.trim() || null,
+          },
+          workbench: {
+            default_language: $('wbDefaultLang').value,
+            timeout_secs: Number($('wbTimeoutSecs').value) || 5,
+            memory_limit_mb: Number($('wbMemoryMb').value) || 512,
+            lsp_enabled: $('wbLspEnabled').checked,
+            terminal_shell: $('wbTermShell').value.trim() || null,
+            toolchains_manifest_url: $('wbToolchainManifest').value.trim() || null,
+          },
+        };
+        const res = await invoke('set_settings', { patch });
+        render(res);
+        showMsg('设置已保存并生效', 'ok');
+      } catch (e) {
+        showMsg(String(e), 'err');
+      }
+    });
+
+    $('resetBtn').addEventListener('click', async () => {
+      try {
+        const res = await invoke('reset_settings');
+        render(res);
+        showMsg('已恢复默认设置', 'ok');
+      } catch (e) {
+        showMsg(String(e), 'err');
+      }
+    });
+
+    $('refreshTcBtn').addEventListener('click', () => loadToolchains());
+
+    $('checkTcUpdBtn').addEventListener('click', async () => {
+      showMsg('正在检查 toolchains.json 更新清单…');
+      try {
+        const customUrl = $('wbToolchainManifest').value.trim() || null;
+        const res = await invoke('wb_check_toolchain_updates', { manifestUrl: customUrl });
+        remoteUpdates = {};
+        if (res.ok && Array.isArray(res.items)) {
+          for (const item of res.items) {
+            remoteUpdates[item.pack] = item;
+          }
+        }
+        showMsg(res.message, res.ok ? 'ok' : 'err');
+        await loadToolchains();
+      } catch (e) {
+        showMsg(String(e), 'err');
+      }
+    });
+
+    $('openLogsBtn').addEventListener('click', () => invoke('open_logs_dir').catch((e) => showMsg(String(e), 'err')));
+
+    $('copyDiagBtn').addEventListener('click', async () => {
+      try {
+        const json = await invoke('copy_diagnostics');
+        await navigator.clipboard.writeText(json);
+        showMsg('已复制脱敏诊断信息到剪贴板', 'ok');
+      } catch (e) {
+        showMsg('复制诊断信息失败: ' + e, 'err');
+      }
+    });
+
+    $('checkUpdateBtn').addEventListener('click', async () => {
+      try {
+        const res = await invoke('check_update');
+        showMsg(res.message, 'ok');
+      } catch (e) {
+        showMsg('检查更新失败: ' + e, 'err');
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

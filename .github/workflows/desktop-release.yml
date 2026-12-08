@@ -1,0 +1,162 @@
+name: HGOJ Desktop Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: 'Release channel (stable or beta)'
+        required: true
+        default: 'stable'
+        type: choice
+        options:
+          - stable
+          - beta
+      bundle_toolchains:
+        description: 'Bundle full 5-pack toolchains (v3.16.0 Option B)'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-sign:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            target: aarch64-apple-darwin
+            toolchain_arch: darwin-aarch64
+            name: macOS (Apple Silicon / aarch64)
+          - os: macos-13
+            target: x86_64-apple-darwin
+            toolchain_arch: darwin-x64
+            name: macOS (Intel / x64)
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            toolchain_arch: win-x64
+            name: Windows (x64)
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            toolchain_arch: linux-x64
+            name: Linux (x64)
+    name: Release ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install Linux WebKitGTK / GTK dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libssl-dev \
+            pkg-config
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop
+
+      - name: Verify 5-way versions & build frontend dist
+        shell: bash
+        run: |
+          cd frontend
+          pnpm install --frozen-lockfile
+          cd ..
+          bash desktop/scripts/prepare-desktop.sh
+
+      - name: Fetch & verify bundled toolchains (Option B split-arch)
+        if: ${{ inputs.bundle_toolchains != false }}
+        shell: bash
+        env:
+          HGOJ_TOOLCHAIN_MIRROR: ${{ vars.HGOJ_TOOLCHAIN_MIRROR }}
+        run: |
+          bash desktop/scripts/fetch-toolchains.sh \
+            --arch "${{ matrix.toolchain_arch }}" \
+            --out desktop/hgoj-tauri/resources/toolchains
+
+      - name: Build and bundle HGOJ Desktop via Tauri Action
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        with:
+          projectPath: desktop/hgoj-tauri
+          args: --target ${{ matrix.target }}
+          tagName: ${{ github.ref_name }}
+          releaseName: 'HGOJ Desktop ${{ github.ref_name }}'
+          releaseBody: 'See docs/releases/${{ github.ref_name }}/RELEASE_NOTES.md for details, split-arch installers, decoupled toolchains.json, and SHA256SUMS.'
+          releaseDraft: true
+          prerelease: ${{ inputs.channel == 'beta' }}
+
+      - name: Deep-sign bundled macOS toolchains & app (when identity configured)
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
+            echo "APPLE_SIGNING_IDENTITY not set; skipping macOS deep-sign."
+            exit 0
+          fi
+          APP_BUNDLE="desktop/target/${{ matrix.target }}/release/bundle/macos/HGOJ Desktop.app"
+          if [ -d "$APP_BUNDLE" ]; then
+            bash desktop/scripts/sign-macos.sh "$APP_BUNDLE" "$APPLE_SIGNING_IDENTITY"
+          fi
+
+      - name: Sign bundled Windows executables (when certificate configured)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          WINDOWS_SIGN_THUMBPRINT: ${{ secrets.WINDOWS_SIGN_THUMBPRINT }}
+        run: |
+          if ([string]::IsNullOrEmpty($env:WINDOWS_SIGN_THUMBPRINT)) {
+            Write-Host "WINDOWS_SIGN_THUMBPRINT not set; skipping Windows signing."
+            exit 0
+          }
+          ./desktop/scripts/sign-windows.ps1 `
+            -RootDir "desktop/target/${{ matrix.target }}/release/bundle" `
+            -CertThumbprint $env:WINDOWS_SIGN_THUMBPRINT
+
+      - name: Generate platform SHA256SUMS & toolchain manifest snapshot
+        shell: bash
+        run: |
+          BUNDLE_DIR="desktop/target/${{ matrix.target }}/release/bundle"
+          if [ -d "$BUNDLE_DIR" ]; then
+            find "$BUNDLE_DIR" -maxdepth 2 -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.AppImage" -o -name "*.deb" \) \
+              -exec shasum -a 256 {} + > SHA256SUMS-${{ matrix.target }}.txt || true
+            cat SHA256SUMS-${{ matrix.target }}.txt || true
+          fi
+          if [ -f desktop/hgoj-tauri/resources/toolchains/manifest.json ]; then
+            cp desktop/hgoj-tauri/resources/toolchains/manifest.json toolchains-${{ matrix.toolchain_arch }}.json
+          fi

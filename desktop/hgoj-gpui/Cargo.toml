@@ -1,0 +1,10 @@
+[package]
+name = "hgoj-gpui"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+gpui = { version = "0.2.2", features = ["runtime_shaders"] }
+hgoj-client = { path = "../hgoj-client" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }

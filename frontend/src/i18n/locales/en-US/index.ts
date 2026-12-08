@@ -17,6 +17,7 @@ import profile from './profile'
 import points from './points'
 import comments from './comments'
 import discussions from './discussions'
+import workbench from './workbench'
 import errors from './errors'
 import admin from './admin'
 import adminDashboard from './adminDashboard'
@@ -54,6 +55,7 @@ export const messages: MessageSchema = {
   points,
   comments,
   discussions,
+  workbench,
   errors,
   admin,
   adminDashboard,

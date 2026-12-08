@@ -3,6 +3,7 @@ pub mod admin_dashboard;
 pub mod auth;
 pub mod comments;
 pub mod contests;
+pub mod device_auth;
 pub mod extras;
 pub mod fps;
 pub mod judges;
@@ -66,6 +67,19 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/password", patch(auth::change_password))
+        // Device Authorization (Desktop client browser sign-in)
+        .route(
+            "/api/v1/auth/device/start",
+            post(device_auth::start_device_auth),
+        )
+        .route(
+            "/api/v1/auth/device/approve",
+            post(device_auth::approve_device_auth),
+        )
+        .route(
+            "/api/v1/auth/device/token",
+            post(device_auth::exchange_device_token),
+        )
         // Passkeys (WebAuthn / FIDO2)
         .route(
             "/api/v1/auth/passkeys/bind-ticket",

@@ -6,6 +6,7 @@ import { ElMessage } from 'element-plus'
 import { api, extractApiError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useLocaleStore } from '@/stores/locale'
+import { isDesktop, openExternalInDesktop } from '@/utils/desktop'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 
 const { t } = useI18n()
@@ -30,12 +31,21 @@ const form = reactive({
   confirm_password: '',
 })
 
+const desktopMode = computed(() => isDesktop())
 const isImageCaptcha = computed(() => auth.captchaProvider === 'image')
 const isTurnstile = computed(() => auth.captchaProvider === 'turnstile')
 const turnstileSiteKey = computed(() => auth.site.turnstile_site_key ?? '')
 const sendCodeDisabled = computed(
-  () => cooldown.value > 0 || (isTurnstile.value && !form.turnstile_token),
+  () => cooldown.value > 0 || (isTurnstile.value && (desktopMode.value || !form.turnstile_token)),
 )
+
+async function openForgotInBrowser() {
+  try {
+    await openExternalInDesktop('/forgot-password')
+  } catch {
+    ElMessage.warning(t('auth.desktop.openBrowserFailed'))
+  }
+}
 
 function startCooldown(seconds: number) {
   cooldown.value = seconds
@@ -212,8 +222,19 @@ onBeforeUnmount(() => {
         </el-form-item>
 
         <el-form-item v-else-if="isTurnstile" :label="t('auth.turnstile.label')">
+          <div v-if="desktopMode" class="desktop-browser-guide">
+            <el-alert
+              :title="t('auth.desktop.turnstileBrowserHint')"
+              type="info"
+              :closable="false"
+              show-icon
+            />
+            <el-button type="primary" plain class="desktop-guide-btn" @click="openForgotInBrowser">
+              {{ t('auth.desktop.openInBrowserButton') }}
+            </el-button>
+          </div>
           <TurnstileWidget
-            v-if="turnstileSiteKey"
+            v-else-if="turnstileSiteKey"
             ref="turnstileRef"
             v-model="form.turnstile_token"
             :site-key="turnstileSiteKey"
@@ -226,7 +247,7 @@ onBeforeUnmount(() => {
             :closable="false"
             show-icon
           />
-          <div class="field-hint">{{ t('auth.forgotPassword.turnstileBeforeEmailHint') }}</div>
+          <div v-if="!desktopMode" class="field-hint">{{ t('auth.forgotPassword.turnstileBeforeEmailHint') }}</div>
         </el-form-item>
 
         <el-form-item :label="t('auth.forgotPassword.code')">
@@ -337,6 +358,17 @@ onBeforeUnmount(() => {
 .submit-btn {
   width: 100%;
   margin-top: var(--space-2);
+}
+
+.desktop-browser-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.desktop-guide-btn {
+  align-self: flex-start;
 }
 
 .auth-footer {

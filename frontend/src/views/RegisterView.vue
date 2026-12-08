@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { isDesktop, openExternalInDesktop } from '@/utils/desktop'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 
 const { t } = useI18n()
@@ -25,9 +26,18 @@ const form = reactive({
   turnstile_token: '',
 })
 
+const desktopMode = computed(() => isDesktop())
 const isImageCaptcha = computed(() => auth.captchaProvider === 'image')
 const isTurnstile = computed(() => auth.captchaProvider === 'turnstile')
 const turnstileSiteKey = computed(() => auth.site.turnstile_site_key ?? '')
+
+async function openRegisterInBrowser() {
+  try {
+    await openExternalInDesktop('/register')
+  } catch {
+    ElMessage.warning(t('auth.desktop.openBrowserFailed'))
+  }
+}
 
 async function refreshCaptcha() {
   if (!isImageCaptcha.value) return
@@ -145,8 +155,19 @@ onMounted(async () => {
         </el-form-item>
 
         <el-form-item v-else-if="isTurnstile" :label="t('auth.turnstile.label')">
+          <div v-if="desktopMode" class="desktop-browser-guide">
+            <el-alert
+              :title="t('auth.desktop.turnstileBrowserHint')"
+              type="info"
+              :closable="false"
+              show-icon
+            />
+            <el-button type="primary" plain class="desktop-guide-btn" @click="openRegisterInBrowser">
+              {{ t('auth.desktop.openInBrowserButton') }}
+            </el-button>
+          </div>
           <TurnstileWidget
-            v-if="turnstileSiteKey"
+            v-else-if="turnstileSiteKey"
             ref="turnstileRef"
             v-model="form.turnstile_token"
             :site-key="turnstileSiteKey"
@@ -161,7 +182,13 @@ onMounted(async () => {
           />
         </el-form-item>
 
-        <el-button type="primary" native-type="submit" :loading="loading" class="submit-btn">
+        <el-button
+          type="primary"
+          native-type="submit"
+          :loading="loading"
+          :disabled="desktopMode && isTurnstile"
+          class="submit-btn"
+        >
           {{ t('auth.register.submit') }}
         </el-button>
       </el-form>
@@ -221,6 +248,17 @@ onMounted(async () => {
 .submit-btn {
   width: 100%;
   margin-top: var(--space-2);
+}
+
+.desktop-browser-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.desktop-guide-btn {
+  align-self: flex-start;
 }
 
 .auth-footer {
