@@ -373,15 +373,15 @@ fn main() {
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
                 .tooltip("HGOJ Desktop");
-            if let Some(icon) = app.default_window_icon().cloned() {
-                #[cfg(target_os = "macos")]
-                {
-                    tray = tray.icon_templated(icon);
-                }
-                #[cfg(not(target_os = "macos"))]
-                {
-                    tray = tray.icon(icon);
-                }
+            #[cfg(target_os = "macos")]
+            {
+                let tray_icon = tauri::include_image!("icons/tray-template.png");
+                tray = tray.icon_templated(tray_icon);
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                let tray_icon = tauri::include_image!("icons/tray.png");
+                tray = tray.icon(tray_icon);
             }
 
             let tray_settings = Arc::clone(&settings);

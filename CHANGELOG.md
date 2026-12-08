@@ -16,6 +16,17 @@
 
 ---
 
+## [3.16.3] - 2026-12-08
+
+> 发布说明：[docs/releases/v3.16.3/RELEASE_NOTES.md](docs/releases/v3.16.3/RELEASE_NOTES.md)
+
+### Fixed
+- **桌面客户端全平台应用图标与系统托盘图标补全**：
+  - 新增 `desktop/scripts/generate-icons.sh`，由官方品牌矢量 Logo（`frontend/public/favicon.svg`）重新生成全套三平台图标，替换原先纯蓝方块占位图：含 Apple HIG 安全留白的完整 10 规格 `icon.icns`（`16`–`1024`px Retina）、Windows 7 分辨率 `icon.ico`（`16/24/32/48/64/128/256`）与全套圆角透明底 PNG（`32x32` / `128x128` / `128x128@2x` / `icon.png` / `tray.png`）。
+  - 新增透明底单色 H+AC 对勾剪影 `tray-template.png`（44×44 `@2x`），修复 macOS 菜单栏 `icon_templated` 渲染为实心色块的问题；Windows/Linux 托盘改用全彩品牌图标 `tray.png`。
+
+---
+
 ## [3.16.2] - 2026-12-08
 
 > 发布说明：[docs/releases/v3.16.2/RELEASE_NOTES.md](docs/releases/v3.16.2/RELEASE_NOTES.md)

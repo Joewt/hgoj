@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.16.2`（PATCH，在 `v3.16.1` 按需工具链优化基础上，修复桌面工作台内置 PTY 终端卡在「正在连接本地 PTY…」的问题：新增 `wb_issue_ws_ticket` 一次性 WS 握手票据兼容 macOS WKWebView 的 PTY / LSP / DAP 三通道，并修复 `WorkbenchTerminal.vue` 响应式渲染与连接失败态提示；继承 `v3.16.1` 默认内置 C/C++ GCC 14 + 其余 4 语言按需下载卸载，以及 `v3.16.0` Tauri 2 桌面客户端、设备授权 `0016` 迁移与桌面工作台；判题仍在远端）。
+  - **当前代码基线**：`v3.16.3`（PATCH，由官方品牌矢量 Logo 重新生成桌面客户端三平台完整应用图标与 macOS 透明底菜单栏模板图标，替换纯蓝方块占位图；继承 `v3.16.2` 桌面工作台 PTY 与 macOS WKWebView 一次性 WS 票据修复、`v3.16.1` 默认内置 C/C++ GCC 14 + 其余 4 语言按需下载卸载，以及 `v3.16.0` Tauri 2 桌面客户端、设备授权 `0016` 迁移与桌面工作台；判题仍在远端）。
   - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
 
 ---
@@ -23,7 +23,8 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 桌面工作台 PTY 与本地 WS 修复（当前基线 `v3.16.2`）：[`RELEASE_NOTES`](docs/releases/v3.16.2/RELEASE_NOTES.md)
+   - 桌面客户端三平台品牌图标补全（当前基线 `v3.16.3`）：[`RELEASE_NOTES`](docs/releases/v3.16.3/RELEASE_NOTES.md)
+   - 桌面工作台 PTY 与本地 WS 修复（`v3.16.2`）：[`RELEASE_NOTES`](docs/releases/v3.16.2/RELEASE_NOTES.md)
    - 工具链按需下载优化（`v3.16.1`）：[`PRD`](docs/releases/v3.16.1/PRD.md) · [`DESIGN`](docs/releases/v3.16.1/DESIGN.md) · [`TASKS`](docs/releases/v3.16.1/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.16.1/RELEASE_NOTES.md)
    - 桌面工作台（`v3.16.0`）：[`PRD`](docs/releases/v3.16.0/PRD.md) · [`DESIGN`](docs/releases/v3.16.0/DESIGN.md) · [`TASKS`](docs/releases/v3.16.0/TASKS.md) · [`DOWNLOAD`](docs/releases/v3.16.0/DOWNLOAD.md) · [`RELEASE_NOTES`](docs/releases/v3.16.0/RELEASE_NOTES.md)
    - 桌面客户端与设备授权（并入 `v3.16.0`）：[`PRD`](docs/releases/v3.15.0/PRD.md) · [`DESIGN`](docs/releases/v3.15.0/DESIGN.md) · [`TASKS`](docs/releases/v3.15.0/TASKS.md) · [`INSTALL`](docs/releases/v3.15.0/INSTALL.md) · [`desktop/`](desktop/README.md)

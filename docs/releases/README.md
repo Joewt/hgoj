@@ -36,6 +36,7 @@
 | **v3.16.0** | 已发布 | 2026-12-08 | MINOR：桌面客户端 + 桌面工作台（公开题/比赛题独立窗口 + 6 语言/5 套工具链全量内置、C/C++ 三平台统一 GCC 14、macOS 分架构独立打包与外壳/工具链解耦更新 + LSP 补全/诊断 + DAP 断点调试 + 内置终端 + 系统浏览器设备授权；判题仍在远端） | `0016` | [PRD](v3.16.0/PRD.md) · [技术设计](v3.16.0/DESIGN.md) · [实施清单](v3.16.0/TASKS.md) · [下载指引](v3.16.0/DOWNLOAD.md) · [发布说明](v3.16.0/RELEASE_NOTES.md) |
 | **v3.16.1** | 已发布 | 2026-12-08 | PATCH：桌面端工具链改为默认内置 C/C++（GCC 14）、Python/Java/Go/Rust 按需一键下载与卸载（显著瘦身安装包体积，保留 `--mode full` 与 `HGOJ_TOOLCHAIN_DIR` 离线机房模式） | 无新增 | [PRD](v3.16.1/PRD.md) · [技术设计](v3.16.1/DESIGN.md) · [实施清单](v3.16.1/TASKS.md) · [发布说明](v3.16.1/RELEASE_NOTES.md) |
 | **v3.16.2** | 已发布 | 2026-12-08 | PATCH：修复桌面工作台内置终端卡在「正在连接本地 PTY…」问题（新增一次性 WS 握手票据兼容 macOS WKWebView，修复 `WorkbenchTerminal.vue` 响应式更新与失败态展示，覆盖 PTY / LSP / DAP 三通道） | 无新增 | [发布说明](v3.16.2/RELEASE_NOTES.md) |
+| **v3.16.3** | 已发布 | 2026-12-08 | PATCH：桌面客户端三平台品牌应用图标与系统托盘图标补全（由 `favicon.svg` 生成完整 10 规格 macOS `icon.icns`、7 分辨率 Windows `icon.ico`、透明底 macOS 菜单栏模板图标 `tray-template.png` 及全套 PNG） | 无新增 | [发布说明](v3.16.3/RELEASE_NOTES.md) |
 
 > 历史版本 `v1.0`、`v1.1`、`v2.0.0` 为早期 Go + MySQL + C 判题核心实现，保留于对应 Git Tag；自 **v3.0.0** 起采用本规范统一管理。
 
