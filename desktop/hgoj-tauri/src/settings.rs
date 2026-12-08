@@ -7,7 +7,10 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-pub const DEFAULT_UPSTREAM: &str = "https://hgoj.ac";
+pub const DEFAULT_UPSTREAM: &str = match option_env!("HGOJ_DEFAULT_UPSTREAM") {
+    Some(url) => url,
+    None => "https://hgoj.ac",
+};
 pub const APP_IDENTIFIER: &str = "ac.hgoj.desktop";
 pub const MIN_ZOOM: f64 = 0.5;
 pub const MAX_ZOOM: f64 = 2.0;

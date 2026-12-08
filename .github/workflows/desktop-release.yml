@@ -2,6 +2,8 @@ name: HGOJ Desktop Release
 
 on:
   push:
+    branches:
+      - demo
     tags:
       - 'v*.*.*'
   workflow_dispatch:
@@ -19,9 +21,18 @@ on:
         required: true
         default: true
         type: boolean
+      default_upstream:
+        description: 'Optional compile-time default upstream (e.g. https://demo.hgoj.ac)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-and-sign:
@@ -29,11 +40,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             target: aarch64-apple-darwin
             toolchain_arch: darwin-aarch64
             name: macOS (Apple Silicon / aarch64)
-          - os: macos-13
+          - os: macos-15-intel
             target: x86_64-apple-darwin
             toolchain_arch: darwin-x64
             name: macOS (Intel / x64)
@@ -49,6 +60,29 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Resolve release target metadata (prod vs demo)
+        id: meta
+        shell: bash
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_UPSTREAM: ${{ inputs.default_upstream }}
+        run: |
+          if [ "$REF_NAME" = "demo" ] || [ "$INPUT_CHANNEL" = "beta" ]; then
+            echo "is_demo=true" >> "$GITHUB_OUTPUT"
+            echo "default_upstream=${INPUT_UPSTREAM:-https://demo.hgoj.ac}" >> "$GITHUB_OUTPUT"
+            echo "tag_name=demo-latest" >> "$GITHUB_OUTPUT"
+            echo "release_name=HGOJ Desktop Demo (demo.hgoj.ac)" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_demo=false" >> "$GITHUB_OUTPUT"
+            echo "default_upstream=${INPUT_UPSTREAM:-https://hgoj.ac}" >> "$GITHUB_OUTPUT"
+            echo "tag_name=${REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "release_name=HGOJ Desktop ${REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -89,7 +123,7 @@ jobs:
           bash desktop/scripts/prepare-desktop.sh
 
       - name: Fetch & verify bundled toolchains (Option B split-arch)
-        if: ${{ inputs.bundle_toolchains != false }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.bundle_toolchains != false }}
         shell: bash
         env:
           HGOJ_TOOLCHAIN_MIRROR: ${{ vars.HGOJ_TOOLCHAIN_MIRROR }}
@@ -102,6 +136,7 @@ jobs:
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HGOJ_DEFAULT_UPSTREAM: ${{ steps.meta.outputs.default_upstream }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -113,11 +148,11 @@ jobs:
         with:
           projectPath: desktop/hgoj-tauri
           args: --target ${{ matrix.target }}
-          tagName: ${{ github.ref_name }}
-          releaseName: 'HGOJ Desktop ${{ github.ref_name }}'
-          releaseBody: 'See docs/releases/${{ github.ref_name }}/RELEASE_NOTES.md for details, split-arch installers, decoupled toolchains.json, and SHA256SUMS.'
+          tagName: ${{ steps.meta.outputs.tag_name }}
+          releaseName: ${{ steps.meta.outputs.release_name }}
+          releaseBody: 'Default upstream: ${{ steps.meta.outputs.default_upstream }}. See docs/releases/v3.16.0/DOWNLOAD.md and RELEASE_NOTES.md for split-arch installers, decoupled toolchains.json, and SHA256SUMS.'
           releaseDraft: true
-          prerelease: ${{ inputs.channel == 'beta' }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
 
       - name: Deep-sign bundled macOS toolchains & app (when identity configured)
         if: runner.os == 'macOS'
@@ -151,12 +186,21 @@ jobs:
       - name: Generate platform SHA256SUMS & toolchain manifest snapshot
         shell: bash
         run: |
+          mkdir -p desktop-artifacts
           BUNDLE_DIR="desktop/target/${{ matrix.target }}/release/bundle"
           if [ -d "$BUNDLE_DIR" ]; then
+            find "$BUNDLE_DIR" -maxdepth 2 -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.AppImage" -o -name "*.deb" \) -exec cp {} desktop-artifacts/ \;
             find "$BUNDLE_DIR" -maxdepth 2 -type f \( -name "*.dmg" -o -name "*.exe" -o -name "*.AppImage" -o -name "*.deb" \) \
-              -exec shasum -a 256 {} + > SHA256SUMS-${{ matrix.target }}.txt || true
-            cat SHA256SUMS-${{ matrix.target }}.txt || true
+              -exec shasum -a 256 {} + > "desktop-artifacts/SHA256SUMS-${{ matrix.target }}.txt" || true
+            cat "desktop-artifacts/SHA256SUMS-${{ matrix.target }}.txt" || true
           fi
           if [ -f desktop/hgoj-tauri/resources/toolchains/manifest.json ]; then
-            cp desktop/hgoj-tauri/resources/toolchains/manifest.json toolchains-${{ matrix.toolchain_arch }}.json
+            cp desktop/hgoj-tauri/resources/toolchains/manifest.json "desktop-artifacts/toolchains-${{ matrix.toolchain_arch }}.json"
           fi
+
+      - name: Upload platform desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hgoj-desktop-${{ steps.meta.outputs.tag_name }}-${{ matrix.toolchain_arch }}
+          path: desktop-artifacts/
+          if-no-files-found: warn
