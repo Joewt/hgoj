@@ -176,7 +176,14 @@ pub async fn compile_workspace_file(
             args.extend([src_str, "-o".into(), out_str.clone()]);
         }
         "python" => {
-            args.extend(["-m".into(), "py_compile".into(), src_str]);
+            args.extend([
+                "-I".into(),
+                "-X".into(),
+                "utf8".into(),
+                "-m".into(),
+                "py_compile".into(),
+                src_str,
+            ]);
             envs.push(("PYTHONUTF8".into(), "1".into()));
         }
         "java" => {
@@ -318,7 +325,15 @@ pub async fn compile_and_run_local(
                 cleanup_temp(compile.temp_dir.as_deref());
                 return LocalRunResult { compile, run: None };
             };
-            (py, vec!["-I".into(), source_path.display().to_string()])
+            (
+                py,
+                vec![
+                    "-I".into(),
+                    "-X".into(),
+                    "utf8".into(),
+                    source_path.display().to_string(),
+                ],
+            )
         }
         "java" => {
             let Some(java) = resolved.runner else {
@@ -336,6 +351,8 @@ pub async fn compile_and_run_local(
                 vec![
                     "-DONLINE_JUDGE=true".into(),
                     "-Dfile.encoding=UTF-8".into(),
+                    "-Dstdout.encoding=UTF-8".into(),
+                    "-Dstdin.encoding=UTF-8".into(),
                     "-cp".into(),
                     cp,
                     class_name,
