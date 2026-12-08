@@ -29,5 +29,7 @@ commands.allow = [
   "wb_repair_toolchain",
   "wb_install_macos_clt",
   "wb_check_toolchain_updates",
-  "wb_update_toolchain_pack"
+  "wb_update_toolchain_pack",
+  "wb_install_toolchain_pack",
+  "wb_uninstall_toolchain_pack"
 ]

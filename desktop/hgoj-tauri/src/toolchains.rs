@@ -42,6 +42,10 @@ pub struct PackManifest {
     pub version: String,
     pub judge_version: String,
     #[serde(default)]
+    pub install_mode: String,
+    #[serde(default)]
+    pub estimated_size_mb: u32,
+    #[serde(default)]
     pub license: String,
     #[serde(default)]
     pub source_url: String,
@@ -55,6 +59,9 @@ pub struct PackManifest {
 pub struct PackStatus {
     pub pack: String,
     pub languages: Vec<String>,
+    pub install_mode: String,
+    pub estimated_size_mb: u32,
+    pub can_uninstall: bool,
     pub available: bool,
     pub integrity_ok: bool,
     pub source: String,
@@ -418,49 +425,78 @@ impl ToolchainManager {
         }
     }
 
-    /// 收集全部 5 套工具链包的运行状态、版本与许可信息，供「关于 → 工具链」展示。
+    /// 收集全部 5 套工具链包的运行状态、安装模式（默认内置 C/C++，其余按需下载）、版本与许可信息。
     pub fn overview(&self) -> ToolchainOverview {
         let clt = self.detect_clt();
-        let specs: &[(&str, &[&str], &str, &str, &str)] = &[
-            (
-                "gcc",
-                &["c", "cpp"],
-                "14.2.0",
-                "GPL-3.0-or-later WITH GCC-exception-3.1",
-                "https://ftp.gnu.org/gnu/gcc/gcc-14.2.0/",
-            ),
-            (
-                "python",
-                &["python"],
-                "3.13.5",
-                "PSF-2.0 / MIT (ruff, debugpy)",
-                "https://www.python.org/downloads/source/",
-            ),
-            (
-                "java",
-                &["java"],
-                "21.0.x",
-                "GPL-2.0-only WITH Classpath-exception-2.0 / EPL-2.0",
-                "https://adoptium.net/",
-            ),
-            (
-                "go",
-                &["go"],
-                "1.24.4",
-                "BSD-3-Clause / MIT (Delve)",
-                "https://go.dev/dl/",
-            ),
-            (
-                "rust",
-                &["rust"],
-                "1.85.1",
-                "MIT OR Apache-2.0",
-                "https://www.rust-lang.org/",
-            ),
+        struct PackSpec {
+            pack: &'static str,
+            langs: &'static [&'static str],
+            install_mode: &'static str,
+            estimated_size_mb: u32,
+            judge_ver: &'static str,
+            license: &'static str,
+            source_url: &'static str,
+        }
+
+        const SPECS: &[PackSpec] = &[
+            PackSpec {
+                pack: "gcc",
+                langs: &["c", "cpp"],
+                install_mode: "bundled",
+                estimated_size_mb: 220,
+                judge_ver: "14.2.0",
+                license: "GPL-3.0-or-later WITH GCC-exception-3.1",
+                source_url: "https://ftp.gnu.org/gnu/gcc/gcc-14.2.0/",
+            },
+            PackSpec {
+                pack: "python",
+                langs: &["python"],
+                install_mode: "on_demand",
+                estimated_size_mb: 65,
+                judge_ver: "3.13.5",
+                license: "PSF-2.0 / MIT (ruff, debugpy)",
+                source_url: "https://www.python.org/downloads/source/",
+            },
+            PackSpec {
+                pack: "java",
+                langs: &["java"],
+                install_mode: "on_demand",
+                estimated_size_mb: 165,
+                judge_ver: "21.0.x",
+                license: "GPL-2.0-only WITH Classpath-exception-2.0 / EPL-2.0",
+                source_url: "https://adoptium.net/",
+            },
+            PackSpec {
+                pack: "go",
+                langs: &["go"],
+                install_mode: "on_demand",
+                estimated_size_mb: 95,
+                judge_ver: "1.24.4",
+                license: "BSD-3-Clause / MIT (Delve)",
+                source_url: "https://go.dev/dl/",
+            },
+            PackSpec {
+                pack: "rust",
+                langs: &["rust"],
+                install_mode: "on_demand",
+                estimated_size_mb: 240,
+                judge_ver: "1.85.1",
+                license: "MIT OR Apache-2.0",
+                source_url: "https://www.rust-lang.org/",
+            },
         ];
 
         let mut packs = Vec::new();
-        for &(pack, langs, judge_ver, license, source_url) in specs {
+        for spec in SPECS {
+            let PackSpec {
+                pack,
+                langs,
+                install_mode,
+                estimated_size_mb,
+                judge_ver,
+                license,
+                source_url,
+            } = *spec;
             let primary_lang = langs.last().copied().unwrap_or(pack);
             let resolved = self.resolve_language(primary_lang);
             let local_version = resolved
@@ -470,7 +506,18 @@ impl ToolchainManager {
             let version_mismatch = local_version
                 .as_deref()
                 .is_some_and(|v| !major_matches(v, judge_ver));
-            let source = if !resolved.bin_dirs.is_empty() {
+            let downloaded_dir = self.writable_root.join(pack).join("current");
+            let has_downloaded = downloaded_dir.exists();
+            let source = if self
+                .env_override
+                .as_ref()
+                .is_some_and(|d| d.join(pack).exists())
+                && !resolved.bin_dirs.is_empty()
+            {
+                "env".to_string()
+            } else if has_downloaded && !resolved.bin_dirs.is_empty() {
+                "downloaded".to_string()
+            } else if !resolved.bin_dirs.is_empty() {
                 "bundled".to_string()
             } else if resolved.compiler.is_some() {
                 "system".to_string()
@@ -481,6 +528,9 @@ impl ToolchainManager {
             packs.push(PackStatus {
                 pack: pack.to_string(),
                 languages: langs.iter().map(|s| (*s).to_string()).collect(),
+                install_mode: install_mode.to_string(),
+                estimated_size_mb,
+                can_uninstall: install_mode == "on_demand" && has_downloaded,
                 available: resolved.compiler.is_some() && resolved.integrity_ok,
                 integrity_ok: resolved.integrity_ok,
                 source,
@@ -505,6 +555,45 @@ impl ToolchainManager {
             clt,
             packs,
         }
+    }
+
+    /// 按需一键下载并安装指定语言工具链包（从 `toolchains-<arch>.json` 解析地址与 SHA-256 并原子替换）。
+    pub async fn install_pack_on_demand(
+        &self,
+        pack: &str,
+        manifest_url: &str,
+    ) -> Result<String, String> {
+        if !matches!(pack, "gcc" | "python" | "java" | "go" | "rust") {
+            return Err(format!("不支持的工具链包名称: {pack}"));
+        }
+        let raw_json = fetch_text_or_file(manifest_url)
+            .await
+            .map_err(|e| format!("拉取工具链清单失败（{manifest_url}）: {e}"))?;
+        let remote: RemoteToolchainManifest = serde_json::from_str(&raw_json)
+            .map_err(|e| format!("解析 toolchains.json 失败: {e}"))?;
+        let Some(entry) = remote.packs.get(pack) else {
+            return Err(format!(
+                "当前清单（{manifest_url}）中未提供 {pack} 工具链包的下载地址"
+            ));
+        };
+        self.install_pack_from_archive(pack, &entry.url, &entry.sha256)
+            .await
+    }
+
+    /// 卸载已按需下载的语言包以释放磁盘空间（默认内置的 `gcc` C/C++ 包不允许卸载）。
+    pub fn uninstall_pack(&self, pack: &str) -> Result<String, String> {
+        if pack == "gcc" {
+            return Err("C/C++（gcc）为默认内置核心工具链，不支持卸载".to_string());
+        }
+        if !matches!(pack, "python" | "java" | "go" | "rust") {
+            return Err(format!("不支持的工具链包名称: {pack}"));
+        }
+        let pack_root = self.writable_root.join(pack);
+        if !pack_root.exists() {
+            return Err(format!("未找到已下载的 {pack} 按需工具链包"));
+        }
+        fs::remove_dir_all(&pack_root).map_err(|e| format!("卸载 {pack} 工具链包失败: {e}"))?;
+        Ok(format!("已卸载 {pack} 按需工具链包并释放磁盘空间"))
     }
 
     /// 构造默认 `toolchains.json` 清单地址（支持按平台架构分流与自定义地址覆盖）。
@@ -1011,9 +1100,9 @@ mod tests {
 
         // 3. Valid sha256 installs atomically and replaces current
         let ok_msg = mgr
-            .install_pack_from_archive("python", &archive_url, &archive_sha)
+            .install_pack_on_demand("python", &manifest_url)
             .await
-            .expect("valid archive install should succeed");
+            .expect("on-demand install should succeed");
         assert!(ok_msg.contains("python"));
         assert!(!current_dir.join("sentinel.txt").exists());
         assert!(current_dir.join("python/bin/python3").exists());
@@ -1022,6 +1111,21 @@ mod tests {
                 .unwrap()
                 .is_some()
         );
+
+        // 4. Overview marks gcc as bundled and python as on_demand + can_uninstall
+        let ov = mgr.overview();
+        let gcc_pack = ov.packs.iter().find(|p| p.pack == "gcc").unwrap();
+        let py_pack = ov.packs.iter().find(|p| p.pack == "python").unwrap();
+        assert_eq!(gcc_pack.install_mode, "bundled");
+        assert!(!gcc_pack.can_uninstall);
+        assert_eq!(py_pack.install_mode, "on_demand");
+        assert!(py_pack.can_uninstall);
+
+        // 5. Uninstall rejects gcc, succeeds for downloaded python pack
+        assert!(mgr.uninstall_pack("gcc").is_err());
+        let removed_msg = mgr.uninstall_pack("python").unwrap();
+        assert!(removed_msg.contains("python"));
+        assert!(!current_dir.exists());
 
         let _ = fs::remove_dir_all(&base);
     }

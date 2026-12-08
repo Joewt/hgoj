@@ -139,6 +139,8 @@ const loadingToolchains = ref(false)
 const checkingToolchainUpdates = ref(false)
 const repairingPack = ref<string | null>(null)
 const updatingPack = ref<string | null>(null)
+const installingPack = ref<string | null>(null)
+const uninstallingPack = ref<string | null>(null)
 const toolchains = ref<ToolchainOverview | null>(null)
 const toolchainUpdates = ref<Record<string, ToolchainUpdateItem>>({})
 const wbPrefs = ref<DesktopWorkbenchSettings>({
@@ -171,6 +173,22 @@ const isSubmissionMasked = computed(() => {
   if (!ev) return false
   if (ev.is_masked) return true
   return isContestMode.value && ev.status === 'finished' && ev.result == null
+})
+
+const currentLangPackName = computed(() => {
+  const code = currentLang.value?.code ?? 'cpp'
+  if (code === 'c' || code === 'cpp') return 'gcc'
+  return code
+})
+
+const missingOnDemandPack = computed(() => {
+  const list = toolchains.value?.packs
+  if (!list) return null
+  const found = list.find((p) => p.pack === currentLangPackName.value)
+  if (found && found.install_mode === 'on_demand' && !found.available) {
+    return found
+  }
+  return null
 })
 
 const isBusyProcess = computed(
@@ -750,6 +768,14 @@ async function handleSubmit() {
   }
 }
 
+async function loadToolchainsSilent() {
+  try {
+    toolchains.value = await invokeDesktop<ToolchainOverview>('wb_get_toolchains')
+  } catch {
+    // ignore in browser / unit tests without toolchain backend
+  }
+}
+
 async function openToolchainsDialog() {
   toolchainsVisible.value = true
   loadingToolchains.value = true
@@ -759,6 +785,47 @@ async function openToolchainsDialog() {
     ElMessage.error(formatDesktopError(e))
   } finally {
     loadingToolchains.value = false
+  }
+}
+
+async function handleInstallOnDemandPack(pack: string) {
+  installingPack.value = pack
+  try {
+    const msg = await invokeDesktop<string>('wb_install_toolchain_pack', {
+      pack,
+      manifestUrl: wbPrefs.value.toolchains_manifest_url ?? null,
+    })
+    ElMessage.success(msg)
+    toolchains.value = await invokeDesktop<ToolchainOverview>('wb_get_toolchains')
+    if (lastCompile.value?.missing_pack === pack) {
+      lastCompile.value = null
+    }
+  } catch (e: unknown) {
+    ElMessage.error(formatDesktopError(e))
+  } finally {
+    installingPack.value = null
+  }
+}
+
+async function handleUninstallPack(pack: string) {
+  try {
+    await ElMessageBox.confirm(
+      t('workbench.toolchains.uninstallConfirm', { pack }),
+      t('workbench.toolchains.uninstall'),
+      { type: 'warning' },
+    )
+  } catch {
+    return
+  }
+  uninstallingPack.value = pack
+  try {
+    const msg = await invokeDesktop<string>('wb_uninstall_toolchain_pack', { pack })
+    ElMessage.success(msg)
+    toolchains.value = await invokeDesktop<ToolchainOverview>('wb_get_toolchains')
+  } catch (e: unknown) {
+    ElMessage.error(formatDesktopError(e))
+  } finally {
+    uninstallingPack.value = null
   }
 }
 
@@ -995,6 +1062,7 @@ onMounted(async () => {
   window.addEventListener('beforeunload', onBeforeUnload)
   await loadDesktopWorkbenchPrefs()
   await loadWorkbenchData()
+  void loadToolchainsSilent()
 })
 
 onBeforeUnmount(() => {
@@ -1208,6 +1276,35 @@ onBeforeUnmount(() => {
           </el-button>
         </div>
 
+        <!-- On-demand toolchain banner for non-C/C++ languages -->
+        <div v-if="missingOnDemandPack" class="wb-ondemand-banner">
+          <span>
+            {{
+              t('workbench.toolchains.onDemandBanner', {
+                pack: missingOnDemandPack.pack,
+                mb: missingOnDemandPack.estimated_size_mb,
+              })
+            }}
+          </span>
+          <div class="wb-ondemand-actions">
+            <el-button
+              size="small"
+              type="primary"
+              :loading="installingPack === missingOnDemandPack.pack"
+              @click="handleInstallOnDemandPack(missingOnDemandPack.pack)"
+            >
+              {{
+                t('workbench.toolchains.downloadWithSize', {
+                  mb: missingOnDemandPack.estimated_size_mb,
+                })
+              }}
+            </el-button>
+            <el-button size="small" plain :loading="runningCloud" @click="handleCloudRun">
+              {{ t('workbench.test.useCloudRun') }}
+            </el-button>
+          </div>
+        </div>
+
         <!-- Editor -->
         <div class="wb-editor-wrap">
           <WorkbenchEditor
@@ -1302,10 +1399,21 @@ onBeforeUnmount(() => {
               </div>
 
               <div v-if="lastCompile?.fallback_to_cloud" class="wb-fallback-banner">
-                <span>{{ t('workbench.test.fallbackCloudHint') }}</span>
-                <el-button size="small" type="primary" plain @click="handleCloudRun">
-                  {{ t('workbench.test.useCloudRun') }}
-                </el-button>
+                <span>{{ lastCompile.error || t('workbench.test.fallbackCloudHint') }}</span>
+                <div class="wb-ondemand-actions">
+                  <el-button
+                    v-if="lastCompile.missing_pack && lastCompile.missing_pack !== 'gcc'"
+                    size="small"
+                    type="primary"
+                    :loading="installingPack === lastCompile.missing_pack"
+                    @click="handleInstallOnDemandPack(lastCompile.missing_pack)"
+                  >
+                    {{ t('workbench.toolchains.downloadNow') }}
+                  </el-button>
+                  <el-button size="small" type="primary" plain @click="handleCloudRun">
+                    {{ t('workbench.test.useCloudRun') }}
+                  </el-button>
+                </div>
               </div>
 
               <div class="wb-io-grid">
@@ -1548,17 +1656,28 @@ onBeforeUnmount(() => {
         </el-alert>
 
         <el-table v-if="toolchains" :data="toolchains.packs" size="small" stripe>
-          <el-table-column prop="pack" :label="t('workbench.toolchains.packCol')" width="110" />
-          <el-table-column :label="t('workbench.toolchains.langsCol')" width="110">
+          <el-table-column prop="pack" :label="t('workbench.toolchains.packCol')" width="90" />
+          <el-table-column :label="t('workbench.toolchains.langsCol')" width="90">
             <template #default="{ row }">{{ row.languages.join(', ') }}</template>
           </el-table-column>
-          <el-table-column :label="t('workbench.toolchains.localVerCol')" min-width="140">
+          <el-table-column :label="t('workbench.toolchains.modeCol')" width="115">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.install_mode === 'bundled' ? 'primary' : 'info'">
+                {{
+                  row.install_mode === 'bundled'
+                    ? t('workbench.toolchains.modeBundled')
+                    : `${t('workbench.toolchains.modeOnDemand')} (~${row.estimated_size_mb}M)`
+                }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('workbench.toolchains.localVerCol')" min-width="120">
             <template #default="{ row }">
               <span class="mono">{{ row.local_version || '-' }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="judge_version" :label="t('workbench.toolchains.judgeVerCol')" min-width="130" />
-          <el-table-column :label="t('workbench.toolchains.statusCol')" width="110">
+          <el-table-column prop="judge_version" :label="t('workbench.toolchains.judgeVerCol')" width="95" />
+          <el-table-column :label="t('workbench.toolchains.statusCol')" width="95">
             <template #default="{ row }">
               <el-tag
                 size="small"
@@ -1584,8 +1703,18 @@ onBeforeUnmount(() => {
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column :label="t('workbench.toolchains.actionsCol')" width="220">
+          <el-table-column :label="t('workbench.toolchains.actionsCol')" width="230">
             <template #default="{ row }">
+              <el-button
+                v-if="row.install_mode === 'on_demand' && !row.available"
+                size="small"
+                type="primary"
+                text
+                :loading="installingPack === row.pack"
+                @click="handleInstallOnDemandPack(row.pack)"
+              >
+                {{ t('workbench.toolchains.downloadNow') }}
+              </el-button>
               <el-button
                 v-if="toolchainUpdates[row.pack]?.needs_update"
                 size="small"
@@ -1601,12 +1730,23 @@ onBeforeUnmount(() => {
                 }}
               </el-button>
               <el-button
+                v-if="row.install_mode === 'bundled' || !row.integrity_ok"
                 size="small"
                 text
                 :loading="repairingPack === row.pack"
                 @click="handleRepairPack(row.pack)"
               >
                 {{ t('workbench.toolchains.repair') }}
+              </el-button>
+              <el-button
+                v-if="row.can_uninstall"
+                size="small"
+                type="danger"
+                text
+                :loading="uninstallingPack === row.pack"
+                @click="handleUninstallPack(row.pack)"
+              >
+                {{ t('workbench.toolchains.uninstall') }}
               </el-button>
               <el-button size="small" text @click="openSourceUrl(row.source_url)">
                 {{ t('workbench.toolchains.sourceLink') }}
@@ -1985,7 +2125,8 @@ onBeforeUnmount(() => {
   gap: var(--space-2);
 }
 
-.wb-fallback-banner {
+.wb-fallback-banner,
+.wb-ondemand-banner {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1995,6 +2136,21 @@ onBeforeUnmount(() => {
   background: var(--bg-subtle);
   border: 1px solid var(--border-default);
   font-size: var(--fs-xs);
+}
+
+.wb-ondemand-banner {
+  border-radius: 0;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  background: var(--accent-blue-bg);
+}
+
+.wb-ondemand-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .wb-io-grid {

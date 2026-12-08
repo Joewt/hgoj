@@ -189,6 +189,8 @@ fn main() {
             commands::wb_install_macos_clt,
             commands::wb_check_toolchain_updates,
             commands::wb_update_toolchain_pack,
+            commands::wb_install_toolchain_pack,
+            commands::wb_uninstall_toolchain_pack,
         ])
         .setup(move |app| {
             let dist_dir = resolve_dist_dir(app.handle());

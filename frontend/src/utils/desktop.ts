@@ -36,6 +36,7 @@ export interface LocalCompileResult {
   binary_path: string | null
   temp_dir: string | null
   fallback_to_cloud: boolean
+  missing_pack?: string | null
   error: string | null
 }
 
@@ -66,6 +67,9 @@ export interface CltStatus {
 export interface PackStatus {
   pack: string
   languages: string[]
+  install_mode: 'bundled' | 'on_demand' | string
+  estimated_size_mb: number
+  can_uninstall: boolean
   available: boolean
   integrity_ok: boolean
   source: string

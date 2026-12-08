@@ -111,7 +111,7 @@
       </div>
       <table class="tc">
         <thead>
-          <tr><th>语言包</th><th>本地版本</th><th>判题版本</th><th>状态</th><th>操作</th></tr>
+          <tr><th>语言包</th><th>方式</th><th>本地版本</th><th>状态</th><th>操作</th></tr>
         </thead>
         <tbody id="tcBody">
           <tr><td colspan="5" class="hint">正在探测本地工具链…</td></tr>
@@ -237,30 +237,66 @@
         tbody.innerHTML = '';
         for (const p of overview.packs) {
           const tr = document.createElement('tr');
-          const statusText = !p.integrity_ok ? '校验损坏' : !p.available ? '未检测到' : p.version_mismatch ? '版本差异' : '正常';
+          const modeText = p.install_mode === 'bundled' ? '默认内置' : `按需 (~${p.estimated_size_mb || 0}MB)`;
+          const statusText = !p.integrity_ok ? '校验损坏' : !p.available ? '未安装' : p.version_mismatch ? '版本差异' : '正常';
           const upd = remoteUpdates[p.pack];
           tr.innerHTML = `
             <td class="mono">${p.pack} (${p.languages.join('/')})</td>
+            <td>${modeText}</td>
             <td class="mono">${p.local_version || '-'}</td>
-            <td class="mono">${p.judge_version}</td>
             <td>${statusText}</td>
             <td class="inline"></td>
           `;
           const actTd = tr.lastElementChild;
-          const repBtn = document.createElement('button');
-          repBtn.type = 'button';
-          repBtn.className = 'sm';
-          repBtn.textContent = '修复';
-          repBtn.addEventListener('click', async () => {
-            try {
-              const msg = await invoke('wb_repair_toolchain', { pack: p.pack });
-              showMsg(msg, 'ok');
-              await loadToolchains();
-            } catch (e) {
-              showMsg(String(e), 'err');
-            }
-          });
-          actTd.appendChild(repBtn);
+          if (p.install_mode === 'on_demand' && !p.available) {
+            const dlBtn = document.createElement('button');
+            dlBtn.type = 'button';
+            dlBtn.className = 'sm primary';
+            dlBtn.textContent = '按需下载';
+            dlBtn.addEventListener('click', async () => {
+              showMsg(`正在按需下载并校验 ${p.pack} 工具链包…`);
+              try {
+                const customUrl = $('wbToolchainManifest').value.trim() || null;
+                const msg = await invoke('wb_install_toolchain_pack', { pack: p.pack, manifestUrl: customUrl });
+                showMsg(msg, 'ok');
+                await loadToolchains();
+              } catch (e) {
+                showMsg(String(e), 'err');
+              }
+            });
+            actTd.appendChild(dlBtn);
+          } else {
+            const repBtn = document.createElement('button');
+            repBtn.type = 'button';
+            repBtn.className = 'sm';
+            repBtn.textContent = '修复';
+            repBtn.addEventListener('click', async () => {
+              try {
+                const msg = await invoke('wb_repair_toolchain', { pack: p.pack });
+                showMsg(msg, 'ok');
+                await loadToolchains();
+              } catch (e) {
+                showMsg(String(e), 'err');
+              }
+            });
+            actTd.appendChild(repBtn);
+          }
+          if (p.can_uninstall) {
+            const unBtn = document.createElement('button');
+            unBtn.type = 'button';
+            unBtn.className = 'sm';
+            unBtn.textContent = '卸载';
+            unBtn.addEventListener('click', async () => {
+              try {
+                const msg = await invoke('wb_uninstall_toolchain_pack', { pack: p.pack });
+                showMsg(msg, 'ok');
+                await loadToolchains();
+              } catch (e) {
+                showMsg(String(e), 'err');
+              }
+            });
+            actTd.appendChild(unBtn);
+          }
           if (upd && upd.needs_update) {
             const updBtn = document.createElement('button');
             updBtn.type = 'button';

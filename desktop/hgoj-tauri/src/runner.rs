@@ -35,6 +35,7 @@ pub struct LocalCompileResult {
     pub binary_path: Option<String>,
     pub temp_dir: Option<String>,
     pub fallback_to_cloud: bool,
+    pub missing_pack: Option<String>,
     pub error: Option<String>,
 }
 
@@ -64,6 +65,7 @@ pub async fn compile_workspace_file(
             binary_path: None,
             temp_dir: None,
             fallback_to_cloud: true,
+            missing_pack: None,
             error: resolved
                 .error
                 .or_else(|| Some("工具链校验失败，请修复或降级云端运行".into())),
@@ -71,6 +73,14 @@ pub async fn compile_workspace_file(
     }
 
     let Some(compiler) = resolved.compiler else {
+        let pack_name = resolved.pack.clone();
+        let hint = if pack_name == "gcc" {
+            format!("未找到 {lang_code} 本地编译器，请修复工具链或切换云端运行")
+        } else {
+            format!(
+                "未安装 {lang_code} 按需工具链（{pack_name}），可点击「按需下载」一键安装或切换云端运行"
+            )
+        };
         return LocalCompileResult {
             ok: false,
             command: String::new(),
@@ -81,9 +91,8 @@ pub async fn compile_workspace_file(
             binary_path: None,
             temp_dir: None,
             fallback_to_cloud: true,
-            error: Some(format!(
-                "未找到 {lang_code} 本地编译器，请修复工具链或切换云端运行"
-            )),
+            missing_pack: Some(pack_name),
+            error: Some(hint),
         };
     };
 
@@ -99,6 +108,7 @@ pub async fn compile_workspace_file(
             binary_path: None,
             temp_dir: None,
             fallback_to_cloud: true,
+            missing_pack: None,
             error: Some(
                 "未检测到 macOS Xcode Command Line Tools，请先点击安装 CLT 或降级云端运行".into(),
             ),
@@ -117,6 +127,7 @@ pub async fn compile_workspace_file(
             binary_path: None,
             temp_dir: None,
             fallback_to_cloud: false,
+            missing_pack: None,
             error: Some(format!("创建临时目录失败: {e}")),
         };
     }
@@ -208,6 +219,7 @@ pub async fn compile_workspace_file(
                 binary_path: None,
                 temp_dir: None,
                 fallback_to_cloud: true,
+                missing_pack: None,
                 error: Some(format!("不支持的语言: {lang_code}")),
             };
         }
@@ -248,6 +260,7 @@ pub async fn compile_workspace_file(
                     None
                 },
                 fallback_to_cloud: false,
+                missing_pack: None,
                 error: if out.timed_out {
                     Some("编译超时（30 秒）".into())
                 } else if !ok {
@@ -269,6 +282,7 @@ pub async fn compile_workspace_file(
                 binary_path: None,
                 temp_dir: None,
                 fallback_to_cloud: true,
+                missing_pack: None,
                 error: Some(err),
             }
         }

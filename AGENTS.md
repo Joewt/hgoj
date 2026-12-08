@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.16.0`（MINOR，合并发布 `v3.15.0` 桌面客户端与 `v3.16.0` 桌面工作台——Tauri 2 桌面客户端、系统浏览器设备授权 `0016` 迁移 + 3 接口、公开题/比赛题独立工作台窗口、6 语言/5 套工具链全量内置与三平台统一 GCC 14、macOS 分架构独立打包、外壳与 `toolchains.json` 解耦更新、LSP 诊断、DAP 断点调试与内置 PTY 终端；判题仍在远端。上一版 `v3.14.0` 为全局讨论广场、首页「社区热议」与双端评论管理；继承 `v3.13.0` 管理后台扩充、`v3.12.0` 首页优化、`v3.11.x` – `v3.10.x`）。
+  - **当前代码基线**：`v3.16.1`（PATCH，在 `v3.16.0` 桌面客户端与桌面工作台基础上，将工具链打包策略调整为**默认内置 C/C++ GCC 14，Python / Java / Go / Rust 按需一键下载与卸载**，保留 `--mode full` 与 `HGOJ_TOOLCHAIN_DIR` 离线机房模式；继承 `v3.16.0` Tauri 2 桌面客户端、系统浏览器设备授权 `0016` 迁移 + 3 接口、公开题/比赛题独立工作台窗口、LSP 诊断、DAP 断点调试与内置 PTY 终端；判题仍在远端）。
   - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
 
 ---
@@ -23,7 +23,8 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 桌面工作台（当前基线 `v3.16.0`）：[`PRD`](docs/releases/v3.16.0/PRD.md) · [`DESIGN`](docs/releases/v3.16.0/DESIGN.md) · [`TASKS`](docs/releases/v3.16.0/TASKS.md) · [`DOWNLOAD`](docs/releases/v3.16.0/DOWNLOAD.md) · [`RELEASE_NOTES`](docs/releases/v3.16.0/RELEASE_NOTES.md)
+   - 工具链按需下载优化（当前基线 `v3.16.1`）：[`PRD`](docs/releases/v3.16.1/PRD.md) · [`DESIGN`](docs/releases/v3.16.1/DESIGN.md) · [`TASKS`](docs/releases/v3.16.1/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.16.1/RELEASE_NOTES.md)
+   - 桌面工作台（`v3.16.0`）：[`PRD`](docs/releases/v3.16.0/PRD.md) · [`DESIGN`](docs/releases/v3.16.0/DESIGN.md) · [`TASKS`](docs/releases/v3.16.0/TASKS.md) · [`DOWNLOAD`](docs/releases/v3.16.0/DOWNLOAD.md) · [`RELEASE_NOTES`](docs/releases/v3.16.0/RELEASE_NOTES.md)
    - 桌面客户端与设备授权（并入 `v3.16.0`）：[`PRD`](docs/releases/v3.15.0/PRD.md) · [`DESIGN`](docs/releases/v3.15.0/DESIGN.md) · [`TASKS`](docs/releases/v3.15.0/TASKS.md) · [`INSTALL`](docs/releases/v3.15.0/INSTALL.md) · [`desktop/`](desktop/README.md)
    - 上一版（全局讨论与双端评论管理 `v3.14.0`）：[`PRD`](docs/releases/v3.14.0/PRD.md) · [`DESIGN`](docs/releases/v3.14.0/DESIGN.md) · [`RELEASE_NOTES`](docs/releases/v3.14.0/RELEASE_NOTES.md)
    - 依赖安全升级与 Rust 判题：[`docs/releases/v3.10.2/PRD.md`](docs/releases/v3.10.2/PRD.md)

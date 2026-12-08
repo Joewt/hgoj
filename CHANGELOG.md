@@ -16,6 +16,18 @@
 
 ---
 
+## [3.16.1] - 2026-12-08
+
+> 需求文档：[docs/releases/v3.16.1/PRD.md](docs/releases/v3.16.1/PRD.md) ｜ 技术设计：[docs/releases/v3.16.1/DESIGN.md](docs/releases/v3.16.1/DESIGN.md) ｜ 实施清单：[docs/releases/v3.16.1/TASKS.md](docs/releases/v3.16.1/TASKS.md) ｜ 发布说明：[docs/releases/v3.16.1/RELEASE_NOTES.md](docs/releases/v3.16.1/RELEASE_NOTES.md)
+
+### Changed
+- **桌面端工具链改为「默认内置 C/C++ + 其他语言按需下载」**：`desktop/scripts/fetch-toolchains.sh` 与 `.github/workflows/desktop-release.yml` 默认仅打包 `gcc`（C/C++）工具链，Python / Java / Go / Rust 改为 `on_demand` 按需下载（仍保留 `--mode full` 与 `HGOJ_TOOLCHAIN_DIR` 离线机房部署），显著压缩安装包体积。
+
+### Added
+- **一键按需下载与卸载**：桌面端新增 `wb_install_toolchain_pack` 与 `wb_uninstall_toolchain_pack` 白名单命令（SHA-256 严格校验 + 暂存解压复验 + 原子切换，默认内置 `gcc` 受保护不可卸载）；工作台切换至未安装按需语言或编译缺失工具链时展示内联下载横幅与预计体积，工具链弹窗与设置页支持按包下载与卸载。
+
+---
+
 ## [3.16.0] - 2026-12-08
 
 > 合并发布 **v3.15.0（桌面客户端 + 系统浏览器设备授权）** 与 **v3.16.0（桌面工作台）** 全部能力。  

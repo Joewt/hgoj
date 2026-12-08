@@ -336,6 +336,105 @@ describe('WorkbenchView behavior', () => {
     })
   })
 
+  it('shows on-demand toolchain download banner for uninstalled non-C/C++ language and invokes wb_install_toolchain_pack', async () => {
+    localStorage.setItem('hgoj_last_lang', '2')
+    let pythonInstalled = false
+    const invoke = vi.fn(async (cmd: string) => {
+      if (cmd === 'wb_init_workspace') {
+        return {
+          workspace_id: 'p-1001',
+          root_dir: '/tmp/p-1001',
+          main_file: 'main.py',
+          files: [{ name: 'main.py', path: 'main.py', size: 12, is_main: true }],
+          migrated_from_legacy: false,
+        }
+      }
+      if (cmd === 'wb_read_file') return 'print(1)\n'
+      if (cmd === 'wb_get_toolchains') {
+        return {
+          arch: 'darwin-aarch64',
+          bundled_root: '/tmp/bundled',
+          writable_root: '/tmp/writable',
+          clt: { required: false, installed: true, sdk_path: null, lldb_dap_path: null },
+          packs: [
+            {
+              pack: 'gcc',
+              languages: ['c', 'cpp'],
+              install_mode: 'bundled',
+              estimated_size_mb: 220,
+              can_uninstall: false,
+              available: true,
+              integrity_ok: true,
+              source: 'bundled',
+              local_version: 'g++ 14.2.0',
+              judge_version: '14.2.0',
+              version_mismatch: false,
+              compiler_path: '/tmp/g++',
+              lsp_path: null,
+              dap_path: null,
+              formatter_path: null,
+              license: 'GPLv3',
+              source_url: 'https://ftp.gnu.org/gnu/gcc/gcc-14.2.0/',
+              message: null,
+            },
+            {
+              pack: 'python',
+              languages: ['python'],
+              install_mode: 'on_demand',
+              estimated_size_mb: 65,
+              can_uninstall: pythonInstalled,
+              available: pythonInstalled,
+              integrity_ok: true,
+              source: pythonInstalled ? 'downloaded' : 'missing',
+              local_version: pythonInstalled ? 'Python 3.13.5' : null,
+              judge_version: '3.13.5',
+              version_mismatch: false,
+              compiler_path: pythonInstalled ? '/tmp/python3' : null,
+              lsp_path: null,
+              dap_path: null,
+              formatter_path: null,
+              license: 'PSF-2.0',
+              source_url: 'https://www.python.org/downloads/source/',
+              message: null,
+            },
+          ],
+        }
+      }
+      if (cmd === 'wb_install_toolchain_pack') {
+        pythonInstalled = true
+        return '已校验并原子更新 python 工具链包'
+      }
+      return undefined
+    })
+    window.__TAURI_INTERNALS__ = { invoke }
+
+    vi.spyOn(api, 'GET').mockImplementation((async (path: string) => {
+      if (path === '/api/v1/problems/{id}') return { data: sampleProblem, error: undefined }
+      if (path === '/api/v1/languages') return { data: sampleLanguages, error: undefined }
+      return { data: undefined, error: undefined }
+    }) as never)
+
+    const router = makeWorkbenchRouter()
+    await router.push('/workbench/problem/1001')
+    await router.isReady()
+
+    const wrapper = mount(WorkbenchView, {
+      global: { plugins: [i18n, router], stubs, directives: { loading: {} } },
+    })
+    await flushPromises()
+
+    expect(wrapper.find('.wb-ondemand-banner').exists()).toBe(true)
+    const downloadBtn = wrapper.find('.wb-ondemand-actions button')
+    await downloadBtn.trigger('click')
+    await flushPromises()
+
+    expect(invoke).toHaveBeenCalledWith(
+      'wb_install_toolchain_pack',
+      expect.objectContaining({ pack: 'python' }),
+    )
+    expect(wrapper.find('.wb-ondemand-banner').exists()).toBe(false)
+  })
+
   it('closes all workbench windows on desktop logout', async () => {
     const invoke = vi.fn().mockResolvedValue(undefined)
     window.__TAURI_INTERNALS__ = { invoke }

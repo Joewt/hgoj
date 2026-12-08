@@ -492,6 +492,25 @@ pub async fn wb_update_toolchain_pack(
         .await
 }
 
+#[tauri::command]
+pub async fn wb_install_toolchain_pack(
+    state: State<'_, DesktopAppState>,
+    pack: String,
+    manifest_url: Option<String>,
+) -> Result<String, String> {
+    let custom = manifest_url.or_else(|| state.settings.get().workbench.toolchains_manifest_url);
+    let url = ToolchainManager::default_manifest_url(custom.as_deref());
+    state.toolchains.install_pack_on_demand(&pack, &url).await
+}
+
+#[tauri::command]
+pub async fn wb_uninstall_toolchain_pack(
+    state: State<'_, DesktopAppState>,
+    pack: String,
+) -> Result<String, String> {
+    state.toolchains.uninstall_pack(&pack)
+}
+
 fn close_workbench_windows(app: &AppHandle) {
     for (label, win) in app.webview_windows() {
         if label.starts_with("workbench-") {

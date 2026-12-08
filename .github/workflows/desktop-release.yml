@@ -16,11 +16,14 @@ on:
         options:
           - stable
           - beta
-      bundle_toolchains:
-        description: 'Bundle full 5-pack toolchains (v3.16.0 Option B)'
+      toolchain_bundle_mode:
+        description: 'Toolchain bundling mode (default = C/C++ bundled + others on-demand; full = all 5 packs)'
         required: true
-        default: true
-        type: boolean
+        default: 'default'
+        type: choice
+        options:
+          - default
+          - full
       default_upstream:
         description: 'Optional compile-time default upstream (e.g. https://demo.hgoj.ac)'
         required: false
@@ -122,14 +125,15 @@ jobs:
           cd ..
           bash desktop/scripts/prepare-desktop.sh
 
-      - name: Fetch & verify bundled toolchains (Option B split-arch)
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.bundle_toolchains != false }}
+      - name: Prepare bundled C/C++ toolchain & on-demand manifest (v3.16.1)
         shell: bash
         env:
           HGOJ_TOOLCHAIN_MIRROR: ${{ vars.HGOJ_TOOLCHAIN_MIRROR }}
+          BUNDLE_MODE: ${{ inputs.toolchain_bundle_mode || 'default' }}
         run: |
           bash desktop/scripts/fetch-toolchains.sh \
             --arch "${{ matrix.toolchain_arch }}" \
+            --mode "$BUNDLE_MODE" \
             --out desktop/hgoj-tauri/resources/toolchains
 
       - name: Export optional signing credentials only when configured
