@@ -180,14 +180,18 @@ pub async fn open_download_item(
     state: State<'_, DesktopAppState>,
     path: String,
 ) -> Result<(), String> {
-    let base = state
-        .settings
-        .effective_download_dir()
-        .canonicalize()
-        .map_err(|_| "下载目录不可访问".to_string())?;
-    let target = PathBuf::from(&path)
-        .canonicalize()
-        .map_err(|_| "目标文件不存在".to_string())?;
+    let base = crate::workspace::strip_windows_verbatim_prefix(
+        state
+            .settings
+            .effective_download_dir()
+            .canonicalize()
+            .map_err(|_| "下载目录不可访问".to_string())?,
+    );
+    let target = crate::workspace::strip_windows_verbatim_prefix(
+        PathBuf::from(&path)
+            .canonicalize()
+            .map_err(|_| "目标文件不存在".to_string())?,
+    );
     if !target.starts_with(&base) {
         return Err("仅允许打开下载目录内的文件".to_string());
     }

@@ -52,13 +52,15 @@ impl WorkspaceManager {
         validate_workspace_id(workspace_id)?;
         let dir = self.base_dir.join(workspace_id);
         fs::create_dir_all(&dir).map_err(|e| format!("创建工作区目录失败: {e}"))?;
-        let base_canon = self
-            .base_dir
-            .canonicalize()
-            .map_err(|e| format!("工作区根目录不可访问: {e}"))?;
-        let dir_canon = dir
-            .canonicalize()
-            .map_err(|e| format!("工作区目录不可访问: {e}"))?;
+        let base_canon = strip_windows_verbatim_prefix(
+            self.base_dir
+                .canonicalize()
+                .map_err(|e| format!("工作区根目录不可访问: {e}"))?,
+        );
+        let dir_canon = strip_windows_verbatim_prefix(
+            dir.canonicalize()
+                .map_err(|e| format!("工作区目录不可访问: {e}"))?,
+        );
         if !dir_canon.starts_with(&base_canon) {
             return Err("检测到非法工作区路径".to_string());
         }
@@ -71,9 +73,11 @@ impl WorkspaceManager {
         let rel = validate_relative_path(rel_path)?;
         let target = ws_dir.join(&rel);
         if target.exists() {
-            let canon = target
-                .canonicalize()
-                .map_err(|e| format!("文件路径解析失败: {e}"))?;
+            let canon = strip_windows_verbatim_prefix(
+                target
+                    .canonicalize()
+                    .map_err(|e| format!("文件路径解析失败: {e}"))?,
+            );
             if !canon.starts_with(&ws_dir) {
                 return Err("文件路径超出工作区范围".to_string());
             }
@@ -81,9 +85,11 @@ impl WorkspaceManager {
         }
         if let Some(parent) = target.parent() {
             fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {e}"))?;
-            let parent_canon = parent
-                .canonicalize()
-                .map_err(|e| format!("父目录解析失败: {e}"))?;
+            let parent_canon = strip_windows_verbatim_prefix(
+                parent
+                    .canonicalize()
+                    .map_err(|e| format!("父目录解析失败: {e}"))?,
+            );
             if !parent_canon.starts_with(&ws_dir) {
                 return Err("目标路径超出工作区范围".to_string());
             }
@@ -365,6 +371,21 @@ pub fn validate_relative_path(raw: &str) -> Result<PathBuf, String> {
     Ok(clean)
 }
 
+/// 剥离 Windows `Path::canonicalize()` 产生的扩展长度前缀（`\\?\C:\...` / `\\?\UNC\...`），
+/// 避免 MinGW GCC (`cc1.exe`)、javac、go、clangd、explorer 等外部工具因 verbatim 路径报错。
+pub fn strip_windows_verbatim_prefix(path: PathBuf) -> PathBuf {
+    let Some(s) = path.to_str() else {
+        return path;
+    };
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        PathBuf::from(format!(r"\\{rest}"))
+    } else if let Some(rest) = s.strip_prefix(r"\\?\") {
+        PathBuf::from(rest)
+    } else {
+        path
+    }
+}
+
 fn is_hidden_meta(name: &str) -> bool {
     name.starts_with('.') || name == "compile_commands.json" || name == "rust-project.json"
 }
@@ -407,5 +428,21 @@ mod tests {
             vec!["helper.h", "utils/math.hpp"]
         );
         assert!(detect_local_includes("python", src).is_empty());
+    }
+
+    #[test]
+    fn strip_windows_verbatim_prefix_handles_drive_and_unc_paths() {
+        assert_eq!(
+            strip_windows_verbatim_prefix(PathBuf::from(r"\\?\C:\Users\demo\main.c")),
+            PathBuf::from(r"C:\Users\demo\main.c")
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(PathBuf::from(r"\\?\UNC\server\share\main.c")),
+            PathBuf::from(r"\\server\share\main.c")
+        );
+        assert_eq!(
+            strip_windows_verbatim_prefix(PathBuf::from("/tmp/hgoj/main.c")),
+            PathBuf::from("/tmp/hgoj/main.c")
+        );
     }
 }
