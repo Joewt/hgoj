@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Default capability for the HGOJ Deploy main window","local":true,"windows":["main"],"permissions":["core:default"]}}

@@ -1,0 +1,16 @@
+[package]
+name = "hgoj-deploy-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "hgoj-deploy-cli"
+path = "src/main.rs"
+
+[dependencies]
+hgoj-deploy-core = { path = "../../crates/core" }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+uuid = { version = "1", features = ["v4"] }

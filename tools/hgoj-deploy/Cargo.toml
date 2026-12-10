@@ -1,0 +1,8 @@
+[workspace]
+members = ["crates/core", "crates/cli", "app"]
+resolver = "2"
+
+[workspace.package]
+version = "0.2.6"
+edition = "2021"
+license = "MIT"

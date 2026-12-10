@@ -1,0 +1,30 @@
+[package]
+name = "hgoj-deploy-core"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+name = "hgoj_deploy_core"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+reqwest = { version = "0.13", features = ["json", "cookies", "rustls"] }
+dirs = "7"
+chrono = { version = "0.4", features = ["serde"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+sysinfo = "0.37"
+tracing = "0.1"
+flate2 = "1"
+tar = "0.4"
+semver = "1"
+
+[dev-dependencies]
+tempfile = "3"
+axum = "0.8"
+tower = "0.5"

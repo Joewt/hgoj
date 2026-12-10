@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HGOJ Deploy · UI 设计</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div class="stage">
+  <div class="window" id="appWindow">
+    <div class="titlebar">
+      <div class="titlebar-logo">H</div>
+      <div class="titlebar-title">HGOJ Deploy</div>
+      <div class="titlebar-sub">内网比赛部署与运维</div>
+      <div class="titlebar-spacer"></div>
+      <button class="winbtn" data-action="minimize-window" title="最小化"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 5h6"/></svg></button>
+      <button class="winbtn" data-action="maximize-window" title="最大化"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="2" width="6" height="6" rx="1"/></svg></button>
+      <button class="winbtn close" data-action="close-window" title="关闭"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M2 2l6 6M8 2L2 8"/></svg></button>
+    </div>
+    <div class="app">
+      <aside class="sidebar" id="sidebar"></aside>
+      <main class="main">
+        <header class="header" id="header"></header>
+        <div class="content" id="views"></div>
+      </main>
+    </div>
+    <div class="statusbar" id="statusbar"></div>
+    <div class="overlay hidden" id="wizardOverlay"><div class="wizard" id="wizardCard"></div></div>
+    <div class="drawer-overlay hidden" id="drawerOverlay"><aside class="drawer" id="drawer"></aside></div>
+    <div class="modal-overlay hidden" id="modalOverlay"><div class="modal" id="modal"></div></div>
+    <div class="toast-host" id="toasts"></div>
+  </div>
+</div>
+<div class="demo-bar" id="demoBar"></div>
+<div class="minimized hidden" id="minimizedStage">
+  <div class="m-card">
+    <h3>HGOJ Deploy 正在后台运行</h3>
+    <p>服务仍在运行，学生可以继续访问。<br>可从托盘菜单重新打开控制台。</p>
+    <button class="btn primary" data-action="restore-window">恢复窗口</button>
+  </div>
+</div>
+<div class="tray-popover hidden" id="tray"></div>
+<script>/*__JS__*/</script>
+</body>
+</html>
