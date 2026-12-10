@@ -36,6 +36,70 @@ export interface paths {
         patch: operations["admin_update_announcement"];
         trace?: never;
     };
+    "/api/v1/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_audit_logs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit-logs/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_export_audit_logs_csv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit-logs/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_audit_facets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit-logs/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_prune_audit_logs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/comments": {
         parameters: {
             query?: never;
@@ -2606,6 +2670,69 @@ export interface components {
             published_at: string;
             title: string;
         };
+        AuditFacetItem: {
+            /** Format: int64 */
+            count: number;
+            value: string;
+        };
+        AuditLogFacets: {
+            actions: components["schemas"]["AuditFacetItem"][];
+            actor_kinds: components["schemas"]["AuditFacetItem"][];
+            categories: components["schemas"]["AuditFacetItem"][];
+            operations: components["schemas"]["AuditFacetItem"][];
+            outcomes: components["schemas"]["AuditFacetItem"][];
+            severities: components["schemas"]["AuditFacetItem"][];
+            sources: components["schemas"]["AuditFacetItem"][];
+            target_types: components["schemas"]["AuditFacetItem"][];
+            /** Format: int64 */
+            total: number;
+        };
+        AuditLogFacetsResponse: {
+            facets: components["schemas"]["AuditLogFacets"];
+            retention: components["schemas"]["AuditRetentionView"];
+        };
+        /** @description Persisted, append-only audit record returned by the admin API. */
+        AuditLogItem: {
+            action: string;
+            actor_kind: string;
+            actor_role: string;
+            /** Format: int64 */
+            actor_user_id?: number | null;
+            actor_username: string;
+            category: string;
+            client_ip: string;
+            /** Format: date-time */
+            created_at: string;
+            details: Record<string, never>;
+            /** Format: int32 */
+            duration_ms?: number | null;
+            /** Format: int32 */
+            event_version: number;
+            /** Format: int64 */
+            id: number;
+            method: string;
+            operation: string;
+            outcome: string;
+            path: string;
+            reason: string;
+            request_id: string;
+            route: string;
+            severity: string;
+            source: string;
+            /** Format: int32 */
+            status_code: number;
+            target_id: string;
+            target_label: string;
+            target_type: string;
+            user_agent: string;
+        };
+        AuditRetentionView: {
+            /** Format: int64 */
+            default_days: number;
+            overrides: {
+                [key: string]: number;
+            };
+        };
         AuthMeResponse: {
             csrf_token: string;
             site: components["schemas"]["SiteSettings"];
@@ -3745,6 +3872,48 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        PaginatedResponse_AuditLogItem: {
+            items: {
+                action: string;
+                actor_kind: string;
+                actor_role: string;
+                /** Format: int64 */
+                actor_user_id?: number | null;
+                actor_username: string;
+                category: string;
+                client_ip: string;
+                /** Format: date-time */
+                created_at: string;
+                details: Record<string, never>;
+                /** Format: int32 */
+                duration_ms?: number | null;
+                /** Format: int32 */
+                event_version: number;
+                /** Format: int64 */
+                id: number;
+                method: string;
+                operation: string;
+                outcome: string;
+                path: string;
+                reason: string;
+                request_id: string;
+                route: string;
+                severity: string;
+                source: string;
+                /** Format: int32 */
+                status_code: number;
+                target_id: string;
+                target_label: string;
+                target_type: string;
+                user_agent: string;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
         PaginatedResponse_CommentFeedItem: {
             items: {
                 author: components["schemas"]["CommentAuthorView"];
@@ -4407,6 +4576,21 @@ export interface components {
             title: string;
             /** @description Per-user status when logged in: "solved", "attempted", or "none". */
             user_status: string;
+        };
+        PruneAuditLogsRequest: {
+            /**
+             * Format: int32
+             * @description Delete records older than this many days (1..=3650).
+             */
+            before_days: number;
+            /** @description Optional category filter, for example "auth". */
+            category?: string | null;
+            /** @description Optional source filter, for example "judge". */
+            source?: string | null;
+        };
+        PruneAuditLogsResponse: {
+            /** Format: int64 */
+            deleted: number;
         };
         PublicUserProfile: {
             /** Format: int64 */
@@ -5174,6 +5358,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnnouncementRow"];
+                };
+            };
+        };
+    };
+    admin_list_audit_logs: {
+        parameters: {
+            query?: {
+                source?: string | null;
+                category?: string | null;
+                action?: string | null;
+                operation?: string | null;
+                severity?: string | null;
+                outcome?: string | null;
+                actor_kind?: string | null;
+                actor?: string | null;
+                target_type?: string | null;
+                target_id?: string | null;
+                target_label?: string | null;
+                from?: string | null;
+                to?: string | null;
+                q?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_AuditLogItem"];
+                };
+            };
+        };
+    };
+    admin_export_audit_logs_csv: {
+        parameters: {
+            query?: {
+                source?: string | null;
+                category?: string | null;
+                action?: string | null;
+                operation?: string | null;
+                severity?: string | null;
+                outcome?: string | null;
+                actor_kind?: string | null;
+                actor?: string | null;
+                target_type?: string | null;
+                target_id?: string | null;
+                target_label?: string | null;
+                from?: string | null;
+                to?: string | null;
+                q?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 BOM CSV export of audit logs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_audit_facets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogFacetsResponse"];
+                };
+            };
+        };
+    };
+    admin_prune_audit_logs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PruneAuditLogsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PruneAuditLogsResponse"];
                 };
             };
         };

@@ -1,3 +1,4 @@
+use crate::audit::{actor_from_user, record_auth_success, AuthAuditSpec};
 use crate::auth_extract::{
     build_session_cookie, client_ip, load_session_context, require_user, verify_csrf,
 };
@@ -22,6 +23,7 @@ use hgoj_db::users::{find_by_id, touch_last_login};
 use hgoj_domain::{AppError, ErrorBody, ErrorEnvelope};
 use rand::{Rng, RngExt};
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::time::Duration;
 use tracing::warn;
@@ -237,10 +239,26 @@ pub async fn approve_device_auth(
     };
 
     match approve_device_auth_request(&state.pool, &user_code, user.id).await? {
-        ApproveDeviceAuthOutcome::Approved(row) => Ok(Json(DeviceAuthApproveResponse {
-            status: "approved".to_string(),
-            client_name: row.client_name,
-        })),
+        ApproveDeviceAuthOutcome::Approved(row) => {
+            record_auth_success(
+                &state,
+                &headers,
+                AuthAuditSpec {
+                    method: "POST",
+                    action: "auth_device_approve",
+                    operation: "device_approve",
+                    route: "/api/v1/auth/device/approve",
+                },
+                actor_from_user(user),
+                200,
+                json!({ "client_name": &row.client_name }),
+            )
+            .await;
+            Ok(Json(DeviceAuthApproveResponse {
+                status: "approved".to_string(),
+                client_name: row.client_name,
+            }))
+        }
         ApproveDeviceAuthOutcome::Expired => Err(AppError::bad_request(
             "device_code_expired",
             "授权码已过期，请在桌面端重新发起",

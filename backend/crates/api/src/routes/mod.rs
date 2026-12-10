@@ -1,5 +1,6 @@
 pub mod admin;
 pub mod admin_dashboard;
+pub mod audit;
 pub mod auth;
 pub mod comments;
 pub mod contests;
@@ -20,6 +21,7 @@ use crate::openapi::ApiDoc;
 use crate::state::AppState;
 use axum::extract::DefaultBodyLimit;
 use axum::http::{header, HeaderValue};
+use axum::middleware;
 use axum::routing::{delete, get, patch, post, put};
 use axum::{Json, Router};
 use tower_http::set_header::SetResponseHeaderLayer;
@@ -425,6 +427,22 @@ pub fn build_router(state: AppState) -> Router {
             get(extras::admin_list_email_logs),
         )
         .route(
+            "/api/v1/admin/audit-logs",
+            get(audit::admin_list_audit_logs),
+        )
+        .route(
+            "/api/v1/admin/audit-logs/facets",
+            get(audit::admin_audit_facets),
+        )
+        .route(
+            "/api/v1/admin/audit-logs/export",
+            get(audit::admin_export_audit_logs_csv),
+        )
+        .route(
+            "/api/v1/admin/audit-logs/prune",
+            post(audit::admin_prune_audit_logs),
+        )
+        .route(
             "/api/v1/admin/points/config",
             get(points::admin_get_points_config).patch(points::admin_update_points_config),
         )
@@ -505,6 +523,7 @@ pub fn build_router(state: AppState) -> Router {
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_BYTES));
 
     let openapi = ApiDoc::openapi();
+    let audit_state = state.clone();
 
     Router::new()
         .merge(api_routes)
@@ -520,6 +539,10 @@ pub fn build_router(state: AppState) -> Router {
             }),
         )
         .merge(Scalar::with_url("/api/docs", openapi))
+        .layer(middleware::from_fn_with_state(
+            audit_state,
+            crate::audit::audit_middleware,
+        ))
         .with_state(state)
         .layer(SetResponseHeaderLayer::overriding(
             header::X_CONTENT_TYPE_OPTIONS,

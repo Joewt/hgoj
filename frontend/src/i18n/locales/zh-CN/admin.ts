@@ -25,6 +25,7 @@ export default {
     rejudge: '批量重判',
     judges: '判题集群',
     languages: '语言配置',
+    auditLogs: '日志审计',
     settings: '站点设置',
   },
 }

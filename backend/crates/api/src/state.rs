@@ -1,3 +1,4 @@
+use crate::audit::AuditRecorder;
 use crate::judge_hub::JudgeHub;
 use crate::mail::otp::EmailOtpStore;
 use crate::mail::router::EmailRouter;
@@ -17,6 +18,7 @@ pub struct AppState {
     pub cookie_secure: bool,
     pub redis: RedisBus,
     pub judge_hub: JudgeHub,
+    pub audit: Arc<AuditRecorder>,
     pub rate_limiter: Arc<RateLimiter>,
     pub mailer: Arc<EmailRouter>,
     pub email_otp: Arc<EmailOtpStore>,
@@ -49,12 +51,14 @@ impl AppState {
             sim_enabled,
             sim_threshold,
         );
+        let audit = Arc::new(AuditRecorder::new(pool.clone()));
         Self {
             pool,
             problems_data_dir,
             cookie_secure,
             redis,
             judge_hub,
+            audit,
             rate_limiter,
             mailer,
             email_otp,

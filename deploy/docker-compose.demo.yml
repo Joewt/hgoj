@@ -12,6 +12,7 @@ services:
       COOKIE_SECURE: "false"
       JUDGE_SIM_ENABLE: "true"
       JUDGE_SIM_THRESHOLD: "75"
+      AUDIT_LOG_RETENTION_DAYS: "180"
 
   judge:
     environment:

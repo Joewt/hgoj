@@ -25,6 +25,7 @@ export default {
     rejudge: 'Batch Rejudge',
     judges: 'Judge Cluster',
     languages: 'Languages',
+    auditLogs: 'Audit Logs',
     settings: 'Site Settings',
   },
 }

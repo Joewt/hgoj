@@ -1808,3 +1808,222 @@ async fn device_auth_end_to_end_csrf_single_use_and_expiry() {
         .unwrap();
     assert_eq!(exp_resp.status(), StatusCode::GONE);
 }
+
+#[tokio::test]
+async fn audit_logs_admin_auth_rbac_export_and_prune() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+
+    let (admin_id, admin_username, admin_password) =
+        seed_user(&server, "audit_admin", UserRole::Admin).await;
+    let (_, user_username, user_password) = seed_user(&server, "audit_user", UserRole::User).await;
+    let (_, teacher_username, teacher_password) =
+        seed_user(&server, "audit_teacher", UserRole::Teacher).await;
+
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_username, &admin_password).await;
+    let mut user = TestClient::new(&server);
+    user.login(&user_username, &user_password).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_username, &teacher_password).await;
+
+    // Admin mutation is audited automatically by the middleware.
+    let title = uniq("audit-announcement");
+    let resp = admin
+        .post(
+            "/api/v1/admin/announcements",
+            json!({
+                "title": title,
+                "content_md": "audit integration test",
+                "is_pinned": false,
+                "is_visible": true,
+            }),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let created: Value = resp.json().await.unwrap();
+    let announcement_id = created["id"].as_i64().unwrap();
+
+    let list_path = format!(
+        "/api/v1/admin/audit-logs?actor={}&action=announcement_create&page_size=50",
+        admin_username
+    );
+    let resp = admin.get(&list_path).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let listed: Value = resp.json().await.unwrap();
+    assert!(listed["total"].as_i64().unwrap() >= 1);
+    let row = listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["status_code"] == 201 && item["outcome"] == "success")
+        .expect("admin mutation audit row");
+    assert_eq!(row["actor_username"], admin_username);
+    assert_eq!(row["source"], "web");
+    assert_eq!(row["category"], "admin");
+    assert_eq!(row["action"], "announcement_create");
+    assert_eq!(row["target_type"], "announcement");
+
+    // Filtering by numeric actor user ID must match even when username does not contain the ID.
+    let by_id_path = format!(
+        "/api/v1/admin/audit-logs?actor={}&action=announcement_create&page_size=20",
+        admin_id
+    );
+    let by_id_resp = admin.get(&by_id_path).await;
+    assert_eq!(by_id_resp.status(), StatusCode::OK);
+    let by_id_listed: Value = by_id_resp.json().await.unwrap();
+    assert!(by_id_listed["total"].as_i64().unwrap() >= 1);
+    assert!(by_id_listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| item["actor_user_id"] == admin_id));
+
+    // Reading audit logs must not itself create audit rows.
+    let total_before = listed["total"].as_i64().unwrap();
+    let resp = admin.get(&list_path).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let listed_again: Value = resp.json().await.unwrap();
+    assert_eq!(listed_again["total"].as_i64().unwrap(), total_before);
+
+    // A non-admin mutation is denied but still leaves a denied audit trail.
+    let resp = user
+        .delete(&format!("/api/v1/admin/announcements/{announcement_id}"))
+        .await;
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    let denied_path = format!(
+        "/api/v1/admin/audit-logs?actor={}&action=announcement_delete&outcome=denied&page_size=50",
+        user_username
+    );
+    let resp = admin.get(&denied_path).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let denied: Value = resp.json().await.unwrap();
+    assert!(denied["items"].as_array().unwrap().iter().any(|item| {
+        item["target_id"]
+            .as_str()
+            .and_then(|value| value.parse::<i64>().ok())
+            == Some(announcement_id)
+            && item["status_code"] == 403
+    }));
+
+    // Teachers can perform audited actions but cannot read the audit stream.
+    let resp = teacher.get("/api/v1/admin/audit-logs").await;
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // Facets are dynamic and expose the retention policy.
+    let resp = admin.get("/api/v1/admin/audit-logs/facets").await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let facets: Value = resp.json().await.unwrap();
+    assert!(facets["facets"]["actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| item["value"] == "announcement_create"));
+    assert!(facets["retention"]["default_days"].as_i64().unwrap() > 0);
+
+    // A failed password login leaves an auth audit event with a masked identifier and reason.
+    let mut bad_login = TestClient::new(&server);
+    bad_login.init_session().await;
+    let resp = bad_login
+        .post(
+            "/api/v1/auth/login",
+            json!({ "identifier": user_username, "password": "definitely-wrong-password" }),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::UNAUTHORIZED);
+    let resp = admin
+        .get(
+            "/api/v1/admin/audit-logs?category=auth&action=auth_login&outcome=denied&page_size=100",
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let auth_rows: Value = resp.json().await.unwrap();
+    assert!(auth_rows["items"].as_array().unwrap().iter().any(|item| {
+        item["reason"] == "invalid_credentials" && item["details"]["identifier"] == user_username
+    }));
+
+    // Password change audit event must preserve the PATCH HTTP method.
+    let bad_pwd = user
+        .patch(
+            "/api/v1/auth/password",
+            json!({ "old_password": "wrong-old-password", "new_password": "NewStrongPass123!" }),
+        )
+        .await;
+    assert_eq!(bad_pwd.status(), StatusCode::BAD_REQUEST);
+    let pwd_audit = admin
+        .get(&format!(
+            "/api/v1/admin/audit-logs?category=auth&action=auth_password_change&actor={}&page_size=20",
+            user_username
+        ))
+        .await;
+    assert_eq!(pwd_audit.status(), StatusCode::OK);
+    let pwd_rows: Value = pwd_audit.json().await.unwrap();
+    assert!(pwd_rows["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|item| { item["method"] == "PATCH" && item["reason"] == "invalid_credentials" }));
+
+    // CSV export honours filters and includes a UTF-8 BOM.
+    let export_path = format!(
+        "/api/v1/admin/audit-logs/export?action=announcement_create&actor={}",
+        admin_username
+    );
+    let resp = admin.get(&export_path).await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert!(resp
+        .headers()
+        .get("content-type")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .starts_with("text/csv"));
+    let bytes = resp.bytes().await.unwrap();
+    assert!(bytes.starts_with(&[0xEF, 0xBB, 0xBF]));
+    let csv = String::from_utf8_lossy(&bytes);
+    assert!(csv.contains("ID,Created At,Event Version"));
+    assert!(csv.contains("announcement_create"));
+
+    // Prune requires CSRF, even for an authenticated admin.
+    let url = format!("{}/api/v1/admin/audit-logs/prune", admin.base_url);
+    let mut request = admin.http.post(&url).json(&json!({ "before_days": 5 }));
+    if let Some(sid) = &admin.sid {
+        request = request.header("cookie", format!("hgoj_sid={sid}"));
+    }
+    let resp = request.send().await.unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // Backdate the audit row, then prune it through the API.
+    sqlx::query(
+        "UPDATE audit_logs SET created_at = now() - interval '10 days' WHERE action = 'announcement_create' AND actor_username = $1",
+    )
+    .bind(&admin_username)
+    .execute(&server.state.pool)
+    .await
+    .unwrap();
+    let resp = admin
+        .post(
+            "/api/v1/admin/audit-logs/prune",
+            json!({ "before_days": 5, "category": "admin" }),
+        )
+        .await;
+    assert_eq!(resp.status(), StatusCode::OK);
+    let pruned: Value = resp.json().await.unwrap();
+    assert!(pruned["deleted"].as_i64().unwrap() >= 1);
+    let resp = admin
+        .get(&format!(
+            "/api/v1/admin/audit-logs?actor={}&action=announcement_create",
+            admin_username
+        ))
+        .await;
+    let after: Value = resp.json().await.unwrap();
+    assert_eq!(after["total"], 0);
+
+    // The prune request itself is audited.
+    let resp = admin
+        .get("/api/v1/admin/audit-logs?action=audit_prune&page_size=20")
+        .await;
+    let prune_rows: Value = resp.json().await.unwrap();
+    assert!(prune_rows["total"].as_i64().unwrap() >= 1);
+}

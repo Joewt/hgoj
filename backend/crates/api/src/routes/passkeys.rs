@@ -1,3 +1,7 @@
+use crate::audit::{
+    actor_from_user, auth_result_summary, record_auth_result, record_auth_success, AuditedActor,
+    AuthAuditSpec,
+};
 use crate::auth_extract::{
     build_session_cookie, client_ip, load_session_context, require_admin, require_user, verify_csrf,
 };
@@ -30,6 +34,7 @@ use hgoj_db::sessions::rotate_session_for_user;
 use hgoj_db::users::{find_by_id, touch_last_login};
 use hgoj_domain::AppError;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::time::Duration;
 use utoipa::ToSchema;
 use webauthn_rs::prelude::{
@@ -442,6 +447,21 @@ pub async fn finish_passkey_register(
         .consume_bind_ticket(&req.bind_ticket, user.id, &session.id)
         .await;
 
+    record_auth_success(
+        &state,
+        &headers,
+        AuthAuditSpec {
+            method: "POST",
+            action: "auth_passkey_register",
+            operation: "passkey_register",
+            route: "/api/v1/auth/passkeys/register/finish",
+        },
+        actor_from_user(user),
+        201,
+        json!({ "passkey_id": row.id }),
+    )
+    .await;
+
     Ok((StatusCode::CREATED, Json(PasskeyItem::from(row))))
 }
 
@@ -498,6 +518,32 @@ pub async fn finish_passkey_login(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<PasskeyLoginFinishRequest>,
+) -> ApiResult<Response> {
+    let result = finish_passkey_login_inner(state.clone(), headers.clone(), req).await;
+    let (status_code, reason, response_actor) = auth_result_summary(&result);
+    record_auth_result(
+        &state,
+        &headers,
+        AuthAuditSpec {
+            method: "POST",
+            action: "auth_passkey_login",
+            operation: "passkey_login",
+            route: "/api/v1/auth/passkeys/login/finish",
+        },
+        None,
+        json!({}),
+        status_code,
+        reason,
+        response_actor,
+    )
+    .await;
+    result
+}
+
+async fn finish_passkey_login_inner(
+    state: AppState,
+    headers: HeaderMap,
+    req: PasskeyLoginFinishRequest,
 ) -> ApiResult<Response> {
     let ip = client_ip(&headers);
     state
@@ -599,6 +645,8 @@ pub async fn finish_passkey_login(
         header::SET_COOKIE,
         build_session_cookie(&new_session.id, state.cookie_secure),
     );
+    resp.extensions_mut()
+        .insert(AuditedActor::new(actor_from_user(&user)));
     Ok(resp)
 }
 

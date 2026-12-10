@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod auth_extract;
 pub mod error;
 pub mod judge_hub;

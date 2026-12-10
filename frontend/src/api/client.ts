@@ -124,6 +124,13 @@ export type JudgeNodeView = Schemas['JudgeNodeView']
 export type JudgeClusterOverview = Schemas['JudgeClusterOverview']
 export type JudgeTokenRow = Schemas['JudgeTokenRow']
 export type CreatedJudgeTokenResponse = Schemas['CreatedJudgeTokenResponse']
+export type AuditFacetItem = Schemas['AuditFacetItem']
+export type AuditLogFacets = Schemas['AuditLogFacets']
+export type AuditRetentionView = Schemas['AuditRetentionView']
+export type AuditLogFacetsResponse = Schemas['AuditLogFacetsResponse']
+export type AuditLogItem = Omit<Schemas['AuditLogItem'], 'details'> & {
+  details: Record<string, unknown>
+}
 
 let csrfTokenGetter: () => string = () => ''
 let onUnauthorizedHandler: () => void = () => {}

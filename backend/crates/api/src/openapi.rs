@@ -1,14 +1,15 @@
 use crate::mail::EmailPurpose;
 use crate::redis_bus::ClusterRollingMetrics;
 use crate::routes::{
-    admin, admin_dashboard, auth, comments, contests, device_auth, extras, fps, judges, passkeys,
-    points, problem_lists, problems, ranklist, runs, submissions, taxonomy_admin,
+    admin, admin_dashboard, audit, auth, comments, contests, device_auth, extras, fps, judges,
+    passkeys, points, problem_lists, problems, ranklist, runs, submissions, taxonomy_admin,
 };
 use hgoj_db::admin_overview::{
     AdminContentMetrics, AdminJudgingMetrics, AdminLevelBucket, AdminOverviewResponse,
     AdminPointsMetrics, AdminRecentUser, AdminTrendPoint, AdminUserMetrics,
 };
 use hgoj_db::announcements::AnnouncementRow;
+use hgoj_db::audit::{AuditFacetItem, AuditLogFacets, AuditLogItem};
 use hgoj_db::comments::{
     AdminCommentItem, BatchDeleteCommentsResponse, BatchModerateResponse, CommentAuthorView,
     CommentItem, CommentListResponse, CommentReportItem, ModerateCommentAction, MutedUserItem,
@@ -58,7 +59,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.16.3",
+        version = "3.17.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -191,6 +192,10 @@ use utoipa::OpenApi;
         extras::admin_get_settings,
         extras::admin_update_settings,
         extras::admin_list_email_logs,
+        audit::admin_list_audit_logs,
+        audit::admin_audit_facets,
+        audit::admin_export_audit_logs_csv,
+        audit::admin_prune_audit_logs,
         points::admin_get_points_config,
         points::admin_update_points_config,
         points::admin_get_point_ledger,
@@ -393,6 +398,14 @@ use utoipa::OpenApi;
         PaginatedResponse<extras::AdminUserItem>,
         PaginatedResponse<EmailSendLogRow>,
         EmailSendLogRow,
+        AuditLogItem,
+        AuditFacetItem,
+        AuditLogFacets,
+        audit::AuditLogFacetsResponse,
+        audit::PruneAuditLogsRequest,
+        audit::PruneAuditLogsResponse,
+        crate::audit::retention::AuditRetentionView,
+        PaginatedResponse<AuditLogItem>,
         EmailPurpose,
         auth::HealthResponse,
         auth::UserInfo,
@@ -501,6 +514,7 @@ mod tests {
             "/api/v1/comments",
             "/api/v1/points/me",
             "/api/v1/admin/overview",
+            "/api/v1/admin/audit-logs",
         ] {
             assert!(
                 paths.contains_key(expected),

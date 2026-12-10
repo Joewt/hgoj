@@ -68,10 +68,16 @@ describe('router navigation guards', () => {
     await router.push('/admin/users')
     expect(router.currentRoute.value.path).toBe('/admin/contests')
 
+    await router.push('/admin/audit-logs')
+    expect(router.currentRoute.value.path).toBe('/admin/contests')
+
     // Admin can enter /admin and /admin/users
     auth.user = makeUser('admin')
     await router.push('/admin/users')
     expect(router.currentRoute.value.path).toBe('/admin/users')
+
+    await router.push('/admin/audit-logs')
+    expect(router.currentRoute.value.path).toBe('/admin/audit-logs')
     expect(document.title).toContain('HGOJ')
   })
 

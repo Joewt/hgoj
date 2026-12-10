@@ -279,6 +279,12 @@ const router = createRouter({
           component: () => import('@/views/admin/AdminLanguagesView.vue'),
         },
         {
+          path: 'audit-logs',
+          name: 'admin-audit-logs',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.auditLogs' },
+          component: () => import('@/views/admin/AdminAuditLogsView.vue'),
+        },
+        {
           path: 'settings',
           name: 'admin-settings',
           meta: { requiresAdmin: true, titleKey: 'admin.menu.settings' },

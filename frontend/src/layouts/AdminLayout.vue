@@ -21,6 +21,7 @@ import {
   Expand,
   Menu,
   DataLine,
+  Tickets,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -78,6 +79,7 @@ const navItems = computed<AdminNavItem[]>(() =>
       { to: '/admin/points', key: 'admin.menu.points', icon: Coin, adminOnly: true, group: 'admin.groups.community' },
       { to: '/admin/comments', key: 'admin.menu.comments', icon: ChatDotRound, adminOnly: true, group: 'admin.groups.community' },
       { to: '/admin/announcements', key: 'admin.menu.announcements', icon: Bell, adminOnly: true, group: 'admin.groups.community' },
+      { to: '/admin/audit-logs', key: 'admin.menu.auditLogs', icon: Tickets, adminOnly: true, group: 'admin.groups.system' },
       { to: '/admin/settings', key: 'admin.menu.settings', icon: Setting, adminOnly: true, group: 'admin.groups.system' },
     ] as AdminNavItem[]
   ).filter((item) => !item.adminOnly || auth.isAdmin),

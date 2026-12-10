@@ -10,6 +10,10 @@ use hgoj_db::announcements::{
     create_announcement, delete_announcement, get_announcement_by_id, list_announcements,
     update_announcement,
 };
+use hgoj_db::audit::{
+    get_audit_log_facets, insert_audit_event, list_audit_categories, list_audit_logs,
+    prune_audit_logs, AuditLogFilter,
+};
 use hgoj_db::comments::{
     admin_batch_moderate_comments, admin_list_comments, create_comment, get_comment_config,
     inspect_comment_target, set_target_comments_locked, AdminCommentsFilter, CreateCommentInput,
@@ -85,7 +89,8 @@ use hgoj_db::users::{
     update_user_admin, update_user_profile, AdminUserListFilter, CreateUserInput,
 };
 use hgoj_domain::{
-    AdminCommentSort, AvatarProvider, CaptchaProvider, CommentFeedScope, CommentFeedSort,
+    AdminCommentSort, AuditActor, AuditCategory, AuditEvent, AuditOutcome, AuditRequestContext,
+    AuditSeverity, AuditTarget, AvatarProvider, CaptchaProvider, CommentFeedScope, CommentFeedSort,
     CommentStatus, CommentTargetType, JudgeCaseDetail, JudgeNodeStatus, JudgeResult,
     ProblemListKind, ProblemListVisibility, SubmissionStatus, UserProblemSolveStatus, UserRole,
 };
@@ -1753,4 +1758,167 @@ async fn device_auth_lifecycle_single_use_and_expiration() {
     ));
     let purged = purge_stale_device_auth_requests(&pool).await.unwrap();
     assert!(purged >= 1);
+}
+
+#[tokio::test]
+async fn audit_logs_support_filters_facets_and_retention() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+
+    let admin = make_user(&pool, "audit_admin", UserRole::Admin).await;
+    let marker = uniq("audit");
+
+    let mut success = AuditEvent::new(
+        AuditCategory::Admin,
+        format!("{marker}_create"),
+        "create",
+        AuditOutcome::Success,
+        AuditSeverity::Info,
+    )
+    .with_actor(AuditActor::user(admin.id, admin.username.clone(), "admin"))
+    .with_target(AuditTarget::new("marker", marker.clone()).with_label("Marker Target"))
+    .with_details(serde_json::json!({ "path_params": { "id": marker } }));
+    success.request = Some(AuditRequestContext {
+        method: "POST".into(),
+        path: "/api/v1/admin/markers".into(),
+        route: "/api/v1/admin/markers".into(),
+        status_code: 201,
+        client_ip: "203.0.113.9".into(),
+        user_agent: "hgoj-test/1.0".into(),
+        duration_ms: Some(7),
+        request_id: "req-audit-1".into(),
+    });
+    insert_audit_event(&pool, &success).await.unwrap();
+
+    let mut denied = AuditEvent::new(
+        AuditCategory::Auth,
+        format!("{marker}_login"),
+        "login",
+        AuditOutcome::Denied,
+        AuditSeverity::Warning,
+    )
+    .with_reason("invalid_credentials")
+    .with_details(serde_json::json!({ "identifier": "a***@example.com" }));
+    denied.request = Some(AuditRequestContext {
+        method: "POST".into(),
+        path: "/api/v1/auth/login".into(),
+        route: "/api/v1/auth/login".into(),
+        status_code: 401,
+        client_ip: "203.0.113.10".into(),
+        user_agent: "hgoj-test/1.0".into(),
+        duration_ms: Some(3),
+        request_id: "req-audit-2".into(),
+    });
+    insert_audit_event(&pool, &denied).await.unwrap();
+
+    let success_action = format!("{marker}_create");
+    let (rows, total) = list_audit_logs(
+        &pool,
+        AuditLogFilter {
+            action: Some(&success_action),
+            max_page_size: None,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(total, 1);
+    assert_eq!(rows[0].actor_username, admin.username);
+    assert_eq!(rows[0].actor_role, "admin");
+    assert_eq!(rows[0].target_label, "Marker Target");
+    assert_eq!(rows[0].status_code, 201);
+    assert_eq!(rows[0].details["path_params"]["id"], marker);
+
+    // Numeric actor filter must match actor_user_id even when username does not contain the ID.
+    let admin_id_str = admin.id.to_string();
+    let (by_id_rows, by_id_total) = list_audit_logs(
+        &pool,
+        AuditLogFilter {
+            actor: Some(&admin_id_str),
+            action: Some(&success_action),
+            max_page_size: None,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(by_id_total, 1);
+    assert_eq!(by_id_rows[0].actor_user_id, Some(admin.id));
+
+    let (denied_rows, denied_total) = list_audit_logs(
+        &pool,
+        AuditLogFilter {
+            category: Some("auth"),
+            outcome: Some("denied"),
+            q: Some(&marker),
+            max_page_size: None,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(denied_total, 1);
+    assert_eq!(denied_rows[0].reason, "invalid_credentials");
+    assert_eq!(denied_rows[0].outcome, "denied");
+
+    let facets = get_audit_log_facets(&pool).await.unwrap();
+    assert!(facets
+        .actions
+        .iter()
+        .any(|item| item.value == success_action));
+    assert!(facets.categories.iter().any(|item| item.value == "admin"));
+    assert!(facets.sources.iter().any(|item| item.value == "web"));
+
+    let categories = list_audit_categories(&pool).await.unwrap();
+    assert!(categories.iter().any(|category| category == "admin"));
+    assert!(categories.iter().any(|category| category == "auth"));
+
+    // Verify the generic model accepts a future event source/category without a migration.
+    let future = AuditEvent::new(
+        AuditCategory::System,
+        format!("{marker}_system_event"),
+        "system_event",
+        AuditOutcome::Failure,
+        AuditSeverity::Critical,
+    )
+    .with_source(hgoj_domain::AuditSource::Judge)
+    .with_actor(AuditActor::judge("node-1"));
+    insert_audit_event(&pool, &future).await.unwrap();
+    let future_action = format!("{marker}_system_event");
+    let (future_rows, future_total) = list_audit_logs(
+        &pool,
+        AuditLogFilter {
+            source: Some("judge"),
+            action: Some(&future_action),
+            max_page_size: None,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(future_total, 1);
+    assert_eq!(future_rows[0].actor_kind, "judge");
+
+    // Backdate the admin row and prune only the admin category.
+    sqlx::query("UPDATE audit_logs SET created_at = now() - interval '10 days' WHERE action = $1")
+        .bind(&success_action)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let removed = prune_audit_logs(&pool, 5, Some("admin"), None)
+        .await
+        .unwrap();
+    assert!(removed >= 1);
+    let (_, remaining) = list_audit_logs(
+        &pool,
+        AuditLogFilter {
+            action: Some(&success_action),
+            max_page_size: None,
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(remaining, 0);
 }

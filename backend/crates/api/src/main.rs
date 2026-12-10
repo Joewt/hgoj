@@ -122,6 +122,24 @@ async fn main() -> Result<()> {
         });
     }
 
+    // Periodic audit retention (global default + per-category overrides).
+    let retention = hgoj_api::audit::retention::RetentionPolicy::from_env();
+    if retention.is_enabled() {
+        let pool_audit = pool.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(86_400));
+            loop {
+                interval.tick().await;
+                match hgoj_api::audit::retention::prune_all_categories(&pool_audit, &retention)
+                    .await
+                {
+                    Ok(rows) => info!(categories = rows.len(), "audit retention pass completed"),
+                    Err(error) => warn!(error = %error, "failed to prune audit logs"),
+                }
+            }
+        });
+    }
+
     let shutdown_hub = state.judge_hub.clone();
     let app = build_router(state);
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;

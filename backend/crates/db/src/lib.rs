@@ -1,5 +1,6 @@
 pub mod admin_overview;
 pub mod announcements;
+pub mod audit;
 pub mod comments;
 pub mod contests;
 pub mod custom_runs;

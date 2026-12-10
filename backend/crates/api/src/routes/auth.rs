@@ -1,3 +1,7 @@
+use crate::audit::{
+    actor_from_user, auth_result_summary, record_auth_result, record_auth_success, sanitize_text,
+    AuditedActor, AuthAuditSpec,
+};
 use crate::auth_extract::{
     build_clear_cookie, build_session_cookie, client_ip, ensure_session, load_session_context,
     require_user, verify_csrf,
@@ -30,6 +34,7 @@ use hgoj_db::users::{
 use hgoj_domain::{AppError, CaptchaProvider, PointReason, UserRole};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::time::Duration;
 use tracing::warn;
 use utoipa::ToSchema;
@@ -542,6 +547,34 @@ pub async fn register(
     headers: HeaderMap,
     Json(req): Json<RegisterRequest>,
 ) -> ApiResult<Response> {
+    let username = req.username.trim().to_string();
+    let details = json!({ "username": sanitize_text(&username, 64) });
+    let result = register_inner(state.clone(), headers.clone(), req).await;
+    let (status_code, reason, response_actor) = auth_result_summary(&result);
+    record_auth_result(
+        &state,
+        &headers,
+        AuthAuditSpec {
+            method: "POST",
+            action: "auth_register",
+            operation: "register",
+            route: "/api/v1/auth/register",
+        },
+        None,
+        details,
+        status_code,
+        reason,
+        response_actor,
+    )
+    .await;
+    result
+}
+
+async fn register_inner(
+    state: AppState,
+    headers: HeaderMap,
+    req: RegisterRequest,
+) -> ApiResult<Response> {
     let ip = client_ip(&headers);
     state
         .rate_limiter
@@ -635,6 +668,8 @@ pub async fn register(
         header::SET_COOKIE,
         build_session_cookie(&new_session.id, state.cookie_secure),
     );
+    resp.extensions_mut()
+        .insert(AuditedActor::new(actor_from_user(&user)));
     Ok(resp)
 }
 
@@ -649,6 +684,39 @@ pub async fn login(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<LoginRequest>,
+) -> ApiResult<Response> {
+    let raw_identifier = req.identifier.trim().to_string();
+    let identifier = if raw_identifier.contains('@') {
+        mask_email(&raw_identifier)
+    } else {
+        sanitize_text(&raw_identifier, 64)
+    };
+    let details = json!({ "identifier": identifier });
+    let result = login_inner(state.clone(), headers.clone(), req).await;
+    let (status_code, reason, response_actor) = auth_result_summary(&result);
+    record_auth_result(
+        &state,
+        &headers,
+        AuthAuditSpec {
+            method: "POST",
+            action: "auth_login",
+            operation: "login",
+            route: "/api/v1/auth/login",
+        },
+        None,
+        details,
+        status_code,
+        reason,
+        response_actor,
+    )
+    .await;
+    result
+}
+
+async fn login_inner(
+    state: AppState,
+    headers: HeaderMap,
+    req: LoginRequest,
 ) -> ApiResult<Response> {
     let ip = client_ip(&headers);
     let identifier = req.identifier.trim();
@@ -714,6 +782,8 @@ pub async fn login(
         header::SET_COOKIE,
         build_session_cookie(&new_session.id, state.cookie_secure),
     );
+    resp.extensions_mut()
+        .insert(AuditedActor::new(actor_from_user(&user)));
     Ok(resp)
 }
 
@@ -724,6 +794,33 @@ pub async fn login(
     responses((status = 204))
 )]
 pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Response> {
+    let fallback = load_session_context(&state, &headers)
+        .await
+        .ok()
+        .and_then(|ctx| ctx.user)
+        .map(|user| actor_from_user(&user));
+    let result = logout_inner(state.clone(), headers.clone()).await;
+    let (status_code, reason, response_actor) = auth_result_summary(&result);
+    record_auth_result(
+        &state,
+        &headers,
+        AuthAuditSpec {
+            method: "POST",
+            action: "auth_logout",
+            operation: "logout",
+            route: "/api/v1/auth/logout",
+        },
+        fallback,
+        json!({}),
+        status_code,
+        reason,
+        response_actor,
+    )
+    .await;
+    result
+}
+
+async fn logout_inner(state: AppState, headers: HeaderMap) -> ApiResult<Response> {
     let ctx = load_session_context(&state, &headers).await?;
     let (session, _user) = require_user(&ctx, true)?;
     verify_csrf(&headers, session)?;
@@ -746,6 +843,37 @@ pub async fn change_password(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(req): Json<ChangePasswordRequest>,
+) -> ApiResult<Response> {
+    let fallback = load_session_context(&state, &headers)
+        .await
+        .ok()
+        .and_then(|ctx| ctx.user)
+        .map(|user| actor_from_user(&user));
+    let result = change_password_inner(state.clone(), headers.clone(), req).await;
+    let (status_code, reason, response_actor) = auth_result_summary(&result);
+    record_auth_result(
+        &state,
+        &headers,
+        AuthAuditSpec {
+            method: "PATCH",
+            action: "auth_password_change",
+            operation: "password_change",
+            route: "/api/v1/auth/password",
+        },
+        fallback,
+        json!({}),
+        status_code,
+        reason,
+        response_actor,
+    )
+    .await;
+    result
+}
+
+async fn change_password_inner(
+    state: AppState,
+    headers: HeaderMap,
+    req: ChangePasswordRequest,
 ) -> ApiResult<Response> {
     let ctx = load_session_context(&state, &headers).await?;
     let (session, user) = require_user(&ctx, true)?;
@@ -859,6 +987,21 @@ pub async fn verify_email(
         .unwrap_or_else(|| user.clone());
     let site = load_site_settings(&state).await?;
 
+    record_auth_success(
+        &state,
+        &headers,
+        AuthAuditSpec {
+            method: "POST",
+            action: "auth_email_verify",
+            operation: "email_verify",
+            route: "/api/v1/auth/verify-email",
+        },
+        actor_from_user(&fresh),
+        200,
+        json!({ "points_awarded": points_awarded }),
+    )
+    .await;
+
     Ok(Json(VerifyEmailResponse {
         user: UserInfo::with_site(&fresh, &site),
         points_awarded,
@@ -942,6 +1085,21 @@ pub async fn confirm_password_reset(
     let new_hash = hash_password(&req.new_password)?;
     update_password(&state.pool, user.id, &new_hash, false).await?;
     delete_all_user_sessions(&state.pool, user.id).await?;
+
+    record_auth_success(
+        &state,
+        &headers,
+        AuthAuditSpec {
+            method: "POST",
+            action: "auth_password_reset",
+            operation: "password_reset",
+            route: "/api/v1/auth/password-reset",
+        },
+        actor_from_user(&user),
+        200,
+        json!({}),
+    )
+    .await;
 
     Ok(Json(ConfirmPasswordResetResponse { ok: true }))
 }

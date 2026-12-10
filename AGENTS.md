@@ -9,7 +9,7 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.16.3`（PATCH，由官方品牌矢量 Logo 重新生成桌面客户端三平台完整应用图标与 macOS 透明底菜单栏模板图标，替换纯蓝方块占位图；继承 `v3.16.2` 桌面工作台 PTY 与 macOS WKWebView 一次性 WS 票据修复、`v3.16.1` 默认内置 C/C++ GCC 14 + 其余 4 语言按需下载卸载，以及 `v3.16.0` Tauri 2 桌面客户端、设备授权 `0016` 迁移与桌面工作台；判题仍在远端）。
+  - **当前代码基线**：`v3.17.0`（MINOR，通用日志审计：领域 `AuditEvent` + 管理端审计中间件 + 登录/账号安全事件 + 多维查询/CSV/按分类保留 + Admin「日志审计」页面；继承 `v3.16.3` 桌面图标、`v3.16.2` 桌面工作台 PTY 修复等，判题仍在远端）。
   - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
 
 ---
@@ -23,7 +23,8 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 桌面客户端三平台品牌图标补全（当前基线 `v3.16.3`）：[`RELEASE_NOTES`](docs/releases/v3.16.3/RELEASE_NOTES.md)
+   - 通用日志审计（当前基线 `v3.17.0`）：[`PRD`](docs/releases/v3.17.0/PRD.md) · [`DESIGN`](docs/releases/v3.17.0/DESIGN.md) · [`TASKS`](docs/releases/v3.17.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.17.0/RELEASE_NOTES.md)
+   - 桌面客户端三平台品牌图标补全（`v3.16.3`）：[`RELEASE_NOTES`](docs/releases/v3.16.3/RELEASE_NOTES.md)
    - 桌面工作台 PTY 与本地 WS 修复（`v3.16.2`）：[`RELEASE_NOTES`](docs/releases/v3.16.2/RELEASE_NOTES.md)
    - 工具链按需下载优化（`v3.16.1`）：[`PRD`](docs/releases/v3.16.1/PRD.md) · [`DESIGN`](docs/releases/v3.16.1/DESIGN.md) · [`TASKS`](docs/releases/v3.16.1/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.16.1/RELEASE_NOTES.md)
    - 桌面工作台（`v3.16.0`）：[`PRD`](docs/releases/v3.16.0/PRD.md) · [`DESIGN`](docs/releases/v3.16.0/DESIGN.md) · [`TASKS`](docs/releases/v3.16.0/TASKS.md) · [`DOWNLOAD`](docs/releases/v3.16.0/DOWNLOAD.md) · [`RELEASE_NOTES`](docs/releases/v3.16.0/RELEASE_NOTES.md)
@@ -40,7 +41,7 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0017 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0018 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
@@ -56,7 +57,8 @@ backend/
 │   ├── 0013_passkeys.sql                 # users.webauthn_user_id、user_passkeys 表、site.passkey_enabled（不改动存量邮箱）
 │   ├── 0014_rust_language.sql            # languages 追加 Rust（id=21，默认启用），不改动已有语言行
 │   ├── 0015_global_discussions.sql       # global 评论目标、discussion_channels 与动态流索引
-│   └── 0016_device_auth.sql              # 桌面客户端系统浏览器设备授权 device_auth_requests 表
+│   ├── 0016_device_auth.sql              # 桌面客户端系统浏览器设备授权 device_auth_requests 表
+│   └── 0017_audit_logs.sql               # 通用日志审计 audit_logs（动态维度 + details JSON + 多维索引）
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）
@@ -64,8 +66,9 @@ backend/
     ├── judge/src/                        # 判题守护进程（纯 WS/HTTP 与 API 通信，禁止直连 DB/Redis）
     └── api/src/
         ├── routes/mod.rs                 # 全部 HTTP 路由总入口
-        ├── routes/{problems,submissions,contests,admin,auth,extras,fps,judges,runs}.rs
+        ├── routes/{problems,submissions,contests,admin,auth,extras,fps,judges,runs,audit}.rs
         ├── auth_extract.rs               # Session 加载、CSRF 校验、require_user/teacher/admin
+        ├── audit/                        # 通用审计事件、AuditRecorder、动作注册表与中间件
         ├── openapi.rs                    # utoipa OpenAPI 注册中心（含 API 版本号）
         ├── judge_hub.rs                  # WebSocket 判题调度控制面
         └── redis_bus.rs                  # Redis Pub/Sub、跨副本 SSE 扇出、遥测与限流
@@ -125,6 +128,10 @@ scripts/
 10. **测试覆盖与门禁红线（v3.13.0+）**：
     - 后端变更必须随改随补单元测试（`cargo test --workspace --lib`），涉及接口、权限、防隐藏题泄题或 DB 事务逻辑的变更须同步覆盖 `backend/crates/db/tests/db_integration.rs` 或 `backend/crates/api/tests/api_integration.rs`；提交前必须通过 `cargo fmt --all -- --check` 与 `cargo clippy --workspace --all-targets -- -D warnings`。
     - 前端工具、Store、Composable、路由守卫、Worker 与核心组件变更必须补齐 `frontend/tests/*.test.ts` 用例并通过 `pnpm test`（已接入 CI）；测试文件一律放在 `frontend/tests/` 下，**禁止放入 `frontend/src/`**（避免触发 `style:check` 与 `i18n:check` 误报）。
+11. **审计日志红线（v3.17.0+）**：
+    - 所有 `/api/v1/admin/` 写接口必须落入 `audit_logs`；新增后台路由需在 `backend/crates/api/src/audit/registry.rs` 补充动作规格，未登记时由 resource + method 兜底。
+    - 禁止记录请求体、密码、验证码、Token、源码、测试数据；登录只记录脱敏 identifier。
+    - 审计日志仅 Admin 可读；新增事件来源/分类优先复用 `AuditEvent` 与 `AuditRecorder`，不为单一来源另建表。
 
 ---
 

@@ -16,6 +16,28 @@
 
 ---
 
+## [3.17.0] - 2026-12-10
+
+> 需求文档：[docs/releases/v3.17.0/PRD.md](docs/releases/v3.17.0/PRD.md) ｜ 技术设计：[docs/releases/v3.17.0/DESIGN.md](docs/releases/v3.17.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.17.0/TASKS.md](docs/releases/v3.17.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.17.0/RELEASE_NOTES.md](docs/releases/v3.17.0/RELEASE_NOTES.md)
+
+### Added
+
+- **通用日志审计（v3.17.0）**：
+  - 新增领域 AuditEvent 模型（category/source/severity/outcome/actor/target/request/details/event_version），与 IO 解耦，供 API 与未来 judge/desktop/system 复用。
+  - 新增 `0017_audit_logs.sql`：通用审计表与多维索引；维度值使用 text、不设 CHECK，新增事件类型无需迁移。
+  - 新增 `hgoj-db::audit` 持久化模块与 `AuditRecorder` 写入层；写入失败仅告警，不影响业务。
+  - 新增管理端审计中间件：自动记录 `/api/v1/admin/` 非 GET 写操作（含成功、参数错误、越权与 CSRF 失败），未登记路由按 resource + method 兜底。
+  - 新增登录/账号安全事件：登录成功/失败、注册、登出、改密、重置密码、邮箱验证、通行密钥登录/绑定、设备授权；登录邮箱脱敏。
+  - 新增 Admin API：`GET /api/v1/admin/audit-logs`、`/facets`、`/export`、`POST /prune`，支持多维筛选、动态 facets、CSV 导出与按分类/来源清理。
+  - 新增 Admin 页面「日志审计」：通用筛选、表格、详情抽屉、CSV 导出、清理对话框；筛选选项由 facets 动态提供，通用“目标 · 操作”标签支持未来动作。
+  - 默认保留 180 天；支持 `AUDIT_LOG_RETENTION_DAYS` 与 `AUDIT_LOG_RETENTION_DAYS_<CATEGORY>` 按分类覆盖；每日自动清理。
+
+### Security
+
+- 审计日志仅 Admin 可读；Teacher 操作被记录但不可查看。
+- 不记录请求体、密码、验证码、Token、源码、测试数据；登录邮箱脱敏；IP/UA 仅管理员可见。
+- 清理接口要求 Admin + CSRF；清理动作本身留痕；CSV 公式注入防护与 5 万行上限。
+
 ## [3.16.3] - 2026-12-08
 
 > 发布说明：[docs/releases/v3.16.3/RELEASE_NOTES.md](docs/releases/v3.16.3/RELEASE_NOTES.md)
@@ -142,7 +164,7 @@
 
 ### Fixed
 - **提交状态页用户搜索无效**：`/status` 的“用户名”筛选此前只做精确用户名匹配，输入部分用户名（如 `stud`）或昵称（如 `Administrator`）返回空列表；现改为用户名 / 昵称的不区分大小写子串匹配（`GET /api/v1/submissions` 的 `username` 参数同步调整），并补齐该输入框清空后自动刷新列表的行为。
-- **搜索关键词未转义 LIKE 通配符**：新增 `hgoj_db::search::like_pattern`，统一转义 `\`、`%`、`_`；修复题库搜索 `%` 返回全部题目、用户管理搜索 `_` 返回全部用户等问题（题目/用户/积分流水/评论/敏感词/比赛/提交 8 处）。
+- **搜索关键词未转义 LIKE 通配符**：新增 `hgoj_db::search::like_pattern`，统一转义 ``、`%`、`_`；修复题库搜索 `%` 返回全部题目、用户管理搜索 `_` 返回全部用户等问题（题目/用户/积分流水/评论/敏感词/比赛/提交 8 处）。
 - **搜索框清空不刷新**：管理端「用户管理」与提交状态页的搜索框点击清除（✕）后立即按无关键词条件重新加载列表。
 - **搜索重复请求**：从第 N 页（N > 1）发起搜索时重复请求两次；现统一为“重置页码 → 分页 watcher 拉取”，覆盖管理端用户/题目/评论/积分流水、排行榜、题库列表与提交状态页。
 - **比赛榜单搜索空态与人数**：排行榜搜索或学校筛选无结果时改为“没有匹配的选手”，筛选生效时“正式选手共 N 人”使用筛选后的数量。

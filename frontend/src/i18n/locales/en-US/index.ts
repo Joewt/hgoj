@@ -35,6 +35,7 @@ import adminPoints from './adminPoints'
 import adminComments from './adminComments'
 import adminLanguages from './adminLanguages'
 import adminProblemData from './adminProblemData'
+import adminAudit from './adminAudit'
 
 export const messages: MessageSchema = {
   common,
@@ -73,6 +74,7 @@ export const messages: MessageSchema = {
   adminComments,
   adminLanguages,
   adminProblemData,
+  adminAudit,
 }
 
 export default messages

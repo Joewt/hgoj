@@ -1,3 +1,4 @@
+pub mod audit;
 pub mod comments;
 pub mod contest_rules;
 pub mod error;
@@ -10,6 +11,10 @@ pub mod scoreboard;
 pub mod sim;
 pub mod types;
 
+pub use audit::{
+    AuditActor, AuditActorKind, AuditCategory, AuditEvent, AuditOutcome, AuditRequestContext,
+    AuditSeverity, AuditSource, AuditTarget, AUDIT_EVENT_VERSION,
+};
 pub use comments::{
     build_comment_excerpt, compute_content_hash, count_external_urls, evaluate_comment_content,
     is_ascii_only_word, normalize_sensitive_word, screen_profile_text, strip_markdown_code_fences,
