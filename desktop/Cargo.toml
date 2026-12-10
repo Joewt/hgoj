@@ -4,7 +4,7 @@ members = ["hgoj-client", "hgoj-debug", "hgoj-tauri"]
 exclude = ["hgoj-gpui"]
 
 [workspace.package]
-version = "3.16.3"
+version = "3.17.0"
 edition = "2024"
 license = "MIT"
 
