@@ -2,7 +2,8 @@ use crate::mail::EmailPurpose;
 use crate::redis_bus::ClusterRollingMetrics;
 use crate::routes::{
     admin, admin_dashboard, audit, auth, comments, contests, device_auth, extras, fps, judges,
-    passkeys, points, problem_lists, problems, ranklist, runs, submissions, taxonomy_admin,
+    notifications, passkeys, points, problem_lists, problems, ranklist, runs, solutions,
+    submissions, taxonomy_admin,
 };
 use hgoj_db::admin_overview::{
     AdminContentMetrics, AdminJudgingMetrics, AdminLevelBucket, AdminOverviewResponse,
@@ -31,6 +32,7 @@ use hgoj_db::models::{
     DifficultyProgressItem, LanguageRow, ProblemBankBrief, ProblemBankRow, ProblemRow,
     ProblemStatsResponse, ProblemSummaryRow, SiteSettings, TagBrief, TagRow,
 };
+use hgoj_db::notifications::NotificationRow;
 use hgoj_db::plagiarism::PlagiarismMatchRow;
 use hgoj_db::points::{
     AdminAdjustMode, AdminPointLedgerItem, BackfillPointsResponse, ClawbackPointsResponse,
@@ -42,6 +44,11 @@ use hgoj_db::ranklist::{
     PracticeRanklistResponse, RatingRanklistItem, RatingRanklistResponse, UserRatingHistoryItem,
 };
 use hgoj_db::settings::{DailySubmissionStat, StatsOverview};
+use hgoj_db::solutions::{
+    AdminSolutionDetail, AdminSolutionItem, AdminSolutionReportItem, AdminSolutionSummary,
+    MySolutionItem, SolutionAuthorView, SolutionDetailView, SolutionSummaryView, SolutionTipItem,
+    TipSolutionResult,
+};
 use hgoj_domain::{
     AdminCommentSort, AvatarProvider, CaptchaProvider, CommentConfig, CommentEligibility,
     CommentEligibilityReason, CommentFeedScope, CommentFeedSort, CommentModerationMode,
@@ -49,9 +56,11 @@ use hgoj_domain::{
     ContestRuleConfig, CustomRunEvent, ErrorBody, ErrorEnvelope, GrowthLevelInfo, JudgeCaseDetail,
     JudgeJobType, JudgeNodeMetrics, JudgeNodeStatus, JudgeResult, JudgeStage, MedalCutoffs,
     MedalKind, MedalMode, OiScoreStrategy, PaginatedResponse, PenaltyMode, PointReason,
-    PointsCapabilities, PointsConfig, ProblemListKind, ProblemListVisibility, RunningJobSnapshot,
-    ScoreboardProblemCell, ScoreboardProblemStat, ScoreboardRow, ScoringRule, SensitiveWordAction,
-    SubmissionEvent, SubmissionStatus, TieBreaker, TimePrecision, UserRole,
+    PointsCapabilities, PointsConfig, ProblemListKind, ProblemListVisibility, ProblemSample,
+    PublicSolutionConfig, RunningJobSnapshot, ScoreboardProblemCell, ScoreboardProblemStat,
+    ScoreboardRow, ScoringRule, SensitiveWordAction, SolutionConfig, SolutionEligibility,
+    SolutionEligibilityReason, SolutionModerationAction, SolutionSort, SubmissionEvent,
+    SubmissionStatus, TieBreaker, TimePrecision, UserRole,
 };
 use utoipa::OpenApi;
 
@@ -59,7 +68,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.17.0",
+        version = "3.18.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -75,6 +84,33 @@ use utoipa::OpenApi;
         auth::login,
         auth::logout,
         auth::change_password,
+        auth::change_email,
+        auth::list_my_sessions,
+        auth::revoke_my_session,
+        auth::revoke_other_sessions,
+        notifications::get_unread_count,
+        notifications::list_my_notifications,
+        notifications::mark_one_read,
+        notifications::mark_all_read,
+        notifications::delete_one_notification,
+        solutions::get_public_solution_config,
+        solutions::list_solutions_for_problem,
+        solutions::post_solution_for_problem,
+        solutions::get_my_solutions,
+        solutions::get_solution_by_id,
+        solutions::patch_solution_by_id,
+        solutions::delete_solution_by_id,
+        solutions::like_solution_route,
+        solutions::report_solution_route,
+        solutions::tip_solution_route,
+        solutions::list_solution_tips_route,
+        solutions::admin_get_solution_config,
+        solutions::admin_update_solution_config,
+        solutions::admin_get_solution_summary,
+        solutions::admin_list_solutions_route,
+        solutions::admin_get_solution_detail_route,
+        solutions::admin_moderate_solution_route,
+        solutions::admin_set_problem_solutions_lock,
         device_auth::start_device_auth,
         device_auth::approve_device_auth,
         device_auth::exchange_device_token,
@@ -363,6 +399,7 @@ use utoipa::OpenApi;
         comments::UpdateSensitiveWordRequest,
         comments::MuteUserRequest,
         ProblemRow,
+        ProblemSample,
         ProblemSummaryRow,
         ProblemBankBrief,
         ProblemBankRow,
@@ -420,6 +457,46 @@ use utoipa::OpenApi;
         auth::RegisterRequest,
         auth::LoginRequest,
         auth::ChangePasswordRequest,
+        auth::ActiveSessionItem,
+        auth::ActiveSessionsResponse,
+        auth::RevokeOtherSessionsResponse,
+        auth::ChangeEmailRequest,
+        auth::ChangeEmailResponse,
+        NotificationRow,
+        PaginatedResponse<NotificationRow>,
+        notifications::UnreadCountResponse,
+        notifications::ReadAllNotificationsRequest,
+        notifications::ReadAllNotificationsResponse,
+        notifications::NotificationActionResponse,
+        SolutionConfig,
+        PublicSolutionConfig,
+        SolutionSort,
+        SolutionEligibility,
+        SolutionEligibilityReason,
+        SolutionModerationAction,
+        SolutionAuthorView,
+        SolutionSummaryView,
+        SolutionTipItem,
+        SolutionDetailView,
+        MySolutionItem,
+        AdminSolutionItem,
+        AdminSolutionReportItem,
+        AdminSolutionDetail,
+        AdminSolutionSummary,
+        TipSolutionResult,
+        PaginatedResponse<SolutionTipItem>,
+        PaginatedResponse<MySolutionItem>,
+        PaginatedResponse<AdminSolutionItem>,
+        solutions::ProblemSolutionsResponse,
+        solutions::CreateSolutionRequest,
+        solutions::UpdateSolutionRequest,
+        solutions::SolutionLikeResponse,
+        solutions::ReportSolutionRequest,
+        solutions::ReportSolutionResponse,
+        solutions::TipSolutionRequest,
+        solutions::AdminModerateSolutionRequest,
+        solutions::SetProblemSolutionsLockRequest,
+        solutions::OkActionResponse,
         passkeys::PasskeyItem,
         passkeys::PasskeyBindTicketRequest,
         passkeys::PasskeyBindTicketResponse,
@@ -515,6 +592,12 @@ mod tests {
             "/api/v1/points/me",
             "/api/v1/admin/overview",
             "/api/v1/admin/audit-logs",
+            "/api/v1/auth/sessions",
+            "/api/v1/auth/change-email",
+            "/api/v1/notifications",
+            "/api/v1/solutions/config",
+            "/api/v1/problems/{id}/solutions",
+            "/api/v1/admin/solutions",
         ] {
             assert!(
                 paths.contains_key(expected),

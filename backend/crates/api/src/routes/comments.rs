@@ -544,6 +544,47 @@ pub async fn post_comment(
     .await?
     .ok_or_else(|| AppError::Internal("created comment missing".to_string()))?;
 
+    if item.status == CommentStatus::Published {
+        if let Some(reply_uid) = item.reply_to_user_id {
+            if reply_uid != user.id {
+                let link = match req.target_type {
+                    CommentTargetType::Problem => {
+                        format!(
+                            "/problems/{}?tab=discussion#comment-{}",
+                            req.target_id, new_id
+                        )
+                    }
+                    CommentTargetType::Contest => {
+                        format!(
+                            "/contests/{}?tab=discussion#comment-{}",
+                            req.target_id, new_id
+                        )
+                    }
+                    CommentTargetType::Global => format!("/discussions#comment-{}", new_id),
+                };
+                let actor_avatar = hgoj_domain::avatar_url(site.avatar_provider, &user.email);
+                crate::routes::notifications::notify_best_effort(
+                    &state.pool,
+                    hgoj_db::notifications::CreateNotificationInput {
+                        user_id: reply_uid,
+                        kind: hgoj_domain::notification_kind::COMMENT_REPLY,
+                        i18n_key: "notifications.events.commentReply",
+                        payload: serde_json::json!({
+                            "actor": user.nickname,
+                            "excerpt": hgoj_domain::build_comment_excerpt(&item.content_md, item.contains_spoiler, 80),
+                        }),
+                        actor_id: Some(user.id),
+                        actor_nickname: &user.nickname,
+                        actor_avatar_url: actor_avatar.as_deref(),
+                        link_path: Some(&link),
+                        dedupe_key: Some(&format!("comment_reply:{}", new_id)),
+                    },
+                )
+                .await;
+            }
+        }
+    }
+
     Ok(Json(item))
 }
 
@@ -984,6 +1025,13 @@ pub async fn admin_moderate_comment_route(
         }
     }
 
+    let author_before: Option<(i64,)> =
+        sqlx::query_as("SELECT author_id FROM comments WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await
+            .unwrap_or(None);
+
     admin_moderate_comment(
         &state.pool,
         ModerateCommentInput {
@@ -997,6 +1045,33 @@ pub async fn admin_moderate_comment_route(
         },
     )
     .await?;
+
+    if let Some((author_id,)) = author_before {
+        if author_id != admin.id {
+            let key = match req.action {
+                ModerateCommentAction::Approve => Some("notifications.events.commentApproved"),
+                ModerateCommentAction::Delete => Some("notifications.events.commentDeleted"),
+                _ => None,
+            };
+            if let Some(i18n_key) = key {
+                crate::routes::notifications::notify_best_effort(
+                    &state.pool,
+                    hgoj_db::notifications::CreateNotificationInput {
+                        user_id: author_id,
+                        kind: hgoj_domain::notification_kind::CONTENT_MODERATED,
+                        i18n_key,
+                        payload: serde_json::json!({ "reason": req.reason.trim() }),
+                        actor_id: None,
+                        actor_nickname: "",
+                        actor_avatar_url: None,
+                        link_path: Some("/profile/comments"),
+                        dedupe_key: None,
+                    },
+                )
+                .await;
+            }
+        }
+    }
 
     Ok(Json(serde_json::json!({ "ok": true })))
 }

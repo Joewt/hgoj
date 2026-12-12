@@ -1,5 +1,15 @@
 import type { Component } from 'vue'
-import { DataBoard, Document, Collection, Coin, ChatDotRound, Setting, Lock } from '@element-plus/icons-vue'
+import {
+  Bell,
+  ChatDotRound,
+  Coin,
+  Collection,
+  DataBoard,
+  Document,
+  Lock,
+  Notebook,
+  Setting,
+} from '@element-plus/icons-vue'
 
 export interface ProfileMenuItem {
   /** Route name, e.g. `profile-overview` */
@@ -22,6 +32,8 @@ export const PROFILE_MENU: ProfileMenuGroup[] = [
       { name: 'profile-submissions', path: '/profile/submissions', labelKey: 'profile.menu.submissions', icon: Document },
       { name: 'profile-lists', path: '/profile/lists', labelKey: 'profile.menu.lists', icon: Collection },
       { name: 'profile-points', path: '/profile/points', labelKey: 'profile.menu.points', icon: Coin },
+      { name: 'profile-notifications', path: '/profile/notifications', labelKey: 'profile.menu.notifications', icon: Bell },
+      { name: 'profile-solutions', path: '/profile/solutions', labelKey: 'profile.menu.solutions', icon: Notebook },
       {
         name: 'profile-comments',
         path: '/profile/comments',

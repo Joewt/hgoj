@@ -330,22 +330,7 @@ pub async fn inspect_comment_target(
                 });
             }
             let active_contest = if cfg.lock_during_active_contest {
-                let (in_active,): (bool,) = sqlx::query_as(
-                    r#"
-                    SELECT EXISTS(
-                      SELECT 1
-                      FROM contest_problems cp
-                      JOIN contests c ON c.id = cp.contest_id
-                      WHERE cp.problem_id = $1
-                        AND c.start_at <= now()
-                        AND c.end_at >= now()
-                    )
-                    "#,
-                )
-                .bind(target_id)
-                .fetch_one(pool)
-                .await?;
-                in_active
+                crate::problems::is_problem_in_active_contest(pool, target_id).await?
             } else {
                 false
             };

@@ -414,6 +414,7 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             output_md: "a+b",
             sample_input: "1 2\n",
             sample_output: "3\n",
+            samples: None,
             hint_md: "",
             source: Some("UnitTest"),
             difficulty: 200,
@@ -438,6 +439,7 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             output_md: "",
             sample_input: "",
             sample_output: "",
+            samples: None,
             hint_md: "",
             source: None,
             difficulty: 400,
@@ -941,6 +943,7 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             output_md: None,
             sample_input: None,
             sample_output: None,
+            samples: None,
             hint_md: None,
             source: None,
             difficulty: None,
@@ -1921,4 +1924,491 @@ async fn audit_logs_support_filters_facets_and_retention() {
     .await
     .unwrap();
     assert_eq!(remaining, 0);
+}
+
+#[tokio::test]
+async fn v3_18_solutions_notifications_samples_and_sessions() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+
+    use hgoj_db::notifications::{
+        count_unread_notifications, create_notification, delete_notification, list_notifications,
+        mark_all_notifications_read, mark_notification_read, prune_old_notifications,
+        CreateNotificationInput,
+    };
+    use hgoj_db::points::{admin_adjust_user_points, AdminAdjustMode};
+    use hgoj_db::sessions::{
+        delete_other_user_sessions, delete_session_by_public_id, list_user_sessions,
+        rotate_session_for_user_with_meta, RevokeSessionOutcome,
+    };
+    use hgoj_db::solutions::{
+        admin_get_solution_detail, admin_moderate_solution, admin_solution_summary,
+        create_solution, get_solution_config, get_solution_detail, list_problem_solutions,
+        tip_solution, toggle_solution_like, update_solution, CreateSolutionInput,
+    };
+    use hgoj_domain::{
+        notification_kind, AvatarProvider, CommentStatus, ProblemSample, SessionMeta,
+        SolutionModerationAction, SolutionSort,
+    };
+
+    let admin = create_user(
+        &pool,
+        CreateUserInput {
+            username: &uniq("adm18"),
+            email: &format!("{}@example.com", uniq("adm18")),
+            email_verified: true,
+            password_hash: "hash",
+            nickname: "Admin18",
+            school: None,
+            role: UserRole::Admin,
+        },
+    )
+    .await
+    .unwrap();
+    let author = create_user(
+        &pool,
+        CreateUserInput {
+            username: &uniq("auth18"),
+            email: &format!("{}@example.com", uniq("auth18")),
+            email_verified: true,
+            password_hash: "hash",
+            nickname: "Author18",
+            school: None,
+            role: UserRole::User,
+        },
+    )
+    .await
+    .unwrap();
+    let tipper = create_user(
+        &pool,
+        CreateUserInput {
+            username: &uniq("tip18"),
+            email: &format!("{}@example.com", uniq("tip18")),
+            email_verified: true,
+            password_hash: "hash",
+            nickname: "Tipper18",
+            school: None,
+            role: UserRole::User,
+        },
+    )
+    .await
+    .unwrap();
+
+    // 1. Multi-samples creation & legacy sync
+    let multi = vec![
+        ProblemSample {
+            input: "1 2\n".into(),
+            output: "3\n".into(),
+            explanation: "1+2=3".into(),
+        },
+        ProblemSample {
+            input: "10 20\n".into(),
+            output: "30\n".into(),
+            explanation: String::new(),
+        },
+    ];
+    let prob = create_problem(
+        &pool,
+        CreateProblemInput {
+            title: &uniq("MultiSampleProb"),
+            statement_md: "desc",
+            input_md: "in",
+            output_md: "out",
+            sample_input: "",
+            sample_output: "",
+            samples: Some(&multi),
+            hint_md: "",
+            source: None,
+            difficulty: 100,
+            bank_id: None,
+            tag_ids: &[],
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: false,
+            is_visible: true,
+            created_by: Some(admin.id),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(prob.samples.len(), 2);
+    assert_eq!(prob.sample_input, "1 2\n");
+    assert_eq!(prob.sample_output, "3\n");
+
+    // 2. Active sessions listing & strict ownership revocation
+    let s1 = rotate_session_for_user_with_meta(
+        &pool,
+        None,
+        tipper.id,
+        &SessionMeta::from_request(
+            Some("10.0.0.1"),
+            Some("Chrome/131 Mac OS X"),
+            "password",
+            false,
+        ),
+    )
+    .await
+    .unwrap();
+    let s2 = rotate_session_for_user_with_meta(
+        &pool,
+        None,
+        tipper.id,
+        &SessionMeta::from_request(
+            Some("10.0.0.2"),
+            Some("HGOJDesktop/3.18 Windows"),
+            "device_auth",
+            true,
+        ),
+    )
+    .await
+    .unwrap();
+    let sessions = list_user_sessions(&pool, tipper.id).await.unwrap();
+    assert_eq!(sessions.len(), 2);
+    // Cannot revoke own current session
+    assert_eq!(
+        delete_session_by_public_id(&pool, s1.public_id, tipper.id, &s1.id)
+            .await
+            .unwrap(),
+        RevokeSessionOutcome::CannotRevokeCurrent
+    );
+    // Another user cannot revoke tipper's session (IDOR protection)
+    assert_eq!(
+        delete_session_by_public_id(&pool, s2.public_id, author.id, "other")
+            .await
+            .unwrap(),
+        RevokeSessionOutcome::NotFound
+    );
+    // Owner can revoke other session
+    assert_eq!(
+        delete_session_by_public_id(&pool, s2.public_id, tipper.id, &s1.id)
+            .await
+            .unwrap(),
+        RevokeSessionOutcome::Revoked
+    );
+    let _s3 = rotate_session_for_user_with_meta(&pool, None, tipper.id, &SessionMeta::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        delete_other_user_sessions(&pool, tipper.id, &s1.id)
+            .await
+            .unwrap(),
+        1
+    );
+
+    // 3. Notifications dedupe, read, read-all, delete & prune
+    let n1 = create_notification(
+        &pool,
+        CreateNotificationInput {
+            user_id: author.id,
+            kind: notification_kind::SOLUTION_TIPPED,
+            i18n_key: "notifications.events.solutionTipped",
+            payload: serde_json::json!({"amount": 10}),
+            actor_id: Some(tipper.id),
+            actor_nickname: &tipper.nickname,
+            actor_avatar_url: None,
+            link_path: Some("/problems/1?tab=solutions"),
+            dedupe_key: Some("tip:1"),
+        },
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    // Dedupe key prevents duplicate insert
+    let dup = create_notification(
+        &pool,
+        CreateNotificationInput {
+            user_id: author.id,
+            kind: notification_kind::SOLUTION_TIPPED,
+            i18n_key: "notifications.events.solutionTipped",
+            payload: serde_json::json!({"amount": 10}),
+            actor_id: Some(tipper.id),
+            actor_nickname: &tipper.nickname,
+            actor_avatar_url: None,
+            link_path: Some("https://evil.example"),
+            dedupe_key: Some("tip:1"),
+        },
+    )
+    .await
+    .unwrap();
+    assert!(dup.is_none());
+    assert_eq!(
+        count_unread_notifications(&pool, author.id).await.unwrap(),
+        1
+    );
+    let (n_items, n_total) = list_notifications(&pool, author.id, true, None, 1, 10)
+        .await
+        .unwrap();
+    assert_eq!(n_total, 1);
+    assert_eq!(n_items[0].id, n1);
+    assert!(mark_notification_read(&pool, author.id, n1).await.unwrap());
+    assert_eq!(
+        count_unread_notifications(&pool, author.id).await.unwrap(),
+        0
+    );
+    assert_eq!(
+        mark_all_notifications_read(&pool, author.id, None)
+            .await
+            .unwrap(),
+        0
+    );
+    assert!(delete_notification(&pool, author.id, n1).await.unwrap());
+    let _ = prune_old_notifications(&pool, 90).await.unwrap();
+
+    // 4. Solutions CRUD, self-like forbidden, tipping dual-track & idempotency
+    let sol_id = create_solution(
+        &pool,
+        CreateSolutionInput {
+            problem_id: prob.id,
+            author_id: author.id,
+            language_id: Some(1),
+            title: "C++ O(1) Solution",
+            summary: "Direct sum",
+            content_md: "Simply read a and b and output a + b in constant time.",
+            content_hash: "hash18",
+            status: CommentStatus::Published,
+            client_ip: "127.0.0.1",
+            matched_rules: &[],
+        },
+    )
+    .await
+    .unwrap();
+
+    // Self-like rejected
+    assert!(toggle_solution_like(&pool, sol_id, author.id, false)
+        .await
+        .is_err());
+    let (liked, cnt) = toggle_solution_like(&pool, sol_id, tipper.id, false)
+        .await
+        .unwrap();
+    assert!(liked && cnt == 1);
+
+    // Grant tipper 100 balance & lifetime points
+    admin_adjust_user_points(
+        &pool,
+        tipper.id,
+        AdminAdjustMode::Grant,
+        100,
+        "test grant",
+        admin.id,
+    )
+    .await
+    .unwrap();
+    let sol_cfg = get_solution_config(&pool).await.unwrap();
+
+    // Self-tip rejected
+    assert!(
+        tip_solution(&pool, sol_id, author.id, 10, "", None, &sol_cfg, false)
+            .await
+            .is_err()
+    );
+
+    // Valid tip with idempotency key
+    let t1 = tip_solution(
+        &pool,
+        sol_id,
+        tipper.id,
+        20,
+        "Great!",
+        Some("req-1"),
+        &sol_cfg,
+        false,
+    )
+    .await
+    .unwrap();
+    assert!(!t1.idempotent_replay);
+    assert_eq!(t1.tipper_balance_after, 80);
+    assert_eq!(t1.solution_tip_count, 1);
+    assert_eq!(t1.solution_tip_user_count, 1);
+    assert_eq!(t1.solution_tip_points_total, 20);
+
+    // Replay same key & same params succeeds without double charge
+    let t1_replay = tip_solution(
+        &pool,
+        sol_id,
+        tipper.id,
+        20,
+        "Great!",
+        Some("req-1"),
+        &sol_cfg,
+        false,
+    )
+    .await
+    .unwrap();
+    assert!(t1_replay.idempotent_replay);
+    assert_eq!(t1_replay.tip_id, t1.tip_id);
+
+    // Replay same key with different amount conflicts
+    assert!(tip_solution(
+        &pool,
+        sol_id,
+        tipper.id,
+        30,
+        "",
+        Some("req-1"),
+        &sol_cfg,
+        false
+    )
+    .await
+    .is_err());
+
+    // Second tip by same tipper increases tip_count to 2 while distinct tip_user_count remains 1
+    let t2 = tip_solution(
+        &pool,
+        sol_id,
+        tipper.id,
+        10,
+        "Again!",
+        Some("req-2"),
+        &sol_cfg,
+        false,
+    )
+    .await
+    .unwrap();
+    assert_eq!(t2.solution_tip_count, 2);
+    assert_eq!(t2.solution_tip_user_count, 1);
+    assert_eq!(t2.solution_tip_points_total, 30);
+
+    // Verify dual-track invariant: tipper lifetime unchanged (100), author lifetime unchanged (0) while balance increased (+30)
+    let tipper_after = find_by_id(&pool, tipper.id).await.unwrap().unwrap();
+    let author_after = find_by_id(&pool, author.id).await.unwrap().unwrap();
+    assert_eq!(tipper_after.points_balance, 70);
+    assert_eq!(tipper_after.lifetime_points, 100);
+    assert_eq!(author_after.points_balance, 30);
+    assert_eq!(author_after.lifetime_points, 0);
+
+    // Admin feature & detail check
+    let mod_out = admin_moderate_solution(
+        &pool,
+        sol_id,
+        SolutionModerationAction::Feature,
+        admin.id,
+        "excellent",
+    )
+    .await
+    .unwrap();
+    assert!(mod_out.is_featured);
+    assert!(!mod_out.was_featured);
+    let mod_again = admin_moderate_solution(
+        &pool,
+        sol_id,
+        SolutionModerationAction::Feature,
+        admin.id,
+        "excellent",
+    )
+    .await
+    .unwrap();
+    assert!(mod_again.was_featured);
+    assert!(mod_again.is_featured);
+    let summary = admin_solution_summary(&pool).await.unwrap();
+    assert!(summary.featured_total >= 1);
+    let detail = admin_get_solution_detail(&pool, sol_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(detail.item.tip_points_total, 30);
+
+    let (pub_list, pub_total) = list_problem_solutions(
+        &pool,
+        prob.id,
+        None,
+        true,
+        SolutionSort::Recommended,
+        Some(tipper.id),
+        false,
+        AvatarProvider::None,
+        1,
+        10,
+    )
+    .await
+    .unwrap();
+    assert_eq!(pub_total, 1);
+    assert_eq!(pub_list[0].tip_user_count, 1);
+
+    let pub_detail =
+        get_solution_detail(&pool, sol_id, Some(tipper.id), false, AvatarProvider::None)
+            .await
+            .unwrap();
+    assert_eq!(pub_detail.recent_tips.len(), 2);
+
+    // Editing must not un-hide a reported solution or auto-approve a pending one.
+    sqlx::query("UPDATE solutions SET status = 'hidden_by_reports' WHERE id = $1")
+        .bind(sol_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    update_solution(
+        &pool,
+        sol_id,
+        author.id,
+        false,
+        false,
+        Some(1),
+        "C++ O(1) Solution",
+        "Direct sum",
+        "Simply read a and b and output a + b. This is still the same solution.",
+        "hash18b",
+        true,
+        &[],
+    )
+    .await
+    .unwrap();
+    let (status,): (CommentStatus,) = sqlx::query_as("SELECT status FROM solutions WHERE id = $1")
+        .bind(sol_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(status, CommentStatus::HiddenByReports);
+
+    sqlx::query("UPDATE solutions SET status = 'pending_review' WHERE id = $1")
+        .bind(sol_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    update_solution(
+        &pool,
+        sol_id,
+        author.id,
+        false,
+        false,
+        Some(1),
+        "C++ O(1) Solution",
+        "Direct sum",
+        "Updated content that is clean and long enough for review.",
+        "hash18c",
+        true,
+        &[],
+    )
+    .await
+    .unwrap();
+    let (status,): (CommentStatus,) = sqlx::query_as("SELECT status FROM solutions WHERE id = $1")
+        .bind(sol_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(status, CommentStatus::PendingReview);
+
+    // Clearing a language is persisted as NULL.
+    update_solution(
+        &pool,
+        sol_id,
+        author.id,
+        false,
+        false,
+        None,
+        "C++ O(1) Solution",
+        "Direct sum",
+        "Updated content that is clean and long enough for review.",
+        "hash18d",
+        false,
+        &[],
+    )
+    .await
+    .unwrap();
+    let (lang,): (Option<i16>,) = sqlx::query_as("SELECT language_id FROM solutions WHERE id = $1")
+        .bind(sol_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(lang, None);
 }

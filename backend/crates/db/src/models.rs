@@ -1,5 +1,7 @@
 use chrono::{DateTime, Utc};
-use hgoj_domain::{JudgeCaseDetail, JudgeResult, ScoringRule, SubmissionStatus, UserRole};
+use hgoj_domain::{
+    JudgeCaseDetail, JudgeResult, ProblemSample, ScoringRule, SubmissionStatus, UserRole,
+};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use utoipa::ToSchema;
@@ -34,9 +36,16 @@ pub struct UserRow {
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct SessionRow {
     pub id: String,
+    pub public_id: Uuid,
     pub user_id: Option<i64>,
     pub csrf_token: String,
     pub data: Json<serde_json::Value>,
+    pub ip: String,
+    pub user_agent: String,
+    pub auth_method: String,
+    pub client_type: String,
+    pub device_label: String,
+    pub last_seen_at: DateTime<Utc>,
     pub expires_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
 }
@@ -116,6 +125,8 @@ pub struct ProblemRow {
     pub output_md: String,
     pub sample_input: String,
     pub sample_output: String,
+    #[sqlx(json)]
+    pub samples: Vec<ProblemSample>,
     pub hint_md: String,
     pub source: Option<String>,
     pub difficulty: i16,
@@ -133,6 +144,7 @@ pub struct ProblemRow {
     pub spj_sha256: Option<String>,
     pub testdata_sha256: Option<String>,
     pub is_visible: bool,
+    pub solutions_locked: bool,
     pub test_case_count: i32,
     pub data_updated_at: Option<DateTime<Utc>>,
     pub accepted_count: i32,

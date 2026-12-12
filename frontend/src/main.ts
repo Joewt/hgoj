@@ -1,10 +1,12 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { VueQueryPlugin } from '@tanstack/vue-query'
-import ElementPlus from 'element-plus'
-import 'element-plus/dist/index.css'
+import { ElLoading } from 'element-plus'
+import 'element-plus/theme-chalk/base.css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
-import 'katex/dist/katex.min.css'
+import 'element-plus/theme-chalk/el-message.css'
+import 'element-plus/theme-chalk/el-message-box.css'
+import 'element-plus/theme-chalk/el-loading.css'
 import '@/styles/theme.css'
 
 import App from './App.vue'
@@ -23,7 +25,7 @@ app.use(pinia)
 app.use(router)
 app.use(i18n)
 app.use(VueQueryPlugin)
-app.use(ElementPlus)
+app.use(ElLoading)
 
 const authStore = useAuthStore(pinia)
 useThemeStore(pinia).initTheme()

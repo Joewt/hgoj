@@ -59,6 +59,7 @@ const batchForm = reactive({
 
 const dialogVisible = ref(false)
 const editingId = ref<number | null>(null)
+const initialSolutionsLocked = ref(false)
 const saving = ref(false)
 const importingFps = ref(false)
 const fpsInputRef = ref<HTMLInputElement | null>(null)
@@ -71,11 +72,13 @@ const form = reactive({
   memory_limit_kb: 262144,
   is_special_judge: false,
   is_visible: true,
+  solutions_locked: false,
   statement_md: '',
   input_md: '',
   output_md: '',
   sample_input: '',
   sample_output: '',
+  samples: [] as { input: string; output: string; explanation: string }[],
   hint_md: '',
   source: '',
 })
@@ -186,6 +189,7 @@ async function handleBatchSave() {
 function openCreate() {
   editingId.value = null
   const mainBank = banks.value.find((b) => b.slug === 'main') ?? banks.value[0]
+  initialSolutionsLocked.value = false
   Object.assign(form, {
     title: '',
     difficulty: 0,
@@ -195,11 +199,13 @@ function openCreate() {
     memory_limit_kb: 262144,
     is_special_judge: false,
     is_visible: true,
+    solutions_locked: false,
     statement_md: '',
     input_md: '',
     output_md: '',
     sample_input: '',
     sample_output: '',
+    samples: [{ input: '', output: '', explanation: '' }],
     hint_md: '',
     source: '',
   })
@@ -215,6 +221,7 @@ async function openEdit(id: number) {
     return
   }
   editingId.value = id
+  initialSolutionsLocked.value = data.solutions_locked
   Object.assign(form, {
     title: data.title,
     difficulty: data.difficulty,
@@ -224,40 +231,88 @@ async function openEdit(id: number) {
     memory_limit_kb: data.memory_limit_kb,
     is_special_judge: data.is_special_judge,
     is_visible: data.is_visible,
+    solutions_locked: data.solutions_locked,
     statement_md: data.statement_md,
     input_md: data.input_md,
     output_md: data.output_md,
     sample_input: data.sample_input,
     sample_output: data.sample_output,
+    samples:
+      Array.isArray(data.samples) && data.samples.length > 0
+        ? data.samples.map((s) => ({
+            input: s.input ?? '',
+            output: s.output ?? '',
+            explanation: s.explanation ?? '',
+          }))
+        : data.sample_input || data.sample_output
+          ? [{ input: data.sample_input, output: data.sample_output, explanation: '' }]
+          : [],
     hint_md: data.hint_md,
     source: data.source ?? '',
   })
   dialogVisible.value = true
 }
 
+function addSampleRow() {
+  if (form.samples.length >= 20) return
+  form.samples.push({ input: '', output: '', explanation: '' })
+}
+
+function removeSampleRow(idx: number) {
+  form.samples.splice(idx, 1)
+}
+
+function moveSampleRow(idx: number, delta: number) {
+  const next = idx + delta
+  if (next < 0 || next >= form.samples.length) return
+  const [item] = form.samples.splice(idx, 1)
+  if (item) form.samples.splice(next, 0, item)
+}
+
 async function handleSave() {
   saving.value = true
   try {
-    if (editingId.value === null) {
-      const { error } = await api.POST('/api/v1/admin/problems', {
-        body: {
-          ...form,
-          source: form.source.trim() || null,
-        },
+    const cleanedSamples = form.samples.filter(
+      (s) => s.input.length > 0 || s.output.length > 0 || s.explanation.trim().length > 0,
+    )
+    const firstSample = cleanedSamples[0]
+    const { solutions_locked: locked, ...problemForm } = form
+    const payload = {
+      ...problemForm,
+      sample_input: firstSample?.input ?? '',
+      sample_output: firstSample?.output ?? '',
+      samples: cleanedSamples,
+      source: form.source.trim() || null,
+    }
+    const wasCreate = editingId.value === null
+    let savedId: number | null = editingId.value
+    if (wasCreate) {
+      const { data, error } = await api.POST('/api/v1/admin/problems', {
+        body: payload,
       })
-      if (error) throw new Error(extractApiError(error, 'adminProblems.form.createFailed'))
-      ElMessage.success(t('adminProblems.form.createSuccess'))
+      if (error || !data) throw new Error(extractApiError(error, 'adminProblems.form.createFailed'))
+      savedId = data.id
+      // Switch dialog into edit mode immediately so a retry on lock update never creates a duplicate problem
+      editingId.value = savedId
     } else {
       const { error } = await api.PATCH('/api/v1/admin/problems/{id}', {
-        params: { path: { id: editingId.value } },
-        body: {
-          ...form,
-          source: form.source.trim() || null,
-        },
+        params: { path: { id: editingId.value! } },
+        body: payload,
       })
       if (error) throw new Error(extractApiError(error, 'adminProblems.form.updateFailed'))
-      ElMessage.success(t('adminProblems.form.updateSuccess'))
     }
+    if (savedId !== null && locked !== initialSolutionsLocked.value) {
+      const { error: lockError } = await api.PATCH('/api/v1/admin/problems/{id}/solutions-lock', {
+        params: { path: { id: savedId } },
+        body: { locked },
+      })
+      if (lockError) {
+        await fetchList()
+        throw new Error(extractApiError(lockError, 'adminProblems.form.lockUpdateFailed'))
+      }
+      initialSolutionsLocked.value = locked
+    }
+    ElMessage.success(t(wasCreate ? 'adminProblems.form.createSuccess' : 'adminProblems.form.updateSuccess'))
     dialogVisible.value = false
     await fetchList()
   } catch (e: unknown) {
@@ -493,6 +548,7 @@ onMounted(async () => {
             <div style="display: flex; gap: 16px; padding-top: 4px">
               <el-checkbox v-model="form.is_visible">{{ t('adminProblems.form.publicVisible') }}</el-checkbox>
               <el-checkbox v-model="form.is_special_judge">SPJ</el-checkbox>
+              <el-checkbox v-model="form.solutions_locked">{{ t('adminProblems.form.solutionsLocked') }}</el-checkbox>
             </div>
           </el-form-item>
         </div>
@@ -532,13 +588,54 @@ onMounted(async () => {
           </el-form-item>
         </div>
 
-        <div class="grid-2">
-          <el-form-item :label="t('adminProblems.form.sampleInput')">
-            <el-input v-model="form.sample_input" type="textarea" :rows="3" class="mono" />
-          </el-form-item>
-          <el-form-item :label="t('adminProblems.form.sampleOutput')">
-            <el-input v-model="form.sample_output" type="textarea" :rows="3" class="mono" />
-          </el-form-item>
+        <div class="samples-editor">
+          <div class="samples-editor-head">
+            <span class="samples-editor-title">{{ t('adminProblems.form.samplesTitle') }}</span>
+            <el-button size="small" plain :disabled="form.samples.length >= 20" @click="addSampleRow">
+              + {{ t('adminProblems.form.addSample') }}
+            </el-button>
+          </div>
+          <p v-if="form.samples.length === 0" class="samples-empty-hint">
+            {{ t('adminProblems.form.samplesEmptyHint') }}
+          </p>
+          <div v-for="(sample, idx) in form.samples" :key="idx" class="sample-editor-card">
+            <div class="sample-editor-card-head">
+              <span class="sample-editor-label">
+                {{ t('adminProblems.form.sampleGroupLabel', { index: idx + 1 }) }}
+              </span>
+              <div class="sample-editor-actions">
+                <el-button size="small" text :disabled="idx === 0" @click="moveSampleRow(idx, -1)">
+                  {{ t('adminProblems.form.moveUp') }}
+                </el-button>
+                <el-button
+                  size="small"
+                  text
+                  :disabled="idx === form.samples.length - 1"
+                  @click="moveSampleRow(idx, 1)"
+                >
+                  {{ t('adminProblems.form.moveDown') }}
+                </el-button>
+                <el-button size="small" text type="danger" @click="removeSampleRow(idx)">
+                  {{ t('adminProblems.form.removeSample') }}
+                </el-button>
+              </div>
+            </div>
+            <div class="grid-2">
+              <el-form-item :label="t('adminProblems.form.sampleInput')">
+                <el-input v-model="sample.input" type="textarea" :rows="3" class="mono" />
+              </el-form-item>
+              <el-form-item :label="t('adminProblems.form.sampleOutput')">
+                <el-input v-model="sample.output" type="textarea" :rows="3" class="mono" />
+              </el-form-item>
+            </div>
+            <el-form-item :label="t('adminProblems.form.sampleExplanation')">
+              <el-input
+                v-model="sample.explanation"
+                :placeholder="t('adminProblems.form.sampleExplanationPlaceholder')"
+                maxlength="2000"
+              />
+            </el-form-item>
+          </div>
         </div>
 
         <div class="grid-2">
@@ -672,4 +769,52 @@ onMounted(async () => {
 .pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.samples-editor {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background: var(--bg-subtle);
+}
+.samples-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+.samples-editor-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+.samples-empty-hint {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.sample-editor-card {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  margin-bottom: var(--space-3);
+}
+.sample-editor-card:last-child {
+  margin-bottom: 0;
+}
+.sample-editor-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+.sample-editor-label {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+.sample-editor-actions {
+  display: flex;
+  gap: var(--space-1);
+}
 </style>

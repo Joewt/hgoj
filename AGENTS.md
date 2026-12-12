@@ -9,8 +9,8 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.17.0`（MINOR，通用日志审计：领域 `AuditEvent` + 管理端审计中间件 + 登录/账号安全事件 + 多维查询/CSV/按分类保留 + Admin「日志审计」页面；继承 `v3.16.3` 桌面图标、`v3.16.2` 桌面工作台 PTY 修复等，判题仍在远端）。
-  - **下一迭代候选**：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
+  - **当前代码基线**：`v3.18.0`（MINOR，社区盘活与全站体验升级：独立题解与积分打赏、站内通知中心、题目多组样例、活跃会话与设备管理、用户自助换绑邮箱、前端 Element Plus 按需引入与 Rolldown 拆包瘦身；继承 `v3.17.0` 通用日志审计与 `v3.16.x` 桌面工作台，判题仍在远端）。
+  - **后续版本 TODO 候选**：题面图床/图库（图片上传与图库管理）、教学班级/课程作业与赛中答疑（Clarifications）、悬赏问答/积分商店、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
 
 ---
 
@@ -23,7 +23,8 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 通用日志审计（当前基线 `v3.17.0`）：[`PRD`](docs/releases/v3.17.0/PRD.md) · [`DESIGN`](docs/releases/v3.17.0/DESIGN.md) · [`TASKS`](docs/releases/v3.17.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.17.0/RELEASE_NOTES.md)
+   - 社区盘活与全站体验升级（当前基线 `v3.18.0`）：[`PRD`](docs/releases/v3.18.0/PRD.md) · [`DESIGN`](docs/releases/v3.18.0/DESIGN.md) · [`TASKS`](docs/releases/v3.18.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.18.0/RELEASE_NOTES.md)
+   - 通用日志审计（`v3.17.0`）：[`PRD`](docs/releases/v3.17.0/PRD.md) · [`DESIGN`](docs/releases/v3.17.0/DESIGN.md) · [`TASKS`](docs/releases/v3.17.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.17.0/RELEASE_NOTES.md)
    - 桌面客户端三平台品牌图标补全（`v3.16.3`）：[`RELEASE_NOTES`](docs/releases/v3.16.3/RELEASE_NOTES.md)
    - 桌面工作台 PTY 与本地 WS 修复（`v3.16.2`）：[`RELEASE_NOTES`](docs/releases/v3.16.2/RELEASE_NOTES.md)
    - 工具链按需下载优化（`v3.16.1`）：[`PRD`](docs/releases/v3.16.1/PRD.md) · [`DESIGN`](docs/releases/v3.16.1/DESIGN.md) · [`TASKS`](docs/releases/v3.16.1/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.16.1/RELEASE_NOTES.md)
@@ -41,7 +42,7 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0018 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0019 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
@@ -58,7 +59,8 @@ backend/
 │   ├── 0014_rust_language.sql            # languages 追加 Rust（id=21，默认启用），不改动已有语言行
 │   ├── 0015_global_discussions.sql       # global 评论目标、discussion_channels 与动态流索引
 │   ├── 0016_device_auth.sql              # 桌面客户端系统浏览器设备授权 device_auth_requests 表
-│   └── 0017_audit_logs.sql               # 通用日志审计 audit_logs（动态维度 + details JSON + 多维索引）
+│   ├── 0017_audit_logs.sql               # 通用日志审计 audit_logs（动态维度 + details JSON + 多维索引）
+│   └── 0018_community_and_ux.sql         # 独立题解与打赏、站内通知、题目多组样例、活跃会话元数据
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）
@@ -66,7 +68,7 @@ backend/
     ├── judge/src/                        # 判题守护进程（纯 WS/HTTP 与 API 通信，禁止直连 DB/Redis）
     └── api/src/
         ├── routes/mod.rs                 # 全部 HTTP 路由总入口
-        ├── routes/{problems,submissions,contests,admin,auth,extras,fps,judges,runs,audit}.rs
+        ├── routes/{problems,submissions,contests,admin,auth,extras,fps,judges,runs,audit,notifications,solutions}.rs
         ├── auth_extract.rs               # Session 加载、CSRF 校验、require_user/teacher/admin
         ├── audit/                        # 通用审计事件、AuditRecorder、动作注册表与中间件
         ├── openapi.rs                    # utoipa OpenAPI 注册中心（含 API 版本号）
@@ -79,8 +81,8 @@ frontend/
     ├── api/client.ts                     # openapi-fetch 封装、CSRF 头自动注入、常用类型别名
     ├── api/schema.d.ts                   # ⚠️ 自动生成，禁止手动编辑！运行 scripts/export-openapi.sh 更新
     ├── router/index.ts                   # 公开与 /admin 路由及角色守卫（meta.titleKey 驱动标题）
-    ├── i18n/                             # 语言注册表、26 个命名空间语言包、标题/日期工具、CONVENTIONS.md
-    ├── stores/{auth,theme,locale}.ts     # Pinia 登录态、亮暗主题与当前语言
+    ├── i18n/                             # 语言注册表、28 个命名空间语言包、标题/日期工具、CONVENTIONS.md
+    ├── stores/{auth,theme,locale,notifications}.ts # Pinia 登录态、亮暗主题、当前语言与站内通知
     ├── styles/theme.css                  # CSS 变量（亮/暗双主题、verdict 配色、surface-card）
     ├── components/                       # MarkdownView、CodeEditor、ResultBadge、TestcaseGrid 等
     └── views/                            # 公开页（ProblemListView、ProblemDetailView...）与 views/admin/

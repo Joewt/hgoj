@@ -62,6 +62,8 @@ const reasonOptions: PointReason[] = [
   'admin_penalty',
   'plagiarism_clawback',
   'contest_dq_clawback',
+  'solution_tip_sent',
+  'solution_tip_received',
 ]
 
 // Manual adjust dialog state
@@ -229,6 +231,7 @@ function reasonTagType(reason: PointReason): 'success' | 'warning' | 'danger' | 
     case 'daily_first_ac':
     case 'email_verified':
     case 'historical_backfill':
+    case 'solution_tip_received':
       return 'success'
     case 'contest_participation':
     case 'contest_medal':
@@ -236,6 +239,7 @@ function reasonTagType(reason: PointReason): 'success' | 'warning' | 'danger' | 
     case 'admin_grant':
       return 'primary'
     case 'admin_spend':
+    case 'solution_tip_sent':
       return 'info'
     case 'admin_penalty':
     case 'plagiarism_clawback':

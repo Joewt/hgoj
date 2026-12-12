@@ -5,6 +5,7 @@ export default {
   emailVerificationRequired: '请先在个人中心验证邮箱后再提交公开题代码或运行在线自测（验证可获 +1 积分）',
   tabs: {
     statement: '题面',
+    solutions: '题解',
     discussion: '讨论',
   },
   favorite: {
@@ -36,8 +37,13 @@ export default {
     inputFormat: '输入格式',
     outputFormat: '输出格式',
     samples: '样例',
+    sampleGroup: '样例 {index}',
     sampleInput: '输入',
     sampleOutput: '输出',
+    sampleExplanation: '样例说明',
+    fillIntoCustomRun: '填入自测',
+    filledIntoCustomRun: '已将样例 {index} 填入在线自测输入框',
+    showAllSamples: '展开其余 {count} 组样例',
     hint: '提示',
   },
   tags: {

@@ -38,6 +38,7 @@
 | **v3.16.2** | 已发布 | 2026-12-08 | PATCH：修复桌面工作台内置终端卡在「正在连接本地 PTY…」问题（新增一次性 WS 握手票据兼容 macOS WKWebView，修复 `WorkbenchTerminal.vue` 响应式更新与失败态展示，覆盖 PTY / LSP / DAP 三通道） | 无新增 | [发布说明](v3.16.2/RELEASE_NOTES.md) |
 | **v3.16.3** | 已发布 | 2026-12-08 | PATCH：桌面客户端三平台品牌应用图标与系统托盘图标补全（由 `favicon.svg` 生成完整 10 规格 macOS `icon.icns`、7 分辨率 Windows `icon.ico`、透明底 macOS 菜单栏模板图标 `tray-template.png` 及全套 PNG） | 无新增 | [发布说明](v3.16.3/RELEASE_NOTES.md) |
 | **v3.17.0** | 已发布 | 2026-12-10 | MINOR：通用日志审计（AuditEvent + 管理端中间件 + 登录安全事件 + 多维查询/CSV/按分类保留 + Admin 页面；可扩展新来源/分类/动作） | `0017` | [PRD](v3.17.0/PRD.md) · [技术设计](v3.17.0/DESIGN.md) · [实施清单](v3.17.0/TASKS.md) · [发布说明](v3.17.0/RELEASE_NOTES.md) |
+| **v3.18.0** | 已发布 | 2026-12-12 | MINOR：社区盘活与全站体验升级（独立题解区与积分打赏、站内通知中心、题目多组样例、活跃会话与设备管理、用户自助换绑邮箱、前端 Element Plus 按需引入与拆包瘦身） | `0018` | [PRD](v3.18.0/PRD.md) · [技术设计](v3.18.0/DESIGN.md) · [实施清单](v3.18.0/TASKS.md) · [发布说明](v3.18.0/RELEASE_NOTES.md) |
 
 > 历史版本 `v1.0`、`v1.1`、`v2.0.0` 为早期 Go + MySQL + C 判题核心实现，保留于对应 Git Tag；自 **v3.0.0** 起采用本规范统一管理。
 

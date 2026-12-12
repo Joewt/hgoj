@@ -44,6 +44,7 @@ pub struct CreateProblemRequest {
     pub sample_input: String,
     #[serde(default)]
     pub sample_output: String,
+    pub samples: Option<Vec<hgoj_domain::ProblemSample>>,
     #[serde(default)]
     pub hint_md: String,
     pub source: Option<String>,
@@ -72,6 +73,7 @@ pub struct UpdateProblemRequest {
     pub output_md: Option<String>,
     pub sample_input: Option<String>,
     pub sample_output: Option<String>,
+    pub samples: Option<Vec<hgoj_domain::ProblemSample>>,
     pub hint_md: Option<String>,
     pub source: Option<Option<String>>,
     pub difficulty: Option<i16>,
@@ -206,6 +208,13 @@ pub async fn admin_create_problem(
         }
     }
 
+    let (normalized_samples, normalized_sin, normalized_sout) =
+        hgoj_domain::normalize_problem_samples(
+            req.samples.clone(),
+            &req.sample_input,
+            &req.sample_output,
+        )?;
+
     let problem = create_problem(
         &state.pool,
         CreateProblemInput {
@@ -213,8 +222,9 @@ pub async fn admin_create_problem(
             statement_md: &req.statement_md,
             input_md: &req.input_md,
             output_md: &req.output_md,
-            sample_input: &req.sample_input,
-            sample_output: &req.sample_output,
+            sample_input: &normalized_sin,
+            sample_output: &normalized_sout,
+            samples: Some(&normalized_samples),
             hint_md: &req.hint_md,
             source: req.source.as_deref(),
             difficulty: req.difficulty,
@@ -281,6 +291,10 @@ pub async fn admin_update_problem(
         }
     }
 
+    if let Some(ref samples) = req.samples {
+        hgoj_domain::validate_problem_samples(samples)?;
+    }
+
     let source_ref = req.source.as_ref().map(|opt| opt.as_deref());
     let updated = update_problem(
         &state.pool,
@@ -292,6 +306,7 @@ pub async fn admin_update_problem(
             output_md: req.output_md.as_deref(),
             sample_input: req.sample_input.as_deref(),
             sample_output: req.sample_output.as_deref(),
+            samples: req.samples.as_deref(),
             hint_md: req.hint_md.as_deref(),
             source: source_ref,
             difficulty: req.difficulty,

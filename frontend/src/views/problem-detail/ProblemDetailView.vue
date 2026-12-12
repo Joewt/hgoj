@@ -53,12 +53,17 @@ const sourceCode = ref('')
 const fontSize = ref(14)
 const isSplitLayout = ref(true)
 
-/** 读取 ?tab=discussion（仅练习题目有讨论 Tab；比赛题目讨论区在比赛详情页）。 */
-function tabFromQuery(): 'statement' | 'discussion' {
-  return route.query.tab === 'discussion' && !contestId.value ? 'discussion' : 'statement'
+/** 读取 ?tab=solutions|discussion（仅练习题目有题解/讨论 Tab；比赛题目讨论区在比赛详情页）。 */
+function tabFromQuery(): 'statement' | 'solutions' | 'discussion' {
+  if (contestId.value) return 'statement'
+  if (route.hash.startsWith('#solution-')) return 'solutions'
+  if (route.hash.startsWith('#comment-')) return 'discussion'
+  if (route.query.tab === 'solutions') return 'solutions'
+  if (route.query.tab === 'discussion') return 'discussion'
+  return 'statement'
 }
 
-const leftTab = ref<'statement' | 'discussion'>(tabFromQuery())
+const leftTab = ref<'statement' | 'solutions' | 'discussion'>(tabFromQuery())
 const leftRatio = ref(48)
 const showDrawer = ref(false)
 const drawerTab = ref<'run' | 'submit'>('submit')
@@ -212,10 +217,17 @@ function stopCustomPoll() {
   }
 }
 
-function fillSampleInput() {
-  customInput.value = problem.value?.sample_input ?? ''
+function fillSampleInput(input?: string, index?: number) {
+  const firstSample =
+    problem.value?.samples && problem.value.samples.length > 0
+      ? problem.value.samples[0].input
+      : (problem.value?.sample_input ?? '')
+  customInput.value = input !== undefined ? input : firstSample
   drawerTab.value = 'run'
   showDrawer.value = true
+  if (index !== undefined) {
+    ElMessage.success(t('problemDetail.statement.filledIntoCustomRun', { index }))
+  }
 }
 
 async function handleCustomRun() {
@@ -405,23 +417,31 @@ async function loadProblem() {
   }
 }
 
-// ?tab=discussion 深链：读取 + 监听 + 回写（保留其他查询参数）
+// ?tab=solutions|discussion 与 #solution-/#comment- 深链：读取 + 监听 + 回写（保留其他查询参数）
 watch(
-  () => route.query.tab,
+  [() => route.query.tab, () => route.hash],
   () => {
     const next = tabFromQuery()
     if (next !== leftTab.value) leftTab.value = next
   },
 )
 
-watch(leftTab, (tab) => {
-  if (tabFromQuery() === tab) return
+function syncTabUrl() {
+  const tab = leftTab.value
+  const keepHash =
+    (tab === 'solutions' && route.hash.startsWith('#solution-')) ||
+    (tab === 'discussion' && route.hash.startsWith('#comment-'))
+  const nextHash = keepHash ? route.hash : ''
+  const expectedQueryTab = tab === 'statement' ? undefined : tab
+  if (route.query.tab === expectedQueryTab && route.hash === nextHash) return
   const query: LocationQueryRaw = { ...route.query }
-  if (tab === 'discussion') query.tab = 'discussion'
+  if (expectedQueryTab) query.tab = expectedQueryTab
   else delete query.tab
-  // 切回题面时不再保留楼层锚点
-  void router.replace({ query, hash: tab === 'discussion' ? route.hash : '' })
-})
+  // 切换 Tab 时仅保留与目标 Tab 匹配的锚点，避免 #solution- / #comment- 相互卡死
+  void router.replace({ query, hash: nextHash })
+}
+
+watch(leftTab, syncTabUrl)
 
 const problemRouteKey = computed(() =>
   [route.params.contestId ?? '', route.params.label ?? '', route.params.id ?? ''].join('/'),
@@ -459,6 +479,7 @@ async function handleOpenWorkbench() {
 }
 
 onMounted(() => {
+  syncTabUrl()
   void loadProblem()
   if (isDesktop() && typeof BroadcastChannel !== 'undefined') {
     try {
@@ -496,6 +517,7 @@ onBeforeUnmount(() => {
         v-model:left-tab="leftTab"
         v-model:tags-revealed="tagsRevealed"
         :problem="problem"
+        :languages="languages"
         :contest-id="contestId"
         :contest-label="contestLabel"
         :is-split-layout="isSplitLayout"
@@ -504,6 +526,7 @@ onBeforeUnmount(() => {
         @toggle-favorite="toggleFavorite"
         @open-add-to-list="openAddToListDialog"
         @copy="copyText"
+        @fill-sample="fillSampleInput"
       />
 
       <div v-if="isSplitLayout" class="split-divider" @mousedown="startDrag" />

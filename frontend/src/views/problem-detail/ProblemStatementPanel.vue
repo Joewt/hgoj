@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import {
@@ -9,31 +9,35 @@ import {
   Star,
   StarFilled,
   Tickets,
+  VideoPlay,
   View,
 } from '@element-plus/icons-vue'
-import type { ProblemDetail } from '@/api/client'
+import type { LanguageRow, ProblemDetail, ProblemSample } from '@/api/client'
 import MarkdownView from '@/components/MarkdownView.vue'
 import DifficultyBadge from '@/components/DifficultyBadge.vue'
 import CommentSection from '@/components/comments/CommentSection.vue'
+import ProblemSolutionsPanel from '@/components/solutions/ProblemSolutionsPanel.vue'
 import { useCatalogLabels } from '@/composables/useCatalogLabels'
 
 const props = defineProps<{
   problem: ProblemDetail
+  languages: LanguageRow[]
   contestId: number | null
   contestLabel: string | null
   isSplitLayout: boolean
   leftRatio: number
-  leftTab: 'statement' | 'discussion'
+  leftTab: 'statement' | 'solutions' | 'discussion'
   tagsRevealed: boolean
 }>()
 
 const emit = defineEmits<{
-  (e: 'update:leftTab', v: 'statement' | 'discussion'): void
+  (e: 'update:leftTab', v: 'statement' | 'solutions' | 'discussion'): void
   (e: 'update:tagsRevealed', v: boolean): void
   (e: 'toggle-layout'): void
   (e: 'toggle-favorite'): void
   (e: 'open-add-to-list'): void
   (e: 'copy', text: string): void
+  (e: 'fill-sample', input: string, index: number): void
 }>()
 
 const { t } = useI18n()
@@ -41,9 +45,49 @@ const route = useRoute()
 const { bankName, tagName: tagLabel } = useCatalogLabels()
 
 const commentSectionRef = ref<any>(null)
+const solutionsPanelRef = ref<InstanceType<typeof ProblemSolutionsPanel> | null>(null)
+const showAllSamples = ref(false)
+const INITIAL_VISIBLE_SAMPLES = 5
+
+const normalizedSamples = computed<ProblemSample[]>(() => {
+  const list = props.problem.samples
+  if (Array.isArray(list) && list.length > 0) return list
+  if (props.problem.sample_input || props.problem.sample_output) {
+    return [
+      {
+        input: props.problem.sample_input,
+        output: props.problem.sample_output,
+        explanation: '',
+      },
+    ]
+  }
+  return []
+})
+
+const visibleSamples = computed(() =>
+  showAllSamples.value
+    ? normalizedSamples.value
+    : normalizedSamples.value.slice(0, INITIAL_VISIBLE_SAMPLES),
+)
+
+const hiddenSampleCount = computed(() =>
+  Math.max(0, normalizedSamples.value.length - visibleSamples.value.length),
+)
+
+watch(
+  () => props.problem.id,
+  () => {
+    showAllSamples.value = false
+  },
+)
 
 function commentIdFromHash(): number | null {
   const match = /^#comment-(\d+)$/.exec(route.hash)
+  return match ? Number(match[1]) : null
+}
+
+function solutionIdFromHash(): number | null {
+  const match = /^#solution-(\d+)$/.exec(route.hash)
   return match ? Number(match[1]) : null
 }
 
@@ -55,10 +99,19 @@ async function revealHashComment() {
   await commentSectionRef.value?.revealComment?.(id)
 }
 
+/** 题解面板可见后触发 #solution-{id} 抽屉定位。 */
+async function revealHashSolution() {
+  const id = solutionIdFromHash()
+  if (!id || props.contestId || props.leftTab !== 'solutions') return
+  await nextTick()
+  solutionsPanelRef.value?.revealSolution?.(id)
+}
+
 watch(
   () => props.leftTab,
   (tab) => {
     if (tab === 'discussion') void revealHashComment()
+    else if (tab === 'solutions') void revealHashSolution()
   },
 )
 
@@ -66,11 +119,13 @@ watch(
   () => route.hash,
   () => {
     void revealHashComment()
+    void revealHashSolution()
   },
 )
 
 onMounted(() => {
   void revealHashComment()
+  void revealHashSolution()
 })
 </script>
 
@@ -175,6 +230,14 @@ onMounted(() => {
       <button
         type="button"
         class="lp-tab"
+        :class="{ active: leftTab === 'solutions' }"
+        @click="emit('update:leftTab', 'solutions')"
+      >
+        {{ t('problemDetail.tabs.solutions') }}
+      </button>
+      <button
+        type="button"
+        class="lp-tab"
         :class="{ active: leftTab === 'discussion' }"
         @click="emit('update:leftTab', 'discussion')"
       >
@@ -182,7 +245,15 @@ onMounted(() => {
       </button>
     </div>
 
-    <div v-if="leftTab === 'discussion' && !contestId" class="statement-scroll">
+    <div v-if="leftTab === 'solutions' && !contestId" class="statement-scroll">
+      <ProblemSolutionsPanel
+        ref="solutionsPanelRef"
+        :problem-id="problem.id"
+        :languages="languages"
+      />
+    </div>
+
+    <div v-else-if="leftTab === 'discussion' && !contestId" class="statement-scroll">
       <CommentSection ref="commentSectionRef" target-type="problem" :target-id="problem.id" />
     </div>
 
@@ -202,37 +273,70 @@ onMounted(() => {
         <MarkdownView :content="problem.output_md" />
       </div>
 
-      <div v-if="problem.sample_input || problem.sample_output" class="section-block">
+      <div v-if="normalizedSamples.length > 0" class="section-block">
         <h2>{{ t('problemDetail.statement.samples') }}</h2>
-        <div class="sample-grid">
-          <div class="sample-box">
-            <div class="sample-head">
-              <span>{{ t('problemDetail.statement.sampleInput') }}</span>
-              <el-button
-                size="small"
-                text
-                :aria-label="t('common.actions.copy')"
-                @click="emit('copy', problem.sample_input)"
-              >
-                <el-icon><CopyDocument /></el-icon>
-              </el-button>
-            </div>
-            <pre class="sample-pre mono">{{ problem.sample_input }}</pre>
+        <div
+          v-for="(sample, idx) in visibleSamples"
+          :key="idx"
+          class="sample-group-block"
+        >
+          <div class="sample-group-header">
+            <span class="sample-group-title">
+              {{
+                normalizedSamples.length > 1
+                  ? t('problemDetail.statement.sampleGroup', { index: idx + 1 })
+                  : t('problemDetail.statement.samples')
+              }}
+            </span>
+            <el-button
+              size="small"
+              text
+              type="primary"
+              @click="emit('fill-sample', sample.input, idx + 1)"
+            >
+              <el-icon class="btn-icon"><VideoPlay /></el-icon>
+              {{ t('problemDetail.statement.fillIntoCustomRun') }}
+            </el-button>
           </div>
-          <div class="sample-box">
-            <div class="sample-head">
-              <span>{{ t('problemDetail.statement.sampleOutput') }}</span>
-              <el-button
-                size="small"
-                text
-                :aria-label="t('common.actions.copy')"
-                @click="emit('copy', problem.sample_output)"
-              >
-                <el-icon><CopyDocument /></el-icon>
-              </el-button>
+          <div class="sample-grid">
+            <div class="sample-box">
+              <div class="sample-head">
+                <span>{{ t('problemDetail.statement.sampleInput') }}</span>
+                <el-button
+                  size="small"
+                  text
+                  :aria-label="t('common.actions.copy')"
+                  @click="emit('copy', sample.input)"
+                >
+                  <el-icon><CopyDocument /></el-icon>
+                </el-button>
+              </div>
+              <pre class="sample-pre mono">{{ sample.input }}</pre>
             </div>
-            <pre class="sample-pre mono">{{ problem.sample_output }}</pre>
+            <div class="sample-box">
+              <div class="sample-head">
+                <span>{{ t('problemDetail.statement.sampleOutput') }}</span>
+                <el-button
+                  size="small"
+                  text
+                  :aria-label="t('common.actions.copy')"
+                  @click="emit('copy', sample.output)"
+                >
+                  <el-icon><CopyDocument /></el-icon>
+                </el-button>
+              </div>
+              <pre class="sample-pre mono">{{ sample.output }}</pre>
+            </div>
           </div>
+          <div v-if="sample.explanation?.trim()" class="sample-explanation">
+            <span class="sample-explanation-label">{{ t('problemDetail.statement.sampleExplanation') }}：</span>
+            <MarkdownView :content="sample.explanation" />
+          </div>
+        </div>
+        <div v-if="hiddenSampleCount > 0" class="sample-expand-row">
+          <el-button size="small" plain @click="showAllSamples = true">
+            {{ t('problemDetail.statement.showAllSamples', { count: hiddenSampleCount }) }}
+          </el-button>
         </div>
       </div>
 
@@ -485,6 +589,47 @@ onMounted(() => {
 
 .btn-icon {
   margin-right: var(--space-1);
+}
+
+.sample-group-block {
+  margin-bottom: var(--space-4);
+}
+
+.sample-group-block:last-child {
+  margin-bottom: 0;
+}
+
+.sample-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.sample-group-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+.sample-explanation {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-default);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
+}
+
+.sample-explanation-label {
+  font-weight: var(--fw-semibold);
+  color: var(--text-primary);
+}
+
+.sample-expand-row {
+  margin-top: var(--space-3);
+  text-align: center;
 }
 
 @media (max-width: 767.98px) {

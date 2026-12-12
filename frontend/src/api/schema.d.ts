@@ -852,6 +852,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/problems/{id}/solutions-lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin_set_problem_solutions_lock"];
+        trace?: never;
+    };
     "/api/v1/admin/problems/{id}/spj": {
         parameters: {
             query?: never;
@@ -930,6 +946,86 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["admin_update_settings"];
+        trace?: never;
+    };
+    "/api/v1/admin/solutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_solutions_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/solutions/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_solution_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["admin_update_solution_config"];
+        trace?: never;
+    };
+    "/api/v1/admin/solutions/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_solution_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/solutions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_solution_detail_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/solutions/{id}/moderate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_moderate_solution_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/tags": {
@@ -1118,6 +1214,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["create_captcha"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/change-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["change_email"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1394,6 +1506,54 @@ export interface paths {
         put?: never;
         post: operations["register"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_my_sessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revoke_other_sessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{public_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revoke_my_session"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1751,6 +1911,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_my_notifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mark_all_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_unread_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_one_notification"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["mark_one_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/points/ledger": {
         parameters: {
             query?: never;
@@ -1975,6 +2215,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problems/{id}/solutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_solutions_for_problem"];
+        put?: never;
+        post: operations["post_solution_for_problem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ranklist/practice": {
         parameters: {
             query?: never;
@@ -2063,6 +2319,118 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_site"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/solutions/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_public_solution_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/solutions/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_my_solutions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/solutions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_solution_by_id"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_solution_by_id"];
+        options?: never;
+        head?: never;
+        patch: operations["patch_solution_by_id"];
+        trace?: never;
+    };
+    "/api/v1/solutions/{id}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["like_solution_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/solutions/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["report_solution_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/solutions/{id}/tip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["tip_solution_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/solutions/{id}/tips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_solution_tips_route"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2267,6 +2635,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ActiveSessionItem: {
+            auth_method: string;
+            client_type: string;
+            /** Format: date-time */
+            created_at: string;
+            device_label: string;
+            /** Format: date-time */
+            expires_at: string;
+            ip: string;
+            is_current: boolean;
+            /** Format: date-time */
+            last_seen_at: string;
+            public_id: string;
+        };
+        ActiveSessionsResponse: {
+            items: components["schemas"]["ActiveSessionItem"][];
+        };
         AddProblemListItemsRequest: {
             items: components["schemas"]["ProblemListItemInput"][];
         };
@@ -2450,6 +2835,10 @@ export interface components {
             permanent_mute?: boolean;
             reason?: string;
         };
+        AdminModerateSolutionRequest: {
+            action: components["schemas"]["SolutionModerationAction"];
+            reason?: string;
+        };
         AdminOverviewResponse: {
             content: components["schemas"]["AdminContentMetrics"];
             /** Format: date-time */
@@ -2525,6 +2914,80 @@ export interface components {
             registration_enabled: boolean;
             turnstile_configured: boolean;
             turnstile_site_key?: string | null;
+        };
+        AdminSolutionDetail: {
+            client_ip: string;
+            content_md: string;
+            item: components["schemas"]["AdminSolutionItem"];
+            matched_rules: string[];
+            reports: components["schemas"]["AdminSolutionReportItem"][];
+        };
+        AdminSolutionItem: {
+            /** Format: int64 */
+            author_id: number;
+            author_nickname: string;
+            author_username: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            is_featured: boolean;
+            is_pinned: boolean;
+            /** Format: int32 */
+            language_id?: number | null;
+            language_name?: string | null;
+            /** Format: int32 */
+            like_count: number;
+            moderation_reason: string;
+            /** Format: int64 */
+            open_report_count: number;
+            /** Format: int64 */
+            problem_id: number;
+            problem_is_visible: boolean;
+            problem_title: string;
+            /** Format: int32 */
+            report_count: number;
+            status: components["schemas"]["CommentStatus"];
+            summary: string;
+            /** Format: int32 */
+            tip_count: number;
+            /** Format: int32 */
+            tip_points_total: number;
+            title: string;
+        };
+        AdminSolutionReportItem: {
+            /** Format: date-time */
+            created_at: string;
+            detail: string;
+            /** Format: date-time */
+            handled_at?: string | null;
+            handled_note: string;
+            /** Format: int64 */
+            id: number;
+            reason: components["schemas"]["CommentReportReason"];
+            /** Format: int64 */
+            reporter_id: number;
+            reporter_nickname: string;
+            reporter_username: string;
+            status: components["schemas"]["CommentReportStatus"];
+        };
+        AdminSolutionSummary: {
+            /** Format: int64 */
+            featured_total: number;
+            /** Format: int64 */
+            hidden_by_reports: number;
+            /** Format: int64 */
+            open_reports: number;
+            /** Format: int64 */
+            pending_review: number;
+            /** Format: int64 */
+            published_total: number;
+            /** Format: int64 */
+            total_tip_count: number;
+            /** Format: int64 */
+            total_tip_points: number;
         };
         AdminTrendPoint: {
             /** Format: int64 */
@@ -2814,6 +3277,17 @@ export interface components {
         CaptchaResponse: {
             captcha_id: string;
             png_base64: string;
+        };
+        ChangeEmailRequest: {
+            code: string;
+            current_password: string;
+            new_email: string;
+        };
+        ChangeEmailResponse: {
+            csrf_token: string;
+            /** Format: int32 */
+            points_awarded: number;
+            user: components["schemas"]["UserInfo"];
         };
         ChangePasswordRequest: {
             new_password: string;
@@ -3246,11 +3720,19 @@ export interface components {
             output_md?: string;
             sample_input?: string;
             sample_output?: string;
+            samples?: components["schemas"]["ProblemSample"][] | null;
             source?: string | null;
             statement_md?: string;
             tag_ids?: number[];
             /** Format: int32 */
             time_limit_ms: number;
+            title: string;
+        };
+        CreateSolutionRequest: {
+            content_md: string;
+            /** Format: int32 */
+            language_id?: number | null;
+            summary?: string;
             title: string;
         };
         CreateSubmissionRequest: {
@@ -3397,7 +3879,7 @@ export interface components {
             content_md: string;
         };
         /** @enum {string} */
-        EmailPurpose: "verify_email" | "reset_password" | "add_passkey";
+        EmailPurpose: "verify_email" | "reset_password" | "add_passkey" | "change_email";
         EmailSendLogRow: {
             client_ip?: string | null;
             /** Format: date-time */
@@ -3718,11 +4200,62 @@ export interface components {
             /** Format: int32 */
             today_practice_earned: number;
         };
+        MySolutionItem: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            is_featured: boolean;
+            is_pinned: boolean;
+            /** Format: int32 */
+            language_id?: number | null;
+            language_name?: string | null;
+            /** Format: int32 */
+            like_count: number;
+            moderation_reason?: string | null;
+            /** Format: int64 */
+            problem_id: number;
+            problem_title: string;
+            status: components["schemas"]["CommentStatus"];
+            summary: string;
+            /** Format: int32 */
+            tip_count: number;
+            /** Format: int32 */
+            tip_points_total: number;
+            title: string;
+        };
+        NotificationActionResponse: {
+            ok: boolean;
+        };
+        NotificationRow: {
+            actor_avatar_url?: string | null;
+            /** Format: int64 */
+            actor_id?: number | null;
+            actor_nickname: string;
+            /** Format: date-time */
+            created_at: string;
+            i18n_key: string;
+            /** Format: int64 */
+            id: number;
+            is_read: boolean;
+            kind: string;
+            link_path?: string | null;
+            payload: unknown;
+            /** Format: date-time */
+            read_at?: string | null;
+            /** Format: int64 */
+            user_id: number;
+        };
         /**
          * @description Score aggregation strategy for OI / IOI contests.
          * @enum {string}
          */
         OiScoreStrategy: "best" | "last";
+        OkActionResponse: {
+            ok: boolean;
+        };
         PaginatedResponse_AdminCommentItem: {
             items: {
                 /** Format: int64 */
@@ -3797,6 +4330,49 @@ export interface components {
                 /** Format: int64 */
                 user_id: number;
                 username: string;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_AdminSolutionItem: {
+            items: {
+                /** Format: int64 */
+                author_id: number;
+                author_nickname: string;
+                author_username: string;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                edited_at?: string | null;
+                /** Format: int64 */
+                id: number;
+                is_featured: boolean;
+                is_pinned: boolean;
+                /** Format: int32 */
+                language_id?: number | null;
+                language_name?: string | null;
+                /** Format: int32 */
+                like_count: number;
+                moderation_reason: string;
+                /** Format: int64 */
+                open_report_count: number;
+                /** Format: int64 */
+                problem_id: number;
+                problem_is_visible: boolean;
+                problem_title: string;
+                /** Format: int32 */
+                report_count: number;
+                status: components["schemas"]["CommentStatus"];
+                summary: string;
+                /** Format: int32 */
+                tip_count: number;
+                /** Format: int32 */
+                tip_points_total: number;
+                title: string;
             }[];
             /** Format: int64 */
             page: number;
@@ -4044,6 +4620,67 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        PaginatedResponse_MySolutionItem: {
+            items: {
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                edited_at?: string | null;
+                /** Format: int64 */
+                id: number;
+                is_featured: boolean;
+                is_pinned: boolean;
+                /** Format: int32 */
+                language_id?: number | null;
+                language_name?: string | null;
+                /** Format: int32 */
+                like_count: number;
+                moderation_reason?: string | null;
+                /** Format: int64 */
+                problem_id: number;
+                problem_title: string;
+                status: components["schemas"]["CommentStatus"];
+                summary: string;
+                /** Format: int32 */
+                tip_count: number;
+                /** Format: int32 */
+                tip_points_total: number;
+                title: string;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_NotificationRow: {
+            items: {
+                actor_avatar_url?: string | null;
+                /** Format: int64 */
+                actor_id?: number | null;
+                actor_nickname: string;
+                /** Format: date-time */
+                created_at: string;
+                i18n_key: string;
+                /** Format: int64 */
+                id: number;
+                is_read: boolean;
+                kind: string;
+                link_path?: string | null;
+                payload: unknown;
+                /** Format: date-time */
+                read_at?: string | null;
+                /** Format: int64 */
+                user_id: number;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
         PaginatedResponse_PointLedgerItem: {
             items: {
                 /** Format: int32 */
@@ -4159,6 +4796,26 @@ export interface components {
                 target_slug?: string | null;
                 target_title: string;
                 target_type: components["schemas"]["CommentTargetType"];
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_SolutionTipItem: {
+            items: {
+                /** Format: int32 */
+                amount: number;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: int64 */
+                id: number;
+                message: string;
+                /** Format: int64 */
+                solution_id: number;
+                tipper: components["schemas"]["SolutionAuthorView"];
             }[];
             /** Format: int64 */
             page: number;
@@ -4314,7 +4971,7 @@ export interface components {
          * @description Append-only ledger reason taxonomy (extensible for future community/bounty/shop flows).
          * @enum {string}
          */
-        PointReason: "problem_first_ac" | "daily_first_ac" | "contest_participation" | "contest_medal" | "email_verified" | "historical_backfill" | "admin_grant" | "admin_spend" | "admin_penalty" | "plagiarism_clawback" | "contest_dq_clawback";
+        PointReason: "problem_first_ac" | "daily_first_ac" | "contest_participation" | "contest_medal" | "email_verified" | "historical_backfill" | "admin_grant" | "admin_spend" | "admin_penalty" | "plagiarism_clawback" | "contest_dq_clawback" | "solution_tip_sent" | "solution_tip_received";
         PointsCapabilities: {
             /** Format: int32 */
             bounty_min_points: number;
@@ -4525,6 +5182,8 @@ export interface components {
             output_md: string;
             sample_input: string;
             sample_output: string;
+            samples: components["schemas"]["ProblemSample"][];
+            solutions_locked: boolean;
             source?: string | null;
             spj_sha256?: string | null;
             spj_type: string;
@@ -4540,6 +5199,23 @@ export interface components {
             title: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        ProblemSample: {
+            explanation?: string;
+            input: string;
+            output: string;
+        };
+        ProblemSolutionsResponse: {
+            config: components["schemas"]["PublicSolutionConfig"];
+            eligibility?: components["schemas"]["SolutionEligibility"] | null;
+            items: components["schemas"]["SolutionSummaryView"][];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            solutions_locked: boolean;
+            /** Format: int64 */
+            total: number;
         };
         ProblemStatsResponse: {
             /** Format: int64 */
@@ -4591,6 +5267,27 @@ export interface components {
         PruneAuditLogsResponse: {
             /** Format: int64 */
             deleted: number;
+        };
+        /** @description Public subset of `SolutionConfig` exposed to browsers for tip presets & editor hints. */
+        PublicSolutionConfig: {
+            enabled: boolean;
+            /** Format: int32 */
+            max_content_len: number;
+            /** Format: int32 */
+            max_solutions_per_user_per_problem: number;
+            /** Format: int32 */
+            min_content_len: number;
+            moderation_mode: components["schemas"]["CommentModerationMode"];
+            require_ac_to_post: boolean;
+            /** Format: int32 */
+            tip_daily_cap_per_user: number;
+            tip_enabled: boolean;
+            /** Format: int32 */
+            tip_max_per_solution_per_user: number;
+            /** Format: int32 */
+            tip_max_single: number;
+            /** Format: int32 */
+            tip_min_amount: number;
         };
         PublicUserProfile: {
             /** Format: int64 */
@@ -4673,6 +5370,13 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        ReadAllNotificationsRequest: {
+            kind?: string | null;
+        };
+        ReadAllNotificationsResponse: {
+            /** Format: int64 */
+            marked_count: number;
+        };
         ReceivedReplyItem: {
             author: components["schemas"]["CommentAuthorView"];
             contains_spoiler: boolean;
@@ -4725,11 +5429,24 @@ export interface components {
             /** Format: int64 */
             report_id: number;
         };
+        ReportSolutionRequest: {
+            detail?: string;
+            reason: components["schemas"]["CommentReportReason"];
+        };
+        ReportSolutionResponse: {
+            hidden: boolean;
+            /** Format: int32 */
+            report_count: number;
+        };
         ResetPasswordResponse: {
             must_change_password: boolean;
             temporary_password: string;
             /** Format: int64 */
             user_id: number;
+        };
+        RevokeOtherSessionsResponse: {
+            /** Format: int64 */
+            revoked_count: number;
         };
         RunningJobSnapshot: {
             /** Format: int32 */
@@ -4868,6 +5585,9 @@ export interface components {
         SetContestProblemsRequest: {
             problems: components["schemas"]["ContestProblemAssignment"][];
         };
+        SetProblemSolutionsLockRequest: {
+            locked: boolean;
+        };
         SetTargetLockRequest: {
             locked: boolean;
             /** Format: int64 */
@@ -4891,6 +5611,153 @@ export interface components {
             registration_enabled: boolean;
             turnstile_configured?: boolean;
             turnstile_site_key?: string | null;
+        };
+        SolutionAuthorView: {
+            avatar_url?: string | null;
+            /** Format: int32 */
+            growth_level: number;
+            /** Format: int64 */
+            id: number;
+            nickname: string;
+            role: components["schemas"]["UserRole"];
+            username: string;
+        };
+        SolutionConfig: {
+            /** Format: int32 */
+            auto_hide_report_threshold: number;
+            enabled: boolean;
+            /** Format: int32 */
+            max_content_len: number;
+            /**
+             * Format: int32
+             * @description 0 means unlimited lines.
+             */
+            max_lines: number;
+            /** Format: int32 */
+            max_links: number;
+            /** Format: int32 */
+            max_solutions_per_user_per_problem: number;
+            /** Format: int32 */
+            min_content_len: number;
+            moderation_mode: components["schemas"]["CommentModerationMode"];
+            require_ac_to_post: boolean;
+            /** Format: int32 */
+            tip_daily_cap_per_user: number;
+            tip_enabled: boolean;
+            /** Format: int32 */
+            tip_max_per_solution_per_user: number;
+            /** Format: int32 */
+            tip_max_single: number;
+            /** Format: int32 */
+            tip_min_amount: number;
+        };
+        SolutionDetailView: {
+            author: components["schemas"]["SolutionAuthorView"];
+            can_delete: boolean;
+            can_edit: boolean;
+            content_md: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            is_featured: boolean;
+            is_pinned: boolean;
+            language_code?: string | null;
+            /** Format: int32 */
+            language_id?: number | null;
+            language_name?: string | null;
+            /** Format: int32 */
+            like_count: number;
+            liked_by_me: boolean;
+            moderation_reason?: string | null;
+            /** Format: int64 */
+            problem_id: number;
+            problem_title: string;
+            recent_tips: components["schemas"]["SolutionTipItem"][];
+            status: components["schemas"]["CommentStatus"];
+            summary: string;
+            /** Format: int32 */
+            tip_count: number;
+            /** Format: int32 */
+            tip_points_total: number;
+            /** Format: int64 */
+            tip_user_count: number;
+            title: string;
+        };
+        SolutionEligibility: {
+            can_post: boolean;
+            email_verified: boolean;
+            has_solved_problem: boolean;
+            /** Format: int32 */
+            max_solutions_per_problem: number;
+            /** Format: int32 */
+            min_points_required: number;
+            mute_reason?: string | null;
+            /** Format: date-time */
+            mute_until?: string | null;
+            /** Format: int32 */
+            my_lifetime_points: number;
+            /** Format: int64 */
+            my_solution_count: number;
+            reason: components["schemas"]["SolutionEligibilityReason"];
+            require_ac_to_post: boolean;
+        };
+        /** @enum {string} */
+        SolutionEligibilityReason: "ok" | "disabled" | "readonly" | "muted" | "email_unverified" | "insufficient_points" | "ac_required" | "problem_locked" | "active_contest" | "limit_reached";
+        SolutionLikeResponse: {
+            /** Format: int32 */
+            like_count: number;
+            liked: boolean;
+        };
+        /** @enum {string} */
+        SolutionModerationAction: "approve" | "delete" | "restore" | "feature" | "unfeature" | "pin" | "unpin";
+        /** @enum {string} */
+        SolutionSort: "recommended" | "newest" | "most_liked" | "most_tipped";
+        SolutionSummaryView: {
+            author: components["schemas"]["SolutionAuthorView"];
+            can_delete: boolean;
+            can_edit: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            edited_at?: string | null;
+            excerpt: string;
+            /** Format: int64 */
+            id: number;
+            is_featured: boolean;
+            is_pinned: boolean;
+            language_code?: string | null;
+            /** Format: int32 */
+            language_id?: number | null;
+            language_name?: string | null;
+            /** Format: int32 */
+            like_count: number;
+            liked_by_me: boolean;
+            /** Format: int64 */
+            problem_id: number;
+            status: components["schemas"]["CommentStatus"];
+            summary: string;
+            /** Format: int32 */
+            tip_count: number;
+            /** Format: int32 */
+            tip_points_total: number;
+            /** Format: int64 */
+            tip_user_count: number;
+            title: string;
+        };
+        SolutionTipItem: {
+            /** Format: int32 */
+            amount: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            message: string;
+            /** Format: int64 */
+            solution_id: number;
+            tipper: components["schemas"]["SolutionAuthorView"];
         };
         SpjUploadResponse: {
             compiled: boolean;
@@ -5058,10 +5925,37 @@ export interface components {
          * @enum {string}
          */
         TimePrecision: "minute" | "second";
+        TipSolutionRequest: {
+            /** Format: int32 */
+            amount: number;
+            client_request_id?: string | null;
+            message?: string;
+        };
+        TipSolutionResult: {
+            /** Format: int32 */
+            amount: number;
+            idempotent_replay: boolean;
+            /** Format: int64 */
+            solution_id: number;
+            /** Format: int32 */
+            solution_tip_count: number;
+            /** Format: int32 */
+            solution_tip_points_total: number;
+            /** Format: int64 */
+            solution_tip_user_count: number;
+            /** Format: int64 */
+            tip_id: number;
+            /** Format: int32 */
+            tipper_balance_after: number;
+        };
         ToggleLikeResponse: {
             /** Format: int32 */
             like_count: number;
             liked: boolean;
+        };
+        UnreadCountResponse: {
+            /** Format: int64 */
+            unread_count: number;
         };
         UpdateAnnouncementRequest: {
             content_md?: string | null;
@@ -5136,6 +6030,7 @@ export interface components {
             output_md?: string | null;
             sample_input?: string | null;
             sample_output?: string | null;
+            samples?: components["schemas"]["ProblemSample"][] | null;
             source?: string | null;
             statement_md?: string | null;
             tag_ids?: number[] | null;
@@ -5163,6 +6058,13 @@ export interface components {
             passkey_enabled?: boolean | null;
             ranklist_exclude_staff?: boolean | null;
             registration_enabled?: boolean | null;
+        };
+        UpdateSolutionRequest: {
+            content_md?: string | null;
+            /** Format: int32 */
+            language_id?: number | null;
+            summary?: string | null;
+            title?: string | null;
         };
         UpdateTagRequest: {
             color?: string | null;
@@ -6854,6 +7756,32 @@ export interface operations {
             };
         };
     };
+    admin_set_problem_solutions_lock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProblemSolutionsLockRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkActionResponse"];
+                };
+            };
+        };
+    };
     admin_upload_spj: {
         parameters: {
             query?: never;
@@ -7002,6 +7930,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminSiteSettings"];
+                };
+            };
+        };
+    };
+    admin_list_solutions_route: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CommentStatus"] | null;
+                problem_id?: number | null;
+                author_id?: number | null;
+                featured_only?: boolean | null;
+                only_actionable?: boolean | null;
+                q?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_AdminSolutionItem"];
+                };
+            };
+        };
+    };
+    admin_get_solution_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolutionConfig"];
+                };
+            };
+        };
+    };
+    admin_update_solution_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SolutionConfig"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolutionConfig"];
+                };
+            };
+        };
+    };
+    admin_get_solution_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSolutionSummary"];
+                };
+            };
+        };
+    };
+    admin_get_solution_detail_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSolutionDetail"];
+                };
+            };
+        };
+    };
+    admin_moderate_solution_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminModerateSolutionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkActionResponse"];
                 };
             };
         };
@@ -7365,6 +8430,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaptchaResponse"];
+                };
+            };
+        };
+    };
+    change_email: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEmailRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeEmailResponse"];
                 };
             };
         };
@@ -7799,6 +8887,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AuthMeResponse"];
                 };
+            };
+        };
+    };
+    list_my_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveSessionsResponse"];
+                };
+            };
+        };
+    };
+    revoke_other_sessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeOtherSessionsResponse"];
+                };
+            };
+        };
+    };
+    revoke_my_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8374,6 +9520,116 @@ export interface operations {
             };
         };
     };
+    list_my_notifications: {
+        parameters: {
+            query?: {
+                unread_only?: boolean | null;
+                kind?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_NotificationRow"];
+                };
+            };
+        };
+    };
+    mark_all_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadAllNotificationsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAllNotificationsResponse"];
+                };
+            };
+        };
+    };
+    get_unread_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+        };
+    };
+    delete_one_notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationActionResponse"];
+                };
+            };
+        };
+    };
+    mark_one_read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationActionResponse"];
+                };
+            };
+        };
+    };
     get_my_point_ledger: {
         parameters: {
             query?: {
@@ -8803,6 +10059,60 @@ export interface operations {
             };
         };
     };
+    list_solutions_for_problem: {
+        parameters: {
+            query?: {
+                language_id?: number | null;
+                featured_only?: boolean | null;
+                sort?: components["schemas"]["SolutionSort"] | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemSolutionsResponse"];
+                };
+            };
+        };
+    };
+    post_solution_for_problem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSolutionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolutionDetailView"];
+                };
+            };
+        };
+    };
     get_practice_ranklist: {
         parameters: {
             query?: {
@@ -8934,6 +10244,217 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SiteSettings"];
+                };
+            };
+        };
+    };
+    get_public_solution_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSolutionConfig"];
+                };
+            };
+        };
+    };
+    get_my_solutions: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CommentStatus"] | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_MySolutionItem"];
+                };
+            };
+        };
+    };
+    get_solution_by_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolutionDetailView"];
+                };
+            };
+        };
+    };
+    delete_solution_by_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkActionResponse"];
+                };
+            };
+        };
+    };
+    patch_solution_by_id: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSolutionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolutionDetailView"];
+                };
+            };
+        };
+    };
+    like_solution_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolutionLikeResponse"];
+                };
+            };
+        };
+    };
+    report_solution_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSolutionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSolutionResponse"];
+                };
+            };
+        };
+    };
+    tip_solution_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TipSolutionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TipSolutionResult"];
+                };
+            };
+        };
+    };
+    list_solution_tips_route: {
+        parameters: {
+            query?: {
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path: {
+                /** @description Solution ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_SolutionTipItem"];
                 };
             };
         };

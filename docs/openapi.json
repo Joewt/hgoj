@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.17.0"
+    "version": "3.18.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -2741,6 +2741,47 @@
         }
       }
     },
+    "/api/v1/admin/problems/{id}/solutions-lock": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_set_problem_solutions_lock",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetProblemSolutionsLockRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/problems/{id}/spj": {
       "post": {
         "tags": [
@@ -2925,6 +2966,260 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AdminSiteSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/solutions": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_solutions_route",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CommentStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "problem_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "author_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "featured_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "only_actionable",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminSolutionItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/solutions/config": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_solution_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolutionConfig"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_update_solution_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolutionConfig"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolutionConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/solutions/summary": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_solution_summary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSolutionSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/solutions/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_solution_detail_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSolutionDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/solutions/{id}/moderate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_moderate_solution_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminModerateSolutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkActionResponse"
                 }
               }
             }
@@ -3531,6 +3826,35 @@
         }
       }
     },
+    "/api/v1/auth/change-email": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "change_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeEmailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/device/approve": {
       "post": {
         "tags": [
@@ -4050,6 +4374,66 @@
               }
             }
           }
+        }
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "list_my_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveSessionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/revoke-others": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "revoke_other_sessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeOtherSessionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/{public_id}": {
+      "delete": {
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "revoke_my_session",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Session public UUID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
         }
       }
     },
@@ -5148,6 +5532,183 @@
         }
       }
     },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "list_my_notifications",
+        "parameters": [
+          {
+            "name": "unread_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_NotificationRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "mark_all_read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadAllNotificationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAllNotificationsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "get_unread_count",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadCountResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}": {
+      "delete": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "delete_one_notification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Notification ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "operationId": "mark_one_read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Notification ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/points/ledger": {
       "get": {
         "tags": [
@@ -5984,6 +6545,138 @@
         }
       }
     },
+    "/api/v1/problems/{id}/solutions": {
+      "get": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "list_solutions_for_problem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "language_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "featured_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/SolutionSort"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemSolutionsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "post_solution_for_problem",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSolutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolutionDetailView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ranklist/practice": {
       "get": {
         "tags": [
@@ -6245,6 +6938,352 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SiteSettings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solutions/config": {
+      "get": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "get_public_solution_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSolutionConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solutions/me": {
+      "get": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "get_my_solutions",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CommentStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_MySolutionItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solutions/{id}": {
+      "get": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "get_solution_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolutionDetailView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "delete_solution_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkActionResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "patch_solution_by_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSolutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolutionDetailView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solutions/{id}/like": {
+      "post": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "like_solution_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolutionLikeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solutions/{id}/report": {
+      "post": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "report_solution_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSolutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSolutionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solutions/{id}/tip": {
+      "post": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "tip_solution_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipSolutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TipSolutionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/solutions/{id}/tips": {
+      "get": {
+        "tags": [
+          "Solutions"
+        ],
+        "operationId": "list_solution_tips_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Solution ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_SolutionTipItem"
                 }
               }
             }
@@ -6763,6 +7802,66 @@
   },
   "components": {
     "schemas": {
+      "ActiveSessionItem": {
+        "type": "object",
+        "required": [
+          "public_id",
+          "is_current",
+          "device_label",
+          "client_type",
+          "auth_method",
+          "ip",
+          "created_at",
+          "last_seen_at",
+          "expires_at"
+        ],
+        "properties": {
+          "auth_method": {
+            "type": "string"
+          },
+          "client_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "device_label": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "is_current": {
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "public_id": {
+            "type": "string"
+          }
+        }
+      },
+      "ActiveSessionsResponse": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveSessionItem"
+            }
+          }
+        }
+      },
       "AddProblemListItemsRequest": {
         "type": "object",
         "required": [
@@ -7369,6 +8468,20 @@
           }
         }
       },
+      "AdminModerateSolutionRequest": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SolutionModerationAction"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
       "AdminOverviewResponse": {
         "type": "object",
         "required": [
@@ -7640,6 +8753,246 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "AdminSolutionDetail": {
+        "type": "object",
+        "required": [
+          "item",
+          "content_md",
+          "client_ip",
+          "matched_rules",
+          "reports"
+        ],
+        "properties": {
+          "client_ip": {
+            "type": "string"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/AdminSolutionItem"
+          },
+          "matched_rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reports": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminSolutionReportItem"
+            }
+          }
+        }
+      },
+      "AdminSolutionItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "problem_id",
+          "problem_title",
+          "problem_is_visible",
+          "author_id",
+          "author_username",
+          "author_nickname",
+          "title",
+          "summary",
+          "status",
+          "is_pinned",
+          "is_featured",
+          "like_count",
+          "report_count",
+          "open_report_count",
+          "tip_count",
+          "tip_points_total",
+          "moderation_reason",
+          "created_at"
+        ],
+        "properties": {
+          "author_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "author_nickname": {
+            "type": "string"
+          },
+          "author_username": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_featured": {
+            "type": "boolean"
+          },
+          "is_pinned": {
+            "type": "boolean"
+          },
+          "language_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "language_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moderation_reason": {
+            "type": "string"
+          },
+          "open_report_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "problem_is_visible": {
+            "type": "boolean"
+          },
+          "problem_title": {
+            "type": "string"
+          },
+          "report_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentStatus"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tip_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_points_total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminSolutionReportItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "reporter_id",
+          "reporter_username",
+          "reporter_nickname",
+          "reason",
+          "detail",
+          "status",
+          "handled_note",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "handled_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "handled_note": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CommentReportReason"
+          },
+          "reporter_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reporter_nickname": {
+            "type": "string"
+          },
+          "reporter_username": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentReportStatus"
+          }
+        }
+      },
+      "AdminSolutionSummary": {
+        "type": "object",
+        "required": [
+          "pending_review",
+          "hidden_by_reports",
+          "open_reports",
+          "published_total",
+          "featured_total",
+          "total_tip_points",
+          "total_tip_count"
+        ],
+        "properties": {
+          "featured_total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hidden_by_reports": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "open_reports": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending_review": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "published_total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_tip_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_tip_points": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -8674,6 +10027,45 @@
           },
           "png_base64": {
             "type": "string"
+          }
+        }
+      },
+      "ChangeEmailRequest": {
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_email",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "current_password": {
+            "type": "string"
+          },
+          "new_email": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangeEmailResponse": {
+        "type": "object",
+        "required": [
+          "user",
+          "csrf_token",
+          "points_awarded"
+        ],
+        "properties": {
+          "csrf_token": {
+            "type": "string"
+          },
+          "points_awarded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserInfo"
           }
         }
       },
@@ -10123,6 +11515,15 @@
           "sample_output": {
             "type": "string"
           },
+          "samples": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProblemSample"
+            }
+          },
           "source": {
             "type": [
               "string",
@@ -10142,6 +11543,31 @@
           "time_limit_ms": {
             "type": "integer",
             "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateSolutionRequest": {
+        "type": "object",
+        "required": [
+          "title",
+          "content_md"
+        ],
+        "properties": {
+          "content_md": {
+            "type": "string"
+          },
+          "language_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "summary": {
+            "type": "string"
           },
           "title": {
             "type": "string"
@@ -10670,7 +12096,8 @@
         "enum": [
           "verify_email",
           "reset_password",
-          "add_passkey"
+          "add_passkey",
+          "change_email"
         ]
       },
       "EmailSendLogRow": {
@@ -11770,6 +13197,170 @@
           }
         }
       },
+      "MySolutionItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "problem_id",
+          "problem_title",
+          "title",
+          "summary",
+          "status",
+          "is_pinned",
+          "is_featured",
+          "like_count",
+          "tip_count",
+          "tip_points_total",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_featured": {
+            "type": "boolean"
+          },
+          "is_pinned": {
+            "type": "boolean"
+          },
+          "language_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "language_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moderation_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "problem_title": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentStatus"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tip_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_points_total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "NotificationActionResponse": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NotificationRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "kind",
+          "i18n_key",
+          "payload",
+          "actor_nickname",
+          "is_read",
+          "created_at"
+        ],
+        "properties": {
+          "actor_avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "actor_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "actor_nickname": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "i18n_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_read": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "link_path": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payload": {},
+          "read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "OiScoreStrategy": {
         "type": "string",
         "description": "Score aggregation strategy for OI / IOI contests.",
@@ -11777,6 +13368,17 @@
           "best",
           "last"
         ]
+      },
+      "OkActionResponse": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
       },
       "PaginatedResponse_AdminCommentItem": {
         "type": "object",
@@ -12041,6 +13643,144 @@
                   "format": "int64"
                 },
                 "username": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_AdminSolutionItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "problem_id",
+                "problem_title",
+                "problem_is_visible",
+                "author_id",
+                "author_username",
+                "author_nickname",
+                "title",
+                "summary",
+                "status",
+                "is_pinned",
+                "is_featured",
+                "like_count",
+                "report_count",
+                "open_report_count",
+                "tip_count",
+                "tip_points_total",
+                "moderation_reason",
+                "created_at"
+              ],
+              "properties": {
+                "author_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "author_nickname": {
+                  "type": "string"
+                },
+                "author_username": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "edited_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "is_featured": {
+                  "type": "boolean"
+                },
+                "is_pinned": {
+                  "type": "boolean"
+                },
+                "language_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32"
+                },
+                "language_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "like_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "moderation_reason": {
+                  "type": "string"
+                },
+                "open_report_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "problem_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "problem_is_visible": {
+                  "type": "boolean"
+                },
+                "problem_title": {
+                  "type": "string"
+                },
+                "report_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/CommentStatus"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "tip_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "tip_points_total": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "title": {
                   "type": "string"
                 }
               }
@@ -12877,6 +14617,211 @@
           }
         }
       },
+      "PaginatedResponse_MySolutionItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "problem_id",
+                "problem_title",
+                "title",
+                "summary",
+                "status",
+                "is_pinned",
+                "is_featured",
+                "like_count",
+                "tip_count",
+                "tip_points_total",
+                "created_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "edited_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "is_featured": {
+                  "type": "boolean"
+                },
+                "is_pinned": {
+                  "type": "boolean"
+                },
+                "language_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32"
+                },
+                "language_name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "like_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "moderation_reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "problem_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "problem_title": {
+                  "type": "string"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/CommentStatus"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "tip_count": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "tip_points_total": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "title": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_NotificationRow": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "user_id",
+                "kind",
+                "i18n_key",
+                "payload",
+                "actor_nickname",
+                "is_read",
+                "created_at"
+              ],
+              "properties": {
+                "actor_avatar_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "actor_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "actor_nickname": {
+                  "type": "string"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "i18n_key": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "is_read": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "link_path": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "payload": {},
+                "read_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "user_id": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "PaginatedResponse_PointLedgerItem": {
         "type": "object",
         "required": [
@@ -13271,6 +15216,67 @@
                 },
                 "target_type": {
                   "$ref": "#/components/schemas/CommentTargetType"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_SolutionTipItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "solution_id",
+                "amount",
+                "message",
+                "tipper",
+                "created_at"
+              ],
+              "properties": {
+                "amount": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "solution_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "tipper": {
+                  "$ref": "#/components/schemas/SolutionAuthorView"
                 }
               }
             }
@@ -13775,7 +15781,9 @@
           "admin_spend",
           "admin_penalty",
           "plagiarism_clawback",
-          "contest_dq_clawback"
+          "contest_dq_clawback",
+          "solution_tip_sent",
+          "solution_tip_received"
         ]
       },
       "PointsCapabilities": {
@@ -14397,6 +16405,7 @@
           "output_md",
           "sample_input",
           "sample_output",
+          "samples",
           "hint_md",
           "difficulty",
           "tags",
@@ -14406,6 +16415,7 @@
           "is_special_judge",
           "spj_type",
           "is_visible",
+          "solutions_locked",
           "test_case_count",
           "accepted_count",
           "submission_count",
@@ -14488,6 +16498,15 @@
           "sample_output": {
             "type": "string"
           },
+          "samples": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemSample"
+            }
+          },
+          "solutions_locked": {
+            "type": "boolean"
+          },
           "source": {
             "type": [
               "string",
@@ -14536,6 +16555,71 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ProblemSample": {
+        "type": "object",
+        "required": [
+          "input",
+          "output"
+        ],
+        "properties": {
+          "explanation": {
+            "type": "string"
+          },
+          "input": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          }
+        }
+      },
+      "ProblemSolutionsResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "solutions_locked",
+          "config"
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/PublicSolutionConfig"
+          },
+          "eligibility": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SolutionEligibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SolutionSummaryView"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solutions_locked": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -14698,6 +16782,65 @@
           "deleted": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PublicSolutionConfig": {
+        "type": "object",
+        "description": "Public subset of `SolutionConfig` exposed to browsers for tip presets & editor hints.",
+        "required": [
+          "enabled",
+          "moderation_mode",
+          "require_ac_to_post",
+          "max_solutions_per_user_per_problem",
+          "min_content_len",
+          "max_content_len",
+          "tip_enabled",
+          "tip_min_amount",
+          "tip_max_single",
+          "tip_max_per_solution_per_user",
+          "tip_daily_cap_per_user"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_content_len": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_solutions_per_user_per_problem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_content_len": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moderation_mode": {
+            "$ref": "#/components/schemas/CommentModerationMode"
+          },
+          "require_ac_to_post": {
+            "type": "boolean"
+          },
+          "tip_daily_cap_per_user": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_enabled": {
+            "type": "boolean"
+          },
+          "tip_max_per_solution_per_user": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_max_single": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_min_amount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -14968,6 +17111,30 @@
           }
         }
       },
+      "ReadAllNotificationsRequest": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReadAllNotificationsResponse": {
+        "type": "object",
+        "required": [
+          "marked_count"
+        ],
+        "properties": {
+          "marked_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "ReceivedReplyItem": {
         "type": "object",
         "required": [
@@ -15162,6 +17329,36 @@
           }
         }
       },
+      "ReportSolutionRequest": {
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/CommentReportReason"
+          }
+        }
+      },
+      "ReportSolutionResponse": {
+        "type": "object",
+        "required": [
+          "hidden",
+          "report_count"
+        ],
+        "properties": {
+          "hidden": {
+            "type": "boolean"
+          },
+          "report_count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ResetPasswordResponse": {
         "type": "object",
         "required": [
@@ -15179,6 +17376,19 @@
           "user_id": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "RevokeOtherSessionsResponse": {
+        "type": "object",
+        "required": [
+          "revoked_count"
+        ],
+        "properties": {
+          "revoked_count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -15668,6 +17878,17 @@
           }
         }
       },
+      "SetProblemSolutionsLockRequest": {
+        "type": "object",
+        "required": [
+          "locked"
+        ],
+        "properties": {
+          "locked": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetTargetLockRequest": {
         "type": "object",
         "required": [
@@ -15749,6 +17970,496 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "SolutionAuthorView": {
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "nickname",
+          "role",
+          "growth_level"
+        ],
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "growth_level": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "SolutionConfig": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "moderation_mode",
+          "require_ac_to_post",
+          "max_solutions_per_user_per_problem",
+          "min_content_len",
+          "max_content_len",
+          "max_lines",
+          "max_links",
+          "auto_hide_report_threshold",
+          "tip_enabled",
+          "tip_min_amount",
+          "tip_max_single",
+          "tip_max_per_solution_per_user",
+          "tip_daily_cap_per_user"
+        ],
+        "properties": {
+          "auto_hide_report_threshold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "max_content_len": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_lines": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0 means unlimited lines."
+          },
+          "max_links": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "max_solutions_per_user_per_problem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_content_len": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moderation_mode": {
+            "$ref": "#/components/schemas/CommentModerationMode"
+          },
+          "require_ac_to_post": {
+            "type": "boolean"
+          },
+          "tip_daily_cap_per_user": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_enabled": {
+            "type": "boolean"
+          },
+          "tip_max_per_solution_per_user": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_max_single": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_min_amount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SolutionDetailView": {
+        "type": "object",
+        "required": [
+          "id",
+          "problem_id",
+          "problem_title",
+          "title",
+          "summary",
+          "content_md",
+          "status",
+          "is_pinned",
+          "is_featured",
+          "like_count",
+          "tip_count",
+          "tip_user_count",
+          "tip_points_total",
+          "liked_by_me",
+          "can_edit",
+          "can_delete",
+          "author",
+          "recent_tips",
+          "created_at"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/SolutionAuthorView"
+          },
+          "can_delete": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "content_md": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_featured": {
+            "type": "boolean"
+          },
+          "is_pinned": {
+            "type": "boolean"
+          },
+          "language_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "language_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liked_by_me": {
+            "type": "boolean"
+          },
+          "moderation_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "problem_title": {
+            "type": "string"
+          },
+          "recent_tips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SolutionTipItem"
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentStatus"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tip_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_points_total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_user_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SolutionEligibility": {
+        "type": "object",
+        "required": [
+          "can_post",
+          "reason",
+          "min_points_required",
+          "my_lifetime_points",
+          "email_verified",
+          "require_ac_to_post",
+          "has_solved_problem",
+          "my_solution_count",
+          "max_solutions_per_problem"
+        ],
+        "properties": {
+          "can_post": {
+            "type": "boolean"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "has_solved_problem": {
+            "type": "boolean"
+          },
+          "max_solutions_per_problem": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "min_points_required": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mute_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mute_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "my_lifetime_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "my_solution_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SolutionEligibilityReason"
+          },
+          "require_ac_to_post": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SolutionEligibilityReason": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "disabled",
+          "readonly",
+          "muted",
+          "email_unverified",
+          "insufficient_points",
+          "ac_required",
+          "problem_locked",
+          "active_contest",
+          "limit_reached"
+        ]
+      },
+      "SolutionLikeResponse": {
+        "type": "object",
+        "required": [
+          "liked",
+          "like_count"
+        ],
+        "properties": {
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SolutionModerationAction": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "delete",
+          "restore",
+          "feature",
+          "unfeature",
+          "pin",
+          "unpin"
+        ]
+      },
+      "SolutionSort": {
+        "type": "string",
+        "enum": [
+          "recommended",
+          "newest",
+          "most_liked",
+          "most_tipped"
+        ]
+      },
+      "SolutionSummaryView": {
+        "type": "object",
+        "required": [
+          "id",
+          "problem_id",
+          "title",
+          "summary",
+          "excerpt",
+          "status",
+          "is_pinned",
+          "is_featured",
+          "like_count",
+          "tip_count",
+          "tip_user_count",
+          "tip_points_total",
+          "liked_by_me",
+          "can_edit",
+          "can_delete",
+          "author",
+          "created_at"
+        ],
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/SolutionAuthorView"
+          },
+          "can_delete": {
+            "type": "boolean"
+          },
+          "can_edit": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "edited_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "excerpt": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_featured": {
+            "type": "boolean"
+          },
+          "is_pinned": {
+            "type": "boolean"
+          },
+          "language_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "language_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "like_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "liked_by_me": {
+            "type": "boolean"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommentStatus"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tip_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_points_total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tip_user_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "SolutionTipItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "solution_id",
+          "amount",
+          "message",
+          "tipper",
+          "created_at"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          },
+          "solution_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipper": {
+            "$ref": "#/components/schemas/SolutionAuthorView"
           }
         }
       },
@@ -16336,6 +19047,73 @@
           "second"
         ]
       },
+      "TipSolutionRequest": {
+        "type": "object",
+        "required": [
+          "amount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "client_request_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "TipSolutionResult": {
+        "type": "object",
+        "required": [
+          "tip_id",
+          "solution_id",
+          "amount",
+          "tipper_balance_after",
+          "solution_tip_count",
+          "solution_tip_user_count",
+          "solution_tip_points_total",
+          "idempotent_replay"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "idempotent_replay": {
+            "type": "boolean"
+          },
+          "solution_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "solution_tip_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "solution_tip_points_total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "solution_tip_user_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tip_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tipper_balance_after": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ToggleLikeResponse": {
         "type": "object",
         "required": [
@@ -16349,6 +19127,18 @@
           },
           "liked": {
             "type": "boolean"
+          }
+        }
+      },
+      "UnreadCountResponse": {
+        "type": "object",
+        "required": [
+          "unread_count"
+        ],
+        "properties": {
+          "unread_count": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -16706,6 +19496,15 @@
               "null"
             ]
           },
+          "samples": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ProblemSample"
+            }
+          },
           "source": {
             "type": [
               "string",
@@ -16850,6 +19649,36 @@
           "registration_enabled": {
             "type": [
               "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "UpdateSolutionRequest": {
+        "type": "object",
+        "properties": {
+          "content_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
               "null"
             ]
           }

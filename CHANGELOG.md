@@ -10,9 +10,48 @@
 ## [Unreleased]
 
 ### Planned
-- 后续候选：独立题解/悬赏社区（复用 `v3.6.0` 双轨积分与 `v3.7.0` 评论审核底座）、换绑邮箱、后端 `Accept-Language` 服务端文案本地化。
-- 前后端性能：Element Plus 按需引入与 `manualChunks` 拆包，压缩首屏入口包体积。
-- TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存。
+- 下一版 TODO 候选：
+  - **题面图床 / 图库**：图片上传、存储托管（本地持久化卷 / 对象存储）与后台图库管理。
+  - **教学与竞赛**：班级 / 课程作业与赛中答疑（Clarifications）。
+  - **社区与国际化**：悬赏问答 / 积分商店、后端 `Accept-Language` 服务端文案本地化。
+- 工程跟进：TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；桌面端商业签名公证与三平台实机验收。
+
+---
+
+## [3.18.0] - 2026-12-12
+
+> 需求文档：[docs/releases/v3.18.0/PRD.md](docs/releases/v3.18.0/PRD.md) ｜ 技术设计：[docs/releases/v3.18.0/DESIGN.md](docs/releases/v3.18.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.18.0/TASKS.md](docs/releases/v3.18.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.18.0/RELEASE_NOTES.md](docs/releases/v3.18.0/RELEASE_NOTES.md)
+
+### Added
+
+- **独立题解区与积分打赏（模块 A）**：
+  - 新增 `0018_community_and_ux.sql`：`point_reason` 追加 `solution_tip_sent` / `solution_tip_received`，新建 `solutions` / `solution_likes` / `solution_reports` / `solution_tips` 表与 `site.solution_config` 默认配置。
+  - 新增题解前台与管理端全套接口（发布/编辑/删除、按语言筛选与综合推荐/最新/最多赞/最多赏 4 种排序、点赞、举报自动折叠、单事务双边积分打赏、公开配置 `GET /api/v1/solutions/config`、管理员审核/精华/置顶/锁题解与风控配置）。
+  - 题目详情页非比赛态扩展为「题面 | 题解 | 讨论」3 Tab（支持 `?tab=solutions` 与 `#solution-{id}` 深链），新增个人中心「我的题解」（`/profile/solutions`）与管理后台「题解治理」（`/admin/solutions`）。
+  - 积分打赏严格遵守双轨积分账本语义：仅扣/加可用余额 `points_balance`，不改变累计成长值 `lifetime_points`（`delta_lifetime = 0`）；支持单次/单题解/UTC+8 每日上限与 `(tipper_id, idempotency_key)` 幂等防重。
+- **站内通知中心（模块 B）**：
+  - 新增 `notifications` 表（含 `actor_nickname` / `actor_avatar_url` 快照与 `dedupe_key` 去重索引）与 5 个通知接口（未读数/分页列表/单条已读/批量已读/删除）。
+  - 挂载评论回复、题解打赏/精华/审核、积分变动/追回（含竞赛发放合并通知）、账号改密/换绑邮箱等安全事件通知，并支持每日按 `NOTIFICATION_RETENTION_DAYS`（默认 90 天）自动清理。
+  - 顶栏新增 `NotificationBell` 未读红点与浮层（60s 可见轮询 + 聚焦刷新），个人中心新增「站内通知」（`/profile/notifications`）。
+- **题目多组样例（模块 C）**：
+  - `problems` 新增 `samples jsonb` 并幂等回填存量单样例，写入时与 `sample_input` / `sample_output` 自动双写同步（100% 向后兼容）。
+  - 题面逐组展示样例与 Markdown 说明（默认展示前 5 组可展开）、支持单组复制与一键填入在线自测；后台题目编辑器支持动态增删/排序最多 20 组样例；桌面工作台与 FPS 导入导出全面适配多组样例。
+- **活跃会话与登录设备管理（模块 D）**：
+  - `sessions` 新增 `public_id`（对外 UUID 代理标识，绝不泄露真实 session token）、`ip`、`user_agent`、`auth_method`、`client_type`、`device_label`、`last_seen_at`（5 分钟节流更新）。
+  - 新增 `GET /api/v1/auth/sessions`、`DELETE /api/v1/auth/sessions/{public_id}`、`POST /api/v1/auth/sessions/revoke-others` 及个人中心安全设置「登录设备与活跃会话」卡片。
+- **用户自助换绑邮箱（模块 E）**：
+  - 扩展 `POST /api/v1/auth/email-code` 支持 `change_email`，新增 `POST /api/v1/auth/change-email`（当前密码 + 新邮箱验证码双校验、会话轮换并返回新 `csrf_token`、下线其他全部会话、复用 `email_verify:{user_id}` 幂等键防积分套利、向旧邮箱发送安全提醒并写入脱敏审计）。
+
+### Changed
+
+- **前端按需引入与拆包瘦身（模块 F）**：
+  - 接入 `unplugin-vue-components`（`32.1.0`）与 `unplugin-auto-import`（`21.1.0`）按需加载 Element Plus，移除全量 `app.use(ElementPlus)` 与 `element-plus/dist/index.css`，将 `katex/dist/katex.min.css` 下沉至 `MarkdownView.vue`。
+  - 基于 Vite 8.4 / Rolldown 1.3 `build.rolldownOptions.output.codeSplitting.groups` 拆分 `vue-core` / `element-plus` / `codemirror` / `markdown` 独立 chunk，主入口 JS 从 `1,436.93 kB (gzip 467.04 kB)` 降至 `90.45 kB (gzip 26.90 kB)`，主入口 CSS 从 `423.54 kB` 降至 `28.37 kB`。
+
+### Security
+
+- 严守隐藏题防泄题红线：隐藏题与进行中比赛题（`start_at <= now() <= end_at`）对非管理员禁止浏览、发表、点赞或打赏题解。
+- 活跃会话下线严格校验 `public_id + user_id` 归属且禁止撤销当前会话；换绑邮箱校验当前密码 + 新邮箱验证码并强制轮换当前会话、注销其他全部设备会话；所有管理端题解治理与账号安全变更均纳入审计留痕。
 
 ---
 

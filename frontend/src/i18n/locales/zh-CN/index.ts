@@ -17,6 +17,8 @@ import profile from './profile'
 import points from './points'
 import comments from './comments'
 import discussions from './discussions'
+import notifications from './notifications'
+import solutions from './solutions'
 import workbench from './workbench'
 import errors from './errors'
 import admin from './admin'
@@ -56,6 +58,8 @@ export const messages = {
   points,
   comments,
   discussions,
+  notifications,
+  solutions,
   workbench,
   errors,
   admin,

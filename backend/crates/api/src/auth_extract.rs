@@ -1,10 +1,13 @@
 use crate::security::constant_time_eq;
 use crate::state::AppState;
 use axum::http::{header, HeaderMap, HeaderValue};
+use chrono::{Duration, Utc};
 use hgoj_db::models::{SessionRow, SiteSettings, UserRow};
-use hgoj_db::sessions::{create_session, find_valid_session, SESSION_TTL_DAYS};
+use hgoj_db::sessions::{
+    create_session, find_valid_session, touch_session_activity, SESSION_TTL_DAYS,
+};
 use hgoj_db::users::find_by_id;
-use hgoj_domain::AppError;
+use hgoj_domain::{AppError, SessionMeta};
 
 pub const SESSION_COOKIE_NAME: &str = "hgoj_sid";
 
@@ -85,10 +88,32 @@ pub async fn load_session_context(
         None
     };
 
+    if user.is_some() && Utc::now() - session.last_seen_at > Duration::minutes(5) {
+        let pool = state.pool.clone();
+        let sid_owned = session.id.clone();
+        let ip_owned = client_ip(headers);
+        tokio::spawn(async move {
+            let _ = touch_session_activity(&pool, &sid_owned, Some(&ip_owned)).await;
+        });
+    }
+
     Ok(SessionContext {
         session: Some(session),
         user,
     })
+}
+
+/// Build session metadata (client IP, User-Agent, auth method, device label) from HTTP headers.
+pub fn session_meta_from_headers(
+    headers: &HeaderMap,
+    auth_method: &str,
+    force_desktop: bool,
+) -> SessionMeta {
+    let ip = client_ip(headers);
+    let ua = headers
+        .get(header::USER_AGENT)
+        .and_then(|v| v.to_str().ok());
+    SessionMeta::from_request(Some(&ip), ua, auth_method, force_desktop)
 }
 
 /// Ensure the request has a valid session (creating an anonymous one if needed).
@@ -278,9 +303,16 @@ mod tests {
         let now = Utc::now();
         SessionRow {
             id: "sid-123".into(),
+            public_id: uuid::Uuid::new_v4(),
             user_id: Some(1),
             csrf_token: "csrf-secret-token".into(),
             data: serde_json::json!({}).into(),
+            ip: "127.0.0.1".into(),
+            user_agent: "TestAgent".into(),
+            auth_method: "password".into(),
+            client_type: "web".into(),
+            device_label: "Web Browser".into(),
+            last_seen_at: now,
             created_at: now,
             expires_at: now + chrono::Duration::days(7),
         }

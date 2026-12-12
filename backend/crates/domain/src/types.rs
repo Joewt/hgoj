@@ -1,3 +1,4 @@
+use crate::AppError;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -282,6 +283,65 @@ mod tests {
         );
         assert_eq!(CaptchaProvider::parse("recaptcha"), None);
     }
+
+    #[test]
+    fn problem_samples_validation_and_normalization() {
+        let (list, sin, sout) = normalize_problem_samples(None, "1 2\n", "3\n").unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].input, "1 2\n");
+        assert_eq!(list[0].output, "3\n");
+        assert_eq!(sin, "1 2\n");
+        assert_eq!(sout, "3\n");
+
+        let (empty, esin, esout) = normalize_problem_samples(None, "", "").unwrap();
+        assert!(empty.is_empty());
+        assert!(esin.is_empty() && esout.is_empty());
+
+        let multi = vec![
+            ProblemSample {
+                input: "1 2".into(),
+                output: "3".into(),
+                explanation: "sum".into(),
+            },
+            ProblemSample {
+                input: "10 20".into(),
+                output: "30".into(),
+                explanation: String::new(),
+            },
+        ];
+        let (list2, sin2, sout2) = normalize_problem_samples(Some(multi), "old", "old").unwrap();
+        assert_eq!(list2.len(), 2);
+        assert_eq!(sin2, "1 2");
+        assert_eq!(sout2, "3");
+
+        // Reject empty item
+        assert!(validate_problem_samples(&[ProblemSample {
+            input: String::new(),
+            output: String::new(),
+            explanation: "   ".into(),
+        }])
+        .is_err());
+
+        // Reject > 20 items
+        let too_many: Vec<ProblemSample> = (0..21)
+            .map(|i| ProblemSample {
+                input: i.to_string(),
+                output: i.to_string(),
+                explanation: String::new(),
+            })
+            .collect();
+        assert!(validate_problem_samples(&too_many).is_err());
+
+        // Reject > 512 KB total
+        let huge: Vec<ProblemSample> = (0..10)
+            .map(|_| ProblemSample {
+                input: "a".repeat(60_000),
+                output: "b".repeat(1000),
+                explanation: String::new(),
+            })
+            .collect();
+        assert!(validate_problem_samples(&huge).is_err());
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -340,6 +400,102 @@ impl CaptchaProvider {
             "image" => Some(Self::Image),
             "turnstile" => Some(Self::Turnstile),
             _ => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ProblemSample {
+    pub input: String,
+    pub output: String,
+    #[serde(default)]
+    pub explanation: String,
+}
+
+pub const MAX_PROBLEM_SAMPLES: usize = 20;
+pub const MAX_SAMPLE_IO_BYTES: usize = 65_536;
+pub const MAX_SAMPLE_EXPLANATION_CHARS: usize = 2_000;
+pub const MAX_PROBLEM_SAMPLES_TOTAL_BYTES: usize = 524_288;
+
+/// Validate structured problem samples (count, per-sample size, total payload size).
+pub fn validate_problem_samples(samples: &[ProblemSample]) -> Result<(), AppError> {
+    if samples.len() > MAX_PROBLEM_SAMPLES {
+        return Err(AppError::validation(
+            format!("单题最多支持 {} 组样例", MAX_PROBLEM_SAMPLES),
+            None,
+        ));
+    }
+    let mut total_bytes: usize = 0;
+    for (idx, s) in samples.iter().enumerate() {
+        if s.input.is_empty() && s.output.is_empty() && s.explanation.trim().is_empty() {
+            return Err(AppError::validation(
+                format!("第 {} 组样例输入、输出和说明不能同时为空", idx + 1),
+                None,
+            ));
+        }
+        if s.input.len() > MAX_SAMPLE_IO_BYTES {
+            return Err(AppError::validation(
+                format!("第 {} 组样例输入不能超过 64 KB", idx + 1),
+                None,
+            ));
+        }
+        if s.output.len() > MAX_SAMPLE_IO_BYTES {
+            return Err(AppError::validation(
+                format!("第 {} 组样例输出不能超过 64 KB", idx + 1),
+                None,
+            ));
+        }
+        if s.explanation.chars().count() > MAX_SAMPLE_EXPLANATION_CHARS {
+            return Err(AppError::validation(
+                format!(
+                    "第 {} 组样例说明不能超过 {} 个字符",
+                    idx + 1,
+                    MAX_SAMPLE_EXPLANATION_CHARS
+                ),
+                None,
+            ));
+        }
+        total_bytes = total_bytes
+            .saturating_add(s.input.len())
+            .saturating_add(s.output.len())
+            .saturating_add(s.explanation.len());
+    }
+    if total_bytes > MAX_PROBLEM_SAMPLES_TOTAL_BYTES {
+        return Err(AppError::validation(
+            "单题所有样例总大小不能超过 512 KB",
+            None,
+        ));
+    }
+    Ok(())
+}
+
+/// Normalize structured `samples` and legacy single `sample_input`/`sample_output` fields so both stay in sync.
+pub fn normalize_problem_samples(
+    samples: Option<Vec<ProblemSample>>,
+    sample_input: &str,
+    sample_output: &str,
+) -> Result<(Vec<ProblemSample>, String, String), AppError> {
+    match samples {
+        Some(list) => {
+            validate_problem_samples(&list)?;
+            let (first_in, first_out) = list
+                .first()
+                .map(|s| (s.input.clone(), s.output.clone()))
+                .unwrap_or_default();
+            Ok((list, first_in, first_out))
+        }
+        None => {
+            let list = if !sample_input.is_empty() || !sample_output.is_empty() {
+                vec![ProblemSample {
+                    input: sample_input.to_string(),
+                    output: sample_output.to_string(),
+                    explanation: String::new(),
+                }]
+            } else {
+                Vec::new()
+            };
+            validate_problem_samples(&list)?;
+            Ok((list, sample_input.to_string(), sample_output.to_string()))
         }
     }
 }

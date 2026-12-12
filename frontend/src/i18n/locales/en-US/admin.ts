@@ -21,6 +21,7 @@ export default {
     users: 'Users',
     points: 'Points & Caps',
     comments: 'Comments',
+    solutions: 'Solutions',
     announcements: 'Announcements',
     rejudge: 'Batch Rejudge',
     judges: 'Judge Cluster',

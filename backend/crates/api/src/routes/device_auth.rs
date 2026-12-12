@@ -1,6 +1,7 @@
 use crate::audit::{actor_from_user, record_auth_success, AuthAuditSpec};
 use crate::auth_extract::{
-    build_session_cookie, client_ip, load_session_context, require_user, verify_csrf,
+    build_session_cookie, client_ip, load_session_context, require_user, session_meta_from_headers,
+    verify_csrf,
 };
 use crate::error::ApiResult;
 use crate::routes::auth::{load_site_settings, UserInfo};
@@ -18,7 +19,7 @@ use hgoj_db::device_auth::{
     CreateDeviceAuthInput,
 };
 use hgoj_db::models::SiteSettings;
-use hgoj_db::sessions::rotate_session_for_user;
+use hgoj_db::sessions::rotate_session_for_user_with_meta;
 use hgoj_db::users::{find_by_id, touch_last_login};
 use hgoj_domain::{AppError, ErrorBody, ErrorEnvelope};
 use rand::{Rng, RngExt};
@@ -362,7 +363,9 @@ pub async fn exchange_device_token(
 
             touch_last_login(&state.pool, user.id).await?;
             // Issue a brand-new independent session for the desktop client (do not touch browser session).
-            let new_session = rotate_session_for_user(&state.pool, None, user.id).await?;
+            let meta = session_meta_from_headers(&headers, "device_auth", true);
+            let new_session =
+                rotate_session_for_user_with_meta(&state.pool, None, user.id, &meta).await?;
             let site = load_site_settings(&state).await?;
 
             let body = DeviceAuthTokenResponse {

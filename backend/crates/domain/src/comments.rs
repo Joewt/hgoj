@@ -854,6 +854,62 @@ pub fn screen_profile_text(raw: &str, words: &[SensitiveWordRule]) -> ProfileTex
     ProfileTextScreen::Accept(apply_mask_spans(trimmed, mask_spans))
 }
 
+/// Result of scanning a single text string against the sensitive word library.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SensitiveTextScan {
+    pub has_block: bool,
+    pub has_review: bool,
+    pub masked_text: String,
+    pub matched_rules: Vec<String>,
+}
+
+/// Reusable sensitive-word scanner shared by comments, solutions, and other community content.
+pub fn screen_sensitive_text(trimmed: &str, words: &[SensitiveWordRule]) -> SensitiveTextScan {
+    let std_view = MappedView::from_source(trimmed, false);
+    let stripped_view = MappedView::from_source(trimmed, true);
+
+    let mut matched_rules: Vec<String> = Vec::new();
+    let mut has_block = false;
+    let mut has_review = false;
+    let mut mask_spans: Vec<(usize, usize)> = Vec::new();
+
+    for rule in words {
+        if rule.normalized.is_empty() {
+            continue;
+        }
+        let spans = if is_ascii_only_word(&rule.normalized) {
+            find_ascii_word_matches(&std_view, &rule.normalized)
+        } else {
+            find_substring_matches(&stripped_view, &rule.normalized)
+        };
+        if spans.is_empty() {
+            continue;
+        }
+        match rule.action {
+            SensitiveWordAction::Block => {
+                has_block = true;
+                matched_rules.push(format!("block:{}", rule.word));
+            }
+            SensitiveWordAction::Review => {
+                has_review = true;
+                matched_rules.push(format!("review:{}", rule.word));
+            }
+            SensitiveWordAction::Mask => {
+                mask_spans.extend(spans);
+                matched_rules.push(format!("mask:{}", rule.word));
+            }
+        }
+    }
+
+    let masked_text = apply_mask_spans(trimmed, mask_spans);
+    SensitiveTextScan {
+        has_block,
+        has_review,
+        masked_text,
+        matched_rules,
+    }
+}
+
 /// Pure, deterministic content-safety evaluation for a comment submission or edit.
 pub fn evaluate_comment_content(
     raw_content: &str,
@@ -891,41 +947,10 @@ pub fn evaluate_comment_content(
         ));
     }
 
-    let std_view = MappedView::from_source(trimmed, false);
-    let stripped_view = MappedView::from_source(trimmed, true);
-
-    let mut matched_rules: Vec<String> = Vec::new();
-    let mut has_block = false;
-    let mut has_review = false;
-    let mut mask_spans: Vec<(usize, usize)> = Vec::new();
-
-    for rule in words {
-        if rule.normalized.is_empty() {
-            continue;
-        }
-        let spans = if is_ascii_only_word(&rule.normalized) {
-            find_ascii_word_matches(&std_view, &rule.normalized)
-        } else {
-            find_substring_matches(&stripped_view, &rule.normalized)
-        };
-        if spans.is_empty() {
-            continue;
-        }
-        match rule.action {
-            SensitiveWordAction::Block => {
-                has_block = true;
-                matched_rules.push(format!("block:{}", rule.word));
-            }
-            SensitiveWordAction::Review => {
-                has_review = true;
-                matched_rules.push(format!("review:{}", rule.word));
-            }
-            SensitiveWordAction::Mask => {
-                mask_spans.extend(spans);
-                matched_rules.push(format!("mask:{}", rule.word));
-            }
-        }
-    }
+    let scan = screen_sensitive_text(trimmed, words);
+    let mut matched_rules = scan.matched_rules;
+    let has_block = scan.has_block;
+    let mut has_review = scan.has_review;
 
     let content_hash = compute_content_hash(trimmed);
 
@@ -960,7 +985,7 @@ pub fn evaluate_comment_content(
         matched_rules.push("mode:pre_moderate".to_string());
     }
 
-    let sanitized_md = apply_mask_spans(trimmed, mask_spans);
+    let sanitized_md = scan.masked_text;
     let action = if has_review && !is_staff {
         ModerationAction::PendingReview
     } else {

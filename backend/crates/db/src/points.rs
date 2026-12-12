@@ -78,6 +78,20 @@ pub struct GrantContestPointsResponse {
     pub granted_at: DateTime<Utc>,
 }
 
+/// Per-user merged award summary returned alongside `GrantContestPointsResponse` for notifications.
+#[derive(Debug, Clone)]
+pub struct ContestUserPointAward {
+    pub user_id: i64,
+    pub total_points: i32,
+}
+
+#[derive(Debug, Clone)]
+pub struct GrantContestPointsOutcome {
+    pub response: GrantContestPointsResponse,
+    pub contest_title: String,
+    pub awards: Vec<ContestUserPointAward>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ClawbackPointsResponse {
     pub user_id: i64,
@@ -632,6 +646,19 @@ pub async fn grant_contest_points(
     contest_id: i64,
     operator_id: i64,
 ) -> Result<GrantContestPointsResponse, AppError> {
+    Ok(
+        grant_contest_points_with_awards(pool, contest_id, operator_id)
+            .await?
+            .response,
+    )
+}
+
+/// Same as `grant_contest_points`, additionally returning merged per-user award totals for notifications.
+pub async fn grant_contest_points_with_awards(
+    pool: &PgPool,
+    contest_id: i64,
+    operator_id: i64,
+) -> Result<GrantContestPointsOutcome, AppError> {
     let cfg = get_points_config(pool)
         .await
         .map_err(|e| AppError::Internal(format!("load points config: {e}")))?;
@@ -681,6 +708,7 @@ pub async fn grant_contest_points(
 
     let mut rewarded_users: usize = 0;
     let mut total_points_granted: i64 = 0;
+    let mut awards: Vec<ContestUserPointAward> = Vec::new();
 
     for row in &board.rows {
         if row.is_starred || row.is_disqualified || row.rank <= 0 {
@@ -696,7 +724,7 @@ pub async fn grant_contest_points(
             continue;
         }
 
-        let mut user_got_any = false;
+        let mut user_total: i32 = 0;
         if cfg.contest_participation_bonus > 0 {
             let key = format!("contest_participate:{}:{}", contest_id, row.user_id);
             if let Some(res) = apply_ledger_entry_tx(
@@ -716,7 +744,7 @@ pub async fn grant_contest_points(
             )
             .await?
             {
-                user_got_any = true;
+                user_total += res.delta_balance;
                 total_points_granted += res.delta_balance as i64;
             }
         }
@@ -747,13 +775,17 @@ pub async fn grant_contest_points(
             )
             .await?
             {
-                user_got_any = true;
+                user_total += res.delta_balance;
                 total_points_granted += res.delta_balance as i64;
             }
         }
 
-        if user_got_any {
+        if user_total > 0 {
             rewarded_users += 1;
+            awards.push(ContestUserPointAward {
+                user_id: row.user_id,
+                total_points: user_total,
+            });
         }
     }
 
@@ -768,11 +800,15 @@ pub async fn grant_contest_points(
         .await
         .map_err(|e| AppError::Internal(format!("grant contest points tx commit: {e}")))?;
 
-    Ok(GrantContestPointsResponse {
-        contest_id,
-        rewarded_users,
-        total_points_granted,
-        granted_at: now,
+    Ok(GrantContestPointsOutcome {
+        response: GrantContestPointsResponse {
+            contest_id,
+            rewarded_users,
+            total_points_granted,
+            granted_at: now,
+        },
+        contest_title: contest.title,
+        awards,
     })
 }
 

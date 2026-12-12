@@ -25,7 +25,7 @@ export default {
     unlocked: 'Unlocked',
     locked: 'Requires {points} EXP',
     comment: 'Community Comments / Q&A',
-    solution: 'Publish Solutions (Coming soon)',
+    solution: 'Publish Solutions',
     bounty: 'Post Help Bounties (Coming soon)',
   },
   reasons: {
@@ -40,6 +40,8 @@ export default {
     admin_penalty: 'Admin Penalty',
     plagiarism_clawback: 'Plagiarism Clawback',
     contest_dq_clawback: 'Contest DQ Clawback',
+    solution_tip_sent: 'Solution Tip Sent',
+    solution_tip_received: 'Solution Tip Received',
   },
   columns: {
     reason: 'Reason',

@@ -19,6 +19,8 @@ pub enum PointReason {
     AdminPenalty,
     PlagiarismClawback,
     ContestDqClawback,
+    SolutionTipSent,
+    SolutionTipReceived,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -385,6 +387,22 @@ mod tests {
         let mut bad_cap = cfg;
         bad_cap.daily_practice_cap = 20_000;
         assert!(bad_cap.validate().is_err());
+    }
+
+    #[test]
+    fn solution_tip_reasons_serde() {
+        for (variant, expected) in [
+            (PointReason::SolutionTipSent, "\"solution_tip_sent\""),
+            (
+                PointReason::SolutionTipReceived,
+                "\"solution_tip_received\"",
+            ),
+        ] {
+            let s = serde_json::to_string(&variant).unwrap();
+            assert_eq!(s, expected);
+            let decoded: PointReason = serde_json::from_str(&s).unwrap();
+            assert_eq!(decoded, variant);
+        }
     }
 
     #[test]

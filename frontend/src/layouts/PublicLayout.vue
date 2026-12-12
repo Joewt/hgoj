@@ -19,6 +19,7 @@ import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
 import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
+import NotificationBell from '@/components/notifications/NotificationBell.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -109,6 +110,7 @@ async function handleCommand(cmd: string) {
           </div>
 
           <template v-if="auth.isLoggedIn && auth.user">
+            <NotificationBell />
             <el-dropdown @command="handleCommand">
               <span class="user-trigger" tabindex="0">
                 <UserAvatar

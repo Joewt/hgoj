@@ -71,14 +71,31 @@ describe('router navigation guards', () => {
     await router.push('/admin/audit-logs')
     expect(router.currentRoute.value.path).toBe('/admin/contests')
 
-    // Admin can enter /admin and /admin/users
+    await router.push('/admin/solutions')
+    expect(router.currentRoute.value.path).toBe('/admin/contests')
+
+    // Admin can enter /admin, /admin/users, /admin/audit-logs, and /admin/solutions
     auth.user = makeUser('admin')
     await router.push('/admin/users')
     expect(router.currentRoute.value.path).toBe('/admin/users')
 
     await router.push('/admin/audit-logs')
     expect(router.currentRoute.value.path).toBe('/admin/audit-logs')
+
+    await router.push('/admin/solutions')
+    expect(router.currentRoute.value.path).toBe('/admin/solutions')
     expect(document.title).toContain('HGOJ')
+  })
+
+  it('allows authenticated users to access /profile/notifications and /profile/solutions', async () => {
+    const auth = useAuthStore()
+    auth.user = makeUser('user')
+
+    await router.push('/profile/notifications')
+    expect(router.currentRoute.value.path).toBe('/profile/notifications')
+
+    await router.push('/profile/solutions')
+    expect(router.currentRoute.value.path).toBe('/profile/solutions')
   })
 
   it('redirects /change-password to /profile/security and updates nested route titles', async () => {

@@ -11,6 +11,8 @@ import { isDesktop, openExternalInDesktop } from '@/utils/desktop'
 import TurnstileWidget from '@/components/TurnstileWidget.vue'
 import SectionHeader from '../SectionHeader.vue'
 import PasskeyManager from './PasskeyManager.vue'
+import ActiveSessionsCard from './ActiveSessionsCard.vue'
+import ChangeEmailDialog from './ChangeEmailDialog.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -35,6 +37,12 @@ const rules = computed<FormRules>(() => ({
 }))
 
 const maskedEmail = computed(() => maskEmail(auth.user?.email ?? ''))
+const changeEmailVisible = ref(false)
+const sessionsCardRef = ref<InstanceType<typeof ActiveSessionsCard> | null>(null)
+
+function handleEmailChanged() {
+  void sessionsCardRef.value?.fetchSessions()
+}
 
 // Email verification state
 const desktopMode = computed(() => isDesktop())
@@ -219,10 +227,17 @@ onBeforeUnmount(() => {
       <h3 class="block-title">{{ t('profile.security.emailTitle') }}</h3>
       <el-descriptions :column="1" border>
         <el-descriptions-item :label="t('profile.settings.email')">
-          <span class="email">{{ maskedEmail }}</span>
-          <el-tag size="small" effect="plain" :type="auth.user.email_verified ? 'success' : 'warning'">
-            {{ auth.user.email_verified ? t('profile.settings.verified') : t('profile.settings.unverified') }}
-          </el-tag>
+          <div class="email-row">
+            <div>
+              <span class="email">{{ maskedEmail }}</span>
+              <el-tag size="small" effect="plain" :type="auth.user.email_verified ? 'success' : 'warning'">
+                {{ auth.user.email_verified ? t('profile.settings.verified') : t('profile.settings.unverified') }}
+              </el-tag>
+            </div>
+            <el-button size="small" plain @click="changeEmailVisible = true">
+              {{ t('profile.security.changeEmail.button') }}
+            </el-button>
+          </div>
         </el-descriptions-item>
       </el-descriptions>
 
@@ -304,6 +319,10 @@ onBeforeUnmount(() => {
 
     <PasskeyManager v-if="auth.user" />
 
+    <ActiveSessionsCard v-if="auth.user" ref="sessionsCardRef" />
+
+    <ChangeEmailDialog v-model="changeEmailVisible" @changed="handleEmailChanged" />
+
     <div class="block">
       <h3 class="block-title">{{ t('profile.security.passwordTitle') }}</h3>
       <p class="hint">{{ t('profile.security.passwordHint') }}</p>
@@ -348,6 +367,13 @@ onBeforeUnmount(() => {
 }
 .email {
   margin-right: var(--space-2);
+}
+.email-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
 }
 .verify-card {
   margin-top: var(--space-4);

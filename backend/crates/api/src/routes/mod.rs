@@ -8,12 +8,14 @@ pub mod device_auth;
 pub mod extras;
 pub mod fps;
 pub mod judges;
+pub mod notifications;
 pub mod passkeys;
 pub mod points;
 pub mod problem_lists;
 pub mod problems;
 pub mod ranklist;
 pub mod runs;
+pub mod solutions;
 pub mod submissions;
 pub mod taxonomy_admin;
 
@@ -69,6 +71,16 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/v1/auth/login", post(auth::login))
         .route("/api/v1/auth/logout", post(auth::logout))
         .route("/api/v1/auth/password", patch(auth::change_password))
+        .route("/api/v1/auth/change-email", post(auth::change_email))
+        .route("/api/v1/auth/sessions", get(auth::list_my_sessions))
+        .route(
+            "/api/v1/auth/sessions/revoke-others",
+            post(auth::revoke_other_sessions),
+        )
+        .route(
+            "/api/v1/auth/sessions/{public_id}",
+            delete(auth::revoke_my_session),
+        )
         // Device Authorization (Desktop client browser sign-in)
         .route(
             "/api/v1/auth/device/start",
@@ -130,6 +142,59 @@ pub fn build_router(state: AppState) -> Router {
         // Points (self-service)
         .route("/api/v1/points/me", get(points::get_my_points_summary))
         .route("/api/v1/points/ledger", get(points::get_my_point_ledger))
+        // Notifications (self-service)
+        .route(
+            "/api/v1/notifications/unread-count",
+            get(notifications::get_unread_count),
+        )
+        .route(
+            "/api/v1/notifications",
+            get(notifications::list_my_notifications),
+        )
+        .route(
+            "/api/v1/notifications/read-all",
+            post(notifications::mark_all_read),
+        )
+        .route(
+            "/api/v1/notifications/{id}/read",
+            post(notifications::mark_one_read),
+        )
+        .route(
+            "/api/v1/notifications/{id}",
+            delete(notifications::delete_one_notification),
+        )
+        // Problem Solutions & Point Tipping
+        .route(
+            "/api/v1/solutions/config",
+            get(solutions::get_public_solution_config),
+        )
+        .route("/api/v1/solutions/me", get(solutions::get_my_solutions))
+        .route(
+            "/api/v1/problems/{id}/solutions",
+            get(solutions::list_solutions_for_problem).post(solutions::post_solution_for_problem),
+        )
+        .route(
+            "/api/v1/solutions/{id}",
+            get(solutions::get_solution_by_id)
+                .patch(solutions::patch_solution_by_id)
+                .delete(solutions::delete_solution_by_id),
+        )
+        .route(
+            "/api/v1/solutions/{id}/like",
+            post(solutions::like_solution_route),
+        )
+        .route(
+            "/api/v1/solutions/{id}/report",
+            post(solutions::report_solution_route),
+        )
+        .route(
+            "/api/v1/solutions/{id}/tip",
+            post(solutions::tip_solution_route),
+        )
+        .route(
+            "/api/v1/solutions/{id}/tips",
+            get(solutions::list_solution_tips_route),
+        )
         // Comments (public / authenticated / moderation)
         .route(
             "/api/v1/comments",
@@ -519,6 +584,32 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/admin/comments/mutes/{user_id}/unmute",
             post(comments::admin_unmute_user),
+        )
+        // Admin Solutions governance
+        .route(
+            "/api/v1/admin/solutions/config",
+            get(solutions::admin_get_solution_config)
+                .patch(solutions::admin_update_solution_config),
+        )
+        .route(
+            "/api/v1/admin/solutions/summary",
+            get(solutions::admin_get_solution_summary),
+        )
+        .route(
+            "/api/v1/admin/solutions",
+            get(solutions::admin_list_solutions_route),
+        )
+        .route(
+            "/api/v1/admin/solutions/{id}",
+            get(solutions::admin_get_solution_detail_route),
+        )
+        .route(
+            "/api/v1/admin/solutions/{id}/moderate",
+            post(solutions::admin_moderate_solution_route),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/solutions-lock",
+            patch(solutions::admin_set_problem_solutions_lock),
         )
         .layer(DefaultBodyLimit::max(DEFAULT_BODY_BYTES));
 

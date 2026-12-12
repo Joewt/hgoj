@@ -2027,3 +2027,286 @@ async fn audit_logs_admin_auth_rbac_export_and_prune() {
     let prune_rows: Value = resp.json().await.unwrap();
     assert!(prune_rows["total"].as_i64().unwrap() >= 1);
 }
+
+#[tokio::test]
+async fn v3_18_solutions_notifications_samples_sessions_and_email_change() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+
+    let (_admin_id, admin_user, admin_pass) = seed_user(&server, "adm18api", UserRole::Admin).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_user, &admin_pass).await;
+
+    // Disable captcha for deterministic test flow
+    assert_eq!(
+        admin
+            .patch(
+                "/api/v1/admin/settings",
+                json!({ "captcha_provider": "none" })
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    let (author_id, author_name, author_pass) =
+        seed_user(&server, "auth18api", UserRole::User).await;
+    let mut author = TestClient::new(&server);
+    author.login(&author_name, &author_pass).await;
+
+    let (tipper_id, tipper_name, tipper_pass) =
+        seed_user(&server, "tip18api", UserRole::User).await;
+    let mut tipper = TestClient::new(&server);
+    tipper.login(&tipper_name, &tipper_pass).await;
+
+    // 1. Multi-sample problem CRUD
+    let created_prob = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("MultiSampleAPI"),
+                "statement_md": "Sum A + B",
+                "input_md": "A B",
+                "output_md": "A+B",
+                "samples": [
+                    { "input": "1 2\n", "output": "3\n", "explanation": "Basic" },
+                    { "input": "5 6\n", "output": "11\n", "explanation": "" }
+                ],
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(created_prob.status(), StatusCode::CREATED);
+    let prob_json: Value = created_prob.json().await.unwrap();
+    let pid = prob_json["id"].as_i64().unwrap();
+    assert_eq!(prob_json["samples"].as_array().unwrap().len(), 2);
+    assert_eq!(prob_json["sample_input"], "1 2\n");
+
+    // 2. Public solution config
+    let cfg_resp = tipper.get("/api/v1/solutions/config").await;
+    assert_eq!(cfg_resp.status(), StatusCode::OK);
+    let cfg_json: Value = cfg_resp.json().await.unwrap();
+    assert_eq!(cfg_json["tip_enabled"], true);
+
+    // Grant points & mark problem solved for author so author can post solution
+    assert_eq!(
+        admin
+            .post(
+                "/api/v1/admin/points/adjust",
+                json!({ "user_id": author_id, "mode": "grant", "amount": 100, "note": "seed" }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .post(
+                "/api/v1/admin/points/adjust",
+                json!({ "user_id": tipper_id, "mode": "grant", "amount": 100, "note": "seed" }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    sqlx::query(
+        "INSERT INTO user_problem_status (user_id, problem_id, status) VALUES ($1, $2, 'solved') ON CONFLICT DO NOTHING",
+    )
+    .bind(author_id)
+    .bind(pid)
+    .execute(&server.state.pool)
+    .await
+    .unwrap();
+
+    // 3. Author posts solution, tipper likes & tips, author gets notification
+    let sol_resp = author
+        .post(
+            &format!("/api/v1/problems/{pid}/solutions"),
+            json!({
+                "title": "O(1) Direct Addition",
+                "summary": "Time O(1), Space O(1)",
+                "language_id": 1,
+                "content_md": "Read two integers a and b and print their sum a + b directly."
+            }),
+        )
+        .await;
+    assert_eq!(sol_resp.status(), StatusCode::OK);
+    let sol_id = sol_resp.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    // An author cannot edit a solution that was hidden by reports.
+    sqlx::query("UPDATE solutions SET status = 'hidden_by_reports' WHERE id = $1")
+        .bind(sol_id)
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        author
+            .patch(
+                &format!("/api/v1/solutions/{sol_id}"),
+                json!({ "title": "O(1) Direct Addition" }),
+            )
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    sqlx::query("UPDATE solutions SET status = 'published' WHERE id = $1")
+        .bind(sol_id)
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+
+    // An existing solution keeps editing when its language is later disabled.
+    sqlx::query("UPDATE languages SET enabled = false WHERE id = 1")
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        author
+            .patch(
+                &format!("/api/v1/solutions/{sol_id}"),
+                json!({
+                    "title": "O(1) Direct Addition",
+                    "summary": "Time O(1), Space O(1)",
+                    "language_id": 1,
+                    "content_md": "Read two integers a and b and print their sum a + b directly."
+                }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .patch(
+                &format!("/api/v1/admin/languages/{}", 1),
+                json!({ "enabled": true }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    // Self-like rejected
+    assert_eq!(
+        author
+            .post(&format!("/api/v1/solutions/{sol_id}/like"), json!({}))
+            .await
+            .status(),
+        StatusCode::BAD_REQUEST
+    );
+    // Tipper likes & tips
+    assert_eq!(
+        tipper
+            .post(&format!("/api/v1/solutions/{sol_id}/like"), json!({}))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    let tip_resp = tipper
+        .post(
+            &format!("/api/v1/solutions/{sol_id}/tip"),
+            json!({ "amount": 15, "message": "Very clear!", "client_request_id": "api-tip-1" }),
+        )
+        .await;
+    assert_eq!(tip_resp.status(), StatusCode::OK);
+    let tip_json: Value = tip_resp.json().await.unwrap();
+    assert_eq!(tip_json["tipper_balance_after"], 85);
+    assert_eq!(tip_json["solution_tip_points_total"], 15);
+
+    // Admin features solution (audited + notifies author)
+    assert_eq!(
+        admin
+            .post(
+                &format!("/api/v1/admin/solutions/{sol_id}/moderate"),
+                json!({ "action": "feature", "reason": "Great writeup" }),
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    // Author checks notifications (points adjusted + tip + featured >= 3)
+    let unread: Value = author
+        .get("/api/v1/notifications/unread-count")
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(unread["unread_count"].as_i64().unwrap() >= 3);
+    assert_eq!(
+        author
+            .post("/api/v1/notifications/read-all", json!({}))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    let unread_after: Value = author
+        .get("/api/v1/notifications/unread-count")
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(unread_after["unread_count"], 0);
+
+    // 4. Active sessions management (2nd login -> list -> revoke other)
+    let mut tipper_second = TestClient::new(&server);
+    tipper_second.login(&tipper_name, &tipper_pass).await;
+    let sess_list: Value = tipper
+        .get("/api/v1/auth/sessions")
+        .await
+        .json()
+        .await
+        .unwrap();
+    let sess_items = sess_list["items"].as_array().unwrap();
+    assert_eq!(sess_items.len(), 2);
+    let other_pub_id = sess_items
+        .iter()
+        .find(|s| s["is_current"] == false)
+        .unwrap()["public_id"]
+        .as_str()
+        .unwrap();
+    // Cross-user revoke fails with 404
+    assert_eq!(
+        author
+            .delete(&format!("/api/v1/auth/sessions/{other_pub_id}"))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    // Owner revokes other session
+    assert_eq!(
+        tipper
+            .delete(&format!("/api/v1/auth/sessions/{other_pub_id}"))
+            .await
+            .status(),
+        StatusCode::NO_CONTENT
+    );
+
+    // 5. Self-service email change (issue OTP directly via state + call /api/v1/auth/change-email)
+    let new_email = format!("{}@example.com", uniq("newmail18"));
+    let code = server
+        .state
+        .email_otp
+        .issue_code(hgoj_api::mail::EmailPurpose::ChangeEmail, &new_email)
+        .await;
+    let change_resp = tipper
+        .post(
+            "/api/v1/auth/change-email",
+            json!({
+                "current_password": tipper_pass,
+                "new_email": new_email,
+                "code": code
+            }),
+        )
+        .await;
+    assert_eq!(change_resp.status(), StatusCode::OK);
+    let change_json: Value = change_resp.json().await.unwrap();
+    assert_eq!(change_json["user"]["email"], new_email);
+    assert_eq!(change_json["user"]["email_verified"], true);
+    assert!(change_json["csrf_token"].as_str().unwrap().len() >= 16);
+}

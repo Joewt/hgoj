@@ -41,6 +41,7 @@ struct FpsItem {
     output: String,
     sample_input: String,
     sample_output: String,
+    samples: Vec<hgoj_domain::ProblemSample>,
     hint: String,
     source: String,
     test_inputs: Vec<String>,
@@ -149,6 +150,36 @@ fn parse_fps_xml(xml: &str) -> Vec<FpsItem> {
             _ => (None, None),
         };
 
+        let sample_inputs: Vec<String> = extract_tag_all(&body, "sample_input")
+            .into_iter()
+            .map(|(_, v)| v)
+            .collect();
+        let sample_outputs: Vec<String> = extract_tag_all(&body, "sample_output")
+            .into_iter()
+            .map(|(_, v)| v)
+            .collect();
+        let sample_count = sample_inputs
+            .len()
+            .max(sample_outputs.len())
+            .min(hgoj_domain::MAX_PROBLEM_SAMPLES);
+        let mut samples = Vec::with_capacity(sample_count);
+        for idx in 0..sample_count {
+            let input = sample_inputs.get(idx).cloned().unwrap_or_default();
+            let output = sample_outputs.get(idx).cloned().unwrap_or_default();
+            if !input.is_empty() || !output.is_empty() {
+                samples.push(hgoj_domain::ProblemSample {
+                    input,
+                    output,
+                    explanation: String::new(),
+                });
+            }
+        }
+        let sample_input = samples.first().map(|s| s.input.clone()).unwrap_or_default();
+        let sample_output = samples
+            .first()
+            .map(|s| s.output.clone())
+            .unwrap_or_default();
+
         items.push(FpsItem {
             title,
             time_limit_ms,
@@ -162,12 +193,9 @@ fn parse_fps_xml(xml: &str) -> Vec<FpsItem> {
             output: extract_tag_first(&body, "output")
                 .map(|(_, v)| v)
                 .unwrap_or_default(),
-            sample_input: extract_tag_first(&body, "sample_input")
-                .map(|(_, v)| v)
-                .unwrap_or_default(),
-            sample_output: extract_tag_first(&body, "sample_output")
-                .map(|(_, v)| v)
-                .unwrap_or_default(),
+            sample_input,
+            sample_output,
+            samples,
             hint: extract_tag_first(&body, "hint")
                 .map(|(_, v)| v)
                 .unwrap_or_default(),
@@ -243,6 +271,7 @@ pub async fn admin_import_fps(
                 output_md: &item.output,
                 sample_input: &item.sample_input,
                 sample_output: &item.sample_output,
+                samples: Some(&item.samples),
                 hint_md: &item.hint,
                 source: (!item.source.trim().is_empty()).then_some(item.source.trim()),
                 difficulty: 0,
@@ -383,14 +412,27 @@ pub async fn admin_export_fps(
         "    <output>{}</output>\n",
         wrap_cdata(&problem.output_md)
     ));
-    xml.push_str(&format!(
-        "    <sample_input>{}</sample_input>\n",
-        wrap_cdata(&problem.sample_input)
-    ));
-    xml.push_str(&format!(
-        "    <sample_output>{}</sample_output>\n",
-        wrap_cdata(&problem.sample_output)
-    ));
+    if !problem.samples.is_empty() {
+        for sample in &problem.samples {
+            xml.push_str(&format!(
+                "    <sample_input>{}</sample_input>\n",
+                wrap_cdata(&sample.input)
+            ));
+            xml.push_str(&format!(
+                "    <sample_output>{}</sample_output>\n",
+                wrap_cdata(&sample.output)
+            ));
+        }
+    } else {
+        xml.push_str(&format!(
+            "    <sample_input>{}</sample_input>\n",
+            wrap_cdata(&problem.sample_input)
+        ));
+        xml.push_str(&format!(
+            "    <sample_output>{}</sample_output>\n",
+            wrap_cdata(&problem.sample_output)
+        ));
+    }
 
     if dir.is_dir() {
         let mut ins = BTreeSet::new();

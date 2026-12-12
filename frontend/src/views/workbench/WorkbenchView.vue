@@ -123,6 +123,19 @@ const stdinText = ref('')
 const expectedText = ref('')
 const compiling = ref(false)
 const runningLocal = ref(false)
+const runningAllSamples = ref(false)
+interface BatchSampleResult {
+  index: number
+  input: string
+  expected: string
+  actual: string
+  stderr: string
+  passed: boolean
+  whitespace: boolean
+  exitCode: number | null
+  error?: string
+}
+const batchResults = ref<BatchSampleResult[]>([])
 const runningCloud = ref(false)
 const formatting = ref(false)
 const submitting = ref(false)
@@ -194,6 +207,7 @@ const missingOnDemandPack = computed(() => {
 const isBusyProcess = computed(
   () =>
     runningLocal.value ||
+    runningAllSamples.value ||
     compiling.value ||
     debugStatus.value === 'starting' ||
     debugStatus.value === 'running' ||
@@ -203,6 +217,13 @@ const isBusyProcess = computed(
 const sampleList = computed(() => {
   const p = problem.value
   if (!p) return []
+  if (Array.isArray(p.samples) && p.samples.length > 0) {
+    return p.samples.map((s, idx) => ({
+      index: idx + 1,
+      input: s.input ?? '',
+      output: s.output ?? '',
+    }))
+  }
   if (!p.sample_input && !p.sample_output) return []
   return [{ index: 1, input: p.sample_input ?? '', output: p.sample_output ?? '' }]
 })
@@ -549,6 +570,8 @@ async function handleCompile() {
 }
 
 async function handleRunLocal() {
+  if (runningAllSamples.value) return
+
   if (!currentLang.value) return
   await saveCurrentFile()
   runningLocal.value = true
@@ -572,6 +595,87 @@ async function handleRunLocal() {
     ElMessage.error(e instanceof Error ? e.message : String(e))
   } finally {
     runningLocal.value = false
+  }
+}
+
+async function handleRunAllSamples() {
+  if (runningLocal.value || runningAllSamples.value || !currentLang.value || sampleList.value.length === 0) return
+  await saveCurrentFile()
+  runningAllSamples.value = true
+  activeBottomTab.value = 'test'
+  batchResults.value = []
+  lastRun.value = null
+  try {
+    for (const sample of sampleList.value) {
+      try {
+        const res = await invokeDesktop<LocalRunResult>('wb_run_local', {
+          workspaceId: workspaceId.value,
+          langCode: currentLang.value.code,
+          mainFile: mainFile.value,
+          stdinText: sample.input,
+          timeoutSecs: wbPrefs.value.timeout_secs,
+          memoryLimitMb: wbPrefs.value.memory_limit_mb,
+        })
+        lastCompile.value = res.compile
+        compileDiagnostics.value = res.compile.diagnostics ?? []
+        const actual = res.run?.stdout ?? ''
+        const stderr = res.run?.stderr ?? ''
+        const diff = diffOutputs(actual, sample.output)
+        const exitCode = res.run?.exit_code ?? null
+        const passed =
+          res.compile.ok &&
+          exitCode === 0 &&
+          !res.run?.timed_out &&
+          !res.run?.memory_exceeded &&
+          diff.kind !== 'mismatch'
+        let error: string | undefined
+        if (!res.compile.ok) {
+          error = res.compile.error ?? t('workbench.test.compileFailed')
+        } else if (res.run?.timed_out) {
+          error = t('workbench.test.timedOut')
+        } else if (res.run?.memory_exceeded) {
+          error = t('workbench.test.memoryExceeded')
+        } else if (exitCode !== null && exitCode !== 0) {
+          error = t('workbench.test.metrics', { code: exitCode, ms: res.run?.elapsed_ms ?? 0 })
+        }
+        batchResults.value = [
+          ...batchResults.value,
+          {
+            index: sample.index,
+            input: sample.input,
+            expected: sample.output,
+            actual,
+            stderr,
+            passed,
+            whitespace: diff.kind === 'whitespace',
+            exitCode,
+            error,
+          },
+        ]
+        if (!res.compile.ok) {
+          if (res.compile.diagnostics?.length) activeBottomTab.value = 'problems'
+          break
+        }
+      } catch (e: unknown) {
+        batchResults.value = [
+          ...batchResults.value,
+          {
+            index: sample.index,
+            input: sample.input,
+            expected: sample.output,
+            actual: '',
+            stderr: '',
+            passed: false,
+            whitespace: false,
+            exitCode: null,
+            error: e instanceof Error ? e.message : String(e),
+          },
+        ]
+        break
+      }
+    }
+  } finally {
+    runningAllSamples.value = false
   }
 }
 
@@ -957,8 +1061,13 @@ async function loadWorkbenchData() {
     }
 
     if (problem.value) {
-      stdinText.value = problem.value.sample_input ?? ''
-      expectedText.value = problem.value.sample_output ?? ''
+      const firstSample =
+        Array.isArray(problem.value.samples) && problem.value.samples.length > 0
+          ? problem.value.samples[0]
+          : null
+      stdinText.value = firstSample?.input ?? problem.value.sample_input ?? ''
+      expectedText.value = firstSample?.output ?? problem.value.sample_output ?? ''
+      batchResults.value = []
     }
     if (!localStorage.getItem('hgoj_last_lang') && wbPrefs.value.default_language) {
       const preferred = languages.value.find((l) => l.code === wbPrefs.value.default_language)
@@ -1114,7 +1223,7 @@ onBeforeUnmount(() => {
           <el-button :loading="compiling" @click="handleCompile">
             {{ t('workbench.toolbar.compile') }}
           </el-button>
-          <el-button type="success" plain :loading="runningLocal" @click="handleRunLocal">
+          <el-button type="success" plain :loading="runningLocal" :disabled="runningAllSamples" @click="handleRunLocal">
             <el-icon class="btn-icon"><VideoPlay /></el-icon>
             {{ t('workbench.toolbar.run') }}
           </el-button>
@@ -1389,11 +1498,21 @@ onBeforeUnmount(() => {
                   </el-button>
                 </div>
                 <div class="wb-test-actions">
-                  <el-button size="small" type="success" :loading="runningLocal" @click="handleRunLocal">
+                  <el-button size="small" type="success" :loading="runningLocal" :disabled="runningAllSamples" @click="handleRunLocal">
                     {{ t('workbench.toolbar.run') }}
                   </el-button>
                   <el-button size="small" plain :loading="runningCloud" @click="handleCloudRun">
                     {{ t('workbench.toolbar.cloudRun') }}
+                  </el-button>
+                  <el-button
+                    size="small"
+                    type="primary"
+                    plain
+                    :loading="runningAllSamples"
+                    :disabled="sampleList.length === 0 || runningLocal"
+                    @click="handleRunAllSamples"
+                  >
+                    {{ t('workbench.test.runAllSamples') }}
                   </el-button>
                 </div>
               </div>
@@ -1424,6 +1543,55 @@ onBeforeUnmount(() => {
                 <div class="wb-io-box">
                   <label class="wb-io-label">{{ t('workbench.test.expectedLabel') }}</label>
                   <el-input v-model="expectedText" type="textarea" :rows="4" class="mono" />
+                </div>
+              </div>
+
+              <div v-if="batchResults.length" class="wb-batch-results">
+                <div class="wb-metrics-row tabular-nums">
+                  <el-tag size="small" type="info">
+                    {{
+                      t('workbench.test.batchSummary', {
+                        passed: batchResults.filter((r) => r.passed).length,
+                        total: batchResults.length,
+                      })
+                    }}
+                  </el-tag>
+                </div>
+                <div
+                  v-for="result in batchResults"
+                  :key="result.index"
+                  class="wb-batch-row"
+                  :class="{ failed: !result.passed }"
+                >
+                  <span class="wb-batch-index">#{{ result.index }}</span>
+                  <el-tag size="small" :type="result.passed ? 'success' : 'danger'">
+                    {{ result.passed ? t('workbench.test.batchPassed') : t('workbench.test.batchFailed') }}
+                  </el-tag>
+                  <span v-if="result.whitespace" class="wb-batch-note">
+                    {{ t('workbench.test.batchWhitespace') }}
+                  </span>
+                  <span v-if="result.error" class="wb-batch-error">{{ result.error }}</span>
+                  <details class="wb-batch-details">
+                    <summary>{{ t('workbench.test.batchDetails') }}</summary>
+                    <div class="wb-io-grid">
+                      <div class="wb-io-box">
+                        <label class="wb-io-label">{{ t('workbench.test.stdinLabel') }}</label>
+                        <pre class="wb-out-pre mono">{{ result.input }}</pre>
+                      </div>
+                      <div class="wb-io-box">
+                        <label class="wb-io-label">{{ t('workbench.test.expectedLabel') }}</label>
+                        <pre class="wb-out-pre mono">{{ result.expected }}</pre>
+                      </div>
+                      <div class="wb-io-box">
+                        <label class="wb-io-label">{{ t('workbench.test.stdoutLabel') }}</label>
+                        <pre class="wb-out-pre mono">{{ result.actual || t('workbench.test.noOutput') }}</pre>
+                      </div>
+                      <div v-if="result.stderr" class="wb-io-box">
+                        <label class="wb-io-label">{{ t('workbench.test.stderrLabel') }}</label>
+                        <pre class="wb-out-pre mono">{{ result.stderr }}</pre>
+                      </div>
+                    </div>
+                  </details>
                 </div>
               </div>
 
@@ -2296,5 +2464,37 @@ onBeforeUnmount(() => {
   font-size: var(--fs-xs);
   color: var(--text-secondary);
   line-height: var(--lh-relaxed);
+}
+.wb-batch-results {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-default);
+}
+.wb-batch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border-default);
+}
+.wb-batch-row.failed {
+  background: var(--verdict-wa-bg);
+}
+.wb-batch-index {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+}
+.wb-batch-note {
+  font-size: var(--fs-xs);
+  color: var(--verdict-tle);
+}
+.wb-batch-error {
+  font-size: var(--fs-xs);
+  color: var(--verdict-wa);
+}
+.wb-batch-details {
+  width: 100%;
 }
 </style>

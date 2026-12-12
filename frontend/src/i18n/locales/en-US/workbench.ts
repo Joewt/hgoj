@@ -69,6 +69,12 @@ export default {
     useCloudRun: 'Run in cloud',
     compileOk: 'Compiled successfully ({ms} ms)',
     compileFailed: 'Compilation failed',
+    runAllSamples: 'Run all samples',
+    batchSummary: 'Samples: {passed}/{total} passed',
+    batchPassed: 'Passed',
+    batchFailed: 'Failed',
+    batchWhitespace: 'Whitespace-only difference',
+    batchDetails: 'Show input / expected / actual output',
     rawCompilerOutput: 'Raw compiler output',
   },
   terminal: {

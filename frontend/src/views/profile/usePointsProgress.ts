@@ -34,6 +34,7 @@ export function reasonTagType(reason: PointReason): 'success' | 'warning' | 'dan
     case 'daily_first_ac':
     case 'email_verified':
     case 'historical_backfill':
+    case 'solution_tip_received':
       return 'success'
     case 'contest_participation':
     case 'contest_medal':
@@ -41,6 +42,7 @@ export function reasonTagType(reason: PointReason): 'success' | 'warning' | 'dan
     case 'admin_grant':
       return 'primary'
     case 'admin_spend':
+    case 'solution_tip_sent':
       return 'info'
     case 'admin_penalty':
     case 'plagiarism_clawback':

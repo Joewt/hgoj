@@ -504,6 +504,31 @@ pub const ADMIN_ACTIONS: &[AuditActionSpec] = &[
         "discussion_channel",
         AuditSeverity::Info
     ),
+    // Solutions governance
+    spec!(
+        "PATCH",
+        "/api/v1/admin/solutions/config",
+        "solution_config_update",
+        "config_update",
+        "solution",
+        AuditSeverity::Warning
+    ),
+    spec!(
+        "POST",
+        "/api/v1/admin/solutions/{id}/moderate",
+        "solution_moderate",
+        "moderate",
+        "solution",
+        AuditSeverity::Warning
+    ),
+    spec!(
+        "PATCH",
+        "/api/v1/admin/problems/{id}/solutions-lock",
+        "problem_solutions_lock_update",
+        "solutions_lock_update",
+        "problem",
+        AuditSeverity::Warning
+    ),
     // Audit log self-actions
     spec!(
         "GET",
@@ -569,6 +594,7 @@ pub fn resource_from_route(route: &str) -> &str {
         "languages" => "language",
         "points" => "points",
         "comments" => "comment",
+        "solutions" => "solution",
         "discussion-channels" => "discussion_channel",
         "audit-logs" => "audit",
         "settings" => "settings",

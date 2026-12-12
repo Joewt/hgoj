@@ -25,7 +25,7 @@ export default {
     unlocked: '已解锁',
     locked: '需 {points} 成长值',
     comment: '社区评论 / 提问',
-    solution: '发布题解（即将上线）',
+    solution: '发布独立题解',
     bounty: '发起悬赏求助（即将上线）',
   },
   reasons: {
@@ -40,6 +40,8 @@ export default {
     admin_penalty: '违规惩罚扣分',
     plagiarism_clawback: '查重作弊追回',
     contest_dq_clawback: '比赛 DQ 追回',
+    solution_tip_sent: '打赏题解支出',
+    solution_tip_received: '题解获赏收入',
   },
   columns: {
     reason: '类型',

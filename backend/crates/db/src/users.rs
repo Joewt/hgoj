@@ -301,6 +301,43 @@ pub async fn mark_email_verified_tx(
     .await
 }
 
+/// Atomically change a user's email inside an existing transaction and mark it verified.
+/// Returns `(updated_user, was_previously_verified)`.
+pub async fn change_user_email_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: i64,
+    new_email: &str,
+) -> Result<Option<(UserRow, bool)>, sqlx::Error> {
+    let prev: Option<(bool,)> =
+        sqlx::query_as("SELECT email_verified FROM users WHERE id = $1 FOR UPDATE")
+            .bind(user_id)
+            .fetch_optional(&mut **tx)
+            .await?;
+    let Some((was_verified,)) = prev else {
+        return Ok(None);
+    };
+
+    let updated = sqlx::query_as::<_, UserRow>(
+        r#"
+        UPDATE users
+        SET email = $2::citext,
+            email_verified = true,
+            email_verified_at = now()
+        WHERE id = $1
+        RETURNING
+            id, webauthn_user_id, username::text AS username, email::text AS email,
+            email_verified, email_verified_at, password_hash,
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+        "#,
+    )
+    .bind(user_id)
+    .bind(new_email)
+    .fetch_optional(&mut **tx)
+    .await?;
+
+    Ok(updated.map(|u| (u, was_verified)))
+}
+
 pub async fn exists_by_username(pool: &PgPool, username: &str) -> Result<bool, sqlx::Error> {
     let (exists,): (bool,) =
         sqlx::query_as("SELECT EXISTS(SELECT 1 FROM users WHERE username = $1::citext)")

@@ -3,7 +3,8 @@ use crate::audit::{
     AuthAuditSpec,
 };
 use crate::auth_extract::{
-    build_session_cookie, client_ip, load_session_context, require_admin, require_user, verify_csrf,
+    build_session_cookie, client_ip, load_session_context, require_admin, require_user,
+    session_meta_from_headers, verify_csrf,
 };
 use crate::error::ApiResult;
 use crate::mail::otp::OtpVerifyError;
@@ -30,7 +31,7 @@ use hgoj_db::passkeys::{
     find_passkey_by_credential_id, list_user_passkeys, rename_user_passkey,
     update_passkey_after_auth, CreatePasskeyInput,
 };
-use hgoj_db::sessions::rotate_session_for_user;
+use hgoj_db::sessions::rotate_session_for_user_with_meta;
 use hgoj_db::users::{find_by_id, touch_last_login};
 use hgoj_domain::AppError;
 use serde::{Deserialize, Serialize};
@@ -632,7 +633,9 @@ async fn finish_passkey_login_inner(
     .await?;
 
     touch_last_login(&state.pool, user.id).await?;
-    let new_session = rotate_session_for_user(&state.pool, Some(&session.id), user.id).await?;
+    let meta = session_meta_from_headers(&headers, "passkey", false);
+    let new_session =
+        rotate_session_for_user_with_meta(&state.pool, Some(&session.id), user.id, &meta).await?;
 
     let body = AuthMeResponse {
         user: Some(UserInfo::with_site(&user, &site)),

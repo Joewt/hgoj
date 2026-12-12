@@ -91,6 +91,32 @@ pub fn render_verification_email(
                 expires_minutes
             ),
         ),
+        (EmailPurpose::ChangeEmail, true) => (
+            format!("[{}] Change Email Verification Code: {}", site_name, code),
+            format!("{} Change Email", escape_html(site_name)),
+            "You are changing the email address linked to your account. Enter the verification code below in Profile Security to confirm:",
+            format!(
+                "Your {} email change verification code is: {}\n\nThis code is valid for {} minutes. Never share this code with anyone. If you did not request this, please change your password immediately.",
+                site_name, code, expires_minutes
+            ),
+            format!(
+                "This code expires in {} minutes. Never share it with anyone. If you did not initiate this request, please secure your account immediately.",
+                expires_minutes
+            ),
+        ),
+        (EmailPurpose::ChangeEmail, false) => (
+            format!("[{}] 换绑邮箱验证码：{}", site_name, code),
+            format!("{} 更换绑定邮箱", escape_html(site_name)),
+            "您正在为账号更换新的绑定邮箱，请在个人中心安全设置中输入以下验证码完成确认：",
+            format!(
+                "您正在为 {} 账号更换绑定邮箱，验证码为：{}\n\n验证码 {} 分钟内有效，切勿泄露给他人。如非本人操作，请立即修改密码并检查账号安全。",
+                site_name, code, expires_minutes
+            ),
+            format!(
+                "验证码 {} 分钟内有效，切勿向他人泄露。如非本人操作，请立即修改账号密码。",
+                expires_minutes
+            ),
+        ),
     };
 
     let font_family = if is_en {
@@ -120,6 +146,57 @@ pub fn render_verification_email(
         text_body,
         purpose,
         tag: Some(format!("hgoj-{}", purpose.as_str())),
+    }
+}
+
+/// Security notice sent to the previously verified email address after an email change completes.
+pub fn render_email_changed_notice_email(
+    site_name: &str,
+    old_email: &str,
+    new_email_masked: &str,
+    locale: Option<&str>,
+) -> EmailMessage {
+    let is_en = locale
+        .map(|l| l.to_ascii_lowercase().starts_with("en"))
+        .unwrap_or(false);
+    let (subject, heading, body, footer) = if is_en {
+        (
+            format!("[{}] Security Alert: Your email address was changed", site_name),
+            format!("{} Security Notice", escape_html(site_name)),
+            format!(
+                "The email address associated with your {} account was changed to {}. All other active sessions have been signed out.",
+                site_name, new_email_masked
+            ),
+            "If you did not make this change, please contact an administrator immediately.",
+        )
+    } else {
+        (
+            format!("[{}] 安全提醒：您的账号绑定邮箱已变更", site_name),
+            format!("{} 账号安全提醒", escape_html(site_name)),
+            format!(
+                "您的 {} 账号绑定邮箱已变更为 {}，其他设备上的活跃会话已全部自动下线。",
+                site_name, new_email_masked
+            ),
+            "如非本人操作，请立即联系网站管理员处理。",
+        )
+    };
+    let html_body = format!(
+        r#"<div style="font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Segoe UI',sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5e7eb;border-radius:10px;color:#111827;">
+  <h2 style="margin:0 0 12px;font-size:20px;">{heading}</h2>
+  <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#374151;">{body}</p>
+  <p style="margin:0;font-size:13px;color:#6b7280;">{footer}</p>
+</div>"#,
+        heading = heading,
+        body = escape_html(&body),
+        footer = footer,
+    );
+    EmailMessage {
+        to: old_email.to_string(),
+        subject,
+        html_body,
+        text_body: format!("{}\n\n{}", body, footer),
+        purpose: EmailPurpose::ChangeEmail,
+        tag: Some("hgoj-change_email_notice".to_string()),
     }
 }
 

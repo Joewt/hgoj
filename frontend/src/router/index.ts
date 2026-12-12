@@ -118,6 +118,18 @@ const router = createRouter({
               component: () => import('@/views/profile/sections/PointsSection.vue'),
             },
             {
+              path: 'notifications',
+              name: 'profile-notifications',
+              meta: { titleKey: 'profile.menu.notifications' },
+              component: () => import('@/views/profile/sections/NotificationsSection.vue'),
+            },
+            {
+              path: 'solutions',
+              name: 'profile-solutions',
+              meta: { titleKey: 'profile.menu.solutions' },
+              component: () => import('@/views/profile/sections/SolutionsSection.vue'),
+            },
+            {
               path: 'comments',
               name: 'profile-comments',
               meta: { titleKey: 'profile.menu.comments' },
@@ -253,6 +265,12 @@ const router = createRouter({
           name: 'admin-comments',
           meta: { requiresAdmin: true, titleKey: 'admin.menu.comments' },
           component: () => import('@/views/admin/AdminCommentsView.vue'),
+        },
+        {
+          path: 'solutions',
+          name: 'admin-solutions',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.solutions' },
+          component: () => import('@/views/admin/AdminSolutionsView.vue'),
         },
         {
           path: 'announcements',

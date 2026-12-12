@@ -140,6 +140,33 @@ async fn main() -> Result<()> {
         });
     }
 
+    // Periodic notification retention cleanup (NOTIFICATION_RETENTION_DAYS, default 90; 0 disables).
+    let notif_retention_days = hgoj_domain::parse_notification_retention_days(
+        std::env::var("NOTIFICATION_RETENTION_DAYS").ok().as_deref(),
+    );
+    if notif_retention_days > 0 {
+        let pool_notif = pool.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(86_400));
+            loop {
+                interval.tick().await;
+                match hgoj_db::notifications::prune_old_notifications(
+                    &pool_notif,
+                    notif_retention_days,
+                )
+                .await
+                {
+                    Ok(deleted) => info!(
+                        deleted,
+                        days = notif_retention_days,
+                        "notification retention pass completed"
+                    ),
+                    Err(error) => warn!(error = %error, "failed to prune old notifications"),
+                }
+            }
+        });
+    }
+
     let shutdown_hub = state.judge_hub.clone();
     let app = build_router(state);
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;

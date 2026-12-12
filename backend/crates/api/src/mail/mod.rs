@@ -14,6 +14,7 @@ pub enum EmailPurpose {
     VerifyEmail,
     ResetPassword,
     AddPasskey,
+    ChangeEmail,
 }
 
 impl EmailPurpose {
@@ -22,6 +23,7 @@ impl EmailPurpose {
             EmailPurpose::VerifyEmail => "verify_email",
             EmailPurpose::ResetPassword => "reset_password",
             EmailPurpose::AddPasskey => "add_passkey",
+            EmailPurpose::ChangeEmail => "change_email",
         }
     }
 }

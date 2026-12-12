@@ -7,9 +7,9 @@ use axum::Json;
 use hgoj_db::points::{
     admin_adjust_user_points, admin_list_point_ledger, backfill_historical_ac_points,
     clawback_contest_points, clawback_problem_ac_points, get_points_config,
-    get_user_points_summary, grant_contest_points, list_user_point_ledger, update_points_config,
-    AdminAdjustMode, AdminPointLedgerItem, BackfillPointsResponse, ClawbackPointsResponse,
-    GrantContestPointsResponse, MyPointsSummaryResponse, PointLedgerItem,
+    get_user_points_summary, grant_contest_points_with_awards, list_user_point_ledger,
+    update_points_config, AdminAdjustMode, AdminPointLedgerItem, BackfillPointsResponse,
+    ClawbackPointsResponse, GrantContestPointsResponse, MyPointsSummaryResponse, PointLedgerItem,
 };
 use hgoj_domain::{PaginatedResponse, PointReason, PointsConfig};
 use serde::Deserialize;
@@ -196,6 +196,24 @@ pub async fn admin_adjust_points(
     )
     .await?;
     state.redis.invalidate_ranklists().await;
+    crate::routes::notifications::notify_best_effort(
+        &state.pool,
+        hgoj_db::notifications::CreateNotificationInput {
+            user_id: req.user_id,
+            kind: hgoj_domain::notification_kind::POINTS_CHANGED,
+            i18n_key: "notifications.events.pointsAdjusted",
+            payload: serde_json::json!({
+                "delta": item.delta_balance,
+                "note": item.note,
+            }),
+            actor_id: None,
+            actor_nickname: "",
+            actor_avatar_url: None,
+            link_path: Some("/profile/points"),
+            dedupe_key: None,
+        },
+    )
+    .await;
     Ok(Json(item))
 }
 
@@ -225,6 +243,24 @@ pub async fn admin_clawback_problem_points(
     )
     .await?;
     state.redis.invalidate_ranklists().await;
+    crate::routes::notifications::notify_best_effort(
+        &state.pool,
+        hgoj_db::notifications::CreateNotificationInput {
+            user_id: req.user_id,
+            kind: hgoj_domain::notification_kind::POINTS_CHANGED,
+            i18n_key: "notifications.events.pointsClawedBack",
+            payload: serde_json::json!({
+                "delta": -res.clawed_balance,
+                "note": req.note.trim(),
+            }),
+            actor_id: None,
+            actor_nickname: "",
+            actor_avatar_url: None,
+            link_path: Some("/profile/points"),
+            dedupe_key: None,
+        },
+    )
+    .await;
     Ok(Json(res))
 }
 
@@ -254,6 +290,24 @@ pub async fn admin_clawback_contest_points(
     )
     .await?;
     state.redis.invalidate_ranklists().await;
+    crate::routes::notifications::notify_best_effort(
+        &state.pool,
+        hgoj_db::notifications::CreateNotificationInput {
+            user_id: req.user_id,
+            kind: hgoj_domain::notification_kind::POINTS_CHANGED,
+            i18n_key: "notifications.events.pointsClawedBack",
+            payload: serde_json::json!({
+                "delta": -res.clawed_balance,
+                "note": req.note.trim(),
+            }),
+            actor_id: None,
+            actor_nickname: "",
+            actor_avatar_url: None,
+            link_path: Some("/profile/points"),
+            dedupe_key: None,
+        },
+    )
+    .await;
     Ok(Json(res))
 }
 
@@ -292,7 +346,37 @@ pub async fn admin_grant_contest_points(
     let (session, admin) = require_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
-    let res = grant_contest_points(&state.pool, id, admin.id).await?;
+    let outcome = grant_contest_points_with_awards(&state.pool, id, admin.id).await?;
     state.redis.invalidate_ranklists().await;
-    Ok(Json(res))
+
+    // Contest point grants can fan out to thousands of users. Keep the admin request fast and
+    // let notifications settle in the background; failures are already best-effort.
+    let pool = state.pool.clone();
+    let contest_link = format!("/contests/{}", id);
+    let contest_title = outcome.contest_title;
+    let awards = outcome.awards;
+    tokio::spawn(async move {
+        for award in awards {
+            crate::routes::notifications::notify_best_effort(
+                &pool,
+                hgoj_db::notifications::CreateNotificationInput {
+                    user_id: award.user_id,
+                    kind: hgoj_domain::notification_kind::POINTS_CHANGED,
+                    i18n_key: "notifications.events.contestPointsGranted",
+                    payload: serde_json::json!({
+                        "delta": award.total_points,
+                        "contestTitle": contest_title,
+                    }),
+                    actor_id: None,
+                    actor_nickname: "",
+                    actor_avatar_url: None,
+                    link_path: Some(&contest_link),
+                    dedupe_key: Some(&format!("contest_points:{}:{}", id, award.user_id)),
+                },
+            )
+            .await;
+        }
+    });
+
+    Ok(Json(outcome.response))
 }

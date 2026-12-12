@@ -13,6 +13,7 @@ services:
       JUDGE_SIM_ENABLE: "true"
       JUDGE_SIM_THRESHOLD: "75"
       AUDIT_LOG_RETENTION_DAYS: "180"
+      NOTIFICATION_RETENTION_DAYS: ${NOTIFICATION_RETENTION_DAYS:-90}
 
   judge:
     environment:

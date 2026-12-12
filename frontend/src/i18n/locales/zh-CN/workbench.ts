@@ -67,6 +67,12 @@ export default {
     useCloudRun: '改用云端运行',
     compileOk: '编译通过（{ms} ms）',
     compileFailed: '编译失败',
+    runAllSamples: '运行全部样例',
+    batchSummary: '批量样例：{passed}/{total} 通过',
+    batchPassed: '通过',
+    batchFailed: '未通过',
+    batchWhitespace: '仅空白差异',
+    batchDetails: '查看输入/期望/实际输出',
     rawCompilerOutput: '原始编译器输出',
   },
   terminal: {

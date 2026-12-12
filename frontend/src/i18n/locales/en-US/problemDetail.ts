@@ -6,6 +6,7 @@ export default {
     'Please verify your email in Profile Settings before submitting public problems or running custom tests (+1 bonus point).',
   tabs: {
     statement: 'Statement',
+    solutions: 'Solutions',
     discussion: 'Discussion',
   },
   favorite: {
@@ -37,8 +38,13 @@ export default {
     inputFormat: 'Input Format',
     outputFormat: 'Output Format',
     samples: 'Examples',
+    sampleGroup: 'Example {index}',
     sampleInput: 'Input',
     sampleOutput: 'Output',
+    sampleExplanation: 'Explanation',
+    fillIntoCustomRun: 'Fill Test',
+    filledIntoCustomRun: 'Filled Example {index} into custom test input',
+    showAllSamples: 'Show {count} more example(s)',
     hint: 'Hint',
   },
   tags: {

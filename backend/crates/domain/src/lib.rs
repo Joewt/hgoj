@@ -4,11 +4,14 @@ pub mod contest_rules;
 pub mod error;
 pub mod judge_protocol;
 pub mod language;
+pub mod notifications;
 pub mod points;
 pub mod profile;
 pub mod rating;
 pub mod scoreboard;
+pub mod sessions;
 pub mod sim;
+pub mod solutions;
 pub mod types;
 
 pub use audit::{
@@ -17,11 +20,12 @@ pub use audit::{
 };
 pub use comments::{
     build_comment_excerpt, compute_content_hash, count_external_urls, evaluate_comment_content,
-    is_ascii_only_word, normalize_sensitive_word, screen_profile_text, strip_markdown_code_fences,
-    validate_channel_accent, validate_channel_name, validate_channel_slug, AdminCommentSort,
-    CommentConfig, CommentEligibility, CommentEligibilityReason, CommentFeedScope, CommentFeedSort,
-    CommentModerationMode, CommentReportReason, CommentReportStatus, CommentSort, CommentStatus,
-    CommentTargetType, ModerationAction, ModerationOutcome, ProfileTextScreen, SensitiveWordAction,
+    is_ascii_only_word, normalize_sensitive_word, screen_profile_text, screen_sensitive_text,
+    strip_markdown_code_fences, validate_channel_accent, validate_channel_name,
+    validate_channel_slug, AdminCommentSort, CommentConfig, CommentEligibility,
+    CommentEligibilityReason, CommentFeedScope, CommentFeedSort, CommentModerationMode,
+    CommentReportReason, CommentReportStatus, CommentSort, CommentStatus, CommentTargetType,
+    ModerationAction, ModerationOutcome, ProfileTextScreen, SensitiveTextScan, SensitiveWordAction,
     SensitiveWordRule, ADMIN_COMMENT_PAGE_SIZE_MAX, COMMENT_FEED_PAGE_SIZE_MAX,
     COMMENT_ME_PAGE_SIZE_MAX, DISCUSSION_CHANNEL_ACCENTS, MAX_DISCUSSION_CHANNELS,
 };
@@ -36,6 +40,11 @@ pub use judge_protocol::{
     RunningJobSnapshot, SubmissionDispatchPayload, SubmissionJudgeOutcome,
 };
 pub use language::{LanguageSpec, MemoryMeasureMode};
+pub use notifications::{
+    notification_kind, parse_notification_retention_days, sanitize_link_path,
+    DEFAULT_NOTIFICATION_RETENTION_DAYS, MAX_NOTIFICATION_LINK_LEN,
+    MAX_NOTIFICATION_RETENTION_DAYS, NOTIFICATION_PAGE_SIZE_MAX,
+};
 pub use points::{
     business_day_window_utc, evaluate_capabilities, growth_level_for, GrowthLevelInfo, PointReason,
     PointsCapabilities, PointsConfig,
@@ -50,10 +59,22 @@ pub use scoreboard::{
     ScoreboardParticipantOverride, ScoreboardProblemCell, ScoreboardProblemMeta,
     ScoreboardProblemStat, ScoreboardRow, ScoreboardSubmissionInput,
 };
+pub use sessions::{
+    infer_client_type, parse_device_label, truncate_user_agent, SessionMeta, MAX_SESSION_UA_CHARS,
+};
 pub use sim::compute_similarity_pct;
+pub use solutions::{
+    evaluate_solution_content, validate_solution_title, PublicSolutionConfig, SolutionConfig,
+    SolutionEligibility, SolutionEligibilityReason, SolutionModerationAction,
+    SolutionModerationOutcome, SolutionSort, ADMIN_SOLUTION_PAGE_SIZE_MAX, SOLUTION_PAGE_SIZE_MAX,
+    SOLUTION_SUMMARY_MAX_CHARS, SOLUTION_TIP_MESSAGE_MAX_CHARS, SOLUTION_TITLE_MAX_CHARS,
+    SOLUTION_TITLE_MIN_CHARS,
+};
 pub use types::{
-    difficulty_code, parse_difficulty_token, CaptchaProvider, JudgeCaseDetail, JudgeNodeStatus,
-    JudgeResult, PaginatedResponse, ProblemListKind, ProblemListVisibility, ScoringRule,
-    SubmissionEvent, SubmissionStatus, UserProblemSolveStatus, UserRole, DIFFICULTY_EASY,
-    DIFFICULTY_HARD, DIFFICULTY_INTRO, DIFFICULTY_MEDIUM, DIFFICULTY_UNRATED,
+    difficulty_code, normalize_problem_samples, parse_difficulty_token, validate_problem_samples,
+    CaptchaProvider, JudgeCaseDetail, JudgeNodeStatus, JudgeResult, PaginatedResponse,
+    ProblemListKind, ProblemListVisibility, ProblemSample, ScoringRule, SubmissionEvent,
+    SubmissionStatus, UserProblemSolveStatus, UserRole, DIFFICULTY_EASY, DIFFICULTY_HARD,
+    DIFFICULTY_INTRO, DIFFICULTY_MEDIUM, DIFFICULTY_UNRATED, MAX_PROBLEM_SAMPLES,
+    MAX_PROBLEM_SAMPLES_TOTAL_BYTES, MAX_SAMPLE_EXPLANATION_CHARS, MAX_SAMPLE_IO_BYTES,
 };

@@ -5,7 +5,8 @@ use crate::taxonomy::{
     replace_problem_tags_tx,
 };
 use hgoj_domain::{
-    DIFFICULTY_EASY, DIFFICULTY_HARD, DIFFICULTY_INTRO, DIFFICULTY_MEDIUM, DIFFICULTY_UNRATED,
+    ProblemSample, DIFFICULTY_EASY, DIFFICULTY_HARD, DIFFICULTY_INTRO, DIFFICULTY_MEDIUM,
+    DIFFICULTY_UNRATED,
 };
 use sqlx::PgPool;
 use std::collections::BTreeMap;
@@ -17,6 +18,7 @@ pub struct CreateProblemInput<'a> {
     pub output_md: &'a str,
     pub sample_input: &'a str,
     pub sample_output: &'a str,
+    pub samples: Option<&'a [ProblemSample]>,
     pub hint_md: &'a str,
     pub source: Option<&'a str>,
     pub difficulty: i16,
@@ -36,6 +38,7 @@ pub struct UpdateProblemInput<'a> {
     pub output_md: Option<&'a str>,
     pub sample_input: Option<&'a str>,
     pub sample_output: Option<&'a str>,
+    pub samples: Option<&'a [ProblemSample]>,
     pub hint_md: Option<&'a str>,
     pub source: Option<Option<&'a str>>,
     pub difficulty: Option<i16>,
@@ -424,6 +427,29 @@ pub async fn get_problem_by_id(
     get_problem_by_id_for_viewer(pool, id, include_hidden, None).await
 }
 
+/// Check whether a problem is currently attached to any running contest (`start_at <= now() <= end_at`).
+pub async fn is_problem_in_active_contest(
+    pool: &PgPool,
+    problem_id: i64,
+) -> Result<bool, sqlx::Error> {
+    let (in_active,): (bool,) = sqlx::query_as(
+        r#"
+        SELECT EXISTS(
+          SELECT 1
+          FROM contest_problems cp
+          JOIN contests c ON c.id = cp.contest_id
+          WHERE cp.problem_id = $1
+            AND c.start_at <= now()
+            AND c.end_at >= now()
+        )
+        "#,
+    )
+    .bind(problem_id)
+    .fetch_one(pool)
+    .await?;
+    Ok(in_active)
+}
+
 pub async fn get_problem_by_id_for_viewer(
     pool: &PgPool,
     id: i64,
@@ -433,9 +459,9 @@ pub async fn get_problem_by_id_for_viewer(
     let mut row = sqlx::query_as::<_, ProblemRow>(
         r#"
         SELECT
-            id, title, statement_md, input_md, output_md, sample_input, sample_output,
+            id, title, statement_md, input_md, output_md, sample_input, sample_output, samples,
             hint_md, source, difficulty, bank_id, time_limit_ms, memory_limit_kb,
-            is_special_judge, spj_type, spj_sha256, testdata_sha256, is_visible,
+            is_special_judge, spj_type, spj_sha256, testdata_sha256, is_visible, solutions_locked,
             test_case_count, data_updated_at, accepted_count, submission_count,
             created_by, created_at, updated_at
         FROM problems
@@ -467,19 +493,47 @@ pub async fn create_problem(
         None => get_default_bank_id(pool).await?,
     };
 
+    let (resolved_samples, resolved_sample_in, resolved_sample_out) = match input.samples {
+        Some(list) => {
+            let (first_in, first_out) = list
+                .first()
+                .map(|s| (s.input.clone(), s.output.clone()))
+                .unwrap_or_default();
+            (list.to_vec(), first_in, first_out)
+        }
+        None => {
+            let list = if !input.sample_input.is_empty() || !input.sample_output.is_empty() {
+                vec![ProblemSample {
+                    input: input.sample_input.to_string(),
+                    output: input.sample_output.to_string(),
+                    explanation: String::new(),
+                }]
+            } else {
+                Vec::new()
+            };
+            (
+                list,
+                input.sample_input.to_string(),
+                input.sample_output.to_string(),
+            )
+        }
+    };
+    let samples_json =
+        serde_json::to_value(&resolved_samples).unwrap_or_else(|_| serde_json::json!([]));
+
     let mut tx = pool.begin().await?;
     let mut problem = sqlx::query_as::<_, ProblemRow>(
         r#"
         INSERT INTO problems (
-            title, statement_md, input_md, output_md, sample_input, sample_output,
+            title, statement_md, input_md, output_md, sample_input, sample_output, samples,
             hint_md, source, difficulty, bank_id, time_limit_ms, memory_limit_kb,
             is_special_judge, spj_type, is_visible, created_by
         )
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
         RETURNING
-            id, title, statement_md, input_md, output_md, sample_input, sample_output,
+            id, title, statement_md, input_md, output_md, sample_input, sample_output, samples,
             hint_md, source, difficulty, bank_id, time_limit_ms, memory_limit_kb,
-            is_special_judge, spj_type, spj_sha256, testdata_sha256, is_visible,
+            is_special_judge, spj_type, spj_sha256, testdata_sha256, is_visible, solutions_locked,
             test_case_count, data_updated_at, accepted_count, submission_count,
             created_by, created_at, updated_at
         "#,
@@ -488,8 +542,9 @@ pub async fn create_problem(
     .bind(input.statement_md)
     .bind(input.input_md)
     .bind(input.output_md)
-    .bind(input.sample_input)
-    .bind(input.sample_output)
+    .bind(&resolved_sample_in)
+    .bind(&resolved_sample_out)
+    .bind(samples_json)
     .bind(input.hint_md)
     .bind(input.source)
     .bind(input.difficulty)
@@ -530,6 +585,47 @@ pub async fn update_problem(
         None => existing.bank_id,
     };
 
+    let (resolved_samples, resolved_sample_in, resolved_sample_out) = match input.samples {
+        Some(list) => {
+            let (first_in, first_out) = list
+                .first()
+                .map(|s| (s.input.clone(), s.output.clone()))
+                .unwrap_or_default();
+            (list.to_vec(), first_in, first_out)
+        }
+        None if input.sample_input.is_some() || input.sample_output.is_some() => {
+            let next_in = input
+                .sample_input
+                .unwrap_or(&existing.sample_input)
+                .to_string();
+            let next_out = input
+                .sample_output
+                .unwrap_or(&existing.sample_output)
+                .to_string();
+            let mut next_samples = existing.samples.clone();
+            if next_samples.is_empty() {
+                if !next_in.is_empty() || !next_out.is_empty() {
+                    next_samples.push(ProblemSample {
+                        input: next_in.clone(),
+                        output: next_out.clone(),
+                        explanation: String::new(),
+                    });
+                }
+            } else {
+                next_samples[0].input = next_in.clone();
+                next_samples[0].output = next_out.clone();
+            }
+            (next_samples, next_in, next_out)
+        }
+        None => (
+            existing.samples.clone(),
+            existing.sample_input.clone(),
+            existing.sample_output.clone(),
+        ),
+    };
+    let samples_json =
+        serde_json::to_value(&resolved_samples).unwrap_or_else(|_| serde_json::json!([]));
+
     let mut tx = pool.begin().await?;
     let mut updated = sqlx::query_as::<_, ProblemRow>(
         r#"
@@ -541,20 +637,21 @@ pub async fn update_problem(
             output_md = $5,
             sample_input = $6,
             sample_output = $7,
-            hint_md = $8,
-            source = $9,
-            difficulty = $10,
-            bank_id = $11,
-            time_limit_ms = $12,
-            memory_limit_kb = $13,
-            is_special_judge = $14,
-            is_visible = $15,
+            samples = $8,
+            hint_md = $9,
+            source = $10,
+            difficulty = $11,
+            bank_id = $12,
+            time_limit_ms = $13,
+            memory_limit_kb = $14,
+            is_special_judge = $15,
+            is_visible = $16,
             updated_at = now()
         WHERE id = $1
         RETURNING
-            id, title, statement_md, input_md, output_md, sample_input, sample_output,
+            id, title, statement_md, input_md, output_md, sample_input, sample_output, samples,
             hint_md, source, difficulty, bank_id, time_limit_ms, memory_limit_kb,
-            is_special_judge, spj_type, spj_sha256, testdata_sha256, is_visible,
+            is_special_judge, spj_type, spj_sha256, testdata_sha256, is_visible, solutions_locked,
             test_case_count, data_updated_at, accepted_count, submission_count,
             created_by, created_at, updated_at
         "#,
@@ -564,8 +661,9 @@ pub async fn update_problem(
     .bind(input.statement_md.unwrap_or(&existing.statement_md))
     .bind(input.input_md.unwrap_or(&existing.input_md))
     .bind(input.output_md.unwrap_or(&existing.output_md))
-    .bind(input.sample_input.unwrap_or(&existing.sample_input))
-    .bind(input.sample_output.unwrap_or(&existing.sample_output))
+    .bind(&resolved_sample_in)
+    .bind(&resolved_sample_out)
+    .bind(samples_json)
     .bind(input.hint_md.unwrap_or(&existing.hint_md))
     .bind(source)
     .bind(input.difficulty.unwrap_or(existing.difficulty))
