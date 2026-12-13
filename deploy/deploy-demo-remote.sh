@@ -144,19 +144,35 @@ for i in $(seq 1 30); do
   sleep 2
 done
 
-(
-  set -a
-  # shellcheck disable=SC1091
-  . /opt/hgoj-demo/.env
-  set +a
-  RUSTFS_HOST="$RUSTFS_BIND_ADDR" python3 - <<'PY'
+RUSTFS_HOST="$RUSTFS_BIND_ADDR" python3 - <<'PY'
 import datetime, hashlib, hmac, os, sys, urllib.error, urllib.request
 
+def load_dotenv(path):
+    data = {}
+    with open(path, "r", encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            if key.startswith("export "):
+                key = key[7:].strip()
+            val = val.strip()
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                val = val[1:-1]
+            data[key] = val
+    return data
+
+env = load_dotenv("/opt/hgoj-demo/.env")
 host = os.environ["RUSTFS_HOST"]
-bucket = os.environ.get("S3_BUCKET", "hgoj-demo-assets").strip()
-region = os.environ.get("S3_REGION", "us-east-1").strip() or "us-east-1"
-access_key = os.environ.get("S3_ACCESS_KEY_ID") or os.environ["RUSTFS_ACCESS_KEY"]
-secret_key = os.environ.get("S3_SECRET_ACCESS_KEY") or os.environ["RUSTFS_SECRET_KEY"]
+bucket = (env.get("S3_BUCKET") or "hgoj-demo-assets").strip()
+region = (env.get("S3_REGION") or "us-east-1").strip() or "us-east-1"
+access_key = (env.get("S3_ACCESS_KEY_ID") or env.get("RUSTFS_ACCESS_KEY") or "").strip()
+secret_key = (env.get("S3_SECRET_ACCESS_KEY") or env.get("RUSTFS_SECRET_KEY") or "").strip()
+if not access_key or not secret_key:
+    print("ERROR: missing RustFS S3 credentials in /opt/hgoj-demo/.env", file=sys.stderr)
+    sys.exit(1)
 
 def sign(key, msg):
     return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
@@ -211,7 +227,6 @@ except urllib.error.HTTPError as err:
         print(f"ERROR: failed to create RustFS bucket '{bucket}': {err.code} {body}", file=sys.stderr)
         sys.exit(1)
 PY
-)
 
 echo "==> Starting hgoj-demo stack (tag=$IMAGE_TAG)..."
 docker compose -p hgoj-demo -f docker-compose.demo-prod.yml --env-file .env up -d --remove-orphans
@@ -248,17 +263,30 @@ INSERT INTO settings (key, value) VALUES ('site.captcha_enabled', 'false'::jsonb
 ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb;
 SQL
 
-    (
-      set -a
-      # shellcheck disable=SC1091
-      . /opt/hgoj-demo/.env
-      set +a
-      API_URL="http://127.0.0.1:8081" \
-      TOGGLE_DOCKER_CAPTCHA=0 \
-      INIT_ADMIN_USERNAME="${INIT_ADMIN_USERNAME:-admin}" \
-      INIT_ADMIN_PASSWORD="${INIT_ADMIN_PASSWORD:-}" \
-      python3 /opt/hgoj-demo/seed-problem-bank.py
-    ) || echo "WARN: seed-problem-bank.py returned non-zero; restoring secure settings anyway"
+    python3 - <<'PY' || echo "WARN: seed-problem-bank.py returned non-zero; restoring secure settings anyway"
+import os, subprocess
+
+env = os.environ.copy()
+with open("/opt/hgoj-demo/.env", "r", encoding="utf-8") as fh:
+    for raw in fh:
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        if k.startswith("export "):
+            k = k[7:].strip()
+        v = v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in ("'", '"'):
+            v = v[1:-1]
+        env[k] = v
+
+env["API_URL"] = "http://127.0.0.1:8081"
+env["TOGGLE_DOCKER_CAPTCHA"] = "0"
+env.setdefault("INIT_ADMIN_USERNAME", "admin")
+env.setdefault("INIT_ADMIN_PASSWORD", "")
+subprocess.run(["python3", "/opt/hgoj-demo/seed-problem-bank.py"], env=env, check=True)
+PY
 
     docker exec -i hgoj-demo-postgres-1 psql -U hgoj_demo -d hgoj_demo <<'SQL'
 INSERT INTO settings (key, value) VALUES ('site.captcha_enabled', 'true'::jsonb)
