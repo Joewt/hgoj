@@ -42,6 +42,23 @@ read_env_var() {
   printf '%s' "${val:-$default_val}"
 }
 
+ensure_env() {
+  local key="$1" val="$2"
+  [ -n "$val" ] || return 0
+  grep -q "^${key}=" .env && return 0
+  printf '%s=%s\n' "$key" "$val" >> .env
+}
+
+set_env() {
+  local key="$1" val="$2"
+  [ -n "$val" ] || return 0
+  if grep -q "^${key}=" .env; then
+    sed -i "s|^${key}=.*|${key}=${val}|" .env
+  else
+    printf '%s=%s\n' "$key" "$val" >> .env
+  fi
+}
+
 API_PORT="$(read_env_var API_PORT 8080)"
 POSTGRES_USER="$(read_env_var POSTGRES_USER hgoj)"
 POSTGRES_DB="$(read_env_var POSTGRES_DB hgoj)"
@@ -95,13 +112,47 @@ pull_and_tag "$GHCR_OWNER/hgoj-api:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-api:$IM
 pull_and_tag "$GHCR_OWNER/hgoj-judge:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-judge:$IMAGE_TAG"
 ensure_base_image "$GHCR_OWNER/hgoj-mirror/postgres:18-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/postgres:18-alpine"
 ensure_base_image "$GHCR_OWNER/hgoj-mirror/redis:7-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/redis:7-alpine"
+ensure_base_image "$GHCR_OWNER/hgoj-mirror/rustfs:latest" "ghcr.io/$GHCR_OWNER/hgoj-mirror/rustfs:latest"
+
+# Shared PostgreSQL / Redis / RustFS live in /opt/hgoj-infra and are never restarted by app deploys.
+INFRA_DIR="${INFRA_DIR:-/opt/hgoj-infra}"
+PG_CONTAINER=hgoj-infra-postgres-1
+if [ ! -f "$INFRA_DIR/infra-remote.sh" ]; then
+  echo "ERROR: shared infra not bootstrapped ($INFRA_DIR/infra-remote.sh missing). See deploy/README.md." >&2
+  exit 1
+fi
+# Safety: refuse to run a legacy compose file that still bundles its own postgres/redis, which would
+# start a second database on the stale pre-migration volume (split brain).
+if grep -qE '^  (postgres|redis):' docker-compose.prod.yml; then
+  echo "ERROR: docker-compose.prod.yml still defines postgres/redis services; production now uses shared infra." >&2
+  exit 1
+fi
+echo "==> Checking shared infra (hgoj-infra)..."
+bash "$INFRA_DIR/infra-remote.sh" check
+bash "$INFRA_DIR/infra-remote.sh" ensure-bucket "$(read_env_var S3_BUCKET hgoj-prod-assets)"
+
+# Shared RustFS root credentials live in the infra .env; mirror them into the app .env (600) so the
+# API can fall back to env credentials even if the admin storage settings are not configured yet.
+read_infra_env() {
+  local key="$1" default_val="${2:-}" val
+  val="$(grep -E "^${key}=" "$INFRA_DIR/.env" 2>/dev/null | tail -n 1 | cut -d= -f2- | tr -d '\r' || true)"
+  val="${val%\"}"; val="${val#\"}"; val="${val%\'}"; val="${val#\'}"
+  printf '%s' "${val:-$default_val}"
+}
+ensure_env S3_ACCESS_KEY_ID "$(read_infra_env RUSTFS_ACCESS_KEY)"
+ensure_env S3_SECRET_ACCESS_KEY "$(read_infra_env RUSTFS_SECRET_KEY)"
+# Shared Redis: production keeps DB 0 (legacy `hgoj:*` Pub/Sub namespace) and must never drift.
+set_env REDIS_URL "redis://infra-redis:6379/0"
+set_env S3_ENDPOINT "http://infra-rustfs:9000"
+set_env S3_BUCKET "$(read_env_var S3_BUCKET hgoj-prod-assets)"
+chmod 600 .env
 
 # Create a pre-deploy PostgreSQL snapshot before API startup runs any SQL migrations.
-if docker inspect -f '{{.State.Running}}' hgoj-postgres-1 2>/dev/null | grep -q '^true$'; then
+if docker inspect -f '{{.State.Running}}' "$PG_CONTAINER" 2>/dev/null | grep -q '^true$'; then
   mkdir -p backup
   BACKUP_FILE="backup/hgoj-pre-${IMAGE_TAG}-$(date +%Y%m%d-%H%M%S).sql.gz"
   echo "==> Backing up PostgreSQL to ${DEPLOY_DIR}/${BACKUP_FILE}..."
-  docker exec hgoj-postgres-1 pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > "$BACKUP_FILE"
+  docker exec "$PG_CONTAINER" pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" | gzip > "$BACKUP_FILE"
   # Retain the 10 most recent automatic pre-deploy backups.
   ls -1t backup/hgoj-pre-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
 fi

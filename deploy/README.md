@@ -7,7 +7,7 @@
 | 后端服务器 | 腾讯云上海 `joe-dev-tx-shanghai`（Ubuntu 26.04，2 vCPU / 2 GB RAM / 49 GB SSD，公网 IP 见服务器资产表，**不写入仓库**） |
 | API 中转 | 香港服务器 `joe-dev`（Caddy 承载 `https://api.hgoj.ac` 并反代到 `joe-dev-tx-shanghai:8080`，含 SSE `flush_interval -1` 与 Origin 改写） |
 | 前端 | Cloudflare Worker `hgoj-web`（`hgoj.ac` / `www.hgoj.ac`，静态资源 + `/api/*` 反代到 `https://api.hgoj.ac`） |
-| 后端部署 | `/opt/hgoj`，Docker Compose（project `hgoj`）：PostgreSQL 18 + Redis 7 + hgoj-api (`:8080`) + hgoj-judge |
+| 后端部署 | `/opt/hgoj`（生产）与 `/opt/hgoj-demo`（Demo）只跑 `api + judge`；PostgreSQL 18 / Redis 7 / RustFS 由共享底座 `/opt/hgoj-infra`（project `hgoj-infra`）提供 |
 | 镜像与发版 | 推送 `master` 上的语义化版本 Tag（如 `v3.2.1`）自动触发 `.github/workflows/deploy-prod.yml`，前后端同步部署；生产镜像严格固定为版本号 Tag |
 
 ## 1. 架构与流量
@@ -22,14 +22,83 @@
                     ▼
               http://<shanghai-ip>:8080 (hgoj-api, /opt/hgoj)
                     │
-        ┌───────────┼───────────┐
-   PostgreSQL     Redis      hgoj-judge
-   (volume)      (volume)   (WebSocket 控制面, 无 DB/Redis 凭证)
+        ┌───────────┴────────────┐
+        ▼                        ▼
+ /opt/hgoj-infra            hgoj-judge
+ PostgreSQL 18 /            (WebSocket 控制面,
+ Redis 7 / RustFS           无 DB/Redis 凭证)
+ （生产 + Demo 共用）
 ```
 
 API 与判题机通过内网 `ws://api:8080/api/v1/internal/judge/ws` 通信；判题机只从 API 拉取测试数据。
 
-## 2. 版本 Tag 自动发布流水线
+## 2. 共享基础设施底座（`/opt/hgoj-infra`）
+
+生产与 Demo 部署在同一台 2 vCPU / 2 GB 的机器上，PostgreSQL / Redis / RustFS 已抽出为独立的 Compose project `hgoj-infra`，常驻 `/opt/hgoj-infra`，由人工维护。生产与 Demo 的 CI 只部署各自的 `api + judge`，**不会同步、重启或删除底座**。
+
+| 组件 | 共享容器 | 生产租户 | Demo 租户 |
+| --- | --- | --- | --- |
+| PostgreSQL 18 | `hgoj-infra-postgres-1` | 角色/库 `hgoj`（原生产超级用户） | 角色/库 `hgoj_demo`（非超级用户，`CONNECTION LIMIT`） |
+| Redis 7 | `hgoj-infra-redis-1` | DB 0，Pub/Sub 频道 `hgoj:*` | DB 1，Pub/Sub 频道 `hgoj:db1:*`（由 DB 号自动派生） |
+| RustFS | `hgoj-infra-rustfs-1` | 桶 `hgoj-prod-assets` | 桶 `hgoj-demo-assets` |
+
+- 只有 `api` 服务接入外部网络 `hgoj-infra`；`judge` 不接触数据库与 Redis。
+- Redis Pub/Sub 是全局频道、不受 `SELECT` 分库影响，因此 `REDIS_URL` 里的 DB 号会自动转成频道前缀；需要自定义时设置 `REDIS_CHANNEL_NAMESPACE`。
+- S3 控制台：`https://s3.hgoj.ac/rustfs/console/`（Cloudflare Tunnel 回源 `127.0.0.1:19000`）。`demo-s3.hgoj.ac` 保留为同一控制台的别名，登录后用桶区分生产/Demo；应用自身的 S3 endpoint 始终走内网 `http://infra-rustfs:9000`，不经过公网。
+- CI 部署脚本只调用 `infra-remote.sh check` 与 `ensure-bucket`，底座升级/备份由人工执行。
+
+### 2.1 从旧架构无损迁移（一次性）
+
+旧环境下 PostgreSQL / Redis / RustFS 分别在各环境自己的 project 里（`hgoj_pgdata`、`hgoj_redisdata`、`hgoj-demo_rustfs_data`）。迁移脚本会先停写、全量备份、复制卷，再拉起共享底座，**旧卷原样保留**用于回滚。
+
+```bash
+# 1) 上传底座文件
+scp deploy/docker-compose.infra.yml deploy/infra-remote.sh deploy/infra-migrate.sh \
+  joe-dev-tx-shanghai:/opt/hgoj-infra/
+
+# 2) 同步去掉 postgres/redis/rustfs 的新 compose
+scp deploy/docker-compose.prod.yml      joe-dev-tx-shanghai:/opt/hgoj/
+scp deploy/docker-compose.demo-prod.yml joe-dev-tx-shanghai:/opt/hgoj-demo/
+
+# 3) 在服务器执行（自动：停写 → pg_dumpall/pg_dump → 复制三个卷 → 起 hgoj-infra
+#    → 建 hgoj_demo 并恢复 dump → 改写两个 .env → 拉起两个应用栈 → 健康检查）
+ssh joe-dev-tx-shanghai 'bash /opt/hgoj-infra/infra-migrate.sh'
+```
+
+说明：
+
+- 备份与旧 `.env` 副本在 `/opt/hgoj-infra/backup/pre-migrate-<时间戳>/`；
+- 生产默认被切到 `STORAGE_BACKEND=s3`（新上传写 RustFS，旧的本地资源仍可读）；想保持本地写入用 `KEEP_LOCAL_STORAGE=1`，之后可在后台「存储与资源」执行一次迁移任务；
+- 迁移完成后观察 1–2 天，再删除旧卷释放空间：
+  `docker volume rm hgoj_pgdata hgoj_redisdata hgoj-demo_pgdata hgoj-demo_rustfs_data`
+- 回滚：停掉两个应用栈，把备份目录里的 `*.env.before` 覆盖回去，用 `git show <旧版本 tag>:deploy/docker-compose.prod.yml` 取回旧 compose 启动；旧卷数据未改动。
+
+### 2.2 日常运维与备份
+
+```bash
+cd /opt/hgoj-infra
+bash infra-remote.sh check                 # PG / Redis / RustFS 健康检查
+bash infra-remote.sh backup manual         # pg_dumpall + Redis RDB -> ./backup（保留最近 15 份）
+bash infra-remote.sh ensure-db <role> <db> # 密码从 stdin 读取，幂等
+bash infra-remote.sh ensure-bucket <bucket>
+```
+
+建议每天定时备份（示例，按需加到 crontab）：
+
+```cron
+20 4 * * * cd /opt/hgoj-infra && bash infra-remote.sh backup daily >> backup/backup.log 2>&1
+```
+
+RustFS 桶需与数据库、`STORAGE_ENCRYPTION_KEY` 一起备份；桶本身可在控制台或用 `mc mirror` 同步到对象存储。
+
+### 2.3 Cloudflare / DNS（手动）
+
+- `s3.hgoj.ac`：在现有 Tunnel（与 `demo-s3.hgoj.ac` 相同）上新增 Public Hostname，service 指向 `http://127.0.0.1:19000`；DNS 由 Tunnel 自动创建 CNAME。
+- 若不想新增域名，也可继续只用 `demo-s3.hgoj.ac`，它迁移后指向同一个共享控制台，只是名字带 demo。
+- 应用资源读取始终经 API 代理，不依赖公网 S3 域名；如未来需要 presigned 直链，再单独评估是否暴露 S3 API 端口。
+- 不需要修改 Worker；前端仍只访问 `hgoj.ac` / `demo.hgoj.ac` 与对应 API。
+
+## 3. 版本 Tag 自动发布流水线
 
 `.github/workflows/deploy-prod.yml` 在推送严格语义化版本 Tag（`vX.Y.Z`，例如 `v3.2.1`）时自动触发（`master` 普通 push 不再自动发生产）：
 
@@ -46,7 +115,7 @@ API 与判题机通过内网 `ws://api:8080/api/v1/internal/judge/ws` 通信；�
 > 说明：
 > - 生产 API 流量**不走** Cloudflare Tunnel，始终由香港 `joe-dev` Caddy 反代到 `joe-dev-tx-shanghai:8080`；
 > - CI 后端部署默认复用 `joe-dev-tx-shanghai` 现成的部署 SSH 通道（优先读取 `PROD_SSH_*`，未配置时回退 `DEMO_SSH_*`；如需直连 SSH，可配置仓库变量 `PROD_SSH_VIA_CLOUDFLARED=false` 与 `PROD_SSH_PORT`）；
-> - 基础镜像（`postgres:18-alpine`、`redis:7-alpine`、`caddy:2-alpine`）可按需通过 `.github/workflows/images.yml` 手动触发同步到 `ghcr.io/joewt/hgoj-mirror/`。
+> - 基础镜像（`postgres:18-alpine`、`redis:7-alpine`、`rustfs:latest`、`caddy:2-alpine`）可按需通过 `.github/workflows/images.yml` 手动触发同步到 `ghcr.io/joewt/hgoj-mirror/`。
 
 > 如 GHCR 包为私有，服务器手动拉取前可执行 `docker login ghcr.hgoj.ac`（GitHub 账号 + 具备读包权限的 token），**不要**把 token 写进仓库。
 
@@ -73,17 +142,20 @@ Ubuntu 26.04 自带的 Docker 29 默认启用 containerd snapshotter，在本机
 
 `systemctl restart docker` 后 `docker info` 应显示 `Storage Driver: overlay2`。
 
-## 3. 服务器初始化
+## 4. 服务器初始化
 
 ```bash
 sudo apt-get update
 sudo apt-get install -y docker.io docker-compose-v2
 sudo usermod -aG docker ubuntu
-sudo mkdir -p /opt/hgoj && sudo chown ubuntu:ubuntu /opt/hgoj
+sudo mkdir -p /opt/hgoj /opt/hgoj-demo /opt/hgoj-infra
+sudo chown ubuntu:ubuntu /opt/hgoj /opt/hgoj-demo /opt/hgoj-infra
 # 2 GB 机器建议加 swap（已配置 2 GB /swapfile）
 ```
 
-## 4. 配置与启动
+## 5. 配置与启动
+
+> 生产与 Demo 共用 `/opt/hgoj-infra`（第 2 节）。首次部署先启动共享底座或执行迁移脚本，再启动下面的应用栈；本 compose 已不包含 PostgreSQL / Redis / RustFS。
 
 ```bash
 cd /opt/hgoj
@@ -111,7 +183,7 @@ docker logs --tail 50 hgoj-judge-1
 生产环境直接用宿主机运行即可（脚本内部只有 `set_captcha` 依赖 docker compose，可先手动关闭验证码）：
 
 ```bash
-docker exec -i hgoj-postgres-1 psql -U hgoj -d hgoj <<'SQL'
+docker exec -i hgoj-infra-postgres-1 psql -U hgoj -d hgoj <<'SQL'
 INSERT INTO settings (key, value) VALUES ('site.captcha_enabled', 'false'::jsonb)
 ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb;
 SQL
@@ -171,7 +243,7 @@ docker compose -f deploy/docker-compose.judge.yml --env-file deploy/judge-cluste
 > 同一台机器上再跑一套完整 demo 栈不会冲突：独立判题项目名为 `hgoj-judge`，
 > 与 `scripts/demo-up.sh` 的 `hgoj-demo` 分离，容器名为 `hgoj-judge-judge-{1,2,3}-1`。
 
-## 5. 升级与回滚
+## 6. 升级与回滚
 
 ### 自动发布（推荐）
 
@@ -200,30 +272,33 @@ cd /opt/hgoj && sed -i 's/^HGOJ_IMAGE_TAG=.*/HGOJ_IMAGE_TAG=v3.9.2/' .env
 docker compose -p hgoj -f docker-compose.prod.yml --env-file .env up -d
 ```
 
-## 6. 数据与备份
+## 7. 数据与备份
 
 | 卷 | 内容 |
 | --- | --- |
-| `hgoj_pgdata` | PostgreSQL 数据 |
-| `hgoj_problem_data` | 题目测试数据文件 |
-| `hgoj_judge_data` / `hgoj_judge_cache` | 判题工作目录与测试数据缓存 |
-| `hgoj_redisdata` | Redis AOF |
+| `hgoj-infra_pgdata` | 共享 PostgreSQL 数据（生产 `hgoj` + Demo `hgoj_demo`） |
+| `hgoj-infra_redisdata` | 共享 Redis AOF（生产 DB 0 / Demo DB 1） |
+| `hgoj-infra_rustfs_data` | 共享 RustFS 存储（`hgoj-prod-assets` / `hgoj-demo-assets`） |
+| `hgoj_problem_data` | 生产题目测试数据文件 |
+| `hgoj_asset_data` | 生产本地资源（切到 RustFS 前的历史文件） |
+| `hgoj_judge_data` / `hgoj_judge_cache` | 生产判题工作目录与测试数据缓存 |
+| `hgoj-demo_*` | Demo 对应的题目/资源/判题卷 |
 
 ```bash
-# 备份数据库
-docker exec hgoj-postgres-1 pg_dump -U hgoj hgoj | gzip > /opt/hgoj/backup/hgoj-$(date +%F).sql.gz
+# 备份数据库（共享实例；脚本同时备份 Redis RDB）
+cd /opt/hgoj-infra && bash infra-remote.sh backup daily
 # 备份题目数据卷
 docker run --rm -v hgoj_problem_data:/data -v /opt/hgoj/backup:/backup alpine \
   tar czf /backup/problem_data-$(date +%F).tar.gz -C /data .
 ```
 
-## 7. 反向代理与 HTTPS
+## 8. 反向代理与 HTTPS
 
 当前 API 通过公网 `<server-ip>:8080` 由 Cloudflare Worker 回源，浏览器侧始终是 HTTPS（服务器公网 IP 不在仓库中记录）。
 配置了域名后，可将 `deploy/Caddyfile` 中的 `API_DOMAIN` 指到该域并启用 `tls` profile，
 由 Caddy 自动申请证书，随后把 Worker 的 `API_UPSTREAM` 改为 `https://<domain>` 并关闭 8080 公网入站。
 
-## 8. 安全基线
+## 9. 安全基线
 
 - `.env` 权限 600，不提交仓库；
 - `COOKIE_SECURE=true`，会话 Cookie HttpOnly + SameSite=Lax；
@@ -232,7 +307,7 @@ docker run --rm -v hgoj_problem_data:/data -v /opt/hgoj/backup:/backup alpine \
 - 定期轮换 `JUDGE_BOOTSTRAP_TOKEN` 与数据库密码；
 - `INIT_ADMIN_*` 仅在库中无管理员时生效，后续改密请走站点/数据库。
 
-## 9. 导入 FreeProblemSet 开源题库
+## 10. 导入 FreeProblemSet 开源题库
 
 生产环境已从 <https://github.com/zhblue/freeproblemset> 导入：
 
@@ -253,7 +328,7 @@ sed -i 's/^COOKIE_SECURE=.*/COOKIE_SECURE=false/' /opt/hgoj/.env
 docker compose -f /opt/hgoj/docker-compose.prod.yml --env-file /opt/hgoj/.env up -d api
 
 # 3. 关闭验证码（导入脚本需要登录管理员）
-docker exec -i hgoj-postgres-1 psql -U hgoj -d hgoj <<'SQL'
+docker exec -i hgoj-infra-postgres-1 psql -U hgoj -d hgoj <<'SQL'
 INSERT INTO settings (key, value) VALUES ('site.captcha_enabled', 'false'::jsonb)
 ON CONFLICT (key) DO UPDATE SET value = 'false'::jsonb;
 SQL
@@ -307,7 +382,7 @@ docker compose -f /opt/hgoj/docker-compose.prod.yml --env-file /opt/hgoj/.env up
 
 ```bash
 # 1. 导出待分类题目（在能访问数据库的机器上执行）
-docker exec hgoj-postgres-1 psql -U hgoj -d hgoj \
+docker exec hgoj-infra-postgres-1 psql -U hgoj -d hgoj \
   -c "COPY (select id,source,title,statement_md from problems where bank_id=4 or id between 34 and 38 order by id) TO STDOUT WITH CSV" \
   > data/fps-problems.csv
 
@@ -319,8 +394,8 @@ python3 scripts/fps-classify.py
 # 输出 data/fps-classification.csv 与 data/fps-classification.sql
 
 # 应用前先备份，然后在服务器执行
-docker exec hgoj-postgres-1 pg_dump -U hgoj hgoj | gzip > /opt/hgoj/backup/hgoj-before-classify.sql.gz
-docker exec -i hgoj-postgres-1 psql -U hgoj -d hgoj -v ON_ERROR_STOP=1 < fps-classification.sql
+docker exec hgoj-infra-postgres-1 pg_dump -U hgoj hgoj | gzip > /opt/hgoj/backup/hgoj-before-classify.sql.gz
+docker exec -i hgoj-infra-postgres-1 psql -U hgoj -d hgoj -v ON_ERROR_STOP=1 < fps-classification.sql
 ```
 
 难度阈值（Codeforces rating）：`<1200 → 100`、`1200–1599 → 200`、`1600–2199 → 300`、`>=2200 → 400`。
@@ -328,9 +403,9 @@ docker exec -i hgoj-postgres-1 psql -U hgoj -d hgoj -v ON_ERROR_STOP=1 < fps-cla
 
 ---
 
-## 8. 资源存储（v3.19.0）
+## 11. 资源存储（v3.19.0）
 
-### 8.1 本地卷
+### 11.1 本地卷
 
 ```yaml
 volumes:
@@ -343,7 +418,7 @@ environment:
 
 `/data/assets` 使用 `yyyy/mm/<uuid>.<ext>` 结构；缩略图为 `<uuid>.thumb.webp`。容器内文件权限为 `0640`，请以运行用户与备份用户一致的方式挂载。
 
-### 8.2 加密主密钥
+### 11.2 加密主密钥
 
 后台保存 S3 AK/SK 前必须配置 **32 字节** 的 `STORAGE_ENCRYPTION_KEY`（hex 64 位或 base64）：
 
@@ -357,7 +432,7 @@ openssl rand -base64 32
 
 **备份三件套必须一起做**：PostgreSQL + `asset_data`（或 S3 bucket）+ 加密主密钥。缺任意一项都可能导致资源不可恢复。
 
-### 8.3 切换 S3 / SILO（MinIO 兼容）
+### 11.3 切换 S3 / SILO（MinIO 兼容）
 
 后台“站点设置 → 存储与资源”填写并测试连接，再切换默认后端。也可用环境变量提供初始值：
 
@@ -377,6 +452,8 @@ S3_SECRET_ACCESS_KEY=...
 
 RustFS 是可选的自建 S3 后端（Apache-2.0，MinIO 风格，path-style）：
 
+> 生产与 Demo 已统一使用 `/opt/hgoj-infra` 里的共享 RustFS：endpoint `http://infra-rustfs:9000`（仅内网），桶分别为 `hgoj-prod-assets` / `hgoj-demo-assets`，控制台见第 2 节。下面的本地启动方式仅用于单机验证。
+
 ```bash
 docker compose -f docker-compose.rustfs.yml up -d
 # 后台 S3 provider 选择 rustfs，endpoint http://<host>:9000，addressing_style=path
@@ -384,7 +461,7 @@ docker compose -f docker-compose.rustfs.yml up -d
 
 RustFS 默认 `rustfsadmin/rustfsadmin` 仅用于本地，生产必须设置 `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`，并只暴露在内网或 TLS 反向代理之后。
 
-### 8.4 阿里云 OSS（hgoj @ cn-hongkong）
+### 11.4 阿里云 OSS（hgoj @ cn-hongkong）
 
 ```bash
 STORAGE_BACKEND=s3
@@ -398,13 +475,13 @@ S3_DISABLE_BULK_DELETE=1
 
 后端会自动转换为 object_store 需要的 virtual-host endpoint：`https://hgoj.s3.oss-cn-hongkong.aliyuncs.com`。OSS 不支持 path-style（403 `SecondLevelDomainForbidden`）与批量 DeleteObjects；桶保持私有，读取统一经 API 代理。RAM 只授予目标 bucket/prefix 的 PutObject/GetObject/DeleteObject/HeadObject，不授予 DeleteBucket。
 
-### 8.5 迁移与清理
+### 11.5 迁移与清理
 
 - 后台创建“迁移到 S3/本地”任务：复制原图+缩略图并切读，**源对象保留**。
 - 源对象清理由管理员手动完成（S3 lifecycle 或 `rm`）。
 - 未绑定资源 24h、回收站 30 天、待审头像 7 天由后台任务自动处理。
 
-### 8.6 直传票据与 CORS
+### 11.6 直传票据与 CORS
 
 题目包（≤256MB）可走一次性直传票据绕过 Cloudflare Worker：
 
@@ -415,6 +492,6 @@ PACKAGE_DIRECT_ORIGINS=https://oj.hgoj.ac,https://hgoj.ac
 
 直连 API 必须 HTTPS 且可被浏览器访问；Caddy/Cloudflare 需允许 256MB 上传。本地无独立 API 域名时留空 `PACKAGE_DIRECT_BASE_URL` 走同源。
 
-### 8.7 assets.hgoj.ac（本期仅预留）
+### 11.7 assets.hgoj.ac（本期仅预留）
 
 本期不参与读取：DNS-only CNAME → `hgoj.oss-cn-hongkong.aliyuncs.com`，准备 TLS 证书即可。正式接 CDN 时再切橙云并配置回源。

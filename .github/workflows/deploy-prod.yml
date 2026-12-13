@@ -292,10 +292,17 @@ jobs:
             exit 1
           fi
 
-          # Support deploying/rolling back to older release tags (e.g. v3.2.1) created before deploy-prod-remote.sh existed.
-          if [ ! -f deploy/deploy-prod-remote.sh ]; then
+          # Deployment topology (shared /opt/hgoj-infra PG/Redis/RustFS) is owned by the workflow revision,
+          # not by the release tag: always ship compose + remote script from the workflow commit so that
+          # rolling back to an older tag (whose compose still bundled postgres/redis) cannot start a second
+          # database on the stale pre-migration volume. Only the image tag comes from the release.
+          if [ "$WORKFLOW_SHA" != "$(git rev-parse HEAD)" ]; then
             git fetch --no-tags --depth=1 origin "$WORKFLOW_SHA"
-            git show "${WORKFLOW_SHA}:deploy/deploy-prod-remote.sh" > deploy/deploy-prod-remote.sh
+            for f in deploy/deploy-prod-remote.sh deploy/docker-compose.prod.yml; do
+              if git cat-file -e "${WORKFLOW_SHA}:${f}" 2>/dev/null; then
+                git show "${WORKFLOW_SHA}:${f}" > "$f"
+              fi
+            done
             chmod +x deploy/deploy-prod-remote.sh
           fi
 

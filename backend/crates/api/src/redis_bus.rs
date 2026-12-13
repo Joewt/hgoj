@@ -13,12 +13,76 @@ use tokio::sync::{broadcast, Mutex};
 use tracing::{debug, info, warn};
 use utoipa::ToSchema;
 
-pub const CH_DISPATCH: &str = "hgoj:dispatch";
-pub const CH_SUBMISSION_EVENTS: &str = "hgoj:submission_events";
-pub const CH_RUN_EVENTS: &str = "hgoj:run_events";
-pub const CH_JUDGE_CONTROL: &str = "hgoj:judge_control";
-pub const CH_JUDGE_EVENTS: &str = "hgoj:judge_events";
-pub const CH_STORAGE_CONFIG: &str = "hgoj:storage.config.changed";
+const CH_DISPATCH: &str = "dispatch";
+const CH_SUBMISSION_EVENTS: &str = "submission_events";
+const CH_RUN_EVENTS: &str = "run_events";
+const CH_JUDGE_CONTROL: &str = "judge_control";
+const CH_JUDGE_EVENTS: &str = "judge_events";
+const CH_STORAGE_CONFIG: &str = "storage.config.changed";
+
+/// Parse the logical database index from a Redis URL (`redis://host:6379/2` or `?db=2`).
+/// Returns 0 when absent or unparsable.
+pub fn redis_db_index(url: &str) -> i64 {
+    let (base, query) = match url.split_once('?') {
+        Some((b, q)) => (b, Some(q)),
+        None => (url, None),
+    };
+    if let Some(q) = query {
+        for pair in q.split('&') {
+            if let Some(v) = pair.strip_prefix("db=") {
+                if let Ok(n) = v.parse::<i64>() {
+                    return n;
+                }
+            }
+        }
+    }
+    if base.starts_with("redis+unix:") || base.starts_with("unix:") {
+        return 0;
+    }
+    let after_scheme = base.split_once("://").map(|(_, r)| r).unwrap_or(base);
+    after_scheme
+        .split_once('/')
+        .and_then(|(_, path)| path.trim_matches('/').parse::<i64>().ok())
+        .unwrap_or(0)
+}
+
+/// Redis Pub/Sub channels are global and ignore `SELECT`/DB index, so multiple HGOJ deployments
+/// sharing one Redis instance must use distinct channel namespaces. DB 0 keeps the legacy `hgoj:`
+/// namespace for backward compatibility; DB N defaults to `hgoj:dbN:`. `REDIS_CHANNEL_NAMESPACE`
+/// overrides the derived value.
+pub fn channel_namespace(redis_url: Option<&str>, override_ns: Option<&str>) -> String {
+    if let Some(ns) = override_ns.map(str::trim).filter(|s| !s.is_empty()) {
+        return ns.trim_end_matches(':').to_string();
+    }
+    match redis_url.map(redis_db_index).unwrap_or(0) {
+        0 => "hgoj".to_string(),
+        n => format!("hgoj:db{n}"),
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Channels {
+    dispatch: String,
+    submission_events: String,
+    run_events: String,
+    judge_control: String,
+    judge_events: String,
+    storage_config: String,
+}
+
+impl Channels {
+    fn new(ns: &str) -> Self {
+        let ch = |name: &str| format!("{ns}:{name}");
+        Self {
+            dispatch: ch(CH_DISPATCH),
+            submission_events: ch(CH_SUBMISSION_EVENTS),
+            run_events: ch(CH_RUN_EVENTS),
+            judge_control: ch(CH_JUDGE_CONTROL),
+            judge_events: ch(CH_JUDGE_EVENTS),
+            storage_config: ch(CH_STORAGE_CONFIG),
+        }
+    }
+}
 
 const KEY_API_ALIVE_PREFIX: &str = "hgoj:api:alive:";
 const KEY_API_ALIVE_INDEX: &str = "hgoj:api:alive_index";
@@ -57,6 +121,7 @@ pub struct ApiInstanceHeartbeat {
 pub struct RedisBus {
     conn: Option<ConnectionManager>,
     redis_url: Option<String>,
+    channels: Arc<Channels>,
     pub dispatch_tx: broadcast::Sender<DispatchHint>,
     pub submission_tx: broadcast::Sender<SubmissionEvent>,
     pub run_tx: broadcast::Sender<CustomRunEvent>,
@@ -78,6 +143,9 @@ impl RedisBus {
         let cleaned_url = redis_url
             .map(|u| u.trim().to_string())
             .filter(|u| !u.is_empty());
+        let ns_override = std::env::var("REDIS_CHANNEL_NAMESPACE").ok();
+        let namespace = channel_namespace(cleaned_url.as_deref(), ns_override.as_deref());
+        let channels = Arc::new(Channels::new(&namespace));
 
         let conn = if let Some(ref url) = cleaned_url {
             match redis::Client::open(url.as_str()) {
@@ -100,9 +168,14 @@ impl RedisBus {
             None
         };
 
+        if conn.is_some() {
+            info!(namespace = %namespace, "Redis Pub/Sub channel namespace");
+        }
+
         Self {
             conn,
             redis_url: cleaned_url,
+            channels,
             dispatch_tx,
             submission_tx,
             run_tx,
@@ -128,6 +201,7 @@ impl RedisBus {
         let control_tx = self.control_tx.clone();
         let judge_event_tx = self.judge_event_tx.clone();
         let storage_config_tx = self.storage_config_tx.clone();
+        let ch = self.channels.clone();
 
         tokio::spawn(async move {
             loop {
@@ -151,12 +225,12 @@ impl RedisBus {
 
                 if let Err(e) = pubsub
                     .subscribe(&[
-                        CH_DISPATCH,
-                        CH_SUBMISSION_EVENTS,
-                        CH_RUN_EVENTS,
-                        CH_JUDGE_CONTROL,
-                        CH_JUDGE_EVENTS,
-                        CH_STORAGE_CONFIG,
+                        ch.dispatch.as_str(),
+                        ch.submission_events.as_str(),
+                        ch.run_events.as_str(),
+                        ch.judge_control.as_str(),
+                        ch.judge_events.as_str(),
+                        ch.storage_config.as_str(),
                     ])
                     .await
                 {
@@ -172,35 +246,27 @@ impl RedisBus {
                     let Ok(payload) = msg.get_payload::<String>() else {
                         continue;
                     };
-                    match channel {
-                        CH_DISPATCH => {
-                            if let Ok(hint) = serde_json::from_str::<DispatchHint>(&payload) {
-                                let _ = dispatch_tx.send(hint);
-                            }
+                    if channel == ch.dispatch {
+                        if let Ok(hint) = serde_json::from_str::<DispatchHint>(&payload) {
+                            let _ = dispatch_tx.send(hint);
                         }
-                        CH_SUBMISSION_EVENTS => {
-                            if let Ok(ev) = serde_json::from_str::<SubmissionEvent>(&payload) {
-                                debug!(submission_id = ev.id, status = ?ev.status, "Fanning out submission event");
-                                let _ = submission_tx.send(ev);
-                            }
+                    } else if channel == ch.submission_events {
+                        if let Ok(ev) = serde_json::from_str::<SubmissionEvent>(&payload) {
+                            debug!(submission_id = ev.id, status = ?ev.status, "Fanning out submission event");
+                            let _ = submission_tx.send(ev);
                         }
-                        CH_RUN_EVENTS => {
-                            if let Ok(ev) = serde_json::from_str::<CustomRunEvent>(&payload) {
-                                let _ = run_tx.send(ev);
-                            }
+                    } else if channel == ch.run_events {
+                        if let Ok(ev) = serde_json::from_str::<CustomRunEvent>(&payload) {
+                            let _ = run_tx.send(ev);
                         }
-                        CH_JUDGE_CONTROL => {
-                            if let Ok(cmd) = serde_json::from_str::<JudgeControlCommand>(&payload) {
-                                let _ = control_tx.send(cmd);
-                            }
+                    } else if channel == ch.judge_control {
+                        if let Ok(cmd) = serde_json::from_str::<JudgeControlCommand>(&payload) {
+                            let _ = control_tx.send(cmd);
                         }
-                        CH_JUDGE_EVENTS => {
-                            let _ = judge_event_tx.send(payload);
-                        }
-                        CH_STORAGE_CONFIG => {
-                            let _ = storage_config_tx.send(payload);
-                        }
-                        _ => {}
+                    } else if channel == ch.judge_events {
+                        let _ = judge_event_tx.send(payload);
+                    } else if channel == ch.storage_config {
+                        let _ = storage_config_tx.send(payload);
                     }
                 }
                 warn!("Redis Pub/Sub stream disconnected, reconnecting");
@@ -212,7 +278,7 @@ impl RedisBus {
     pub async fn publish_dispatch(&self, hint: DispatchHint) {
         if let Some(mut conn) = self.conn.clone() {
             if let Ok(payload) = serde_json::to_string(&hint) {
-                let res: Result<(), _> = conn.publish(CH_DISPATCH, payload).await;
+                let res: Result<(), _> = conn.publish(&self.channels.dispatch, payload).await;
                 if res.is_ok() {
                     return;
                 }
@@ -224,7 +290,9 @@ impl RedisBus {
     pub async fn publish_submission_event(&self, ev: SubmissionEvent) {
         if let Some(mut conn) = self.conn.clone() {
             if let Ok(payload) = serde_json::to_string(&ev) {
-                let res: Result<(), _> = conn.publish(CH_SUBMISSION_EVENTS, payload).await;
+                let res: Result<(), _> = conn
+                    .publish(&self.channels.submission_events, payload)
+                    .await;
                 if res.is_ok() {
                     return;
                 }
@@ -236,7 +304,7 @@ impl RedisBus {
     pub async fn publish_custom_run_event(&self, ev: CustomRunEvent) {
         if let Some(mut conn) = self.conn.clone() {
             if let Ok(payload) = serde_json::to_string(&ev) {
-                let res: Result<(), _> = conn.publish(CH_RUN_EVENTS, payload).await;
+                let res: Result<(), _> = conn.publish(&self.channels.run_events, payload).await;
                 if res.is_ok() {
                     return;
                 }
@@ -248,7 +316,7 @@ impl RedisBus {
     pub async fn publish_judge_control(&self, cmd: JudgeControlCommand) {
         if let Some(mut conn) = self.conn.clone() {
             if let Ok(payload) = serde_json::to_string(&cmd) {
-                let res: Result<(), _> = conn.publish(CH_JUDGE_CONTROL, payload).await;
+                let res: Result<(), _> = conn.publish(&self.channels.judge_control, payload).await;
                 if res.is_ok() {
                     return;
                 }
@@ -262,7 +330,7 @@ impl RedisBus {
     pub async fn publish_storage_config_changed(&self) {
         let payload = Utc::now().to_rfc3339();
         if let Some(mut conn) = self.conn.clone() {
-            let res: Result<(), _> = conn.publish(CH_STORAGE_CONFIG, &payload).await;
+            let res: Result<(), _> = conn.publish(&self.channels.storage_config, &payload).await;
             if res.is_ok() {
                 return;
             }
@@ -272,7 +340,7 @@ impl RedisBus {
 
     pub async fn publish_judge_event(&self, payload: String) {
         if let Some(mut conn) = self.conn.clone() {
-            let res: Result<(), _> = conn.publish(CH_JUDGE_EVENTS, &payload).await;
+            let res: Result<(), _> = conn.publish(&self.channels.judge_events, &payload).await;
             if res.is_ok() {
                 return;
             }
@@ -679,5 +747,52 @@ impl RedisBus {
             }
         }
         let _: Result<i64, _> = conn.del(&keys).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_db_index_from_url() {
+        assert_eq!(redis_db_index("redis://redis:6379"), 0);
+        assert_eq!(redis_db_index("redis://redis:6379/"), 0);
+        assert_eq!(redis_db_index("redis://redis:6379/1"), 1);
+        assert_eq!(redis_db_index("rediss://:pw@host:6380/7"), 7);
+        assert_eq!(redis_db_index("redis://host:6379?db=3"), 3);
+        assert_eq!(redis_db_index("redis+unix:///tmp/redis.sock?db=2"), 2);
+        assert_eq!(redis_db_index("redis+unix:///tmp/redis.sock"), 0);
+        assert_eq!(redis_db_index("redis://host:6379/abc"), 0);
+    }
+
+    #[test]
+    fn channel_namespace_isolates_shared_redis() {
+        // DB 0 keeps the legacy namespace for backward compatibility.
+        assert_eq!(channel_namespace(Some("redis://r:6379"), None), "hgoj");
+        assert_eq!(channel_namespace(Some("redis://r:6379/0"), None), "hgoj");
+        assert_eq!(channel_namespace(None, None), "hgoj");
+        // Non-zero DB derives an isolated namespace automatically.
+        assert_eq!(
+            channel_namespace(Some("redis://r:6379/1"), None),
+            "hgoj:db1"
+        );
+        // Explicit override wins and trailing colon is trimmed.
+        assert_eq!(
+            channel_namespace(Some("redis://r:6379/1"), Some("hgoj-demo:")),
+            "hgoj-demo"
+        );
+        assert_eq!(
+            channel_namespace(Some("redis://r:6379/2"), Some("  ")),
+            "hgoj:db2"
+        );
+
+        let prod = Channels::new(&channel_namespace(Some("redis://r/0"), None));
+        let demo = Channels::new(&channel_namespace(Some("redis://r/1"), None));
+        assert_eq!(prod.dispatch, "hgoj:dispatch");
+        assert_eq!(prod.storage_config, "hgoj:storage.config.changed");
+        assert_eq!(demo.dispatch, "hgoj:db1:dispatch");
+        assert_ne!(prod.submission_events, demo.submission_events);
+        assert_ne!(prod.judge_control, demo.judge_control);
     }
 }

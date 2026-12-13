@@ -3,6 +3,10 @@
 # Deployed automatically by .github/workflows/deploy-prod.yml on release tags (vX.Y.Z).
 # Manual usage on server:
 #   cd /opt/hgoj && docker compose -p hgoj -f docker-compose.prod.yml --env-file .env up -d
+#
+# PostgreSQL / Redis / RustFS are NOT part of this stack: they are provided by the shared
+# infrastructure stack in /opt/hgoj-infra (deploy/docker-compose.infra.yml) on the external
+# `hgoj-infra` network. Production uses PG role/db `hgoj`, Redis DB 0, bucket `hgoj-prod-assets`.
 name: hgoj
 
 x-logging: &default-logging
@@ -12,76 +16,31 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
-  postgres:
-    image: ${POSTGRES_IMAGE:-ghcr.io/joewt/hgoj-mirror/postgres:18-alpine}
-    restart: unless-stopped
-    logging: *default-logging
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-hgoj}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      POSTGRES_DB: ${POSTGRES_DB:-hgoj}
-      TZ: Asia/Shanghai
-    command:
-      - postgres
-      - -c
-      - shared_buffers=128MB
-      - -c
-      - max_connections=50
-      - -c
-      - timezone=Asia/Shanghai
-    volumes:
-      - pgdata:/var/lib/postgresql
-    shm_size: 256mb
-    mem_limit: 640m
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hgoj} -d ${POSTGRES_DB:-hgoj}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks: [backend]
-
-  redis:
-    image: ${REDIS_IMAGE:-ghcr.io/joewt/hgoj-mirror/redis:7-alpine}
-    restart: unless-stopped
-    logging: *default-logging
-    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
-    volumes:
-      - redisdata:/data
-    mem_limit: 160m
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    networks: [backend]
-
   api:
     image: ${HGOJ_API_IMAGE:-ghcr.io/joewt/hgoj-api}:${HGOJ_IMAGE_TAG:?HGOJ_IMAGE_TAG must be pinned to a release version tag (e.g. v3.2.1)}
     restart: unless-stopped
     logging: *default-logging
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-hgoj}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-hgoj}
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://${POSTGRES_USER:-hgoj}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@${POSTGRES_HOST:-infra-postgres}:5432/${POSTGRES_DB:-hgoj}
+      # Shared Redis: production owns DB 0 (legacy `hgoj:*` Pub/Sub namespace).
+      REDIS_URL: ${REDIS_URL:-redis://infra-redis:6379/0}
+      REDIS_CHANNEL_NAMESPACE: ${REDIS_CHANNEL_NAMESPACE:-}
       BIND_ADDR: 0.0.0.0:8080
       PROBLEMS_DATA_DIR: /data/problems
       ASSETS_DATA_DIR: ${ASSETS_DATA_DIR:-/data/assets}
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
       STORAGE_ENCRYPTION_KEY: ${STORAGE_ENCRYPTION_KEY:-}
       STORAGE_ENCRYPTION_KEYS_PREVIOUS: ${STORAGE_ENCRYPTION_KEYS_PREVIOUS:-}
-      S3_PROVIDER: ${S3_PROVIDER:-}
-      S3_ENDPOINT: ${S3_ENDPOINT:-}
-      S3_BUCKET: ${S3_BUCKET:-}
-      S3_REGION: ${S3_REGION:-}
+      S3_PROVIDER: ${S3_PROVIDER:-generic}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://infra-rustfs:9000}
+      S3_BUCKET: ${S3_BUCKET:-hgoj-prod-assets}
+      S3_REGION: ${S3_REGION:-us-east-1}
       S3_PREFIX: ${S3_PREFIX:-assets}
-      S3_ADDRESSING_STYLE: ${S3_ADDRESSING_STYLE:-}
-      S3_DISABLE_BULK_DELETE: ${S3_DISABLE_BULK_DELETE:-}
-      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
-      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_ADDRESSING_STYLE: ${S3_ADDRESSING_STYLE:-path}
+      S3_DISABLE_BULK_DELETE: ${S3_DISABLE_BULK_DELETE:-true}
+      # Shared RustFS credentials come from the same root keys as /opt/hgoj-infra/.env.
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-${RUSTFS_ACCESS_KEY:-}}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-${RUSTFS_SECRET_KEY:-}}
       S3_UNSIGNED_PAYLOAD: ${S3_UNSIGNED_PAYLOAD:-}
       PACKAGE_DIRECT_BASE_URL: ${PACKAGE_DIRECT_BASE_URL:-}
       PACKAGE_DIRECT_ORIGINS: ${PACKAGE_DIRECT_ORIGINS:-}
@@ -133,7 +92,7 @@ services:
       timeout: 3s
       start_period: 15s
       retries: 20
-    networks: [backend]
+    networks: [backend, infra]
 
   judge:
     image: ${HGOJ_JUDGE_IMAGE:-ghcr.io/joewt/hgoj-judge}:${HGOJ_IMAGE_TAG:?HGOJ_IMAGE_TAG must be pinned to a release version tag (e.g. v3.2.1)}
@@ -199,11 +158,12 @@ services:
 
 networks:
   backend:
+  infra:
+    external: true
+    name: hgoj-infra
 
 volumes:
   asset_data:
-  pgdata:
-  redisdata:
   problem_data:
   judge_data:
   judge_cache:

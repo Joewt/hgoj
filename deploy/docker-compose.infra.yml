@@ -1,0 +1,123 @@
+# HGOJ v3 shared infrastructure (PostgreSQL 18 + Redis 7 + RustFS) for production AND demo.
+#
+# Lives in /opt/hgoj-infra on joe-dev-tx-shanghai and is managed MANUALLY (never synced or
+# restarted by the prod/demo CI workflows, so an app deploy can never bounce shared storage).
+#
+#   cd /opt/hgoj-infra && bash infra-remote.sh up
+#
+# Isolation model (one instance, logically separated tenants):
+#   PostgreSQL : prod -> role/db `hgoj`        demo -> role/db `hgoj_demo` (non-superuser, CONNECTION LIMIT)
+#   Redis      : prod -> DB 0 (legacy `hgoj:*` Pub/Sub namespace)
+#                demo -> DB 1 (`hgoj:db1:*` Pub/Sub namespace, derived automatically from the DB index)
+#   RustFS     : prod -> bucket `hgoj-prod-assets`  demo -> bucket `hgoj-demo-assets`
+#                S3 API + web console: 127.0.0.1:19000 -> Cloudflare Tunnel `s3.hgoj.ac`
+#                (`demo-s3.hgoj.ac` stays as an alias of the same console; buckets tell tenants apart)
+#
+# App stacks (docker-compose.prod.yml / docker-compose.demo-prod.yml) attach ONLY their `api`
+# service to the external `hgoj-infra` network; judge containers never join it (no DB/Redis access).
+name: hgoj-infra
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-ghcr.io/joewt/hgoj-mirror/postgres:18-alpine}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      # Cluster superuser (inherited from the original production cluster; prod API connects as it).
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-hgoj}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?POSTGRES_SUPERUSER_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_SUPERUSER_DB:-hgoj}
+      TZ: Asia/Shanghai
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-80}
+      - -c
+      - timezone=Asia/Shanghai
+    volumes:
+      - pgdata:/var/lib/postgresql
+    shm_size: 256mb
+    mem_limit: ${PG_MEM_LIMIT:-768m}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_SUPERUSER:-hgoj} -d ${POSTGRES_SUPERUSER_DB:-hgoj}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      infra:
+        aliases: [infra-postgres]
+
+  redis:
+    image: ${REDIS_IMAGE:-ghcr.io/joewt/hgoj-mirror/redis:7-alpine}
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --databases
+      - "16"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-128mb}
+      - --maxmemory-policy
+      - allkeys-lru
+    volumes:
+      - redisdata:/data
+    mem_limit: ${REDIS_MEM_LIMIT:-192m}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks:
+      infra:
+        aliases: [infra-redis]
+
+  rustfs:
+    image: ${RUSTFS_IMAGE:-ghcr.io/joewt/hgoj-mirror/rustfs:latest}
+    restart: unless-stopped
+    logging: *default-logging
+    command: /data
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      RUSTFS_CONSOLE_ENABLE: ${RUSTFS_CONSOLE_ENABLE:-true}
+      RUSTFS_REGION: ${S3_REGION:-us-east-1}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY is required}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}
+      RUSTFS_OBS_LOGGER_LEVEL: ${RUSTFS_OBS_LOGGER_LEVEL:-error}
+    volumes:
+      - rustfs_data:/data
+    ports:
+      # Loopback only; public access (S3 API + /rustfs/console) goes through Cloudflare Tunnel.
+      - "${RUSTFS_BIND:-127.0.0.1:19000}:9000"
+    mem_limit: ${RUSTFS_MEM_LIMIT:-384m}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 10
+    networks:
+      infra:
+        aliases: [infra-rustfs]
+
+networks:
+  infra:
+    name: hgoj-infra
+
+volumes:
+  pgdata:
+  redisdata:
+  rustfs_data:

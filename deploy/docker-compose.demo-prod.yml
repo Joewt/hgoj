@@ -1,8 +1,12 @@
-# HGOJ v3 Demo isolated stack (coexists safely with production /opt/hgoj)
+# HGOJ v3 Demo stack (coexists with production /opt/hgoj on the same host)
 #
 # Deployed automatically by .github/workflows/deploy-demo.yml on push to `demo` branch.
 # Exposes API only on 127.0.0.1:8081; external ingress demo-api.hgoj.ac is handled by
 # the standalone hgoj-demo-tunnel (cloudflared) systemd service on the host.
+#
+# PostgreSQL / Redis / RustFS come from the shared infra stack in /opt/hgoj-infra
+# (deploy/docker-compose.infra.yml, external network `hgoj-infra`). Demo tenant:
+#   PG role/db `hgoj_demo` · Redis DB 1 · RustFS bucket `hgoj-demo-assets`.
 name: hgoj-demo
 
 x-logging: &default-logging
@@ -12,88 +16,15 @@ x-logging: &default-logging
     max-file: "3"
 
 services:
-  postgres:
-    image: ${POSTGRES_IMAGE:-ghcr.io/joewt/hgoj-mirror/postgres:18-alpine}
-    restart: unless-stopped
-    logging: *default-logging
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-hgoj_demo}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
-      POSTGRES_DB: ${POSTGRES_DB:-hgoj_demo}
-      TZ: Asia/Shanghai
-    command:
-      - postgres
-      - -c
-      - shared_buffers=64MB
-      - -c
-      - max_connections=30
-      - -c
-      - timezone=Asia/Shanghai
-    volumes:
-      - pgdata:/var/lib/postgresql
-    shm_size: 128mb
-    mem_limit: 320m
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hgoj_demo} -d ${POSTGRES_DB:-hgoj_demo}"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    networks: [demo_backend]
-
-  redis:
-    image: ${REDIS_IMAGE:-ghcr.io/joewt/hgoj-mirror/redis:7-alpine}
-    restart: unless-stopped
-    logging: *default-logging
-    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "48mb", "--maxmemory-policy", "allkeys-lru"]
-    mem_limit: 96m
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    networks: [demo_backend]
-
-  rustfs:
-    image: ${RUSTFS_IMAGE:-ghcr.io/joewt/hgoj-mirror/rustfs:latest}
-    restart: unless-stopped
-    logging: *default-logging
-    command: /data
-    environment:
-      RUSTFS_VOLUMES: /data
-      RUSTFS_ADDRESS: 0.0.0.0:9000
-      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
-      RUSTFS_CONSOLE_ENABLE: ${RUSTFS_CONSOLE_ENABLE:-true}
-      RUSTFS_REGION: ${S3_REGION:-us-east-1}
-      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY is required}
-      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}
-      RUSTFS_OBS_LOGGER_LEVEL: ${RUSTFS_OBS_LOGGER_LEVEL:-error}
-    volumes:
-      - rustfs_data:/data
-    ports:
-      - "${RUSTFS_BIND:-127.0.0.1:19000}:9000"
-    mem_limit: 256m
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health >/dev/null || exit 1"]
-      interval: 10s
-      timeout: 5s
-      start_period: 15s
-      retries: 10
-    networks: [demo_backend]
-
   api:
     image: ${HGOJ_API_IMAGE:-ghcr.io/joewt/hgoj-api}:${HGOJ_IMAGE_TAG:-demo}
     restart: unless-stopped
     logging: *default-logging
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      rustfs:
-        condition: service_started
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-hgoj_demo}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-hgoj_demo}
-      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgres://${POSTGRES_USER:-hgoj_demo}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@${POSTGRES_HOST:-infra-postgres}:5432/${POSTGRES_DB:-hgoj_demo}
+      # Shared Redis: demo owns DB 1; Pub/Sub channels auto-namespaced as `hgoj:db1:*`.
+      REDIS_URL: ${REDIS_URL:-redis://infra-redis:6379/1}
+      REDIS_CHANNEL_NAMESPACE: ${REDIS_CHANNEL_NAMESPACE:-}
       BIND_ADDR: 0.0.0.0:8080
       PROBLEMS_DATA_DIR: /data/problems
       ASSETS_DATA_DIR: ${ASSETS_DATA_DIR:-/data/assets}
@@ -101,7 +32,7 @@ services:
       STORAGE_ENCRYPTION_KEY: ${STORAGE_ENCRYPTION_KEY:-}
       STORAGE_ENCRYPTION_KEYS_PREVIOUS: ${STORAGE_ENCRYPTION_KEYS_PREVIOUS:-}
       S3_PROVIDER: ${S3_PROVIDER:-generic}
-      S3_ENDPOINT: ${S3_ENDPOINT:-http://rustfs:9000}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://infra-rustfs:9000}
       S3_BUCKET: ${S3_BUCKET:-hgoj-demo-assets}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_PREFIX: ${S3_PREFIX:-assets}
@@ -160,7 +91,7 @@ services:
       timeout: 3s
       start_period: 15s
       retries: 20
-    networks: [demo_backend]
+    networks: [demo_backend, infra]
 
   judge:
     image: ${HGOJ_JUDGE_IMAGE:-ghcr.io/joewt/hgoj-judge}:${HGOJ_IMAGE_TAG:-demo}
@@ -195,8 +126,12 @@ services:
       - judge_cache:/data/judge-cache
     pids_limit: 512
     mem_limit: 640m
+    # Demo judges must never starve production on the shared 2 vCPU host.
+    cpus: ${JUDGE_CPUS:-1.0}
+    cpu_shares: ${JUDGE_CPU_SHARES:-512}
     healthcheck:
-      test: ["CMD-SHELL", "pgrep -f hgoj-judge >/dev/null || exit 1"]
+      # PID 1 is `hgoj-judge` through `init: true`; image has no pgrep installed.
+      test: ["CMD-SHELL", "grep -q hgoj-judge /proc/1/cmdline"]
       interval: 10s
       timeout: 3s
       start_period: 10s
@@ -205,11 +140,12 @@ services:
 
 networks:
   demo_backend:
+  infra:
+    external: true
+    name: hgoj-infra
 
 volumes:
   asset_data:
-  rustfs_data:
-  pgdata:
   problem_data:
   judge_data:
   judge_cache:
