@@ -407,11 +407,13 @@ pub async fn evaluate_solution_eligibility(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_author(
     id: i64,
     username: String,
     nickname: String,
     email: &str,
+    avatar_public_id: Option<uuid::Uuid>,
     role: UserRole,
     lifetime_points: i32,
     avatar_provider: AvatarProvider,
@@ -422,7 +424,7 @@ fn build_author(
         nickname,
         role,
         growth_level: growth_level_for(lifetime_points).level,
-        avatar_url: avatar_url(avatar_provider, email),
+        avatar_url: avatar_url(avatar_provider, email, avatar_public_id),
     }
 }
 
@@ -448,6 +450,7 @@ struct RawSolutionSummaryRow {
     author_username: String,
     author_nickname: String,
     author_email: String,
+    author_avatar_public_id: Option<uuid::Uuid>,
     author_role: UserRole,
     author_lifetime_points: i32,
     edited_at: Option<DateTime<Utc>>,
@@ -527,7 +530,7 @@ pub async fn list_problem_solutions(
             u.id AS author_id,
             u.username::text AS author_username,
             u.nickname AS author_nickname,
-            u.email::text AS author_email,
+            u.email::text AS author_email, u.avatar_asset_public_id AS author_avatar_public_id,
             u.role AS author_role,
             u.lifetime_points AS author_lifetime_points,
             s.edited_at,
@@ -591,6 +594,7 @@ pub async fn list_problem_solutions(
                     r.author_username,
                     r.author_nickname,
                     &r.author_email,
+                    r.author_avatar_public_id,
                     r.author_role,
                     r.author_lifetime_points,
                     avatar_provider,
@@ -629,6 +633,7 @@ struct RawSolutionDetailRow {
     author_username: String,
     author_nickname: String,
     author_email: String,
+    author_avatar_public_id: Option<uuid::Uuid>,
     author_role: UserRole,
     author_lifetime_points: i32,
     edited_at: Option<DateTime<Utc>>,
@@ -645,6 +650,7 @@ struct RawTipRow {
     tipper_username: String,
     tipper_nickname: String,
     tipper_email: String,
+    tipper_avatar_public_id: Option<uuid::Uuid>,
     tipper_role: UserRole,
     tipper_lifetime_points: i32,
     created_at: DateTime<Utc>,
@@ -674,7 +680,7 @@ pub async fn list_solution_tips(
             u.id AS tipper_id,
             u.username::text AS tipper_username,
             u.nickname AS tipper_nickname,
-            u.email::text AS tipper_email,
+            u.email::text AS tipper_email, u.avatar_asset_public_id AS tipper_avatar_public_id,
             u.role AS tipper_role,
             u.lifetime_points AS tipper_lifetime_points,
             st.created_at
@@ -703,6 +709,7 @@ pub async fn list_solution_tips(
                 r.tipper_username,
                 r.tipper_nickname,
                 &r.tipper_email,
+                r.tipper_avatar_public_id,
                 r.tipper_role,
                 r.tipper_lifetime_points,
                 avatar_provider,
@@ -751,7 +758,7 @@ pub async fn get_solution_detail(
             u.id AS author_id,
             u.username::text AS author_username,
             u.nickname AS author_nickname,
-            u.email::text AS author_email,
+            u.email::text AS author_email, u.avatar_asset_public_id AS author_avatar_public_id,
             u.role AS author_role,
             u.lifetime_points AS author_lifetime_points,
             s.edited_at,
@@ -842,6 +849,7 @@ pub async fn get_solution_detail(
             r.author_username,
             r.author_nickname,
             &r.author_email,
+            r.author_avatar_public_id,
             r.author_role,
             r.author_lifetime_points,
             avatar_provider,

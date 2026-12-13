@@ -8,7 +8,7 @@ use hgoj_domain::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use std::collections::{BTreeSet, HashMap};
 use utoipa::ToSchema;
 
@@ -919,4 +919,148 @@ pub fn can_manage_contest(contest: &ContestRow, user: &UserRow) -> bool {
         return true;
     }
     user.role == UserRole::Teacher && contest.created_by == Some(user.id)
+}
+
+/// Insert a contest inside an existing transaction (for atomic asset reference sync).
+pub async fn create_contest_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    input: CreateContestInput<'_>,
+) -> Result<i64, sqlx::Error> {
+    let rule_json =
+        serde_json::to_value(input.rule_config).unwrap_or_else(|_| serde_json::json!({}));
+    let (id,): (i64,) = sqlx::query_as(
+        r#"
+        INSERT INTO contests (
+            title, description_md, start_at, end_at, scoring_rule, rule_config, is_public,
+            password_hash, freeze_minutes, is_rated, hide_other_submissions, allowed_language_ids,
+            is_visible, created_by
+        )
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+        RETURNING id
+        "#,
+    )
+    .bind(input.title)
+    .bind(input.description_md)
+    .bind(input.start_at)
+    .bind(input.end_at)
+    .bind(input.scoring_rule)
+    .bind(Json(rule_json))
+    .bind(input.is_public)
+    .bind(input.password_hash)
+    .bind(input.freeze_minutes)
+    .bind(input.is_rated)
+    .bind(input.hide_other_submissions)
+    .bind(input.allowed_language_ids)
+    .bind(input.is_visible)
+    .bind(input.created_by)
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok(id)
+}
+
+pub async fn get_contest_by_id_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: i64,
+) -> Result<Option<ContestRow>, sqlx::Error> {
+    let row = sqlx::query_as::<_, ContestDbRow>(
+        r#"
+        SELECT
+            c.id, c.title, c.description_md, c.start_at, c.end_at, c.scoring_rule, c.rule_config,
+            c.is_public, (c.password_hash IS NOT NULL) AS has_password, c.freeze_minutes,
+            c.unfrozen_at, c.is_rated, c.rating_calculated_at, c.points_granted_at,
+            c.hide_other_submissions, c.allowed_language_ids, c.is_visible, c.created_by,
+            u.nickname AS creator_nickname,
+            (SELECT COUNT(*)::bigint FROM contest_problems cp WHERE cp.contest_id = c.id) AS problem_count,
+            c.created_at
+        FROM contests c
+        LEFT JOIN users u ON u.id = c.created_by
+        WHERE c.id = $1
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&mut **tx)
+    .await?;
+    Ok(row.map(ContestDbRow::into_row))
+}
+
+/// Update a contest inside an existing transaction (for atomic asset reference sync).
+pub async fn update_contest_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: i64,
+    input: UpdateContestInput<'_>,
+) -> Result<Option<ContestRow>, sqlx::Error> {
+    let Some(existing) = get_contest_by_id_tx(tx, id).await? else {
+        return Ok(None);
+    };
+    let existing_pwd: Option<String> =
+        sqlx::query_scalar("SELECT password_hash FROM contests WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&mut **tx)
+            .await?
+            .flatten();
+    let next_pwd = match input.password_hash {
+        Some(v) => v.map(str::to_string),
+        None => existing_pwd,
+    };
+    let next_langs = match input.allowed_language_ids {
+        Some(v) => v.map(|s| s.to_vec()),
+        None => existing.allowed_language_ids.clone(),
+    };
+    let next_rule = input.scoring_rule.unwrap_or(existing.scoring_rule);
+    let next_rule_config = input.rule_config.unwrap_or(&existing.rule_config);
+    let rule_json =
+        serde_json::to_value(next_rule_config).unwrap_or_else(|_| serde_json::json!({}));
+
+    sqlx::query(
+        r#"
+        UPDATE contests
+        SET
+            title = $2,
+            description_md = $3,
+            start_at = $4,
+            end_at = $5,
+            scoring_rule = $6,
+            rule_config = $7,
+            is_public = $8,
+            password_hash = $9,
+            freeze_minutes = $10,
+            is_rated = $11,
+            hide_other_submissions = $12,
+            allowed_language_ids = $13,
+            is_visible = $14
+        WHERE id = $1
+        "#,
+    )
+    .bind(id)
+    .bind(input.title.unwrap_or(&existing.title))
+    .bind(input.description_md.unwrap_or(&existing.description_md))
+    .bind(input.start_at.unwrap_or(existing.start_at))
+    .bind(input.end_at.unwrap_or(existing.end_at))
+    .bind(next_rule)
+    .bind(Json(rule_json))
+    .bind(input.is_public.unwrap_or(existing.is_public))
+    .bind(next_pwd)
+    .bind(input.freeze_minutes.unwrap_or(existing.freeze_minutes))
+    .bind(input.is_rated.unwrap_or(existing.is_rated))
+    .bind(
+        input
+            .hide_other_submissions
+            .unwrap_or(existing.hide_other_submissions),
+    )
+    .bind(next_langs)
+    .bind(input.is_visible.unwrap_or(existing.is_visible))
+    .execute(&mut **tx)
+    .await?;
+    get_contest_by_id_tx(tx, id).await
+}
+
+pub async fn delete_contest_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: i64,
+) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query("DELETE FROM contests WHERE id = $1")
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+    Ok(res.rows_affected() > 0)
 }

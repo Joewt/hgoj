@@ -11,6 +11,8 @@ pub mod notification_kind {
     pub const CONTENT_MODERATED: &str = "content_moderated";
     pub const POINTS_CHANGED: &str = "points_changed";
     pub const SECURITY_ALERT: &str = "security_alert";
+    pub const AVATAR_APPROVED: &str = "avatar_approved";
+    pub const AVATAR_REJECTED: &str = "avatar_rejected";
 }
 
 /// Sanitize an in-app relative link path to prevent open redirects or control-character injection.

@@ -18,3 +18,6 @@ services:
   judge:
     environment:
       JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+
+volumes:
+  asset_data:

@@ -10,6 +10,7 @@ import {
   type CaptchaProvider,
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import AdminStoragePanel from './AdminStoragePanel.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -221,6 +222,8 @@ async function handleSave() {
         <el-button type="primary" native-type="submit" :loading="saving">{{ t('adminSettings.save') }}</el-button>
       </el-form>
     </div>
+
+    <AdminStoragePanel />
   </div>
 </template>
 

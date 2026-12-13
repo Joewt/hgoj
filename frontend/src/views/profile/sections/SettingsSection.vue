@@ -9,6 +9,7 @@ import { maskEmail } from '@/utils/avatar'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { formatDateTime } from '@/i18n/datetime'
 import SectionHeader from '../SectionHeader.vue'
+import AvatarSettingsCard from './AvatarSettingsCard.vue'
 
 const BIO_MAX = 160
 
@@ -160,6 +161,8 @@ onBeforeRouteLeave(async () => {
         </div>
       </div>
     </div>
+
+    <AvatarSettingsCard />
 
     <div class="block">
       <h3 class="block-title">{{ t('profile.settings.accountInfo') }}</h3>

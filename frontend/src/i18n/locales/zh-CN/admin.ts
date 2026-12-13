@@ -27,6 +27,8 @@ export default {
     judges: '判题集群',
     languages: '语言配置',
     auditLogs: '日志审计',
+    assets: '资源库',
+    avatars: '头像审核',
     settings: '站点设置',
   },
 }

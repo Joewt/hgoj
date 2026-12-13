@@ -9,7 +9,7 @@ members = [
 ]
 
 [workspace.package]
-version = "3.18.0"
+version = "3.19.0"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -22,7 +22,13 @@ chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4", features = ["derive"] }
 futures-util = "0.3"
 hex = "0.4"
-image = { version = "0.25", default-features = false, features = ["png"] }
+aes-gcm = "0.10"
+async-trait = "0.1"
+bytes = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif"] }
+infer = "0.22"
+kamadak-exif = "0.6"
+object_store = { version = "0.14", features = ["aws"] }
 lettre = { version = "0.11.26", default-features = false, features = ["builder", "hostname", "smtp-transport", "tokio1", "tokio1-rustls-tls"] }
 libc = "0.2"
 rand = "0.10"
@@ -41,7 +47,7 @@ tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 tower-http = { version = "0.7", features = ["trace", "limit", "set-header", "cors"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-utoipa = { version = "6", features = ["axum_extras", "chrono"] }
+utoipa = { version = "6", features = ["axum_extras", "chrono", "uuid"] }
 utoipa-scalar = { version = "0.4", features = ["axum"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation", "conditional-ui", "danger-credential-internals"] }

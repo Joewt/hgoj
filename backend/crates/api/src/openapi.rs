@@ -1,9 +1,9 @@
 use crate::mail::EmailPurpose;
 use crate::redis_bus::ClusterRollingMetrics;
 use crate::routes::{
-    admin, admin_dashboard, audit, auth, comments, contests, device_auth, extras, fps, judges,
-    notifications, passkeys, points, problem_lists, problems, ranklist, runs, solutions,
-    submissions, taxonomy_admin,
+    admin, admin_dashboard, assets, audit, auth, avatars, comments, contests, device_auth, extras,
+    fps, judges, notifications, packages, passkeys, points, problem_lists, problems, ranklist,
+    runs, solutions, storage_admin, submissions, taxonomy_admin,
 };
 use hgoj_db::admin_overview::{
     AdminContentMetrics, AdminJudgingMetrics, AdminLevelBucket, AdminOverviewResponse,
@@ -68,7 +68,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.18.0",
+        version = "3.19.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -270,6 +270,43 @@ use utoipa::OpenApi;
         comments::admin_comment_summary,
         comments::admin_comment_detail,
         comments::admin_batch_moderate,
+        assets::upload_asset,
+        assets::get_asset,
+        assets::get_asset_thumb,
+        assets::delete_asset,
+        assets::restore_asset,
+        assets::asset_config,
+        assets::contest_assets,
+        assets::admin_purge_asset,
+        assets::admin_batch_delete,
+        assets::admin_batch_restore,
+        assets::admin_batch_purge,
+        assets::admin_list_assets,
+        assets::admin_asset_references,
+        assets::admin_asset_usage,
+        avatars::get_my_avatar,
+        avatars::upload_my_avatar,
+        avatars::delete_my_avatar,
+        avatars::cancel_my_pending_avatar,
+        avatars::admin_list_avatars,
+        avatars::admin_pending_avatar_count,
+        avatars::admin_approve_avatar,
+        avatars::admin_reject_avatar,
+        avatars::admin_reset_user_avatar,
+        storage_admin::admin_get_storage,
+        storage_admin::admin_update_storage,
+        storage_admin::admin_test_storage,
+        storage_admin::admin_rotate_storage_keys,
+        storage_admin::admin_create_migration,
+        storage_admin::admin_list_migrations,
+        storage_admin::admin_get_migration,
+        storage_admin::admin_cancel_migration,
+        packages::admin_export_package,
+        packages::admin_import_package,
+        packages::admin_import_package_ticket,
+        packages::admin_export_package_ticket,
+        packages::direct_import_package,
+        packages::direct_export_package,
     ),
     components(schemas(
         ErrorEnvelope,

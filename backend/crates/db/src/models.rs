@@ -29,6 +29,10 @@ pub struct UserRow {
     pub comment_muted_until: Option<DateTime<Utc>>,
     pub comment_mute_reason: String,
     pub bio: Option<String>,
+    /// Currently approved custom avatar asset (internal FK, never exposed).
+    pub avatar_asset_id: Option<i64>,
+    /// Denormalized external avatar asset id (only approved avatars).
+    pub avatar_asset_public_id: Option<Uuid>,
     pub created_at: DateTime<Utc>,
     pub last_login_at: Option<DateTime<Utc>>,
 }

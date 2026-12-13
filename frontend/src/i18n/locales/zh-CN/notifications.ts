@@ -20,6 +20,8 @@ export default {
     solution_featured: '精华题解',
     content_moderated: '审核通知',
     points_changed: '积分变动',
+    avatar_approved: '头像通过',
+    avatar_rejected: '头像驳回',
     security_alert: '安全提醒',
   },
   events: {
@@ -37,6 +39,11 @@ export default {
     passwordReset: '你的账号密码已通过邮箱验证码重置，历史会话已全部失效',
     emailChanged: '你的绑定邮箱已成功变更为 {newEmail}，其他设备会话已自动下线',
     sessionsRevoked: '你已下线其他 {count} 台设备上的活跃会话',
+    avatarApproved: '你的自定义头像已通过审核并在全站生效',
+    avatarRejected: '你的自定义头像未通过审核（原因：{reason}）',
+    avatarExpired: '你的待审核头像超过 7 天未处理，已自动退回',
+    avatarReset: '管理员已重置你的自定义头像',
+    packageImported: '完整题目包已导入（题目 #{problem_id}）',
     fallback: '你收到一条新的站内通知',
   },
 }

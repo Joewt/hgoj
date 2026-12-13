@@ -4,6 +4,8 @@ export default {
     'Manage statements, banks, 4-level difficulty, algorithm tags, batch tagging, test data, and FPS import/export',
   actions: {
     create: 'New Problem',
+    importPackage: 'Import package',
+    exportPackage: 'Export package',
     importFps: 'Import FPS XML',
     data: 'Test Data',
   },
@@ -57,8 +59,11 @@ export default {
     timeLimit: 'Time Limit (ms)',
     memoryLimit: 'Memory Limit (KB)',
     statement: 'Statement (Markdown / LaTeX)',
+    statementPlaceholder: 'Supports Markdown, LaTeX math, and pasting/dropping images or attachments',
     inputFormat: 'Input Format (Markdown)',
+    inputFormatPlaceholder: 'Describe input format and constraints',
     outputFormat: 'Output Format (Markdown)',
+    outputFormatPlaceholder: 'Describe expected output format',
     sampleInput: 'Sample Input',
     sampleOutput: 'Sample Output',
     samplesTitle: 'Sample Cases (up to 20)',
@@ -71,6 +76,7 @@ export default {
     removeSample: 'Remove',
     samplesEmptyHint: 'No examples configured yet. Click "Add Example" to add sample pairs.',
     hint: 'Hint (optional)',
+    hintPlaceholder: 'Extra constraints, notes, or hints (optional)',
     source: 'Source (optional)',
     createSuccess: 'Problem created',
     createFailed: 'Failed to create problem',
@@ -88,5 +94,11 @@ export default {
   fps: {
     importSuccess: 'Imported {count} FPS problems',
     importFailed: 'FPS import failed',
+  },
+  package: {
+    exportFailed: 'Failed to export package',
+    ticketFailed: 'Failed to obtain direct ticket',
+    importFailed: 'Failed to import package',
+    importSuccess: 'Package imported as problem #{id}',
   },
 }

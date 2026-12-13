@@ -1,7 +1,9 @@
 pub mod admin;
 pub mod admin_dashboard;
+pub mod assets;
 pub mod audit;
 pub mod auth;
+pub mod avatars;
 pub mod comments;
 pub mod contests;
 pub mod device_auth;
@@ -9,6 +11,7 @@ pub mod extras;
 pub mod fps;
 pub mod judges;
 pub mod notifications;
+pub mod packages;
 pub mod passkeys;
 pub mod points;
 pub mod problem_lists;
@@ -16,6 +19,7 @@ pub mod problems;
 pub mod ranklist;
 pub mod runs;
 pub mod solutions;
+pub mod storage_admin;
 pub mod submissions;
 pub mod taxonomy_admin;
 
@@ -50,7 +54,168 @@ pub fn build_router(state: AppState) -> Router {
         )
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES));
 
+    let asset_upload_routes = Router::new()
+        .route("/api/v1/assets", post(assets::upload_asset))
+        .layer(DefaultBodyLimit::max(assets::UPLOAD_BODY_LIMIT));
+
+    let avatar_upload_routes = Router::new()
+        .route("/api/v1/users/me/avatar", post(avatars::upload_my_avatar))
+        .layer(DefaultBodyLimit::max(avatars::AVATAR_UPLOAD_BODY_LIMIT));
+
+    let package_routes = Router::new()
+        .route(
+            "/api/v1/admin/problems/import/package",
+            post(packages::admin_import_package),
+        )
+        .layer(DefaultBodyLimit::max(
+            hgoj_domain::PACKAGE_MAX_BYTES + 8 * 1024 * 1024,
+        ));
+
+    let direct_origins: Vec<axum::http::HeaderValue> = std::env::var("PACKAGE_DIRECT_ORIGINS")
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .filter_map(|s| s.parse().ok())
+        .collect();
+    let direct_cors = if direct_origins.iter().any(|v| v == "*") {
+        tower_http::cors::CorsLayer::new()
+            .allow_origin(tower_http::cors::Any)
+            .allow_methods([axum::http::Method::GET, axum::http::Method::POST])
+            .allow_headers([
+                axum::http::header::AUTHORIZATION,
+                axum::http::header::CONTENT_TYPE,
+            ])
+            .expose_headers([axum::http::header::CONTENT_DISPOSITION])
+    } else if direct_origins.is_empty() {
+        tower_http::cors::CorsLayer::new()
+    } else {
+        tower_http::cors::CorsLayer::new()
+            .allow_origin(direct_origins)
+            .allow_methods([axum::http::Method::GET, axum::http::Method::POST])
+            .allow_headers([
+                axum::http::header::AUTHORIZATION,
+                axum::http::header::CONTENT_TYPE,
+            ])
+            .expose_headers([axum::http::header::CONTENT_DISPOSITION])
+    };
+    let direct_routes = Router::new()
+        .route(
+            "/api/v1/package/import",
+            post(packages::direct_import_package),
+        )
+        .route(
+            "/api/v1/package/export/{ticket}",
+            get(packages::direct_export_package),
+        )
+        .layer(direct_cors)
+        .layer(DefaultBodyLimit::max(
+            hgoj_domain::PACKAGE_MAX_BYTES + 8 * 1024 * 1024,
+        ));
+
     let api_routes = Router::new()
+        // Assets
+        .route("/api/v1/assets/config", get(assets::asset_config))
+        .route(
+            "/api/v1/assets/{public_id}",
+            get(assets::get_asset).delete(assets::delete_asset),
+        )
+        .route(
+            "/api/v1/assets/{public_id}/thumb",
+            get(assets::get_asset_thumb),
+        )
+        .route(
+            "/api/v1/assets/{public_id}/restore",
+            post(assets::restore_asset),
+        )
+        .route("/api/v1/contests/{id}/assets", get(assets::contest_assets))
+        // Avatars
+        .route(
+            "/api/v1/users/me/avatar",
+            get(avatars::get_my_avatar).delete(avatars::delete_my_avatar),
+        )
+        .route(
+            "/api/v1/users/me/avatar/pending",
+            delete(avatars::cancel_my_pending_avatar),
+        )
+        .route("/api/v1/admin/avatars", get(avatars::admin_list_avatars))
+        .route(
+            "/api/v1/admin/avatars/pending-count",
+            get(avatars::admin_pending_avatar_count),
+        )
+        .route(
+            "/api/v1/admin/avatars/{public_id}/approve",
+            post(avatars::admin_approve_avatar),
+        )
+        .route(
+            "/api/v1/admin/avatars/{public_id}/reject",
+            post(avatars::admin_reject_avatar),
+        )
+        .route(
+            "/api/v1/admin/users/{id}/avatar",
+            delete(avatars::admin_reset_user_avatar),
+        )
+        // Admin asset library
+        .route("/api/v1/admin/assets", get(assets::admin_list_assets))
+        .route("/api/v1/admin/assets/usage", get(assets::admin_asset_usage))
+        .route(
+            "/api/v1/admin/assets/batch-delete",
+            post(assets::admin_batch_delete),
+        )
+        .route(
+            "/api/v1/admin/assets/batch-restore",
+            post(assets::admin_batch_restore),
+        )
+        .route(
+            "/api/v1/admin/assets/batch-purge",
+            post(assets::admin_batch_purge),
+        )
+        .route(
+            "/api/v1/admin/assets/{public_id}/references",
+            get(assets::admin_asset_references),
+        )
+        .route(
+            "/api/v1/admin/assets/{public_id}/purge",
+            delete(assets::admin_purge_asset),
+        )
+        // Storage settings & migrations
+        .route(
+            "/api/v1/admin/storage",
+            get(storage_admin::admin_get_storage).put(storage_admin::admin_update_storage),
+        )
+        .route(
+            "/api/v1/admin/storage/test",
+            post(storage_admin::admin_test_storage),
+        )
+        .route(
+            "/api/v1/admin/storage/rotate-keys",
+            post(storage_admin::admin_rotate_storage_keys),
+        )
+        .route(
+            "/api/v1/admin/storage/migrations",
+            get(storage_admin::admin_list_migrations).post(storage_admin::admin_create_migration),
+        )
+        .route(
+            "/api/v1/admin/storage/migrations/{id}",
+            get(storage_admin::admin_get_migration),
+        )
+        .route(
+            "/api/v1/admin/storage/migrations/{id}/cancel",
+            post(storage_admin::admin_cancel_migration),
+        )
+        // Package tickets & export
+        .route(
+            "/api/v1/admin/problems/import/package/ticket",
+            post(packages::admin_import_package_ticket),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/export/package",
+            get(packages::admin_export_package),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/export/package/ticket",
+            post(packages::admin_export_package_ticket),
+        )
         // System & Stats
         .route("/api/v1/health", get(auth::health))
         .route("/api/v1/site", get(auth::get_site))
@@ -619,6 +784,10 @@ pub fn build_router(state: AppState) -> Router {
     Router::new()
         .merge(api_routes)
         .merge(upload_routes)
+        .merge(asset_upload_routes)
+        .merge(avatar_upload_routes)
+        .merge(package_routes)
+        .merge(direct_routes)
         .route(
             "/api/openapi.json",
             get({
@@ -639,9 +808,24 @@ pub fn build_router(state: AppState) -> Router {
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
         ))
-        .layer(SetResponseHeaderLayer::overriding(
+        .layer(SetResponseHeaderLayer::if_not_present(
             header::REFERRER_POLICY,
             HeaderValue::from_static("strict-origin-when-cross-origin"),
         ))
-        .layer(TraceLayer::new_for_http())
+        .layer(
+            TraceLayer::new_for_http().make_span_with(|request: &axum::http::Request<_>| {
+                let raw_path = request.uri().path();
+                // Redact one-shot export ticket plaintext from HTTP trace logs.
+                let logged_uri = if raw_path.starts_with("/api/v1/package/export/") {
+                    "/api/v1/package/export/<redacted>"
+                } else {
+                    raw_path
+                };
+                tracing::info_span!(
+                    "http_request",
+                    method = %request.method(),
+                    uri = %logged_uri,
+                )
+            }),
+        )
 }

@@ -52,6 +52,7 @@ export default {
     more: 'More',
     editEmail: 'Edit email',
     resetPassword: 'Reset password',
+    resetAvatar: 'Reset avatar',
     passkeys: 'Passkeys',
   },
   passkeys: {
@@ -263,8 +264,14 @@ export default {
     enabled: 'Account enabled',
     disabled: 'Account disabled and sessions revoked',
     resetFailed: 'Failed to reset the password',
+    avatarReset: 'User avatar reset',
+    avatarResetFailed: 'Failed to reset avatar',
     tempPasswordCopied: 'Temporary password copied',
     emailUpdated: 'User email updated',
     emailFailed: 'Failed to update user email',
+  },
+  resetAvatar: {
+    title: 'Reset avatar',
+    message: 'Reset {username}\'s custom avatar and fall back to the default?',
   },
 }

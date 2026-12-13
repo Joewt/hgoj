@@ -36,6 +36,118 @@ export interface paths {
         patch: operations["admin_update_announcement"];
         trace?: never;
     };
+    "/api/v1/admin/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_assets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/assets/batch-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_batch_delete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/assets/batch-purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_batch_purge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/assets/batch-restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_batch_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/assets/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_asset_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/assets/{public_id}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_purge_asset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/assets/{public_id}/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_asset_references"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/audit-logs": {
         parameters: {
             query?: never;
@@ -94,6 +206,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin_prune_audit_logs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/avatars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_avatars"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/avatars/pending-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_pending_avatar_count"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/avatars/{public_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_approve_avatar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/avatars/{public_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_reject_avatar"];
         delete?: never;
         options?: never;
         head?: never;
@@ -820,6 +996,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/problems/import/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_import_package"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/import/package/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_import_package_ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/problems/{id}": {
         parameters: {
             query?: never;
@@ -846,6 +1054,38 @@ export interface paths {
         get: operations["admin_export_fps"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/{id}/export/package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_export_package"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/{id}/export/package/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_export_package_ticket"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1028,6 +1268,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_storage"];
+        put: operations["admin_update_storage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/storage/migrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_migrations"];
+        put?: never;
+        post: operations["admin_create_migration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/storage/migrations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_migration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/storage/migrations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_cancel_migration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/storage/rotate-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_rotate_storage_keys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/storage/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_test_storage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tags": {
         parameters: {
             query?: never;
@@ -1106,6 +1442,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["admin_update_user"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["admin_reset_user_avatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/admin/users/{id}/passkeys": {
@@ -1196,6 +1548,86 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_public_announcement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upload_asset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["asset_config"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{public_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_asset"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_asset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{public_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["restore_asset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assets/{public_id}/thumb": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_asset_thumb"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1767,6 +2199,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contests/{id}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["contest_assets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contests/{id}/join": {
         parameters: {
             query?: never;
@@ -1985,6 +2433,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["mark_one_read"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/package/export/{ticket}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["direct_export_package"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/package/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["direct_import_package"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2583,6 +3063,38 @@ export interface paths {
         patch: operations["update_my_profile"];
         trace?: never;
     };
+    "/api/v1/users/me/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_my_avatar"];
+        put?: never;
+        post: operations["upload_my_avatar"];
+        delete: operations["delete_my_avatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/avatar/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["cancel_my_pending_avatar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/{id}": {
         parameters: {
             query?: never;
@@ -2664,6 +3176,54 @@ export interface components {
             note: string;
             /** Format: int64 */
             user_id: number;
+        };
+        AdminAssetItem: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            deleted_at?: string | null;
+            ext: string;
+            /** Format: int32 */
+            height?: number | null;
+            kind: components["schemas"]["AssetKind"];
+            mime: string;
+            original_name: string;
+            /** Format: uuid */
+            public_id: string;
+            /** Format: int64 */
+            reference_count: number;
+            review_status: components["schemas"]["AssetReviewStatus"];
+            scope: string;
+            /** Format: int64 */
+            scope_id?: number | null;
+            /** Format: int64 */
+            size_bytes: number;
+            storage_backend: components["schemas"]["StorageBackend"];
+            thumb_url: string;
+            /** Format: int64 */
+            trash_days_left?: number | null;
+            /** Format: int64 */
+            uploaded_by?: number | null;
+            uploader_name: string;
+            url: string;
+            /** Format: int32 */
+            width?: number | null;
+        };
+        AdminAvatarRow: {
+            nickname: string;
+            /** Format: uuid */
+            public_id: string;
+            review_note?: string | null;
+            /** Format: date-time */
+            reviewed_at?: string | null;
+            /** Format: int64 */
+            size_bytes: number;
+            status: components["schemas"]["AssetReviewStatus"];
+            /** Format: date-time */
+            submitted_at: string;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
         };
         AdminBatchDeleteCommentsRequest: {
             /** Format: int64 */
@@ -3009,6 +3569,7 @@ export interface components {
             accepted_rate: number;
             /** Format: int64 */
             accepted_submissions: number;
+            avatar_is_custom: boolean;
             avatar_url?: string | null;
             bio?: string | null;
             comment_mute_reason: string;
@@ -3133,6 +3694,107 @@ export interface components {
             published_at: string;
             title: string;
         };
+        AssetActionResponse: {
+            ok: boolean;
+            /** Format: uuid */
+            public_id: string;
+        };
+        AssetConfigResponse: {
+            /** Format: int64 */
+            max_attachment_bytes: number;
+            /** Format: int64 */
+            max_avatar_bytes: number;
+            /** Format: int64 */
+            max_image_bytes: number;
+            /** Format: int64 */
+            max_total_bytes: number;
+            /** Format: int64 */
+            upload_rate_per_min: number;
+        };
+        /**
+         * @description Asset category. Images get re-encoded and thumbnailed; attachments are stored verbatim.
+         * @enum {string}
+         */
+        AssetKind: "image" | "attachment";
+        AssetReferenceView: {
+            field: string;
+            /** Format: uuid */
+            public_id: string;
+            /** Format: int64 */
+            ref_id: number;
+            ref_title?: string | null;
+            ref_type: string;
+            ref_url?: string | null;
+        };
+        /**
+         * @description Avatar review lifecycle (regular assets default to `Approved`).
+         * @enum {string}
+         */
+        AssetReviewStatus: "approved" | "pending" | "rejected" | "canceled";
+        AssetUploadResponse: {
+            /** Format: date-time */
+            created_at: string;
+            ext: string;
+            /** Format: int32 */
+            height?: number | null;
+            kind: components["schemas"]["AssetKind"];
+            markdown: string;
+            mime: string;
+            original_name: string;
+            /** Format: uuid */
+            public_id: string;
+            review_status: components["schemas"]["AssetReviewStatus"];
+            scope: string;
+            /** Format: int64 */
+            scope_id?: number | null;
+            /** Format: int64 */
+            size: number;
+            thumb_url: string;
+            url: string;
+            /** Format: int32 */
+            width?: number | null;
+        };
+        AssetUsage: {
+            /** Format: int64 */
+            active_count: number;
+            /** Format: int64 */
+            assets_bytes: number;
+            /** Format: int64 */
+            attachment_bytes: number;
+            /** Format: int64 */
+            avatar_bytes: number;
+            /** Format: int64 */
+            image_bytes: number;
+            /** Format: int64 */
+            local_bytes: number;
+            /** Format: int64 */
+            max_total_bytes: number;
+            /** Format: int64 */
+            pending_avatar_count: number;
+            /** Format: int64 */
+            s3_bytes: number;
+            /** Format: int64 */
+            total_bytes: number;
+            /** Format: int64 */
+            trash_bytes: number;
+            /** Format: int64 */
+            trashed_count: number;
+            /** Format: int64 */
+            variants_bytes: number;
+        };
+        AssetUsageResponse: {
+            default_backend: components["schemas"]["StorageBackend"];
+            /** Format: int64 */
+            local_free_bytes?: number | null;
+            /** Format: int64 */
+            min_free_bytes: number;
+            s3_configured: boolean;
+            s3_error?: string | null;
+            usage: components["schemas"]["AssetUsage"];
+            /** Format: int64 */
+            warn_percent: number;
+            warn_threshold_hit: boolean;
+        };
         AuditFacetItem: {
             /** Format: int64 */
             count: number;
@@ -3201,11 +3863,52 @@ export interface components {
             site: components["schemas"]["SiteSettings"];
             user?: components["schemas"]["UserInfo"] | null;
         };
+        AvatarActionResponse: {
+            ok: boolean;
+        };
+        AvatarAssetView: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            public_id: string;
+            thumb_url: string;
+            url: string;
+        };
         /**
          * @description Gravatar-compatible avatar service used to resolve `avatar_url` from the account email.
          * @enum {string}
          */
         AvatarProvider: "none" | "cravatar" | "gravatar";
+        AvatarSettings: {
+            /** Format: int64 */
+            pending_ttl_days: number;
+            review_required: boolean;
+            upload_enabled: boolean;
+            /** Format: int64 */
+            upload_rate_per_day: number;
+        };
+        AvatarSettingsUpdate: {
+            /** Format: int64 */
+            pending_ttl_days?: number | null;
+            review_required?: boolean | null;
+            upload_enabled?: boolean | null;
+            /** Format: int64 */
+            upload_rate_per_day?: number | null;
+        };
+        AvatarStatusResponse: {
+            approved?: components["schemas"]["AvatarAssetView"] | null;
+            avatar_url?: string | null;
+            can_upload: boolean;
+            is_custom: boolean;
+            pending?: components["schemas"]["PendingAvatarView"] | null;
+            rejected?: components["schemas"]["RejectedAvatarView"] | null;
+            review_required: boolean;
+            upload_enabled: boolean;
+        };
+        AvatarUploadResponse: {
+            avatar: components["schemas"]["AvatarStatusResponse"];
+            status: string;
+        };
         BackfillPointsResponse: {
             affected_users: number;
             awarded_entries: number;
@@ -3220,6 +3923,17 @@ export interface components {
         };
         BatchAddSensitiveWordsResponse: {
             upserted_count: number;
+        };
+        BatchAssetItemResult: {
+            error?: string | null;
+            ok: boolean;
+            public_id: string;
+        };
+        BatchAssetRequest: {
+            public_ids: string[];
+        };
+        BatchAssetResponse: {
+            results: components["schemas"]["BatchAssetItemResult"][];
         };
         BatchDeleteCommentsResponse: {
             /** Format: int64 */
@@ -3687,6 +4401,9 @@ export interface components {
         CreateJudgeTokenRequest: {
             name: string;
         };
+        CreateMigrationRequest: {
+            target_backend: components["schemas"]["StorageBackend"];
+        };
         CreateProblemBankRequest: {
             description?: string;
             is_visible?: boolean;
@@ -4107,6 +4824,31 @@ export interface components {
          * @enum {string}
          */
         MedalMode: "none" | "ratio" | "count";
+        MigrationJobRow: {
+            /** Format: int64 */
+            copied_bytes: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            created_by?: number | null;
+            /** Format: int64 */
+            done_assets: number;
+            /** Format: int64 */
+            failed_assets: number;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            last_error?: string | null;
+            status: string;
+            target_backend: components["schemas"]["StorageBackend"];
+            /** Format: int64 */
+            total_assets: number;
+            /** Format: int64 */
+            total_bytes: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
         /** @enum {string} */
         ModerateCommentAction: "approve" | "delete" | "dismiss_reports";
         MuteUserRequest: {
@@ -4255,6 +4997,83 @@ export interface components {
         OiScoreStrategy: "best" | "last";
         OkActionResponse: {
             ok: boolean;
+        };
+        PackageImportResponse: {
+            imported_assets: number;
+            imported_testdata: number;
+            /** Format: int64 */
+            problem_id: number;
+            title: string;
+        };
+        PackageTicket: {
+            /** Format: date-time */
+            expires_at: string;
+            ticket: string;
+            url: string;
+        };
+        PaginatedResponse_AdminAssetItem: {
+            items: {
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                deleted_at?: string | null;
+                ext: string;
+                /** Format: int32 */
+                height?: number | null;
+                kind: components["schemas"]["AssetKind"];
+                mime: string;
+                original_name: string;
+                /** Format: uuid */
+                public_id: string;
+                /** Format: int64 */
+                reference_count: number;
+                review_status: components["schemas"]["AssetReviewStatus"];
+                scope: string;
+                /** Format: int64 */
+                scope_id?: number | null;
+                /** Format: int64 */
+                size_bytes: number;
+                storage_backend: components["schemas"]["StorageBackend"];
+                thumb_url: string;
+                /** Format: int64 */
+                trash_days_left?: number | null;
+                /** Format: int64 */
+                uploaded_by?: number | null;
+                uploader_name: string;
+                url: string;
+                /** Format: int32 */
+                width?: number | null;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
+        };
+        PaginatedResponse_AdminAvatarRow: {
+            items: {
+                nickname: string;
+                /** Format: uuid */
+                public_id: string;
+                review_note?: string | null;
+                /** Format: date-time */
+                reviewed_at?: string | null;
+                /** Format: int64 */
+                size_bytes: number;
+                status: components["schemas"]["AssetReviewStatus"];
+                /** Format: date-time */
+                submitted_at: string;
+                /** Format: int64 */
+                user_id: number;
+                username: string;
+            }[];
+            /** Format: int64 */
+            page: number;
+            /** Format: int64 */
+            page_size: number;
+            /** Format: int64 */
+            total: number;
         };
         PaginatedResponse_AdminCommentItem: {
             items: {
@@ -4918,6 +5737,18 @@ export interface components {
          * @enum {string}
          */
         PenaltyMode: "cumulative" | "max_ac_plus_penalty" | "none";
+        PendingAvatarCount: {
+            /** Format: int64 */
+            pending_count: number;
+        };
+        PendingAvatarView: {
+            /** Format: uuid */
+            public_id: string;
+            /** Format: date-time */
+            submitted_at: string;
+            thumb_url: string;
+            url: string;
+        };
         PinCommentRequest: {
             pinned: boolean;
         };
@@ -5404,6 +6235,16 @@ export interface components {
             turnstile_token?: string | null;
             username: string;
         };
+        RejectAvatarRequest: {
+            reason?: string | null;
+        };
+        RejectedAvatarView: {
+            /** Format: uuid */
+            public_id: string;
+            reason?: string | null;
+            /** Format: date-time */
+            reviewed_at?: string | null;
+        };
         RejudgeRequest: {
             /** Format: int64 */
             id: number;
@@ -5448,6 +6289,11 @@ export interface components {
             /** Format: int64 */
             revoked_count: number;
         };
+        RotateKeysResponse: {
+            ok: boolean;
+            /** Format: int64 */
+            rotated_credentials: number;
+        };
         RunningJobSnapshot: {
             /** Format: int32 */
             completed_cases: number;
@@ -5464,6 +6310,16 @@ export interface components {
             /** Format: int32 */
             total_cases: number;
         };
+        /**
+         * @description S3 addressing style. Alibaba OSS only supports virtual-hosted-style.
+         * @enum {string}
+         */
+        S3AddressingStyle: "path" | "virtual";
+        /**
+         * @description S3-compatible provider preset.
+         * @enum {string}
+         */
+        S3Provider: "minio" | "aliyun_oss" | "rustfs" | "generic";
         ScoreboardProblemCell: {
             /** Format: int64 */
             ac_time_min?: number | null;
@@ -5775,6 +6631,97 @@ export interface components {
             total_submissions: number;
             /** Format: int64 */
             total_users: number;
+        };
+        /**
+         * @description Physical storage backend for an asset or variant.
+         * @enum {string}
+         */
+        StorageBackend: "local" | "s3";
+        StorageConfigUpdate: {
+            backend?: components["schemas"]["StorageBackend"] | null;
+            /** Format: int64 */
+            max_total_bytes?: number | null;
+            /** Format: int64 */
+            min_free_bytes?: number | null;
+            /** Format: int64 */
+            package_max_bytes?: number | null;
+            /** @description Plaintext access key. `None` keeps the stored value; empty string clears it. */
+            s3_access_key?: string | null;
+            s3_addressing_style?: components["schemas"]["S3AddressingStyle"] | null;
+            s3_bucket?: string | null;
+            s3_disable_bulk_delete?: boolean | null;
+            s3_endpoint?: string | null;
+            s3_prefix?: string | null;
+            s3_provider?: components["schemas"]["S3Provider"] | null;
+            s3_region?: string | null;
+            /** @description Plaintext secret key. `None` keeps the stored value; empty string clears it. */
+            s3_secret_key?: string | null;
+            /** Format: int64 */
+            trash_retention_days?: number | null;
+            /** Format: int64 */
+            unbound_ttl_hours?: number | null;
+            /** Format: int64 */
+            upload_rate_per_min?: number | null;
+            /** Format: int64 */
+            warn_percent?: number | null;
+        };
+        StorageSettingsView: {
+            access_key_configured: boolean;
+            avatar: components["schemas"]["AvatarSettings"];
+            backend: components["schemas"]["StorageBackend"];
+            /** Format: date-time */
+            credentials_updated_at?: string | null;
+            default_backend: components["schemas"]["StorageBackend"];
+            key_writable: boolean;
+            local_dir: string;
+            /** Format: int64 */
+            max_total_bytes: number;
+            /** Format: int64 */
+            min_free_bytes: number;
+            /** Format: int64 */
+            package_max_bytes: number;
+            s3_addressing_style: components["schemas"]["S3AddressingStyle"];
+            s3_bucket: string;
+            s3_configured: boolean;
+            s3_disable_bulk_delete: boolean;
+            s3_endpoint: string;
+            s3_error?: string | null;
+            s3_prefix: string;
+            s3_provider: components["schemas"]["S3Provider"];
+            s3_region: string;
+            secret_key_configured: boolean;
+            /** Format: int64 */
+            trash_retention_days: number;
+            /** Format: int64 */
+            unbound_ttl_hours: number;
+            /** Format: int64 */
+            upload_rate_per_min: number;
+            usage: components["schemas"]["AssetUsage"];
+            /** Format: int64 */
+            warn_percent: number;
+        };
+        StorageTestRequest: {
+            backend?: components["schemas"]["StorageBackend"] | null;
+            s3_access_key?: string | null;
+            s3_addressing_style?: components["schemas"]["S3AddressingStyle"] | null;
+            s3_bucket?: string | null;
+            s3_disable_bulk_delete?: boolean | null;
+            s3_endpoint?: string | null;
+            s3_prefix?: string | null;
+            s3_provider?: components["schemas"]["S3Provider"] | null;
+            s3_region?: string | null;
+            s3_secret_key?: string | null;
+        };
+        StorageTestResponse: {
+            backend: components["schemas"]["StorageBackend"];
+            /** Format: int64 */
+            latency_ms?: number | null;
+            message: string;
+            ok: boolean;
+        };
+        StorageUpdateRequest: {
+            avatar?: components["schemas"]["AvatarSettingsUpdate"] | null;
+            storage: components["schemas"]["StorageConfigUpdate"];
         };
         SubmissionDetail: {
             can_view_source: boolean;
@@ -6112,7 +7059,8 @@ export interface components {
             total_submissions: number;
         };
         UserInfo: {
-            /** @description Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`. */
+            avatar_is_custom: boolean;
+            /** @description Custom asset URL when approved, otherwise Gravatar-compatible (`d=404`) or `null`. */
             avatar_url?: string | null;
             bio?: string | null;
             email: string;
@@ -6264,6 +7212,169 @@ export interface operations {
             };
         };
     };
+    admin_list_assets: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                kind?: string | null;
+                scope_type?: string | null;
+                review_status?: string | null;
+                uploaded_by?: number | null;
+                q?: string | null;
+                from?: string | null;
+                to?: string | null;
+                unreferenced?: boolean | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_AdminAssetItem"];
+                };
+            };
+        };
+    };
+    admin_batch_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchAssetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchAssetResponse"];
+                };
+            };
+        };
+    };
+    admin_batch_purge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchAssetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchAssetResponse"];
+                };
+            };
+        };
+    };
+    admin_batch_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchAssetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchAssetResponse"];
+                };
+            };
+        };
+    };
+    admin_asset_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetUsageResponse"];
+                };
+            };
+        };
+    };
+    admin_purge_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetActionResponse"];
+                };
+            };
+        };
+    };
+    admin_asset_references: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetReferenceView"][];
+                };
+            };
+        };
+    };
     admin_list_audit_logs: {
         parameters: {
             query?: {
@@ -6373,6 +7484,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PruneAuditLogsResponse"];
+                };
+            };
+        };
+    };
+    admin_list_avatars: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                q?: string | null;
+                page?: number | null;
+                page_size?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_AdminAvatarRow"];
+                };
+            };
+        };
+    };
+    admin_pending_avatar_count: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAvatarCount"];
+                };
+            };
+        };
+    };
+    admin_approve_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Avatar asset public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarActionResponse"];
+                };
+            };
+        };
+    };
+    admin_reject_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Avatar asset public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectAvatarRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarActionResponse"];
                 };
             };
         };
@@ -7689,6 +8891,49 @@ export interface operations {
             };
         };
     };
+    admin_import_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description package ZIP */
+        requestBody: {
+            content: {
+                "multipart/form-data": string;
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageImportResponse"];
+                };
+            };
+        };
+    };
+    admin_import_package_ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageTicket"];
+                };
+            };
+        };
+    };
     admin_delete_problem: {
         parameters: {
             query?: never;
@@ -7753,6 +8998,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    admin_export_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Problem package ZIP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_export_package_ticket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageTicket"];
+                };
             };
         };
     };
@@ -8071,6 +9359,176 @@ export interface operations {
             };
         };
     };
+    admin_get_storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettingsView"];
+                };
+            };
+        };
+    };
+    admin_update_storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSettingsView"];
+                };
+            };
+        };
+    };
+    admin_list_migrations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationJobRow"][];
+                };
+            };
+        };
+    };
+    admin_create_migration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMigrationRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationJobRow"];
+                };
+            };
+        };
+    };
+    admin_get_migration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Migration job ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationJobRow"];
+                };
+            };
+        };
+    };
+    admin_cancel_migration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Migration job ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MigrationJobRow"];
+                };
+            };
+        };
+    };
+    admin_rotate_storage_keys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotateKeysResponse"];
+                };
+            };
+        };
+    };
+    admin_test_storage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageTestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageTestResponse"];
+                };
+            };
+        };
+    };
     admin_list_tags: {
         parameters: {
             query?: never;
@@ -8258,6 +9716,28 @@ export interface operations {
             };
         };
     };
+    admin_reset_user_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarActionResponse"];
+                };
+            };
+        };
+    };
     admin_list_user_passkeys: {
         parameters: {
             query?: never;
@@ -8411,6 +9891,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnnouncementRow"];
+                };
+            };
+        };
+    };
+    upload_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description file, purpose(problem|announcement|contest|global), scope_id */
+        requestBody: {
+            content: {
+                "multipart/form-data": string;
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetUploadResponse"];
+                };
+            };
+        };
+    };
+    asset_config: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConfigResponse"];
+                };
+            };
+        };
+    };
+    get_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    delete_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetActionResponse"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    restore_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetActionResponse"];
+                };
+            };
+        };
+    };
+    get_asset_thumb: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Asset public UUID */
+                public_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset thumbnail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
         };
@@ -9305,6 +10938,28 @@ export interface operations {
             };
         };
     };
+    contest_assets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAssetItem"][];
+                };
+            };
+        };
+    };
     join_private_contest: {
         parameters: {
             query?: never;
@@ -9626,6 +11281,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationActionResponse"];
+                };
+            };
+        };
+    };
+    direct_export_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description One-shot export ticket */
+                ticket: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Problem package ZIP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    direct_import_package: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description package ZIP with Bearer ticket */
+        requestBody: {
+            content: {
+                "multipart/form-data": string;
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageImportResponse"];
                 };
             };
         };
@@ -10678,6 +12378,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserInfo"];
+                };
+            };
+        };
+    };
+    get_my_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarStatusResponse"];
+                };
+            };
+        };
+    };
+    upload_my_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description file */
+        requestBody: {
+            content: {
+                "multipart/form-data": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUploadResponse"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUploadResponse"];
+                };
+            };
+        };
+    };
+    delete_my_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarActionResponse"];
+                };
+            };
+        };
+    };
+    cancel_my_pending_avatar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarActionResponse"];
                 };
             };
         };

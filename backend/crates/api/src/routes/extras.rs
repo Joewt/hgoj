@@ -8,13 +8,14 @@ use crate::routes::contests::PageQuery;
 use crate::routes::submissions::{to_submission_summary, SubmissionSummary};
 use crate::security::hash_password;
 use crate::state::AppState;
+use crate::storage::service::{cascade_content_delete_tx, sync_content_references_tx};
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, Utc};
 use hgoj_db::announcements::{
-    create_announcement, delete_announcement, get_announcement_by_id, list_announcements,
-    update_announcement, AnnouncementRow,
+    create_announcement_tx, delete_announcement_tx, get_announcement_by_id, list_announcements,
+    update_announcement_tx, AnnouncementRow,
 };
 use hgoj_db::comments::{get_comment_config, list_enabled_sensitive_word_rules};
 use hgoj_db::contests::{get_home_contest_spotlight, HomeContestSpotlight};
@@ -40,7 +41,7 @@ use hgoj_db::users::{
     update_user_profile, AdminUserListFilter, AdminUserListRow,
 };
 use hgoj_domain::{
-    activity_streaks, growth_level_for, screen_profile_text, AppError, AvatarProvider,
+    activity_streaks, growth_level_for, screen_profile_text, AppError, AssetScope, AvatarProvider,
     CaptchaProvider, CommentFeedScope, CommentFeedSort, GrowthLevelInfo, PaginatedResponse,
     ProfileTextScreen, UserRole, BIO_MAX_CHARS,
 };
@@ -201,6 +202,7 @@ pub struct AdminUserDetail {
     pub created_at: DateTime<Utc>,
     pub last_login_at: Option<DateTime<Utc>>,
     pub avatar_url: Option<String>,
+    pub avatar_is_custom: bool,
     pub points_balance: i32,
     pub lifetime_points: i32,
     pub growth_level: GrowthLevelInfo,
@@ -563,7 +565,11 @@ pub async fn get_public_user(
         .as_ref()
         .map(|v| v.id == user.id || v.role.is_admin())
         .unwrap_or(false);
-    let avatar = hgoj_domain::avatar_url(site.avatar_provider, &user.email);
+    let avatar = hgoj_domain::avatar_url(
+        site.avatar_provider,
+        &user.email,
+        user.avatar_asset_public_id,
+    );
 
     Ok(Json(PublicUserProfile {
         id: user.id,
@@ -990,7 +996,12 @@ pub async fn admin_get_user_detail(
         bio: user.bio,
         created_at: user.created_at,
         last_login_at: user.last_login_at,
-        avatar_url: hgoj_domain::avatar_url(site.avatar_provider, &user.email),
+        avatar_url: hgoj_domain::avatar_url(
+            site.avatar_provider,
+            &user.email,
+            user.avatar_asset_public_id,
+        ),
+        avatar_is_custom: user.avatar_asset_public_id.is_some(),
         points_balance: user.points_balance,
         lifetime_points: user.lifetime_points,
         growth_level: growth_level_for(user.lifetime_points),
@@ -1127,8 +1138,10 @@ pub async fn admin_create_announcement(
         return Err(AppError::validation("公告标题和内容不能为空", None).into());
     }
 
-    let created = create_announcement(
-        &state.pool,
+    let fields = [("content_md", req.content_md.as_str())];
+    let mut tx = state.pool.begin().await?;
+    let id = create_announcement_tx(
+        &mut tx,
         admin.id,
         req.title.trim(),
         &req.content_md,
@@ -1136,6 +1149,20 @@ pub async fn admin_create_announcement(
         req.is_visible,
     )
     .await?;
+    sync_content_references_tx(
+        &mut tx,
+        "announcement",
+        id,
+        AssetScope::Announcement,
+        req.is_visible,
+        true,
+        &fields,
+    )
+    .await?;
+    tx.commit().await?;
+    let created = get_announcement_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::Internal("created announcement missing".to_string()))?;
     Ok((StatusCode::CREATED, Json(created)))
 }
 
@@ -1157,8 +1184,9 @@ pub async fn admin_update_announcement(
     let (session, _admin) = require_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
-    let updated = update_announcement(
-        &state.pool,
+    let mut tx = state.pool.begin().await?;
+    let updated = update_announcement_tx(
+        &mut tx,
         id,
         req.title.as_deref().map(str::trim),
         req.content_md.as_deref(),
@@ -1167,6 +1195,22 @@ pub async fn admin_update_announcement(
     )
     .await?
     .ok_or_else(|| AppError::not_found("公告不存在"))?;
+    let content = updated.content_md.clone();
+    let fields = [("content_md", content.as_str())];
+    sync_content_references_tx(
+        &mut tx,
+        "announcement",
+        id,
+        AssetScope::Announcement,
+        updated.is_visible,
+        true,
+        &fields,
+    )
+    .await?;
+    tx.commit().await?;
+    let updated = get_announcement_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("公告不存在"))?;
     Ok(Json(updated))
 }
 
@@ -1186,7 +1230,10 @@ pub async fn admin_delete_announcement(
     let (session, _admin) = require_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
-    let ok = delete_announcement(&state.pool, id).await?;
+    let mut tx = state.pool.begin().await?;
+    cascade_content_delete_tx(&mut tx, "announcement", id, _admin.id).await?;
+    let ok = delete_announcement_tx(&mut tx, id).await?;
+    tx.commit().await?;
     if !ok {
         return Err(AppError::not_found("公告不存在").into());
     }

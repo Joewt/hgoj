@@ -27,6 +27,8 @@ export default {
     judges: 'Judge Cluster',
     languages: 'Languages',
     auditLogs: 'Audit Logs',
+    assets: 'Asset library',
+    avatars: 'Avatar review',
     settings: 'Site Settings',
   },
 }

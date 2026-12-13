@@ -3,6 +3,8 @@ export default {
   subtitle: '管理题面、分区与 4 级难度、算法标签、批量打标、测试数据及 FPS 导入导出',
   actions: {
     create: '新建题目',
+    importPackage: '导入完整包',
+    exportPackage: '导出完整包',
     importFps: '导入 FPS XML',
     data: '数据',
   },
@@ -56,8 +58,11 @@ export default {
     timeLimit: '时间限制 (ms)',
     memoryLimit: '内存限制 (KB)',
     statement: '题目描述 (Markdown / LaTeX)',
+    statementPlaceholder: '支持 Markdown、LaTeX 公式，以及粘贴/拖拽上传图片和附件',
     inputFormat: '输入格式 (Markdown)',
+    inputFormatPlaceholder: '描述输入数据的格式与范围',
     outputFormat: '输出格式 (Markdown)',
+    outputFormatPlaceholder: '描述输出数据的格式要求',
     sampleInput: '样例输入',
     sampleOutput: '样例输出',
     samplesTitle: '测试样例（最多 20 组）',
@@ -70,6 +75,7 @@ export default {
     removeSample: '删除',
     samplesEmptyHint: '暂未添加样例，点击「添加样例」即可配置多组输入输出。',
     hint: '提示 (可选)',
+    hintPlaceholder: '数据范围补充、注意事项或解题提示（可选）',
     source: '来源 (可选)',
     createSuccess: '题目创建成功',
     createFailed: '创建失败',
@@ -87,5 +93,11 @@ export default {
   fps: {
     importSuccess: '成功导入 {count} 道 FPS 题目',
     importFailed: 'FPS 导入失败',
+  },
+  package: {
+    exportFailed: '导出题目包失败',
+    ticketFailed: '获取直传票据失败',
+    importFailed: '导入题目包失败',
+    importSuccess: '题目包已导入为题目 #{id}',
   },
 }

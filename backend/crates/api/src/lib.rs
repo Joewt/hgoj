@@ -9,5 +9,6 @@ pub mod redis_bus;
 pub mod routes;
 pub mod security;
 pub mod state;
+pub mod storage;
 pub mod testdata_bundle;
 pub mod turnstile;

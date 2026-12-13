@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowLeft, Coin, Lock, Message } from '@element-plus/icons-vue'
+import { ArrowLeft, Coin, Lock, Message, User } from '@element-plus/icons-vue'
 import {
   api,
   extractApiError,
@@ -336,6 +336,26 @@ async function resetPassword() {
   }
 }
 
+async function resetAvatar() {
+  if (!detail.value) return
+  const target = detail.value
+  try {
+    await ElMessageBox.confirm(
+      t('adminUsers.resetAvatar.message', { username: target.username }),
+      t('adminUsers.resetAvatar.title'),
+      { type: 'warning' },
+    )
+    const { error } = await api.DELETE('/api/v1/admin/users/{id}/avatar', {
+      params: { path: { id: target.id } },
+    })
+    if (error) throw new Error(extractApiError(error, 'adminUsers.messages.avatarResetFailed'))
+    ElMessage.success(t('adminUsers.messages.avatarReset'))
+    await loadDetail()
+  } catch (e: unknown) {
+    if (e !== 'cancel') ElMessage.error(e instanceof Error ? e.message : t('common.hints.operationFailed'))
+  }
+}
+
 function handlePasskeysChanged(payload: { userId: number; count: number }) {
   if (detail.value && detail.value.id === payload.userId) {
     detail.value.passkey_count = payload.count
@@ -432,6 +452,9 @@ onMounted(() => {
           </el-button>
           <el-button :icon="Lock" @click="resetPassword">
             {{ t('adminUsers.actions.resetPassword') }}
+          </el-button>
+          <el-button v-if="detail.avatar_is_custom" :icon="User" @click="resetAvatar">
+            {{ t('adminUsers.actions.resetAvatar') }}
           </el-button>
         </div>
       </div>

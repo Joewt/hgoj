@@ -7,6 +7,7 @@ use axum::extract::{Multipart, Path, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use hgoj_db::models::ProblemRow;
 use hgoj_db::problems::{
     create_problem, get_problem_by_id, update_spj_metadata, update_testdata_metadata,
     CreateProblemInput,
@@ -32,22 +33,22 @@ pub struct FpsImportResponse {
 }
 
 #[derive(Debug, Default)]
-struct FpsItem {
-    title: String,
-    time_limit_ms: i32,
-    memory_limit_kb: i32,
-    description: String,
-    input: String,
-    output: String,
-    sample_input: String,
-    sample_output: String,
-    samples: Vec<hgoj_domain::ProblemSample>,
-    hint: String,
-    source: String,
-    test_inputs: Vec<String>,
-    test_outputs: Vec<String>,
-    spj_lang: Option<String>,
-    spj_code: Option<String>,
+pub(crate) struct FpsItem {
+    pub(crate) title: String,
+    pub(crate) time_limit_ms: i32,
+    pub(crate) memory_limit_kb: i32,
+    pub(crate) description: String,
+    pub(crate) input: String,
+    pub(crate) output: String,
+    pub(crate) sample_input: String,
+    pub(crate) sample_output: String,
+    pub(crate) samples: Vec<hgoj_domain::ProblemSample>,
+    pub(crate) hint: String,
+    pub(crate) source: String,
+    pub(crate) test_inputs: Vec<String>,
+    pub(crate) test_outputs: Vec<String>,
+    pub(crate) spj_lang: Option<String>,
+    pub(crate) spj_code: Option<String>,
 }
 
 fn unescape_xml(raw: &str) -> String {
@@ -111,7 +112,7 @@ fn parse_attr(attrs: &str, name: &str) -> Option<String> {
     rest.split_whitespace().next().map(str::to_string)
 }
 
-fn parse_fps_xml(xml: &str) -> Vec<FpsItem> {
+pub(crate) fn parse_fps_xml(xml: &str) -> Vec<FpsItem> {
     let mut items = Vec::new();
     for (_attrs, body) in extract_tag_all(xml, "item") {
         let title = extract_tag_first(&body, "title")
@@ -363,26 +364,7 @@ pub async fn admin_import_fps(
     }))
 }
 
-#[utoipa::path(
-    get,
-    path = "/api/v1/admin/problems/{id}/export/fps",
-    tag = "Admin",
-    params(("id" = i64, Path, description = "Problem ID")),
-    responses((status = 200, description = "HUSTOJ FPS 1.2 XML export"))
-)]
-pub async fn admin_export_fps(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-) -> ApiResult<Response> {
-    let ctx = load_session_context(&state, &headers).await?;
-    let (_session, _user) = require_admin(&ctx)?;
-
-    let problem = get_problem_by_id(&state.pool, id, true)
-        .await?
-        .ok_or_else(|| AppError::not_found("题目不存在"))?;
-
-    let dir = state.problems_data_dir.join(id.to_string());
+pub(crate) fn build_fps_xml(problem: &ProblemRow, dir: &std::path::Path) -> String {
     let mut xml = String::new();
     xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     xml.push_str("<fps version=\"1.2\" url=\"https://github.com/zhblue/freeproblemset/\">\n");
@@ -437,7 +419,7 @@ pub async fn admin_export_fps(
     if dir.is_dir() {
         let mut ins = BTreeSet::new();
         let mut outs = BTreeSet::new();
-        if let Ok(entries) = std::fs::read_dir(&dir) {
+        if let Ok(entries) = std::fs::read_dir(dir) {
             for e in entries.flatten() {
                 let name = e.file_name().to_string_lossy().to_string();
                 if let Some(stem) = name.strip_suffix(".in") {
@@ -486,6 +468,30 @@ pub async fn admin_export_fps(
         wrap_cdata(problem.source.as_deref().unwrap_or(""))
     ));
     xml.push_str("  </item>\n</fps>\n");
+    xml
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/problems/{id}/export/fps",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID")),
+    responses((status = 200, description = "HUSTOJ FPS 1.2 XML export"))
+)]
+pub async fn admin_export_fps(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Response> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, _user) = require_admin(&ctx)?;
+
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+
+    let dir = state.problems_data_dir.join(id.to_string());
+    let xml = build_fps_xml(&problem, &dir);
 
     let mut resp = (StatusCode::OK, xml).into_response();
     resp.headers_mut().insert(

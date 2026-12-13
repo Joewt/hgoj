@@ -69,6 +69,49 @@ pull_and_tag "$GHCR_OWNER/hgoj-api:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-api:$IM
 pull_and_tag "$GHCR_OWNER/hgoj-judge:$IMAGE_TAG" "ghcr.io/$GHCR_OWNER/hgoj-judge:$IMAGE_TAG"
 ensure_base_image "$GHCR_OWNER/hgoj-mirror/postgres:18-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/postgres:18-alpine"
 ensure_base_image "$GHCR_OWNER/hgoj-mirror/redis:7-alpine" "ghcr.io/$GHCR_OWNER/hgoj-mirror/redis:7-alpine"
+ensure_base_image "$GHCR_OWNER/hgoj-mirror/rustfs:latest" "ghcr.io/$GHCR_OWNER/hgoj-mirror/rustfs:latest"
+
+# Idempotently bootstrap v3.19.0 asset storage (RustFS S3) variables in .env without overwriting existing values.
+[ -s .env ] && [ -n "$(tail -c1 .env)" ] && printf '\n' >> .env
+ensure_env() {
+  local key="$1" val="$2"
+  if ! grep -q "^${key}=" .env; then
+    printf '%s=%s\n' "$key" "$val" >> .env
+  fi
+}
+
+rand_hex() {
+  local bytes="$1"
+  if command -v openssl >/dev/null 2>&1; then
+    openssl rand -hex "$bytes"
+  else
+    python3 -c "import secrets; print(secrets.token_hex($bytes))"
+  fi
+}
+
+if ! grep -q '^STORAGE_ENCRYPTION_KEY=.\+' .env; then
+  sed -i '/^STORAGE_ENCRYPTION_KEY=/d' .env
+  printf 'STORAGE_ENCRYPTION_KEY=%s\n' "$(rand_hex 32)" >> .env
+fi
+if ! grep -q '^RUSTFS_ACCESS_KEY=.\+' .env; then
+  sed -i '/^RUSTFS_ACCESS_KEY=/d' .env
+  printf 'RUSTFS_ACCESS_KEY=hgojdemo%s\n' "$(rand_hex 6)" >> .env
+fi
+if ! grep -q '^RUSTFS_SECRET_KEY=.\+' .env; then
+  sed -i '/^RUSTFS_SECRET_KEY=/d' .env
+  printf 'RUSTFS_SECRET_KEY=%s\n' "$(rand_hex 24)" >> .env
+fi
+
+ensure_env STORAGE_BACKEND "s3"
+ensure_env S3_PROVIDER "generic"
+ensure_env S3_ENDPOINT "http://rustfs:9000"
+ensure_env S3_BUCKET "hgoj-demo-assets"
+ensure_env S3_REGION "us-east-1"
+ensure_env S3_PREFIX "assets"
+ensure_env S3_ADDRESSING_STYLE "path"
+ensure_env S3_DISABLE_BULK_DELETE "true"
+ensure_env PACKAGE_DIRECT_BASE_URL "https://demo-api.hgoj.ac"
+ensure_env PACKAGE_DIRECT_ORIGINS "https://demo.hgoj.ac"
 
 # Update HGOJ_IMAGE_TAG in .env
 if grep -q '^HGOJ_IMAGE_TAG=' .env; then
@@ -76,6 +119,99 @@ if grep -q '^HGOJ_IMAGE_TAG=' .env; then
 else
   printf '\nHGOJ_IMAGE_TAG=%s\n' "$IMAGE_TAG" >> .env
 fi
+
+# Create RustFS service/volume with Compose labels first, then ensure UID/GID 10001:10001 owns /data.
+docker compose -p hgoj-demo -f docker-compose.demo-prod.yml --env-file .env create rustfs
+docker run --rm --user root -v hgoj-demo_rustfs_data:/data \
+  "ghcr.io/$GHCR_OWNER/hgoj-mirror/redis:7-alpine" \
+  sh -c 'chown -R 10001:10001 /data'
+
+echo "==> Starting RustFS S3 service and ensuring bucket exists..."
+docker compose -p hgoj-demo -f docker-compose.demo-prod.yml --env-file .env up -d rustfs
+
+RUSTFS_BIND_ADDR="$(grep '^RUSTFS_BIND=' .env | tail -n1 | cut -d= -f2- || true)"
+RUSTFS_BIND_ADDR="${RUSTFS_BIND_ADDR:-127.0.0.1:19000}"
+for i in $(seq 1 30); do
+  if curl -sf "http://${RUSTFS_BIND_ADDR}/health" >/dev/null 2>&1 || curl -sS -o /dev/null "http://${RUSTFS_BIND_ADDR}/" 2>/dev/null; then
+    echo "    RustFS is reachable at http://${RUSTFS_BIND_ADDR}"
+    break
+  fi
+  if [ "$i" -eq 30 ]; then
+    echo "ERROR: RustFS failed to start." >&2
+    docker logs --tail 60 hgoj-demo-rustfs-1 || true
+    exit 1
+  fi
+  sleep 2
+done
+
+(
+  set -a
+  # shellcheck disable=SC1091
+  . /opt/hgoj-demo/.env
+  set +a
+  RUSTFS_HOST="$RUSTFS_BIND_ADDR" python3 - <<'PY'
+import datetime, hashlib, hmac, os, sys, urllib.error, urllib.request
+
+host = os.environ["RUSTFS_HOST"]
+bucket = os.environ.get("S3_BUCKET", "hgoj-demo-assets").strip()
+region = os.environ.get("S3_REGION", "us-east-1").strip() or "us-east-1"
+access_key = os.environ.get("S3_ACCESS_KEY_ID") or os.environ["RUSTFS_ACCESS_KEY"]
+secret_key = os.environ.get("S3_SECRET_ACCESS_KEY") or os.environ["RUSTFS_SECRET_KEY"]
+
+def sign(key, msg):
+    return hmac.new(key, msg.encode("utf-8"), hashlib.sha256).digest()
+
+def signing_key(secret, date_stamp, region_name, service_name):
+    k_date = sign(("AWS4" + secret).encode("utf-8"), date_stamp)
+    k_region = sign(k_date, region_name)
+    k_service = sign(k_region, service_name)
+    return sign(k_service, "aws4_request")
+
+now = datetime.datetime.now(datetime.timezone.utc)
+amz_date = now.strftime("%Y%m%dT%H%M%SZ")
+date_stamp = now.strftime("%Y%m%d")
+payload_hash = hashlib.sha256(b"").hexdigest()
+canonical_uri = f"/{bucket}"
+canonical_headers = f"host:{host}\nx-amz-content-sha256:{payload_hash}\nx-amz-date:{amz_date}\n"
+signed_headers = "host;x-amz-content-sha256;x-amz-date"
+canonical_request = f"PUT\n{canonical_uri}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}"
+credential_scope = f"{date_stamp}/{region}/s3/aws4_request"
+string_to_sign = (
+    f"AWS4-HMAC-SHA256\n{amz_date}\n{credential_scope}\n"
+    + hashlib.sha256(canonical_request.encode("utf-8")).hexdigest()
+)
+signature = hmac.new(
+    signing_key(secret_key, date_stamp, region, "s3"),
+    string_to_sign.encode("utf-8"),
+    hashlib.sha256,
+).hexdigest()
+auth_header = (
+    f"AWS4-HMAC-SHA256 Credential={access_key}/{credential_scope}, "
+    f"SignedHeaders={signed_headers}, Signature={signature}"
+)
+
+req = urllib.request.Request(
+    f"http://{host}{canonical_uri}",
+    method="PUT",
+    headers={
+        "Host": host,
+        "x-amz-date": amz_date,
+        "x-amz-content-sha256": payload_hash,
+        "Authorization": auth_header,
+    },
+)
+try:
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        print(f"    RustFS bucket '{bucket}' created (status={resp.status})")
+except urllib.error.HTTPError as err:
+    body = err.read().decode("utf-8", errors="replace")
+    if err.code == 409 or "BucketAlreadyOwnedByYou" in body or "BucketAlreadyExists" in body:
+        print(f"    RustFS bucket '{bucket}' already exists")
+    else:
+        print(f"ERROR: failed to create RustFS bucket '{bucket}': {err.code} {body}", file=sys.stderr)
+        sys.exit(1)
+PY
+)
 
 echo "==> Starting hgoj-demo stack (tag=$IMAGE_TAG)..."
 docker compose -p hgoj-demo -f docker-compose.demo-prod.yml --env-file .env up -d --remove-orphans

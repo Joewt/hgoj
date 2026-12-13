@@ -201,6 +201,7 @@ struct RawCommentRow {
     author_role: UserRole,
     author_lifetime_points: i32,
     author_email: String,
+    author_avatar_public_id: Option<uuid::Uuid>,
     content_md: String,
     contains_spoiler: bool,
     is_pinned: bool,
@@ -682,7 +683,11 @@ async fn hydrate_comment_items(
                     role: r.author_role,
                     lifetime_points: r.author_lifetime_points,
                     solved_problem: solved_authors.contains(&r.author_id),
-                    avatar_url: hgoj_domain::avatar_url(avatar_provider, &r.author_email),
+                    avatar_url: hgoj_domain::avatar_url(
+                        avatar_provider,
+                        &r.author_email,
+                        r.author_avatar_public_id,
+                    ),
                 },
                 content_md,
                 contains_spoiler: r.contains_spoiler,
@@ -753,7 +758,7 @@ pub async fn list_target_comments(
           c.id, c.target_type, c.target_id, c.root_id, c.parent_id, c.reply_to_user_id,
           ru.nickname AS reply_to_nickname,
           c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
-          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email,
+          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email, u.avatar_asset_public_id AS author_avatar_public_id,
           c.content_md, c.contains_spoiler, c.is_pinned, c.status,
           c.like_count, c.reply_count, c.edited_at, c.created_at
         FROM comments c
@@ -804,14 +809,14 @@ pub async fn list_target_comments(
             SELECT
               sub.id, sub.target_type, sub.target_id, sub.root_id, sub.parent_id, sub.reply_to_user_id,
               sub.reply_to_nickname, sub.author_id, sub.author_username, sub.author_nickname,
-              sub.author_role, sub.author_lifetime_points, sub.author_email, sub.content_md, sub.contains_spoiler,
+              sub.author_role, sub.author_lifetime_points, sub.author_email, sub.author_avatar_public_id, sub.content_md, sub.contains_spoiler,
               sub.is_pinned, sub.status, sub.like_count, sub.reply_count, sub.edited_at, sub.created_at
             FROM (
               SELECT
                 c.id, c.target_type, c.target_id, c.root_id, c.parent_id, c.reply_to_user_id,
                 ru.nickname AS reply_to_nickname,
                 c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
-                u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email,
+                u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email, u.avatar_asset_public_id AS author_avatar_public_id,
                 c.content_md, c.contains_spoiler, c.is_pinned, c.status,
                 c.like_count, c.reply_count, c.edited_at, c.created_at,
                 ROW_NUMBER() OVER (PARTITION BY c.root_id ORDER BY c.created_at ASC, c.id ASC) AS rn
@@ -903,7 +908,7 @@ pub async fn list_comment_replies(
           c.id, c.target_type, c.target_id, c.root_id, c.parent_id, c.reply_to_user_id,
           ru.nickname AS reply_to_nickname,
           c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
-          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email,
+          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email, u.avatar_asset_public_id AS author_avatar_public_id,
           c.content_md, c.contains_spoiler, c.is_pinned, c.status,
           c.like_count, c.reply_count, c.edited_at, c.created_at
         FROM comments c
@@ -957,7 +962,7 @@ pub async fn get_comment_by_id(
           c.id, c.target_type, c.target_id, c.root_id, c.parent_id, c.reply_to_user_id,
           ru.nickname AS reply_to_nickname,
           c.author_id, u.username::text AS author_username, u.nickname AS author_nickname,
-          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email,
+          u.role AS author_role, u.lifetime_points AS author_lifetime_points, u.email AS author_email, u.avatar_asset_public_id AS author_avatar_public_id,
           c.content_md, c.contains_spoiler, c.is_pinned, c.status,
           c.like_count, c.reply_count, c.edited_at, c.created_at
         FROM comments c

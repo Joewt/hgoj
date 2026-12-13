@@ -325,3 +325,96 @@ docker exec -i hgoj-postgres-1 psql -U hgoj -d hgoj -v ON_ERROR_STOP=1 < fps-cla
 
 难度阈值（Codeforces rating）：`<1200 → 100`、`1200–1599 → 200`、`1600–2199 → 300`、`>=2200 → 400`。
 
+
+---
+
+## 8. 资源存储（v3.19.0）
+
+### 8.1 本地卷
+
+```yaml
+volumes:
+  - problem_data:/data/problems
+  - asset_data:/data/assets
+environment:
+  ASSETS_DATA_DIR: /data/assets
+  STORAGE_BACKEND: local
+```
+
+`/data/assets` 使用 `yyyy/mm/<uuid>.<ext>` 结构；缩略图为 `<uuid>.thumb.webp`。容器内文件权限为 `0640`，请以运行用户与备份用户一致的方式挂载。
+
+### 8.2 加密主密钥
+
+后台保存 S3 AK/SK 前必须配置 **32 字节** 的 `STORAGE_ENCRYPTION_KEY`（hex 64 位或 base64）：
+
+```bash
+openssl rand -base64 32
+```
+
+- `STORAGE_ENCRYPTION_KEY`：当前密钥（保存/轮换使用）。
+- `STORAGE_ENCRYPTION_KEYS_PREVIOUS`：逗号分隔历史密钥，仅用于解密旧密文。
+- 缺主密钥时存储设置只读、新上传回退本地；旧 S3 资源可用 `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` 环境变量兜底读取。
+
+**备份三件套必须一起做**：PostgreSQL + `asset_data`（或 S3 bucket）+ 加密主密钥。缺任意一项都可能导致资源不可恢复。
+
+### 8.3 切换 S3 / SILO（MinIO 兼容）
+
+后台“站点设置 → 存储与资源”填写并测试连接，再切换默认后端。也可用环境变量提供初始值：
+
+```bash
+STORAGE_BACKEND=s3
+S3_PROVIDER=minio              # minio-compatible | rustfs | aliyun_oss | generic
+S3_ENDPOINT=http://silo:9000
+S3_BUCKET=hgoj-assets
+S3_REGION=us-east-1
+S3_PREFIX=assets
+S3_ADDRESSING_STYLE=path
+S3_ACCESS_KEY_ID=...
+S3_SECRET_ACCESS_KEY=...
+```
+
+切换后旧资源仍按 `assets.storage_backend` 读取，本地卷与 S3 配置都应保留。
+
+RustFS 是可选的自建 S3 后端（Apache-2.0，MinIO 风格，path-style）：
+
+```bash
+docker compose -f docker-compose.rustfs.yml up -d
+# 后台 S3 provider 选择 rustfs，endpoint http://<host>:9000，addressing_style=path
+```
+
+RustFS 默认 `rustfsadmin/rustfsadmin` 仅用于本地，生产必须设置 `RUSTFS_ACCESS_KEY` / `RUSTFS_SECRET_KEY`，并只暴露在内网或 TLS 反向代理之后。
+
+### 8.4 阿里云 OSS（hgoj @ cn-hongkong）
+
+```bash
+STORAGE_BACKEND=s3
+S3_PROVIDER=aliyun_oss
+S3_REGION=cn-hongkong
+S3_BUCKET=hgoj
+S3_PREFIX=assets
+S3_ENDPOINT=https://s3.oss-cn-hongkong.aliyuncs.com  # S3 兼容服务地址
+S3_DISABLE_BULK_DELETE=1
+```
+
+后端会自动转换为 object_store 需要的 virtual-host endpoint：`https://hgoj.s3.oss-cn-hongkong.aliyuncs.com`。OSS 不支持 path-style（403 `SecondLevelDomainForbidden`）与批量 DeleteObjects；桶保持私有，读取统一经 API 代理。RAM 只授予目标 bucket/prefix 的 PutObject/GetObject/DeleteObject/HeadObject，不授予 DeleteBucket。
+
+### 8.5 迁移与清理
+
+- 后台创建“迁移到 S3/本地”任务：复制原图+缩略图并切读，**源对象保留**。
+- 源对象清理由管理员手动完成（S3 lifecycle 或 `rm`）。
+- 未绑定资源 24h、回收站 30 天、待审头像 7 天由后台任务自动处理。
+
+### 8.6 直传票据与 CORS
+
+题目包（≤256MB）可走一次性直传票据绕过 Cloudflare Worker：
+
+```bash
+PACKAGE_DIRECT_BASE_URL=https://api.hgoj.ac
+PACKAGE_DIRECT_ORIGINS=https://oj.hgoj.ac,https://hgoj.ac
+```
+
+直连 API 必须 HTTPS 且可被浏览器访问；Caddy/Cloudflare 需允许 256MB 上传。本地无独立 API 域名时留空 `PACKAGE_DIRECT_BASE_URL` 走同源。
+
+### 8.7 assets.hgoj.ac（本期仅预留）
+
+本期不参与读取：DNS-only CNAME → `hgoj.oss-cn-hongkong.aliyuncs.com`，准备 TLS 证书即可。正式接 CDN 时再切橙云并配置回源。

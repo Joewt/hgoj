@@ -61,8 +61,9 @@ pub struct UserInfo {
     pub must_change_password: bool,
     pub points_balance: i32,
     pub lifetime_points: i32,
-    /// Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`.
+    /// Custom asset URL when approved, otherwise Gravatar-compatible (`d=404`) or `null`.
     pub avatar_url: Option<String>,
+    pub avatar_is_custom: bool,
     pub bio: Option<String>,
 }
 
@@ -70,7 +71,9 @@ impl UserInfo {
     /// Build user info with `avatar_url` resolved from the site avatar provider.
     pub fn with_site(u: &UserRow, site: &SiteSettings) -> Self {
         let mut info = Self::from(u);
-        info.avatar_url = hgoj_domain::avatar_url(site.avatar_provider, &u.email);
+        info.avatar_url =
+            hgoj_domain::avatar_url(site.avatar_provider, &u.email, u.avatar_asset_public_id);
+        info.avatar_is_custom = u.avatar_asset_public_id.is_some();
         info
     }
 }
@@ -89,6 +92,7 @@ impl From<&UserRow> for UserInfo {
             points_balance: u.points_balance,
             lifetime_points: u.lifetime_points,
             avatar_url: None,
+            avatar_is_custom: false,
             bio: u.bio.clone(),
         }
     }

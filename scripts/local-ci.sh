@@ -207,13 +207,14 @@ run_backend_stage() {
 run_integration_stage() {
   local arch="$1"
   echo ""
-  echo "================ [Stage: integration | linux/${arch}] Docker PG18 + Redis7 后端集成测试 ================"
+  echo "================ [Stage: integration | linux/${arch}] Docker PG18 + Redis7 + SILO 后端集成测试 ================"
   local net="hgoj-ci-net-${arch}-$$"
   local pg="hgoj-ci-pg-${arch}-$$"
   local rds="hgoj-ci-redis-${arch}-$$"
+  local silo="hgoj-ci-silo-${arch}-$$"
 
   cleanup_int() {
-    docker rm -f "$pg" "$rds" >/dev/null 2>&1 || true
+    docker rm -f "$pg" "$rds" "$silo" >/dev/null 2>&1 || true
     docker network rm "$net" >/dev/null 2>&1 || true
   }
   trap cleanup_int RETURN
@@ -224,15 +225,22 @@ run_integration_stage() {
     postgres:18-alpine >/dev/null
   docker run -d --name "$rds" --network "$net" \
     redis:7-alpine >/dev/null
+  docker run -d --name "$silo" --network "$net" \
+    -e MINIO_ROOT_USER=minioadmin -e MINIO_ROOT_PASSWORD=minioadmin \
+    pgsty/silo:latest server /data --address :9000 --console-address :9001 >/dev/null
 
-  echo "--> Waiting for PostgreSQL 18 & Redis 7..."
+  echo "--> Waiting for PostgreSQL 18, Redis 7 & SILO..."
   for _ in $(seq 1 30); do
     if docker exec "$pg" pg_isready -U hgoj -d hgoj_test >/dev/null 2>&1 && \
-       docker exec "$rds" redis-cli ping >/dev/null 2>&1; then
+       docker exec "$rds" redis-cli ping >/dev/null 2>&1 && \
+       docker exec "$silo" mc alias set local http://127.0.0.1:9000 minioadmin minioadmin >/dev/null 2>&1; then
       break
     fi
     sleep 1
   done
+
+  echo "--> Creating SILO test bucket hgoj-test..."
+  docker exec "$silo" mc mb --ignore-existing local/hgoj-test >/dev/null
 
   docker run --rm \
     --platform "linux/${arch}" \
@@ -247,13 +255,21 @@ run_integration_stage() {
     -e CI_REQUIRE_INTEGRATION=1 \
     -e TEST_DATABASE_URL="postgres://hgoj:hgoj@${pg}:5432/hgoj_test" \
     -e TEST_REDIS_URL="redis://${rds}:6379" \
+    -e TEST_S3_ENDPOINT="http://${silo}:9000" \
+    -e TEST_S3_BUCKET=hgoj-test \
+    -e TEST_S3_REGION=us-east-1 \
+    -e TEST_S3_ACCESS_KEY=minioadmin \
+    -e TEST_S3_SECRET_KEY=minioadmin \
+    -e STORAGE_MATRIX_TARGET=s3 \
     "${IMAGE_REPO}:${arch}" bash -euo pipefail -c '
       cd /workspace/backend
       echo "--> [integration] hgoj-db db_integration"
       cargo test -p hgoj-db --test db_integration -- --test-threads=1
       echo "--> [integration] hgoj-api api_integration"
       cargo test -p hgoj-api --test api_integration -- --test-threads=1
-      echo "✓ PG18 + Redis7 集成测试通过"
+      echo "--> [integration] SILO storage matrix"
+      cargo test -p hgoj-api --test storage_matrix -- --test-threads=1
+      echo "✓ PG18 + Redis7 + SILO 集成测试通过"
     '
 }
 

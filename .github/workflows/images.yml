@@ -50,6 +50,10 @@ jobs:
               -t "$REGISTRY/$NAMESPACE/hgoj-mirror/$name:$tag" \
               "docker.io/library/$src"
           done
+          echo "Mirroring docker.io/rustfs/rustfs:latest -> $REGISTRY/$NAMESPACE/hgoj-mirror/rustfs:latest"
+          docker buildx imagetools create \
+            -t "$REGISTRY/$NAMESPACE/hgoj-mirror/rustfs:latest" \
+            "docker.io/rustfs/rustfs:latest"
 
   api:
     if: ${{ inputs.image_tag != '' }}

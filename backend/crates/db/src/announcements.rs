@@ -1,6 +1,6 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use utoipa::ToSchema;
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
@@ -144,6 +144,91 @@ pub async fn delete_announcement(pool: &PgPool, id: i64) -> Result<bool, sqlx::E
     let res = sqlx::query("DELETE FROM announcements WHERE id = $1")
         .bind(id)
         .execute(pool)
+        .await?;
+    Ok(res.rows_affected() > 0)
+}
+
+/// Insert an announcement inside an existing transaction (for atomic asset reference sync).
+pub async fn create_announcement_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    author_id: i64,
+    title: &str,
+    content_md: &str,
+    is_pinned: bool,
+    is_visible: bool,
+) -> Result<i64, sqlx::Error> {
+    let (id,): (i64,) = sqlx::query_as(
+        r#"
+        INSERT INTO announcements (author_id, title, content_md, is_pinned, is_visible)
+        VALUES ($1, $2, $3, $4, $5)
+        RETURNING id
+        "#,
+    )
+    .bind(author_id)
+    .bind(title)
+    .bind(content_md)
+    .bind(is_pinned)
+    .bind(is_visible)
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok(id)
+}
+
+pub async fn get_announcement_by_id_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: i64,
+) -> Result<Option<AnnouncementRow>, sqlx::Error> {
+    sqlx::query_as::<_, AnnouncementRow>(
+        r#"
+        SELECT a.id, a.author_id, u.nickname AS author_nickname, a.title, a.content_md,
+               a.is_pinned, a.is_visible, a.published_at
+        FROM announcements a
+        LEFT JOIN users u ON u.id = a.author_id
+        WHERE a.id = $1
+        "#,
+    )
+    .bind(id)
+    .fetch_optional(&mut **tx)
+    .await
+}
+
+/// Update an announcement inside an existing transaction (for atomic asset reference sync).
+pub async fn update_announcement_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: i64,
+    title: Option<&str>,
+    content_md: Option<&str>,
+    is_pinned: Option<bool>,
+    is_visible: Option<bool>,
+) -> Result<Option<AnnouncementRow>, sqlx::Error> {
+    let existing = get_announcement_by_id_tx(tx, id).await?;
+    let Some(existing) = existing else {
+        return Ok(None);
+    };
+    sqlx::query(
+        r#"
+        UPDATE announcements
+        SET title = $2, content_md = $3, is_pinned = $4, is_visible = $5
+        WHERE id = $1
+        "#,
+    )
+    .bind(id)
+    .bind(title.unwrap_or(&existing.title))
+    .bind(content_md.unwrap_or(&existing.content_md))
+    .bind(is_pinned.unwrap_or(existing.is_pinned))
+    .bind(is_visible.unwrap_or(existing.is_visible))
+    .execute(&mut **tx)
+    .await?;
+    get_announcement_by_id_tx(tx, id).await
+}
+
+pub async fn delete_announcement_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: i64,
+) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query("DELETE FROM announcements WHERE id = $1")
+        .bind(id)
+        .execute(&mut **tx)
         .await?;
     Ok(res.rows_affected() > 0)
 }

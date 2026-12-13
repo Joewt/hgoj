@@ -1,3 +1,4 @@
+pub mod assets;
 pub mod audit;
 pub mod comments;
 pub mod contest_rules;
@@ -14,6 +15,16 @@ pub mod sim;
 pub mod solutions;
 pub mod types;
 
+pub use assets::{
+    asset_markdown, asset_thumb_url, asset_url, custom_avatar_url, evaluate_asset_binding,
+    ext_for_mime, extract_asset_public_ids, is_avatar_image_mime, kind_for_mime, sanitize_filename,
+    AssetBindingOutcome, AssetKind, AssetReviewStatus, AssetScope, S3AddressingStyle, S3Provider,
+    StorageBackend, ATTACHMENT_MAX_BYTES, AVATAR_EDGE, AVATAR_MAX_BYTES,
+    DEFAULT_AVATAR_PENDING_TTL_DAYS, DEFAULT_AVATAR_RATE_PER_DAY, DEFAULT_MAX_TOTAL_BYTES,
+    DEFAULT_MIN_FREE_BYTES, DEFAULT_TRASH_RETENTION_DAYS, DEFAULT_UNBOUND_TTL_HOURS,
+    DEFAULT_UPLOAD_RATE_PER_MIN, DEFAULT_WARN_PERCENT, IMAGE_MAX_BYTES, MAX_IMAGE_EDGE,
+    MAX_IMAGE_PIXELS, MAX_ORIGINAL_NAME_CHARS, PACKAGE_MAX_BYTES, THUMB_EDGE,
+};
 pub use audit::{
     AuditActor, AuditActorKind, AuditCategory, AuditEvent, AuditOutcome, AuditRequestContext,
     AuditSeverity, AuditSource, AuditTarget, AUDIT_EVENT_VERSION,

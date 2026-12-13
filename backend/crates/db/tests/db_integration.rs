@@ -2412,3 +2412,214 @@ async fn v3_18_solutions_notifications_samples_and_sessions() {
         .unwrap();
     assert_eq!(lang, None);
 }
+
+#[tokio::test]
+async fn v3_19_asset_library_avatars_and_migration_jobs() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+    let suffix = &Uuid::new_v4().simple().to_string()[..8];
+    let user = make_user(&pool, &format!("asset{suffix}"), UserRole::Admin).await;
+
+    fn leaked(value: String) -> &'static str {
+        Box::leak(value.into_boxed_str())
+    }
+    let new_asset = |name: &'static str,
+                     scope: hgoj_domain::AssetScope,
+                     status: hgoj_domain::AssetReviewStatus| {
+        hgoj_db::assets::NewAsset {
+            kind: hgoj_domain::AssetKind::Image,
+            mime: "image/png",
+            ext: "png",
+            original_name: name,
+            object_key: leaked(format!("2026/12/{}.png", Uuid::new_v4())),
+            storage_backend: hgoj_domain::StorageBackend::Local,
+            size_bytes: 1234,
+            width: Some(10),
+            height: Some(10),
+            sha256: leaked(format!("{:x}", 42u8)),
+            scope_type: scope,
+            scope_id: Some(user.id),
+            review_status: status,
+            uploaded_by: Some(user.id),
+        }
+    };
+
+    // Internal id and public id are independent; public ids are UUIDv4 and unique.
+    let first = hgoj_db::assets::insert_asset(
+        &pool,
+        &new_asset(
+            "first.png",
+            hgoj_domain::AssetScope::Problem,
+            hgoj_domain::AssetReviewStatus::Approved,
+        ),
+    )
+    .await
+    .unwrap();
+    let second = hgoj_db::assets::insert_asset(
+        &pool,
+        &new_asset(
+            "second.png",
+            hgoj_domain::AssetScope::Problem,
+            hgoj_domain::AssetReviewStatus::Approved,
+        ),
+    )
+    .await
+    .unwrap();
+    assert_ne!(first.id, second.id);
+    assert_ne!(first.public_id, second.public_id);
+    assert_eq!(first.public_id.get_version_num(), 4);
+    assert!(
+        hgoj_db::assets::find_asset_by_public_id(&pool, first.public_id)
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    // Variants, explicit references and reference-protection counters.
+    hgoj_db::assets::insert_variant(
+        &pool,
+        first.id,
+        &hgoj_db::assets::NewVariant {
+            variant: "thumb",
+            mime: "image/webp",
+            object_key: &format!("2026/12/{}.thumb.webp", Uuid::new_v4()),
+            storage_backend: hgoj_domain::StorageBackend::Local,
+            size_bytes: 99,
+            width: Some(5),
+            height: Some(5),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        hgoj_db::assets::list_variants(&pool, first.id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+
+    let mut tx = pool.begin().await.unwrap();
+    hgoj_db::assets::insert_reference_tx(&mut tx, first.id, "problem", 424242, "statement_md")
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(
+        hgoj_db::assets::count_references(&pool, first.id)
+            .await
+            .unwrap(),
+        1
+    );
+
+    // Trash → restore → soft-deleted visibility → purge.
+    assert!(
+        hgoj_db::assets::soft_delete_asset(&pool, second.public_id, Some(user.id))
+            .await
+            .unwrap()
+            .unwrap()
+            .deleted_at
+            .is_some()
+    );
+    assert!(hgoj_db::assets::restore_asset(&pool, second.public_id)
+        .await
+        .unwrap()
+        .unwrap()
+        .deleted_at
+        .is_none());
+
+    let usage = hgoj_db::assets::usage_summary(&pool, 0).await.unwrap();
+    assert!(usage.total_bytes >= 2468);
+
+    // Assets referenced by a target are enumerable for package export.
+    let referenced = hgoj_db::assets::assets_for_target(&pool, "problem", 424242)
+        .await
+        .unwrap();
+    assert_eq!(referenced.len(), 1);
+    assert_eq!(referenced[0].public_id, first.public_id);
+
+    // Only one pending avatar per user is allowed by the partial unique index.
+    let pending = hgoj_db::assets::insert_asset(
+        &pool,
+        &new_asset(
+            "avatar.webp",
+            hgoj_domain::AssetScope::Avatar,
+            hgoj_domain::AssetReviewStatus::Pending,
+        ),
+    )
+    .await
+    .unwrap();
+    let duplicate = hgoj_db::assets::insert_asset(
+        &pool,
+        &new_asset(
+            "avatar2.webp",
+            hgoj_domain::AssetScope::Avatar,
+            hgoj_domain::AssetReviewStatus::Pending,
+        ),
+    )
+    .await;
+    assert!(
+        duplicate.is_err(),
+        "pending avatar partial index must reject duplicates"
+    );
+
+    let mut tx = pool.begin().await.unwrap();
+    hgoj_db::assets::approve_avatar_tx(&mut tx, pending.id, user.id)
+        .await
+        .unwrap();
+    hgoj_db::users::set_user_avatar_tx(&mut tx, user.id, pending.id, pending.public_id)
+        .await
+        .unwrap();
+    hgoj_db::assets::insert_reference_tx(&mut tx, pending.id, "user", user.id, "avatar")
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+
+    let refreshed = hgoj_db::users::find_by_id(&pool, user.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(refreshed.avatar_asset_id, Some(pending.id));
+    assert_eq!(refreshed.avatar_asset_public_id, Some(pending.public_id));
+    assert_eq!(
+        hgoj_db::assets::count_pending_avatars(&pool).await.unwrap(),
+        0
+    );
+
+    // Migration jobs record a target and can be canceled before completion.
+    let job = hgoj_db::assets::create_migration_job(
+        &pool,
+        hgoj_domain::StorageBackend::S3,
+        Some(user.id),
+    )
+    .await
+    .unwrap();
+    assert_eq!(job.status, "pending");
+    let canceled = hgoj_db::assets::cancel_migration_job(&pool, job.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(canceled.status, "canceled");
+
+    // Cleanup: remove references then purge both original assets.
+    let mut tx = pool.begin().await.unwrap();
+    hgoj_db::assets::delete_references_for_target_tx(&mut tx, "problem", 424242)
+        .await
+        .unwrap();
+    hgoj_db::assets::delete_references_for_target_tx(&mut tx, "user", user.id)
+        .await
+        .unwrap();
+    hgoj_db::users::clear_user_avatar_tx(&mut tx, user.id)
+        .await
+        .unwrap();
+    tx.commit().await.unwrap();
+    assert!(hgoj_db::assets::purge_asset_row(&pool, first.id)
+        .await
+        .unwrap());
+    assert!(hgoj_db::assets::purge_asset_row(&pool, second.id)
+        .await
+        .unwrap());
+    assert!(hgoj_db::assets::purge_asset_row(&pool, pending.id)
+        .await
+        .unwrap());
+}

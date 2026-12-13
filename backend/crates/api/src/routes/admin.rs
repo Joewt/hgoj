@@ -4,20 +4,21 @@ use crate::routes::problems::{
     normalize_sort, normalize_status_filter, parse_difficulties, parse_slug_list, ListProblemsQuery,
 };
 use crate::state::AppState;
+use crate::storage::service::{cascade_content_delete_tx, sync_content_references_tx};
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use hgoj_db::models::{LanguageRow, ProblemRow, ProblemSummaryRow};
 use hgoj_db::problems::{
-    count_problem_submissions, create_problem, delete_problem, get_problem_by_id, list_problems,
-    update_problem, update_spj_metadata, update_testdata_metadata, CreateProblemInput,
-    ProblemListFilter, UpdateProblemInput,
+    count_problem_submissions, create_problem_tx, delete_problem_tx, get_problem_by_id,
+    list_problems, update_problem_tx, update_spj_metadata, update_testdata_metadata,
+    CreateProblemInput, ProblemListFilter, UpdateProblemInput,
 };
 use hgoj_db::settings::{list_languages, update_language};
 use hgoj_db::submissions::rejudge_by_scope;
 use hgoj_db::taxonomy::bank_exists;
-use hgoj_domain::{AppError, PaginatedResponse};
+use hgoj_domain::{AppError, AssetScope, PaginatedResponse};
 use hgoj_sandbox::compile::compile_spj;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -215,8 +216,24 @@ pub async fn admin_create_problem(
             &req.sample_output,
         )?;
 
-    let problem = create_problem(
-        &state.pool,
+    let mut samples_text = String::new();
+    for sample in &normalized_samples {
+        if !sample.explanation.is_empty() {
+            samples_text.push_str(&sample.explanation);
+            samples_text.push('\n');
+        }
+    }
+    let fields = [
+        ("statement_md", req.statement_md.as_str()),
+        ("input_md", req.input_md.as_str()),
+        ("output_md", req.output_md.as_str()),
+        ("hint_md", req.hint_md.as_str()),
+        ("samples", samples_text.as_str()),
+    ];
+
+    let mut tx = state.pool.begin().await?;
+    let inserted = create_problem_tx(
+        &mut tx,
         CreateProblemInput {
             title: req.title.trim(),
             statement_md: &req.statement_md,
@@ -238,6 +255,20 @@ pub async fn admin_create_problem(
         },
     )
     .await?;
+    sync_content_references_tx(
+        &mut tx,
+        "problem",
+        inserted.id,
+        AssetScope::Problem,
+        req.is_visible,
+        true,
+        &fields,
+    )
+    .await?;
+    tx.commit().await?;
+    let problem = get_problem_by_id(&state.pool, inserted.id, true)
+        .await?
+        .ok_or_else(|| AppError::Internal("created problem missing after commit".to_string()))?;
 
     let mut resp = (StatusCode::CREATED, Json(&problem)).into_response();
     resp.headers_mut().insert(
@@ -295,9 +326,49 @@ pub async fn admin_update_problem(
         hgoj_domain::validate_problem_samples(samples)?;
     }
 
+    let existing = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    let next_visible = req.is_visible.unwrap_or(existing.is_visible);
+    let next_statement = req
+        .statement_md
+        .clone()
+        .unwrap_or_else(|| existing.statement_md.clone());
+    let next_input = req
+        .input_md
+        .clone()
+        .unwrap_or_else(|| existing.input_md.clone());
+    let next_output = req
+        .output_md
+        .clone()
+        .unwrap_or_else(|| existing.output_md.clone());
+    let next_hint = req
+        .hint_md
+        .clone()
+        .unwrap_or_else(|| existing.hint_md.clone());
+    let next_samples = req
+        .samples
+        .clone()
+        .unwrap_or_else(|| existing.samples.clone());
+    let mut samples_text = String::new();
+    for sample in &next_samples {
+        if !sample.explanation.is_empty() {
+            samples_text.push_str(&sample.explanation);
+            samples_text.push('\n');
+        }
+    }
+    let fields = [
+        ("statement_md", next_statement.as_str()),
+        ("input_md", next_input.as_str()),
+        ("output_md", next_output.as_str()),
+        ("hint_md", next_hint.as_str()),
+        ("samples", samples_text.as_str()),
+    ];
+
     let source_ref = req.source.as_ref().map(|opt| opt.as_deref());
-    let updated = update_problem(
-        &state.pool,
+    let mut tx = state.pool.begin().await?;
+    update_problem_tx(
+        &mut tx,
         id,
         UpdateProblemInput {
             title: req.title.as_deref().map(str::trim),
@@ -317,10 +388,24 @@ pub async fn admin_update_problem(
             is_special_judge: req.is_special_judge,
             is_visible: req.is_visible,
         },
+        &existing,
     )
     .await?
     .ok_or_else(|| AppError::not_found("题目不存在"))?;
-
+    sync_content_references_tx(
+        &mut tx,
+        "problem",
+        id,
+        AssetScope::Problem,
+        next_visible,
+        true,
+        &fields,
+    )
+    .await?;
+    tx.commit().await?;
+    let updated = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
     Ok(Json(updated))
 }
 
@@ -337,7 +422,7 @@ pub async fn admin_delete_problem(
     Path(id): Path<i64>,
 ) -> ApiResult<StatusCode> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, _user) = require_admin(&ctx)?;
+    let (session, user) = require_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
     let sub_count = count_problem_submissions(&state.pool, id).await?;
@@ -348,7 +433,10 @@ pub async fn admin_delete_problem(
         .into());
     }
 
-    let deleted = delete_problem(&state.pool, id).await?;
+    let mut tx = state.pool.begin().await?;
+    cascade_content_delete_tx(&mut tx, "problem", id, user.id).await?;
+    let deleted = delete_problem_tx(&mut tx, id).await?;
+    tx.commit().await?;
     if !deleted {
         return Err(AppError::not_found("题目不存在").into());
     }

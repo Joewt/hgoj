@@ -20,6 +20,8 @@ export default {
     solution_featured: 'Featured',
     content_moderated: 'Moderation',
     points_changed: 'Points',
+    avatar_approved: 'Avatar approved',
+    avatar_rejected: 'Avatar rejected',
     security_alert: 'Security',
   },
   events: {
@@ -37,6 +39,11 @@ export default {
     passwordReset: 'Your password was reset via email code and all prior sessions were revoked',
     emailChanged: 'Your linked email was changed to {newEmail} and other sessions were signed out',
     sessionsRevoked: 'You signed out {count} other active session(s)',
+    avatarApproved: 'Your custom avatar was approved and is now live site-wide',
+    avatarRejected: 'Your custom avatar was rejected (reason: {reason})',
+    avatarExpired: 'Your pending avatar expired after 7 days and was returned',
+    avatarReset: 'An administrator reset your custom avatar',
+    packageImported: 'Problem package imported (problem #{problem_id})',
     fallback: 'You have a new notification',
   },
 }

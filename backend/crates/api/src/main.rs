@@ -28,6 +28,7 @@ async fn main() -> Result<()> {
         .filter(|s| !s.trim().is_empty());
     let bind_addr = env_or("BIND_ADDR", "0.0.0.0:8080");
     let problems_data_dir = PathBuf::from(env_or("PROBLEMS_DATA_DIR", "/data/problems"));
+    let assets_data_dir = PathBuf::from(env_or("ASSETS_DATA_DIR", "/data/assets"));
     let cookie_secure = env_bool("COOKIE_SECURE", false);
     let bootstrap_judge_token = std::env::var("JUDGE_BOOTSTRAP_TOKEN")
         .ok()
@@ -36,6 +37,7 @@ async fn main() -> Result<()> {
     let sim_threshold: i16 = env_or("JUDGE_SIM_THRESHOLD", "75").parse().unwrap_or(75);
 
     std::fs::create_dir_all(&problems_data_dir)?;
+    std::fs::create_dir_all(&assets_data_dir)?;
 
     let pool = hgoj_db::connect_pool(&database_url, 20).await?;
     hgoj_db::run_migrations(&pool).await?;
@@ -97,6 +99,7 @@ async fn main() -> Result<()> {
     let state = AppState::new(
         pool.clone(),
         problems_data_dir,
+        assets_data_dir,
         cookie_secure,
         redis,
         bootstrap_judge_token,

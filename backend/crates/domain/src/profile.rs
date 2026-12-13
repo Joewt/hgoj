@@ -40,9 +40,17 @@ impl AvatarProvider {
     }
 }
 
-/// Build the avatar URL for an email. Uses SHA-256 of the trimmed, lowercased email and `d=404`
-/// so clients can detect "no avatar" and fall back to a local identicon. The raw email never leaves the server.
-pub fn avatar_url(provider: AvatarProvider, email: &str) -> Option<String> {
+/// Build the avatar URL for a user. A custom, approved asset public id always wins; otherwise the
+/// configured Gravatar-compatible provider is used (SHA-256 of the trimmed, lowercased email with
+/// `d=404` so clients can detect "no avatar" and fall back to a local identicon).
+pub fn avatar_url(
+    provider: AvatarProvider,
+    email: &str,
+    custom_asset_public_id: Option<uuid::Uuid>,
+) -> Option<String> {
+    if let Some(public_id) = custom_asset_public_id {
+        return Some(crate::assets::asset_url(public_id));
+    }
     let normalized = email.trim().to_lowercase();
     if normalized.is_empty() {
         return None;
@@ -102,8 +110,8 @@ mod tests {
 
     #[test]
     fn avatar_url_normalizes_and_respects_provider() {
-        let a = avatar_url(AvatarProvider::Cravatar, "  Foo@Example.COM ").unwrap();
-        let b = avatar_url(AvatarProvider::Cravatar, "foo@example.com").unwrap();
+        let a = avatar_url(AvatarProvider::Cravatar, "  Foo@Example.COM ", None).unwrap();
+        let b = avatar_url(AvatarProvider::Cravatar, "foo@example.com", None).unwrap();
         assert_eq!(a, b);
         assert!(a.starts_with("https://cravatar.cn/avatar/"));
         assert!(a.ends_with("?d=404&s=320"));
@@ -116,10 +124,24 @@ mod tests {
         assert_eq!(hash.len(), 64);
         assert!(!a.contains("example"));
 
-        let g = avatar_url(AvatarProvider::Gravatar, "foo@example.com").unwrap();
+        let g = avatar_url(AvatarProvider::Gravatar, "foo@example.com", None).unwrap();
         assert!(g.starts_with("https://www.gravatar.com/avatar/"));
-        assert_eq!(avatar_url(AvatarProvider::None, "foo@example.com"), None);
-        assert_eq!(avatar_url(AvatarProvider::Cravatar, "   "), None);
+        assert_eq!(
+            avatar_url(AvatarProvider::None, "foo@example.com", None),
+            None
+        );
+        assert_eq!(avatar_url(AvatarProvider::Cravatar, "   ", None), None);
+
+        // Approved custom asset always wins over the provider fallback.
+        let public_id = uuid::Uuid::new_v4();
+        assert_eq!(
+            avatar_url(AvatarProvider::None, "foo@example.com", Some(public_id)),
+            Some(format!("/api/v1/assets/{public_id}"))
+        );
+        assert_eq!(
+            avatar_url(AvatarProvider::Cravatar, "foo@example.com", Some(public_id)),
+            Some(format!("/api/v1/assets/{public_id}"))
+        );
     }
 
     #[test]

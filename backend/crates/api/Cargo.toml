@@ -17,10 +17,13 @@ name = "hgoj-admin"
 path = "src/bin/hgoj_admin.rs"
 
 [dependencies]
+aes-gcm = { workspace = true }
 anyhow = { workspace = true }
 argon2 = { workspace = true }
+async-trait = { workspace = true }
 axum = { workspace = true }
 base64 = { workspace = true }
+bytes = { workspace = true }
 chrono = { workspace = true }
 clap = { workspace = true }
 futures-util = { workspace = true }
@@ -29,7 +32,11 @@ hgoj-db = { workspace = true }
 hgoj-domain = { workspace = true }
 hgoj-sandbox = { workspace = true }
 image = { workspace = true }
+infer = { workspace = true }
+kamadak-exif = { workspace = true }
 lettre = { workspace = true }
+libc = { workspace = true }
+object_store = { workspace = true }
 rand = { workspace = true }
 redis = { workspace = true }
 reqwest = { workspace = true }

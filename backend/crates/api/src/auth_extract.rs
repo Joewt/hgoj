@@ -267,6 +267,8 @@ mod tests {
             comment_muted_until: None,
             comment_mute_reason: String::new(),
             bio: None,
+            avatar_asset_id: None,
+            avatar_asset_public_id: None,
             created_at: Utc::now(),
             last_login_at: None,
         }

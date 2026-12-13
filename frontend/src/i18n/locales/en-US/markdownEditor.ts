@@ -1,0 +1,23 @@
+export default {
+  toolbar: 'Markdown toolbar',
+  bold: 'Bold',
+  italic: 'Italic',
+  code: 'Inline code',
+  heading: 'Heading',
+  link: 'Link',
+  image: 'Upload image',
+  attachment: 'Upload attachment',
+  preview: 'Preview',
+  edit: 'Edit',
+  uploading: 'Uploading {percent}%',
+  sampleText: 'text',
+  sampleCode: 'code',
+  hint: 'Paste or drop images/attachments. Images png/jpeg/webp/gif ≤5MB, attachments pdf/zip ≤20MB.',
+  messages: { uploaded: 'Uploaded' },
+  errors: {
+    imageTooLarge: 'Images must be 5MB or less',
+    attachmentTooLarge: 'Attachments must be 20MB or less',
+    unsupported: 'Only PNG/JPEG/WebP/GIF, PDF and ZIP are supported',
+    uploadFailed: 'Upload failed',
+  },
+}

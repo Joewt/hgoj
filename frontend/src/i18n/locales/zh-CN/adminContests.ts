@@ -154,4 +154,12 @@ export default {
     updateFailed: '更新失败',
     saveProblemsFailed: '保存赛题失败',
   },
+  assets: {
+    manage: '管理本比赛资源',
+    title: '本比赛资源',
+    empty: '暂无比赛资源',
+    deleteConfirm: '确定删除该资源吗？若仍被引用将失败。',
+    deleteTitle: '删除资源',
+    deleted: '资源已删除',
+  },
 }

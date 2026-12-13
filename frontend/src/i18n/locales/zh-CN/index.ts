@@ -38,6 +38,9 @@ import adminComments from './adminComments'
 import adminLanguages from './adminLanguages'
 import adminProblemData from './adminProblemData'
 import adminAudit from './adminAudit'
+import adminAssets from './adminAssets'
+import adminAvatars from './adminAvatars'
+import markdownEditor from './markdownEditor'
 
 export const messages = {
   common,
@@ -79,6 +82,9 @@ export const messages = {
   adminLanguages,
   adminProblemData,
   adminAudit,
+  adminAssets,
+  adminAvatars,
+  markdownEditor,
 }
 
 export type MessageSchema = typeof messages

@@ -12,6 +12,8 @@ import {
   type ScoringRule,
 } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
+import MarkdownEditor from '@/components/MarkdownEditor.vue'
+import { assetThumbUrl, formatBytes, type AdminAssetItem } from '@/api/assets'
 import { useAuthStore } from '@/stores/auth'
 import ProblemSelector, { type ProblemOption } from '@/components/selectors/ProblemSelector.vue'
 import ContestRuleEditor from '@/components/contest/ContestRuleEditor.vue'
@@ -27,6 +29,10 @@ const languages = ref<LanguageRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
+
+const assetsVisible = ref(false)
+const assetsLoading = ref(false)
+const contestAssets = ref<AdminAssetItem[]>([])
 
 const dialogVisible = ref(false)
 const editingId = ref<number | null>(null)
@@ -411,6 +417,32 @@ function scoringTagLabel(rule: ScoringRule): string {
 }
 
 watch(page, fetchList)
+async function openAssets() {
+  if (!editingId.value) return
+  assetsVisible.value = true
+  assetsLoading.value = true
+  try {
+    const { data } = await api.GET('/api/v1/contests/{id}/assets', {
+      params: { path: { id: editingId.value } },
+    })
+    contestAssets.value = data ?? []
+  } finally {
+    assetsLoading.value = false
+  }
+}
+
+async function deleteContestAsset(row: AdminAssetItem) {
+  try {
+    await ElMessageBox.confirm(t('adminContests.assets.deleteConfirm'), t('adminContests.assets.deleteTitle'), { type: 'warning' })
+    const { error } = await api.DELETE('/api/v1/assets/{public_id}', { params: { path: { public_id: row.public_id } } })
+    if (error) throw new Error(extractApiError(error, 'common.hints.deleteFailed'))
+    ElMessage.success(t('adminContests.assets.deleted'))
+    await openAssets()
+  } catch (e: unknown) {
+    if (e !== 'cancel') ElMessage.error(e instanceof Error ? e.message : t('common.hints.deleteFailed'))
+  }
+}
+
 onMounted(async () => {
   const [, langRes] = await Promise.all([fetchList(), api.GET('/api/v1/languages')])
   if (langRes.data) languages.value = langRes.data
@@ -553,7 +585,8 @@ onMounted(async () => {
           </el-select>
         </el-form-item>
         <el-form-item :label="t('adminContests.dialog.descriptionMd')">
-          <el-input v-model="form.description_md" type="textarea" :rows="4" />
+          <MarkdownEditor v-model="form.description_md" :rows="6" purpose="contest" :scope-id="editingId" />
+          <el-button v-if="editingId" class="assets-button" @click="openAssets">{{ t('adminContests.assets.manage') }}</el-button>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -561,6 +594,32 @@ onMounted(async () => {
         <el-button type="primary" :loading="saving" @click="handleSave">{{ t('common.actions.save') }}</el-button>
       </template>
     </el-dialog>
+
+    <el-drawer v-model="assetsVisible" :title="t('adminContests.assets.title')" size="480px">
+      <div v-loading="assetsLoading">
+        <el-empty v-if="!contestAssets.length" :description="t('adminContests.assets.empty')" />
+        <el-table v-else :data="contestAssets" size="small">
+          <el-table-column :label="t('adminAssets.columns.preview')" width="72">
+            <template #default="{ row }">
+              <img v-if="row.kind === 'image'" :src="assetThumbUrl(row.public_id)" :alt="row.original_name" class="asset-thumb" />
+              <span v-else>{{ row.ext.toUpperCase() }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminAssets.columns.name')" min-width="150">
+            <template #default="{ row }">
+              <div>{{ row.original_name }}</div>
+              <div class="mono small">{{ row.public_id.slice(0, 8) }} · {{ formatBytes(row.size_bytes) }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('adminAssets.columns.references')" width="80" prop="reference_count" />
+          <el-table-column :label="t('common.fields.actions')" width="80" align="right">
+            <template #default="{ row }">
+              <el-button size="small" type="danger" plain :icon="Delete" @click="deleteContestAsset(row)" />
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </el-drawer>
 
     <el-dialog
       v-model="probsDialogVisible"
@@ -668,5 +727,18 @@ onMounted(async () => {
   background: var(--bg-surface);
   cursor: pointer;
   flex-shrink: 0;
+}
+.assets-button {
+  margin-top: var(--space-2);
+}
+.asset-thumb {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+}
+.small {
+  font-size: var(--fs-xs);
 }
 </style>

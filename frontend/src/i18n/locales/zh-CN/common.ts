@@ -57,6 +57,7 @@ export default {
     inputPlaceholder: '请输入',
     optional: '（可选）',
     clickToRefresh: '点击刷新',
+    copyFailed: '复制失败',
     operationFailed: '操作失败',
     saveFailed: '保存失败',
     deleteFailed: '删除失败',

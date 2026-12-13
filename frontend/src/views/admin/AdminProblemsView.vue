@@ -12,6 +12,7 @@ import {
   Download,
   PriceTag,
 } from '@element-plus/icons-vue'
+import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import {
   api,
   extractApiError,
@@ -63,6 +64,8 @@ const initialSolutionsLocked = ref(false)
 const saving = ref(false)
 const importingFps = ref(false)
 const fpsInputRef = ref<HTMLInputElement | null>(null)
+const importingPackage = ref(false)
+const packageInputRef = ref<HTMLInputElement | null>(null)
 const form = reactive({
   title: '',
   difficulty: 0,
@@ -369,6 +372,57 @@ function exportFps(id: number) {
   window.open(`/api/v1/admin/problems/${id}/export/fps`, '_blank')
 }
 
+async function exportPackage(id: number) {
+  const { data, error } = await api.POST('/api/v1/admin/problems/{id}/export/package/ticket', {
+    params: { path: { id } },
+  })
+  if (error || !data) {
+    ElMessage.error(extractApiError(error, 'adminProblems.package.exportFailed'))
+    return
+  }
+  window.open(data.url, '_blank', 'noopener')
+}
+
+async function onPackageSelected(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  importingPackage.value = true
+  try {
+    const { data: ticket, error } = await api.POST('/api/v1/admin/problems/import/package/ticket')
+    if (error || !ticket) throw new Error(extractApiError(error, 'adminProblems.package.ticketFailed'))
+    const result = await new Promise<{ problem_id: number; title: string }>((resolve, reject) => {
+      const form = new FormData()
+      form.append('file', file, file.name)
+      const xhr = new XMLHttpRequest()
+      xhr.open('POST', ticket.url)
+      xhr.setRequestHeader('Authorization', `Bearer ${ticket.ticket}`)
+      xhr.onerror = () => reject(new Error(t('adminProblems.package.importFailed')))
+      xhr.onload = () => {
+        let body: unknown = null
+        try {
+          body = JSON.parse(xhr.responseText)
+        } catch {
+          body = null
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          resolve(body as { problem_id: number; title: string })
+        } else {
+          reject(new Error(extractApiError(body as never, 'adminProblems.package.importFailed')))
+        }
+      }
+      xhr.send(form)
+    })
+    ElMessage.success(t('adminProblems.package.importSuccess', { id: result.problem_id }))
+    await fetchList()
+  } catch (err: unknown) {
+    ElMessage.error(err instanceof Error ? err.message : t('adminProblems.package.importFailed'))
+  } finally {
+    importingPackage.value = false
+    input.value = ''
+  }
+}
+
 watch(page, fetchList)
 onMounted(async () => {
   await fetchTaxonomy()
@@ -392,8 +446,19 @@ onMounted(async () => {
           :disabled="importingFps"
           @change="onFpsSelected"
         />
+        <input
+          ref="packageInputRef"
+          type="file"
+          accept=".zip"
+          hidden
+          :disabled="importingPackage"
+          @change="onPackageSelected"
+        />
         <el-button :icon="Upload" :loading="importingFps" @click="fpsInputRef?.click()">
           {{ t('adminProblems.actions.importFps') }}
+        </el-button>
+        <el-button :icon="Upload" :loading="importingPackage" @click="packageInputRef?.click()">
+          {{ t('adminProblems.actions.importPackage') }}
         </el-button>
         <el-button type="primary" :icon="Plus" @click="openCreate">
           {{ t('adminProblems.actions.create') }}
@@ -493,12 +558,13 @@ onMounted(async () => {
           <el-table-column :label="t('adminProblems.table.testCases')" width="76" align="center">
             <template #default="{ row }"><span class="tabular-nums">{{ row.test_case_count }}</span></template>
           </el-table-column>
-          <el-table-column :label="t('common.fields.actions')" width="290" align="right">
+          <el-table-column :label="t('common.fields.actions')" width="380" align="right">
             <template #default="{ row }">
               <el-button size="small" :icon="FolderOpened" @click="router.push(`/admin/problems/${row.id}/data`)">
                 {{ t('adminProblems.actions.data') }}
               </el-button>
               <el-button size="small" :icon="Download" @click="exportFps(row.id)">FPS</el-button>
+              <el-button size="small" :icon="Download" @click="exportPackage(row.id)">{{ t('adminProblems.actions.exportPackage') }}</el-button>
               <el-button size="small" :icon="Edit" @click="openEdit(row.id)">{{ t('common.actions.edit') }}</el-button>
               <el-button size="small" type="danger" plain :icon="Delete" :title="t('common.actions.delete')" :aria-label="t('common.actions.delete')" @click="handleDelete(row)" />
             </template>
@@ -576,15 +642,15 @@ onMounted(async () => {
         </div>
 
         <el-form-item :label="t('adminProblems.form.statement')">
-          <el-input v-model="form.statement_md" type="textarea" :rows="4" />
+          <MarkdownEditor v-model="form.statement_md" :rows="6" purpose="problem" :scope-id="editingId" :placeholder="t('adminProblems.form.statementPlaceholder')" />
         </el-form-item>
 
         <div class="grid-2">
           <el-form-item :label="t('adminProblems.form.inputFormat')">
-            <el-input v-model="form.input_md" type="textarea" :rows="3" />
+            <MarkdownEditor v-model="form.input_md" :rows="4" purpose="problem" :scope-id="editingId" :placeholder="t('adminProblems.form.inputFormatPlaceholder')" />
           </el-form-item>
           <el-form-item :label="t('adminProblems.form.outputFormat')">
-            <el-input v-model="form.output_md" type="textarea" :rows="3" />
+            <MarkdownEditor v-model="form.output_md" :rows="4" purpose="problem" :scope-id="editingId" :placeholder="t('adminProblems.form.outputFormatPlaceholder')" />
           </el-form-item>
         </div>
 
@@ -640,7 +706,7 @@ onMounted(async () => {
 
         <div class="grid-2">
           <el-form-item :label="t('adminProblems.form.hint')">
-            <el-input v-model="form.hint_md" type="textarea" :rows="2" />
+            <MarkdownEditor v-model="form.hint_md" :rows="3" purpose="problem" :scope-id="editingId" :placeholder="t('adminProblems.form.hintPlaceholder')" />
           </el-form-item>
           <el-form-item :label="t('adminProblems.form.source')">
             <el-input v-model="form.source" />

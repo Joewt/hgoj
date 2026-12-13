@@ -39,6 +39,7 @@
 | **v3.16.3** | 已发布 | 2026-12-08 | PATCH：桌面客户端三平台品牌应用图标与系统托盘图标补全（由 `favicon.svg` 生成完整 10 规格 macOS `icon.icns`、7 分辨率 Windows `icon.ico`、透明底 macOS 菜单栏模板图标 `tray-template.png` 及全套 PNG） | 无新增 | [发布说明](v3.16.3/RELEASE_NOTES.md) |
 | **v3.17.0** | 已发布 | 2026-12-10 | MINOR：通用日志审计（AuditEvent + 管理端中间件 + 登录安全事件 + 多维查询/CSV/按分类保留 + Admin 页面；可扩展新来源/分类/动作） | `0017` | [PRD](v3.17.0/PRD.md) · [技术设计](v3.17.0/DESIGN.md) · [实施清单](v3.17.0/TASKS.md) · [发布说明](v3.17.0/RELEASE_NOTES.md) |
 | **v3.18.0** | 已发布 | 2026-12-12 | MINOR：社区盘活与全站体验升级（独立题解区与积分打赏、站内通知中心、题目多组样例、活跃会话与设备管理、用户自助换绑邮箱、前端 Element Plus 按需引入与拆包瘦身） | `0018` | [PRD](v3.18.0/PRD.md) · [技术设计](v3.18.0/DESIGN.md) · [实施清单](v3.18.0/TASKS.md) · [发布说明](v3.18.0/RELEASE_NOTES.md) |
+| **v3.19.0** | 已发布 | 2026-12-12 | MINOR：通用资源存储、资源库与用户头像（public_id 防枚举、本地/S3/阿里云 OSS 可切换、引用与回收站、头像先审后显、完整题目包与一次性直传票据） | `0019` | [PRD](v3.19.0/PRD.md) · [技术设计](v3.19.0/DESIGN.md) · [实施清单](v3.19.0/TASKS.md) · [发布说明](v3.19.0/RELEASE_NOTES.md) · [存储验收](v3.19.0/STORAGE_ACCEPTANCE.md) |
 
 > 历史版本 `v1.0`、`v1.1`、`v2.0.0` 为早期 Go + MySQL + C 判题核心实现，保留于对应 Git Tag；自 **v3.0.0** 起采用本规范统一管理。
 

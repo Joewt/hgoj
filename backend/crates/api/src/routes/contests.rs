@@ -5,18 +5,19 @@ use crate::error::ApiResult;
 use crate::routes::submissions::{to_submission_summary, SubmissionSummary};
 use crate::security::{hash_password, verify_password};
 use crate::state::AppState;
+use crate::storage::service::{cascade_content_delete_tx, sync_content_references_with_owner_tx};
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use chrono::{DateTime, Utc};
 use hgoj_db::contests::{
-    apply_scoreboard_filters, can_manage_contest, compute_scoreboard, create_contest,
-    delete_contest, delete_contest_participant, get_contest_by_id, get_contest_password_hash,
+    apply_scoreboard_filters, can_manage_contest, compute_scoreboard, create_contest_tx,
+    delete_contest_participant, delete_contest_tx, get_contest_by_id, get_contest_password_hash,
     get_contest_problem_by_label, list_contest_participants, list_contest_problems, list_contests,
-    replace_contest_problems, set_contest_unfrozen_at, update_contest, upsert_contest_participant,
-    ContestParticipantRow, ContestProblemAssignment, ContestProblemRow, ContestRow,
-    CreateContestInput, ScoreboardResponse, UpdateContestInput,
+    replace_contest_problems, set_contest_unfrozen_at, update_contest_tx,
+    upsert_contest_participant, ContestParticipantRow, ContestProblemAssignment, ContestProblemRow,
+    ContestRow, CreateContestInput, ScoreboardResponse, UpdateContestInput,
 };
 use hgoj_db::models::{ProblemRow, SessionRow, UserRow};
 use hgoj_db::ranklist::{recalculate_all_rated_contests, CalculateRatingResponse};
@@ -24,8 +25,8 @@ use hgoj_db::sessions::{grant_contest_access, session_has_contest_access};
 use hgoj_db::submissions::{list_submissions, ListSubmissionsFilter};
 use hgoj_db::users::find_by_id as find_user_by_id;
 use hgoj_domain::{
-    is_valid_hex_color, AppError, ContestRuleConfig, MedalKind, PaginatedResponse, ScoringRule,
-    TimePrecision,
+    is_valid_hex_color, AppError, AssetScope, ContestRuleConfig, MedalKind, PaginatedResponse,
+    ScoringRule, TimePrecision,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -824,8 +825,10 @@ pub async fn admin_create_contest(
         .filter(|v| !v.is_empty())
         .map(|v| v.as_slice());
 
-    let contest = create_contest(
-        &state.pool,
+    let fields = [("description_md", req.description_md.as_str())];
+    let mut tx = state.pool.begin().await?;
+    let contest_id = create_contest_tx(
+        &mut tx,
         CreateContestInput {
             title: req.title.trim(),
             description_md: &req.description_md,
@@ -844,6 +847,27 @@ pub async fn admin_create_contest(
         },
     )
     .await?;
+    let contest_is_public = req.is_visible && is_public && pwd_hash.is_none();
+    let unbound_owner = if user.role.is_admin() {
+        None
+    } else {
+        Some(user.id)
+    };
+    sync_content_references_with_owner_tx(
+        &mut tx,
+        "contest",
+        contest_id,
+        AssetScope::Contest,
+        contest_is_public,
+        true,
+        unbound_owner,
+        &fields,
+    )
+    .await?;
+    tx.commit().await?;
+    let contest = get_contest_by_id(&state.pool, contest_id, true, Some(user.id))
+        .await?
+        .ok_or_else(|| AppError::Internal("created contest missing".to_string()))?;
 
     let mut resp = (StatusCode::CREATED, Json(&contest)).into_response();
     resp.headers_mut().insert(
@@ -913,8 +937,22 @@ pub async fn admin_update_contest(
         .as_ref()
         .map(|opt| opt.as_deref().filter(|s| !s.is_empty()));
 
-    let updated = update_contest(
-        &state.pool,
+    let next_visible = req.is_visible.unwrap_or(existing.is_visible);
+    let next_public = req.is_public.unwrap_or(existing.is_public);
+    let next_has_password = match &pwd_update {
+        None => existing.has_password,
+        Some(None) => false,
+        Some(Some(_)) => true,
+    };
+    let contest_is_public = next_visible && next_public && !next_has_password;
+    let next_description = req
+        .description_md
+        .clone()
+        .unwrap_or_else(|| existing.description_md.clone());
+    let fields = [("description_md", next_description.as_str())];
+    let mut tx = state.pool.begin().await?;
+    update_contest_tx(
+        &mut tx,
         id,
         UpdateContestInput {
             title: req.title.as_deref().map(str::trim),
@@ -934,6 +972,26 @@ pub async fn admin_update_contest(
     )
     .await?
     .ok_or_else(|| AppError::not_found("比赛不存在"))?;
+    let unbound_owner = if user.role.is_admin() {
+        None
+    } else {
+        Some(user.id)
+    };
+    sync_content_references_with_owner_tx(
+        &mut tx,
+        "contest",
+        id,
+        AssetScope::Contest,
+        contest_is_public,
+        true,
+        unbound_owner,
+        &fields,
+    )
+    .await?;
+    tx.commit().await?;
+    let updated = get_contest_by_id(&state.pool, id, true, Some(user.id))
+        .await?
+        .ok_or_else(|| AppError::not_found("比赛不存在"))?;
 
     state.redis.invalidate_scoreboard(id).await;
     Ok(Json(updated))
@@ -962,7 +1020,10 @@ pub async fn admin_delete_contest(
         return Err(AppError::forbidden("forbidden", "仅管理员或比赛创建者可删除该比赛").into());
     }
 
-    delete_contest(&state.pool, id).await?;
+    let mut tx = state.pool.begin().await?;
+    cascade_content_delete_tx(&mut tx, "contest", id, user.id).await?;
+    delete_contest_tx(&mut tx, id).await?;
+    tx.commit().await?;
     state.redis.invalidate_scoreboard(id).await;
     Ok(StatusCode::NO_CONTENT)
 }

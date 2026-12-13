@@ -28,6 +28,8 @@ const KIND_TABS = [
   'solution_featured',
   'content_moderated',
   'points_changed',
+  'avatar_approved',
+  'avatar_rejected',
   'security_alert',
 ] as const
 

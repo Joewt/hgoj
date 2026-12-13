@@ -18,6 +18,7 @@ pub const CH_SUBMISSION_EVENTS: &str = "hgoj:submission_events";
 pub const CH_RUN_EVENTS: &str = "hgoj:run_events";
 pub const CH_JUDGE_CONTROL: &str = "hgoj:judge_control";
 pub const CH_JUDGE_EVENTS: &str = "hgoj:judge_events";
+pub const CH_STORAGE_CONFIG: &str = "hgoj:storage.config.changed";
 
 const KEY_API_ALIVE_PREFIX: &str = "hgoj:api:alive:";
 const KEY_API_ALIVE_INDEX: &str = "hgoj:api:alive_index";
@@ -61,6 +62,7 @@ pub struct RedisBus {
     pub run_tx: broadcast::Sender<CustomRunEvent>,
     pub control_tx: broadcast::Sender<JudgeControlCommand>,
     pub judge_event_tx: broadcast::Sender<String>,
+    pub storage_config_tx: broadcast::Sender<String>,
     pub global_ranks_refresh_lock: Arc<Mutex<()>>,
 }
 
@@ -71,6 +73,7 @@ impl RedisBus {
         let (run_tx, _) = broadcast::channel(512);
         let (control_tx, _) = broadcast::channel(256);
         let (judge_event_tx, _) = broadcast::channel(512);
+        let (storage_config_tx, _) = broadcast::channel(16);
 
         let cleaned_url = redis_url
             .map(|u| u.trim().to_string())
@@ -105,6 +108,7 @@ impl RedisBus {
             run_tx,
             control_tx,
             judge_event_tx,
+            storage_config_tx,
             global_ranks_refresh_lock: Arc::new(Mutex::new(())),
         }
     }
@@ -123,6 +127,7 @@ impl RedisBus {
         let run_tx = self.run_tx.clone();
         let control_tx = self.control_tx.clone();
         let judge_event_tx = self.judge_event_tx.clone();
+        let storage_config_tx = self.storage_config_tx.clone();
 
         tokio::spawn(async move {
             loop {
@@ -151,6 +156,7 @@ impl RedisBus {
                         CH_RUN_EVENTS,
                         CH_JUDGE_CONTROL,
                         CH_JUDGE_EVENTS,
+                        CH_STORAGE_CONFIG,
                     ])
                     .await
                 {
@@ -190,6 +196,9 @@ impl RedisBus {
                         }
                         CH_JUDGE_EVENTS => {
                             let _ = judge_event_tx.send(payload);
+                        }
+                        CH_STORAGE_CONFIG => {
+                            let _ = storage_config_tx.send(payload);
                         }
                         _ => {}
                     }
@@ -246,6 +255,19 @@ impl RedisBus {
             }
         }
         let _ = self.control_tx.send(cmd);
+    }
+
+    /// Notify every API replica that storage settings changed (other replicas reload immediately;
+    /// a 60s TTL fallback covers missed messages).
+    pub async fn publish_storage_config_changed(&self) {
+        let payload = Utc::now().to_rfc3339();
+        if let Some(mut conn) = self.conn.clone() {
+            let res: Result<(), _> = conn.publish(CH_STORAGE_CONFIG, &payload).await;
+            if res.is_ok() {
+                return;
+            }
+        }
+        let _ = self.storage_config_tx.send(payload);
     }
 
     pub async fn publish_judge_event(&self, payload: String) {

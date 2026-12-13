@@ -99,6 +99,7 @@ async fn start_server() -> Option<TestServer> {
     let state = AppState::new(
         pool,
         data_dir.clone(),
+        data_dir.join("assets"),
         false,
         redis,
         Some("bootstrap-judge-secret".into()),
@@ -2309,4 +2310,1071 @@ async fn v3_18_solutions_notifications_samples_sessions_and_email_change() {
     assert_eq!(change_json["user"]["email"], new_email);
     assert_eq!(change_json["user"]["email_verified"], true);
     assert!(change_json["csrf_token"].as_str().unwrap().len() >= 16);
+}
+
+fn tiny_png() -> Vec<u8> {
+    let mut img = image::RgbImage::new(4, 4);
+    for (x, y, pixel) in img.enumerate_pixels_mut() {
+        *pixel = image::Rgb([(x * 40) as u8, (y * 40) as u8, 120]);
+    }
+    let mut out = Vec::new();
+    image::DynamicImage::ImageRgb8(img)
+        .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+        .unwrap();
+    out
+}
+
+async fn upload_with_fields(
+    cli: &TestClient,
+    purpose: Option<&str>,
+    scope_id: Option<i64>,
+    filename: &str,
+    bytes: &[u8],
+) -> Response {
+    let boundary = "----HgojAssetBoundary7MA4YWxkTrZu0gW";
+    let mut body = Vec::new();
+    if let Some(purpose) = purpose {
+        write!(
+            &mut body,
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"purpose\"\r\n\r\n{purpose}\r\n"
+        )
+        .unwrap();
+    }
+    if let Some(scope_id) = scope_id {
+        write!(
+            &mut body,
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"scope_id\"\r\n\r\n{scope_id}\r\n"
+        )
+        .unwrap();
+    }
+    write!(
+        &mut body,
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\nContent-Type: image/png\r\n\r\n"
+    )
+    .unwrap();
+    body.extend_from_slice(bytes);
+    write!(&mut body, "\r\n--{boundary}--\r\n").unwrap();
+
+    let mut req = cli
+        .http
+        .post(format!("{}/api/v1/assets", cli.base_url))
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .header("x-csrf-token", &cli.csrf)
+        .header("origin", &cli.origin)
+        .body(body);
+    if let Some(ref sid) = cli.sid {
+        req = req.header("cookie", format!("hgoj_sid={}", sid));
+    }
+    req.send().await.unwrap()
+}
+
+#[tokio::test]
+async fn v3_19_asset_public_ids_visibility_ranges_and_avatar_review() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_admin_id, admin_user, admin_pass) =
+        seed_user(&server, "asset_admin", UserRole::Admin).await;
+    let (user_id, user_name, user_pass) = seed_user(&server, "asset_user", UserRole::User).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_user, &admin_pass).await;
+    let mut anon = TestClient::new(&server);
+    anon.init_session().await;
+
+    // 1. Upload an unbound image; the response exposes only the public id.
+    let png = tiny_png();
+    let resp = upload_with_fields(&admin, None, None, "pic.png", &png).await;
+    assert_eq!(resp.status(), StatusCode::CREATED);
+    let uploaded: Value = resp.json().await.unwrap();
+    let public_id = uploaded["public_id"].as_str().unwrap().to_string();
+    assert!(uploaded.get("id").is_none(), "internal id must never leak");
+    assert_eq!(
+        uploaded["url"].as_str().unwrap(),
+        format!("/api/v1/assets/{public_id}")
+    );
+
+    // 2. Unbound assets are private to the uploader; anonymous gets 404.
+    let owner_read = admin.get(&format!("/api/v1/assets/{public_id}")).await;
+    assert_eq!(owner_read.status(), StatusCode::OK);
+    let anon_read = anon.get(&format!("/api/v1/assets/{public_id}")).await;
+    assert_eq!(anon_read.status(), StatusCode::NOT_FOUND);
+
+    // 3. Numeric and malformed ids are always 404 (no enumerable internal ids).
+    assert_eq!(
+        anon.get("/api/v1/assets/123").await.status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        anon.get("/api/v1/assets/not-a-uuid").await.status(),
+        StatusCode::NOT_FOUND
+    );
+
+    // 4. Range + ETag/304 on the owner read.
+    let etag = owner_read
+        .headers()
+        .get("etag")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_string();
+    let url = format!("{}/api/v1/assets/{public_id}", admin.base_url);
+    let ranged = admin
+        .http
+        .get(&url)
+        .header("range", "bytes=0-3")
+        .header("cookie", format!("hgoj_sid={}", admin.sid.clone().unwrap()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(ranged.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(ranged.bytes().await.unwrap().len(), 4);
+
+    let multi = admin
+        .http
+        .get(&url)
+        .header("range", "bytes=0-1,3-4")
+        .header("cookie", format!("hgoj_sid={}", admin.sid.clone().unwrap()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(multi.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+
+    let not_modified = admin
+        .http
+        .get(&url)
+        .header("if-none-match", &etag)
+        .header("cookie", format!("hgoj_sid={}", admin.sid.clone().unwrap()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(not_modified.status(), StatusCode::NOT_MODIFIED);
+
+    // 5. Bind the asset to a visible problem by saving its Markdown URL.
+    let create = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("Asset Problem"),
+                "statement_md": format!("![pic](/api/v1/assets/{public_id})"),
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "difficulty": 100,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(create.status(), StatusCode::CREATED);
+    let problem: Value = create.json().await.unwrap();
+    let problem_id = problem["id"].as_i64().unwrap();
+
+    // Now the asset is referenced: soft delete must be rejected with 409.
+    let blocked = admin.delete(&format!("/api/v1/assets/{public_id}")).await;
+    assert_eq!(blocked.status(), StatusCode::CONFLICT);
+    let blocked_body: Value = blocked.json().await.unwrap();
+    assert_eq!(blocked_body["error"]["code"], "asset_referenced");
+
+    // 6. Avatars: pending is visible only to the uploader/admin; approval flips the public URL.
+    let mut user = TestClient::new(&server);
+    user.login(&user_name, &user_pass).await;
+    let avatar_resp = user
+        .post_multipart_file(
+            "/api/v1/users/me/avatar",
+            "file",
+            "avatar.png",
+            "image/png",
+            &png,
+        )
+        .await;
+    assert_eq!(avatar_resp.status(), StatusCode::ACCEPTED);
+    let avatar_body: Value = avatar_resp.json().await.unwrap();
+    let avatar_id = avatar_body["avatar"]["pending"]["public_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        anon.get(&format!("/api/v1/assets/{avatar_id}"))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        user.get(&format!("/api/v1/assets/{avatar_id}"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    let approve = admin
+        .post(
+            &format!("/api/v1/admin/avatars/{avatar_id}/approve"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(approve.status(), StatusCode::OK);
+    let avatar_status = user.get("/api/v1/users/me/avatar").await;
+    assert_eq!(avatar_status.status(), StatusCode::OK);
+    let avatar_status: Value = avatar_status.json().await.unwrap();
+    assert_eq!(avatar_status["is_custom"], true);
+    assert_eq!(
+        avatar_status["avatar_url"].as_str().unwrap(),
+        format!("/api/v1/assets/{avatar_id}")
+    );
+    let public_avatar = anon.get(&format!("/api/v1/assets/{avatar_id}")).await;
+    assert_eq!(public_avatar.status(), StatusCode::OK);
+    assert_eq!(
+        public_avatar
+            .headers()
+            .get("cache-control")
+            .unwrap()
+            .to_str()
+            .unwrap(),
+        "public, max-age=31536000, immutable"
+    );
+
+    // 7. Avatar reset clears the pointer and moves the old asset to trash.
+    let reset = admin
+        .delete(&format!("/api/v1/admin/users/{user_id}/avatar"))
+        .await;
+    assert_eq!(reset.status(), StatusCode::OK);
+    let cleared: Value = user
+        .get("/api/v1/users/me/avatar")
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(cleared["is_custom"], false);
+    assert_eq!(cleared["approved"], Value::Null);
+
+    let _ = problem_id;
+}
+
+#[tokio::test]
+async fn v3_19_problem_package_roundtrip_rewrites_asset_ids() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_admin_id, admin_user, admin_pass) =
+        seed_user(&server, "pkg_admin", UserRole::Admin).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_user, &admin_pass).await;
+
+    let png = tiny_png();
+    let upload = upload_with_fields(&admin, None, None, "statement.png", &png).await;
+    assert_eq!(upload.status(), StatusCode::CREATED);
+    let uploaded: Value = upload.json().await.unwrap();
+    let old_asset = uploaded["public_id"].as_str().unwrap().to_string();
+
+    let create = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("Package Roundtrip"),
+                "statement_md": format!("See ![pic](/api/v1/assets/{old_asset})"),
+                "input_md": "in",
+                "output_md": "out",
+                "hint_md": format!("![hint](/api/v1/assets/{old_asset}/thumb)"),
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "difficulty": 100,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(create.status(), StatusCode::CREATED);
+    let problem: Value = create.json().await.unwrap();
+    let problem_id = problem["id"].as_i64().unwrap();
+
+    let zip = make_testdata_zip(&[("1.in", b"1 2\n"), ("1.out", b"3\n")]);
+    let testdata = admin
+        .post_multipart_file(
+            &format!("/api/v1/admin/problems/{problem_id}/testdata"),
+            "file",
+            "testdata.zip",
+            "application/zip",
+            &zip,
+        )
+        .await;
+    assert_eq!(testdata.status(), StatusCode::OK);
+
+    let export = admin
+        .get(&format!(
+            "/api/v1/admin/problems/{problem_id}/export/package"
+        ))
+        .await;
+    assert_eq!(export.status(), StatusCode::OK);
+    assert!(export
+        .headers()
+        .get("content-type")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .contains("zip"));
+    let package = export.bytes().await.unwrap();
+    assert!(!package.is_empty());
+
+    let import = admin
+        .post_multipart_file(
+            "/api/v1/admin/problems/import/package",
+            "file",
+            "package.zip",
+            "application/zip",
+            &package,
+        )
+        .await;
+    assert_eq!(import.status(), StatusCode::CREATED);
+    let imported: Value = import.json().await.unwrap();
+    let new_id = imported["problem_id"].as_i64().unwrap();
+    assert_ne!(new_id, problem_id);
+    assert_eq!(imported["imported_assets"], 1);
+
+    let fetched: Value = admin
+        .get(&format!("/api/v1/problems/{new_id}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let statement = fetched["statement_md"].as_str().unwrap();
+    assert!(
+        !statement.contains(&old_asset),
+        "old public id must be rewritten"
+    );
+    let new_asset = statement
+        .split("/api/v1/assets/")
+        .nth(1)
+        .unwrap()
+        .split(')')
+        .next()
+        .unwrap()
+        .to_string();
+    assert_ne!(new_asset, old_asset);
+    assert_eq!(
+        admin
+            .get(&format!("/api/v1/assets/{new_asset}"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    let info: Value = admin
+        .get(&format!("/api/v1/admin/problems/{new_id}/testdata"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(!info["paired_cases"].as_array().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn v3_19_hidden_content_cannot_reference_global_assets() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_admin_id, admin_user, admin_pass) =
+        seed_user(&server, "asset_guard", UserRole::Admin).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_user, &admin_pass).await;
+
+    let png = tiny_png();
+    let upload = upload_with_fields(&admin, Some("global"), None, "global.png", &png).await;
+    assert_eq!(upload.status(), StatusCode::CREATED);
+    let uploaded: Value = upload.json().await.unwrap();
+    let global_id = uploaded["public_id"].as_str().unwrap().to_string();
+
+    // Hidden problem creation with a global asset is rejected.
+    let hidden = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("Hidden Global"),
+                "statement_md": format!("![x](/api/v1/assets/{global_id})"),
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "difficulty": 100,
+                "is_visible": false
+            }),
+        )
+        .await;
+    assert_eq!(hidden.status(), StatusCode::BAD_REQUEST);
+    let body: Value = hidden.json().await.unwrap();
+    assert_eq!(body["error"]["code"], "asset_public_scope_forbidden");
+
+    // A public problem may use it, but flipping to hidden is rejected on save.
+    let public = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("Public Global"),
+                "statement_md": format!("![x](/api/v1/assets/{global_id})"),
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "difficulty": 100,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(public.status(), StatusCode::CREATED);
+    let public: Value = public.json().await.unwrap();
+    let problem_id = public["id"].as_i64().unwrap();
+
+    let flip = admin
+        .patch(
+            &format!("/api/v1/admin/problems/{problem_id}"),
+            json!({ "is_visible": false }),
+        )
+        .await;
+    assert_eq!(flip.status(), StatusCode::BAD_REQUEST);
+    let flipped: Value = flip.json().await.unwrap();
+    assert_eq!(flipped["error"]["code"], "asset_public_scope_forbidden");
+
+    // The global asset remains public, so anonymous reads still work.
+    let mut anon = TestClient::new(&server);
+    anon.init_session().await;
+    assert_eq!(
+        anon.get(&format!("/api/v1/assets/{global_id}"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+}
+
+/// Full API-level acceptance against a real S3-compatible bucket: SILO (CI/local) or
+/// Alibaba OSS (pre-release). Set TEST_SILO_* or TEST_OSS_*; skipped otherwise.
+/// Objects use a unique `hgoj-ci/...` prefix and are purged afterwards.
+#[tokio::test]
+async fn v3_19_oss_full_asset_package_acceptance() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (region, bucket, endpoint, access, secret, provider, style, disable_bulk, prefix, label) =
+        if let (Ok(endpoint), Ok(access), Ok(secret)) = (
+            std::env::var("TEST_RUSTFS_ENDPOINT"),
+            std::env::var("TEST_RUSTFS_ACCESS_KEY_ID"),
+            std::env::var("TEST_RUSTFS_SECRET_ACCESS_KEY"),
+        ) {
+            (
+                std::env::var("TEST_RUSTFS_REGION").unwrap_or_else(|_| "us-east-1".to_string()),
+                std::env::var("TEST_RUSTFS_BUCKET").unwrap_or_else(|_| "hgoj-test".to_string()),
+                endpoint,
+                access,
+                secret,
+                "rustfs",
+                "path",
+                false,
+                std::env::var("TEST_RUSTFS_PREFIX").unwrap_or_else(|_| {
+                    format!(
+                        "hgoj-ci/rustfs-{}/",
+                        &Uuid::new_v4().simple().to_string()[..10]
+                    )
+                }),
+                "RustFS",
+            )
+        } else if let (Ok(endpoint), Ok(access), Ok(secret)) = (
+            std::env::var("TEST_SILO_ENDPOINT"),
+            std::env::var("TEST_SILO_ACCESS_KEY_ID"),
+            std::env::var("TEST_SILO_SECRET_ACCESS_KEY"),
+        ) {
+            (
+                std::env::var("TEST_SILO_REGION").unwrap_or_else(|_| "us-east-1".to_string()),
+                std::env::var("TEST_SILO_BUCKET").unwrap_or_else(|_| "hgoj-test".to_string()),
+                endpoint,
+                access,
+                secret,
+                "generic",
+                "path",
+                false,
+                std::env::var("TEST_SILO_PREFIX").unwrap_or_else(|_| {
+                    format!(
+                        "hgoj-ci/silo-{}/",
+                        &Uuid::new_v4().simple().to_string()[..10]
+                    )
+                }),
+                "SILO",
+            )
+        } else if let (Ok(region), Ok(bucket), Ok(access), Ok(secret)) = (
+            std::env::var("TEST_OSS_REGION"),
+            std::env::var("TEST_OSS_BUCKET"),
+            std::env::var("TEST_OSS_ACCESS_KEY_ID"),
+            std::env::var("TEST_OSS_SECRET_ACCESS_KEY"),
+        ) {
+            (
+                region,
+                bucket,
+                std::env::var("TEST_OSS_ENDPOINT").unwrap_or_default(),
+                access,
+                secret,
+                "aliyun_oss",
+                "virtual",
+                true,
+                std::env::var("TEST_OSS_PREFIX").unwrap_or_else(|_| {
+                    format!(
+                        "hgoj-ci/oss-{}/",
+                        &Uuid::new_v4().simple().to_string()[..10]
+                    )
+                }),
+                "OSS",
+            )
+        } else {
+            if std::env::var("CI_REQUIRE_OSS").ok().as_deref() == Some("1") {
+                panic!("S3 acceptance requested but TEST_SILO_* / TEST_OSS_* is missing");
+            }
+            eprintln!("skipping S3 acceptance: TEST_SILO_* / TEST_OSS_* not configured");
+            return;
+        };
+
+    let (_admin_id, admin_user, admin_pass) = seed_user(
+        &server,
+        &format!("{}_admin", label.to_lowercase()),
+        UserRole::Admin,
+    )
+    .await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_user, &admin_pass).await;
+
+    let storage_body = json!({
+        "storage": {
+            "backend": "s3",
+            "s3_provider": provider,
+            "s3_region": region,
+            "s3_bucket": bucket,
+            "s3_endpoint": endpoint,
+            "s3_prefix": prefix.trim_end_matches('/'),
+            "s3_addressing_style": style,
+            "s3_disable_bulk_delete": disable_bulk,
+            "s3_access_key": access,
+            "s3_secret_key": secret,
+            "upload_rate_per_min": 30
+        }
+    });
+    let configure = admin.put("/api/v1/admin/storage", storage_body).await;
+    assert_eq!(configure.status(), StatusCode::OK);
+    let settings: Value = configure.json().await.unwrap();
+    assert_eq!(settings["default_backend"], "s3");
+    assert_eq!(settings["s3_configured"], true);
+
+    let test = admin
+        .post("/api/v1/admin/storage/test", json!({ "backend": "s3" }))
+        .await;
+    assert_eq!(test.status(), StatusCode::OK);
+    assert_eq!(test.json::<Value>().await.unwrap()["ok"], true);
+
+    let png = tiny_png();
+    let upload = upload_with_fields(&admin, None, None, "s3.png", &png).await;
+    assert_eq!(upload.status(), StatusCode::CREATED);
+    let uploaded: Value = upload.json().await.unwrap();
+    let asset_id = uploaded["public_id"].as_str().unwrap().to_string();
+
+    assert_eq!(
+        admin
+            .get(&format!("/api/v1/assets/{asset_id}"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .get(&format!("/api/v1/assets/{asset_id}/thumb"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    let url = format!("{}/api/v1/assets/{asset_id}", admin.base_url);
+    let ranged = admin
+        .http
+        .get(&url)
+        .header("range", "bytes=0-2")
+        .header("cookie", format!("hgoj_sid={}", admin.sid.clone().unwrap()))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(ranged.status(), StatusCode::PARTIAL_CONTENT);
+
+    let create = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("OSS Package"),
+                "statement_md": format!("![oss](/api/v1/assets/{asset_id})"),
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "difficulty": 100,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(create.status(), StatusCode::CREATED);
+    let problem: Value = create.json().await.unwrap();
+    let problem_id = problem["id"].as_i64().unwrap();
+
+    let zip = make_testdata_zip(&[("1.in", b"1\n"), ("1.out", b"2\n")]);
+    let testdata = admin
+        .post_multipart_file(
+            &format!("/api/v1/admin/problems/{problem_id}/testdata"),
+            "file",
+            "testdata.zip",
+            "application/zip",
+            &zip,
+        )
+        .await;
+    assert_eq!(testdata.status(), StatusCode::OK);
+
+    let export = admin
+        .get(&format!(
+            "/api/v1/admin/problems/{problem_id}/export/package"
+        ))
+        .await;
+    assert_eq!(export.status(), StatusCode::OK);
+    let package = export.bytes().await.unwrap();
+    let import = admin
+        .post_multipart_file(
+            "/api/v1/admin/problems/import/package",
+            "file",
+            "package.zip",
+            "application/zip",
+            &package,
+        )
+        .await;
+    assert_eq!(import.status(), StatusCode::CREATED);
+
+    // Cleanup: find the imported asset id, delete both problems (assets are soft-deleted),
+    // then purge every object this run created under the test prefix.
+    let imported: Value = import.json().await.unwrap();
+    let imported_problem = imported["problem_id"].as_i64().unwrap();
+    let imported_problem_body: Value = admin
+        .get(&format!("/api/v1/problems/{imported_problem}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let imported_statement = imported_problem_body["statement_md"].as_str().unwrap();
+    let imported_asset = imported_statement
+        .split("/api/v1/assets/")
+        .nth(1)
+        .unwrap()
+        .split(')')
+        .next()
+        .unwrap()
+        .to_string();
+
+    let _ = admin
+        .delete(&format!("/api/v1/admin/problems/{problem_id}"))
+        .await;
+    let _ = admin
+        .delete(&format!("/api/v1/admin/problems/{imported_problem}"))
+        .await;
+    for public_id in [asset_id, imported_asset] {
+        let purge = admin
+            .delete(&format!("/api/v1/admin/assets/{public_id}/purge"))
+            .await;
+        assert_eq!(purge.status(), StatusCode::OK);
+    }
+
+    // Restore local backend so later tests are not affected by shared settings.
+    let reset = admin
+        .put(
+            "/api/v1/admin/storage",
+            json!({ "storage": { "backend": "local" } }),
+        )
+        .await;
+    assert_eq!(reset.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn v3_19_security_and_lifecycle_regressions() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_admin_id, admin_user, admin_pass) =
+        seed_user(&server, "reg_admin", UserRole::Admin).await;
+    let (_teacher_id, teacher_user, teacher_pass) =
+        seed_user(&server, "reg_teacher", UserRole::Teacher).await;
+    let (_user_id, user_name, user_pass) = seed_user(&server, "reg_user", UserRole::User).await;
+
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_user, &admin_pass).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_user, &teacher_pass).await;
+    let mut user = TestClient::new(&server);
+    user.login(&user_name, &user_pass).await;
+    let mut anon = TestClient::new(&server);
+    anon.init_session().await;
+
+    // 1. Avatar upload must reject non-image attachments (e.g. PDF).
+    let pdf = b"%PDF-1.7\n1 0 obj\n<<>>\nendobj\n";
+    let bad_avatar = user
+        .post_multipart_file(
+            "/api/v1/users/me/avatar",
+            "file",
+            "evil.pdf",
+            "application/pdf",
+            pdf,
+        )
+        .await;
+    assert_eq!(bad_avatar.status(), StatusCode::BAD_REQUEST);
+    let bad_body: Value = bad_avatar.json().await.unwrap();
+    assert_eq!(bad_body["error"]["code"], "asset_type_not_allowed");
+
+    // 2. Rejecting a second pending avatar must NOT drop reference protection on the user's
+    //    already-approved custom avatar.
+    let png = tiny_png();
+    let av1_resp = user
+        .post_multipart_file(
+            "/api/v1/users/me/avatar",
+            "file",
+            "a1.png",
+            "image/png",
+            &png,
+        )
+        .await;
+    assert_eq!(av1_resp.status(), StatusCode::ACCEPTED);
+    let av1_id = av1_resp.json::<Value>().await.unwrap()["avatar"]["pending"]["public_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!(
+        admin
+            .post(
+                &format!("/api/v1/admin/avatars/{av1_id}/approve"),
+                json!({})
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+
+    let av2_resp = user
+        .post_multipart_file(
+            "/api/v1/users/me/avatar",
+            "file",
+            "a2.png",
+            "image/png",
+            &png,
+        )
+        .await;
+    assert_eq!(av2_resp.status(), StatusCode::ACCEPTED);
+    let av2_id = av2_resp.json::<Value>().await.unwrap()["avatar"]["pending"]["public_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Pending avatars must be excluded from `unreferenced=true`.
+    let unref_body: Value = admin
+        .get("/api/v1/admin/assets?unreferenced=true&page_size=100")
+        .await
+        .json()
+        .await
+        .unwrap();
+    let unref_ids: Vec<&str> = unref_body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|it| it["public_id"].as_str())
+        .collect();
+    assert!(
+        !unref_ids.contains(&av2_id.as_str()),
+        "unreferenced filter must exclude avatars"
+    );
+
+    assert_eq!(
+        admin
+            .post(
+                &format!("/api/v1/admin/avatars/{av2_id}/reject"),
+                json!({ "reason": "blurry" })
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    let del_av1 = admin.delete(&format!("/api/v1/assets/{av1_id}")).await;
+    assert_eq!(
+        del_av1.status(),
+        StatusCode::CONFLICT,
+        "approved avatar must remain reference-protected after rejecting a newer pending upload"
+    );
+
+    // 3. Restoring a soft-deleted Global asset must preserve scope=global and public readability,
+    //    and thumbnail responses must be inline.
+    let g_resp = upload_with_fields(&admin, Some("global"), None, "g.png", &png).await;
+    assert_eq!(g_resp.status(), StatusCode::CREATED);
+    let g_id = g_resp.json::<Value>().await.unwrap()["public_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let thumb_resp = anon.get(&format!("/api/v1/assets/{g_id}/thumb")).await;
+    assert_eq!(thumb_resp.status(), StatusCode::OK);
+    assert!(
+        thumb_resp
+            .headers()
+            .get("content-disposition")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("inline;"),
+        "thumbnail must be served inline"
+    );
+    assert_eq!(
+        admin
+            .delete(&format!("/api/v1/assets/{g_id}"))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        admin
+            .post(&format!("/api/v1/assets/{g_id}/restore"), json!({}))
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        anon.get(&format!("/api/v1/assets/{g_id}")).await.status(),
+        StatusCode::OK,
+        "restored global asset must remain publicly readable"
+    );
+
+    // 4. Batch-hiding a problem referencing a Global asset must be rejected.
+    let pub_prob_resp = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("Batch Hide Global"),
+                "statement_md": format!("![g](/api/v1/assets/{g_id})"),
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "difficulty": 100,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(pub_prob_resp.status(), StatusCode::CREATED);
+    let pub_prob_id = pub_prob_resp.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let batch_hide = admin
+        .post(
+            "/api/v1/admin/problems/batch",
+            json!({ "problem_ids": [pub_prob_id], "is_visible": false }),
+        )
+        .await;
+    assert_eq!(batch_hide.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        batch_hide.json::<Value>().await.unwrap()["error"]["code"],
+        "asset_public_scope_forbidden"
+    );
+
+    // 5. Hidden problem mounted in an upcoming public contest must NOT leak its asset before start_at.
+    let hid_asset_resp = upload_with_fields(&admin, None, None, "secret.png", &png).await;
+    assert_eq!(hid_asset_resp.status(), StatusCode::CREATED);
+    let hid_asset_id = hid_asset_resp.json::<Value>().await.unwrap()["public_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let hid_prob_resp = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("Upcoming Secret"),
+                "statement_md": format!("![s](/api/v1/assets/{hid_asset_id})"),
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "difficulty": 100,
+                "is_visible": false
+            }),
+        )
+        .await;
+    assert_eq!(hid_prob_resp.status(), StatusCode::CREATED);
+    let hid_prob_id = hid_prob_resp.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    let start_future = (chrono::Utc::now() + chrono::Duration::hours(2)).to_rfc3339();
+    let end_future = (chrono::Utc::now() + chrono::Duration::hours(4)).to_rfc3339();
+    let upcoming = admin
+        .post(
+            "/api/v1/admin/contests",
+            json!({
+                "title": uniq("Upcoming Contest"),
+                "description_md": "soon",
+                "start_at": start_future,
+                "end_at": end_future,
+                "scoring_rule": "acm",
+                "is_public": true,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(upcoming.status(), StatusCode::CREATED);
+    let upcoming_id = upcoming.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    assert_eq!(
+        admin
+            .put(
+                &format!("/api/v1/admin/contests/{upcoming_id}/problems"),
+                json!({ "problems": [{ "problem_id": hid_prob_id, "label": "A", "ordinal": 0 }] })
+            )
+            .await
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        user.get(&format!("/api/v1/assets/{hid_asset_id}"))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND,
+        "regular user must not read hidden contest problem asset before contest starts"
+    );
+
+    // 6. Teacher can preview assets bound to their own hidden contest.
+    let tc_asset_resp = upload_with_fields(&teacher, Some("contest"), None, "t.png", &png).await;
+    assert_eq!(tc_asset_resp.status(), StatusCode::CREATED);
+    let tc_asset_id = tc_asset_resp.json::<Value>().await.unwrap()["public_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let tc_contest = teacher
+        .post(
+            "/api/v1/admin/contests",
+            json!({
+                "title": uniq("Teacher Hidden Contest"),
+                "description_md": format!("![t](/api/v1/assets/{tc_asset_id})"),
+                "start_at": start_future,
+                "end_at": end_future,
+                "scoring_rule": "acm",
+                "is_public": true,
+                "is_visible": false
+            }),
+        )
+        .await;
+    assert_eq!(tc_contest.status(), StatusCode::CREATED);
+    assert_eq!(
+        teacher
+            .get(&format!("/api/v1/assets/{tc_asset_id}"))
+            .await
+            .status(),
+        StatusCode::OK,
+        "teacher must be able to preview assets of own hidden contest"
+    );
+    assert_eq!(
+        user.get(&format!("/api/v1/assets/{tc_asset_id}"))
+            .await
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+
+    // 7. JPEG package roundtrip (re-encoded bytes differ from raw) + one-shot direct tickets.
+    let mut jpg_img = image::RgbImage::new(32, 16);
+    for (x, y, px) in jpg_img.enumerate_pixels_mut() {
+        *px = image::Rgb([(x * 5) as u8, (y * 9) as u8, 200]);
+    }
+    let mut raw_jpg = Vec::new();
+    let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut raw_jpg, 50);
+    image::ImageEncoder::write_image(
+        enc,
+        jpg_img.as_raw(),
+        jpg_img.width(),
+        jpg_img.height(),
+        image::ExtendedColorType::Rgb8,
+    )
+    .unwrap();
+    let jpg_up = upload_with_fields(&admin, None, None, "photo.jpg", &raw_jpg).await;
+    assert_eq!(jpg_up.status(), StatusCode::CREATED);
+    let jpg_id = jpg_up.json::<Value>().await.unwrap()["public_id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let jpg_prob = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("JPEG Package"),
+                "statement_md": format!("![j](/api/v1/assets/{jpg_id})"),
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "difficulty": 100,
+                "is_visible": true
+            }),
+        )
+        .await;
+    assert_eq!(jpg_prob.status(), StatusCode::CREATED);
+    let jpg_prob_id = jpg_prob.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    // Direct export ticket (single-use + no-referrer header).
+    let exp_ticket_resp = admin
+        .post(
+            &format!("/api/v1/admin/problems/{jpg_prob_id}/export/package/ticket"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(exp_ticket_resp.status(), StatusCode::OK);
+    let exp_ticket: Value = exp_ticket_resp.json().await.unwrap();
+    let exp_url = exp_ticket["url"].as_str().unwrap().to_string();
+    let direct_exp = anon.get(&exp_url).await;
+    assert_eq!(direct_exp.status(), StatusCode::OK);
+    assert_eq!(
+        direct_exp
+            .headers()
+            .get("referrer-policy")
+            .unwrap()
+            .to_str()
+            .unwrap(),
+        "no-referrer"
+    );
+    let pkg_bytes = direct_exp.bytes().await.unwrap();
+    // Replay of one-shot export ticket must fail.
+    assert_eq!(anon.get(&exp_url).await.status(), StatusCode::FORBIDDEN);
+
+    // Direct import ticket (Bearer auth, single-use, JPEG sha256 verification succeeds).
+    let imp_ticket_resp = admin
+        .post("/api/v1/admin/problems/import/package/ticket", json!({}))
+        .await;
+    assert_eq!(imp_ticket_resp.status(), StatusCode::OK);
+    let imp_ticket: Value = imp_ticket_resp.json().await.unwrap();
+    let imp_token = imp_ticket["ticket"].as_str().unwrap().to_string();
+    let imp_url = format!("{}{}", admin.base_url, imp_ticket["url"].as_str().unwrap());
+
+    let boundary = "----HgojDirectPkgBoundary";
+    let mut body = Vec::new();
+    write!(
+        &mut body,
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"pkg.zip\"\r\nContent-Type: application/zip\r\n\r\n"
+    )
+    .unwrap();
+    body.extend_from_slice(&pkg_bytes);
+    write!(&mut body, "\r\n--{boundary}--\r\n").unwrap();
+
+    let direct_imp = admin
+        .http
+        .post(&imp_url)
+        .header("authorization", format!("Bearer {imp_token}"))
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(body.clone())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(direct_imp.status(), StatusCode::CREATED);
+    let direct_imp_json: Value = direct_imp.json().await.unwrap();
+    assert_eq!(direct_imp_json["imported_assets"], 1);
+
+    // Replay of one-shot import ticket must fail.
+    let replay_imp = admin
+        .http
+        .post(&imp_url)
+        .header("authorization", format!("Bearer {imp_token}"))
+        .header(
+            "content-type",
+            format!("multipart/form-data; boundary={boundary}"),
+        )
+        .body(body)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(replay_imp.status(), StatusCode::FORBIDDEN);
 }

@@ -227,7 +227,7 @@ pub async fn create_user(
         RETURNING
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         "#,
     )
     .bind(input.username)
@@ -270,7 +270,7 @@ pub async fn find_by_email(pool: &PgPool, email: &str) -> Result<Option<UserRow>
         SELECT
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         FROM users
         WHERE email = $1::citext
         LIMIT 1
@@ -293,7 +293,7 @@ pub async fn mark_email_verified_tx(
         RETURNING
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         "#,
     )
     .bind(user_id)
@@ -327,7 +327,7 @@ pub async fn change_user_email_tx(
         RETURNING
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         "#,
     )
     .bind(user_id)
@@ -353,7 +353,7 @@ pub async fn find_by_id(pool: &PgPool, id: i64) -> Result<Option<UserRow>, sqlx:
         SELECT
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         FROM users
         WHERE id = $1
         "#,
@@ -372,7 +372,7 @@ pub async fn find_by_webauthn_user_id(
         SELECT
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         FROM users
         WHERE webauthn_user_id = $1
         "#,
@@ -391,7 +391,7 @@ pub async fn find_by_login(
         SELECT
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         FROM users
         WHERE username = $1::citext OR email = $1::citext
         LIMIT 1
@@ -462,7 +462,7 @@ pub async fn update_user_admin(
         RETURNING
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         "#,
     )
     .bind(id)
@@ -489,7 +489,7 @@ pub async fn update_user_profile(
         RETURNING
             id, webauthn_user_id, username::text AS username, email::text AS email,
             email_verified, email_verified_at, password_hash,
-            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, created_at, last_login_at
+            nickname, school, role, is_active, must_change_password, rating, max_rating, rated_contest_count, points_balance, lifetime_points, comment_muted_until, comment_mute_reason, bio, avatar_asset_id, avatar_asset_public_id, created_at, last_login_at
         "#,
     )
     .bind(id)
@@ -535,6 +535,46 @@ pub async fn get_user_submission_stats(
         accepted,
         solved_rows.into_iter().map(|(id,)| id).collect(),
     ))
+}
+
+/// Point a user at an approved custom avatar asset (same transaction as the review decision).
+pub async fn set_user_avatar_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: i64,
+    avatar_asset_id: i64,
+    avatar_public_id: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE users SET avatar_asset_id = $2, avatar_asset_public_id = $3 WHERE id = $1")
+        .bind(user_id)
+        .bind(avatar_asset_id)
+        .bind(avatar_public_id)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
+
+/// Remove a user's custom avatar pointer.
+pub async fn clear_user_avatar_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: i64,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE users SET avatar_asset_id = NULL, avatar_asset_public_id = NULL WHERE id = $1",
+    )
+    .bind(user_id)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+pub async fn get_user_avatar(
+    pool: &PgPool,
+    user_id: i64,
+) -> Result<Option<(Option<i64>, Option<Uuid>)>, sqlx::Error> {
+    sqlx::query_as("SELECT avatar_asset_id, avatar_asset_public_id FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_optional(pool)
+        .await
 }
 
 #[cfg(test)]

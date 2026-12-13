@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch, type Component } from 'vue'
+import { computed, onMounted, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { api } from '@/api/client'
 import {
   Document,
   Refresh,
@@ -23,6 +24,8 @@ import {
   Menu,
   DataLine,
   Tickets,
+  FolderOpened,
+  Avatar,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -38,6 +41,31 @@ const auth = useAuthStore()
 
 const collapsed = ref(localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'collapsed')
 const mobileDrawerOpen = ref(false)
+const pendingAvatarCount = ref(0)
+
+async function refreshPendingAvatarCount() {
+  if (!auth.isAdmin) {
+    pendingAvatarCount.value = 0
+    return
+  }
+  try {
+    const { data } = await api.GET('/api/v1/admin/avatars/pending-count')
+    pendingAvatarCount.value = data?.pending_count ?? 0
+  } catch {
+    // ignore badge fetch errors
+  }
+}
+
+onMounted(() => {
+  void refreshPendingAvatarCount()
+})
+
+watch(
+  () => route.path,
+  () => {
+    void refreshPendingAvatarCount()
+  },
+)
 
 function toggleCollapsed() {
   collapsed.value = !collapsed.value
@@ -71,6 +99,7 @@ const navItems = computed<AdminNavItem[]>(() =>
       { to: '/admin/problems', key: 'admin.menu.problems', icon: Document, adminOnly: true, group: 'admin.groups.content' },
       { to: '/admin/taxonomy', key: 'admin.menu.taxonomy', icon: PriceTag, adminOnly: true, group: 'admin.groups.content' },
       { to: '/admin/problem-lists', key: 'admin.menu.problemLists', icon: Collection, adminOnly: false, group: 'admin.groups.content' },
+      { to: '/admin/assets', key: 'admin.menu.assets', icon: FolderOpened, adminOnly: true, group: 'admin.groups.content' },
       { to: '/admin/contests', key: 'admin.menu.contests', icon: Trophy, adminOnly: false, group: 'admin.groups.contests' },
       { to: '/admin/plagiarism', key: 'admin.menu.plagiarism', icon: WarnTriangleFilled, adminOnly: false, group: 'admin.groups.contests' },
       { to: '/admin/rejudge', key: 'admin.menu.rejudge', icon: Refresh, adminOnly: true, group: 'admin.groups.contests' },
@@ -81,6 +110,7 @@ const navItems = computed<AdminNavItem[]>(() =>
       { to: '/admin/comments', key: 'admin.menu.comments', icon: ChatDotRound, adminOnly: true, group: 'admin.groups.community' },
       { to: '/admin/solutions', key: 'admin.menu.solutions', icon: Notebook, adminOnly: true, group: 'admin.groups.community' },
       { to: '/admin/announcements', key: 'admin.menu.announcements', icon: Bell, adminOnly: true, group: 'admin.groups.community' },
+      { to: '/admin/avatars', key: 'admin.menu.avatars', icon: Avatar, adminOnly: true, group: 'admin.groups.community' },
       { to: '/admin/audit-logs', key: 'admin.menu.auditLogs', icon: Tickets, adminOnly: true, group: 'admin.groups.system' },
       { to: '/admin/settings', key: 'admin.menu.settings', icon: Setting, adminOnly: true, group: 'admin.groups.system' },
     ] as AdminNavItem[]
@@ -140,6 +170,12 @@ function isActive(item: AdminNavItem): boolean {
             <router-link :to="item.to" :class="{ active: isActive(item) }">
               <el-icon><component :is="item.icon" /></el-icon>
               <span v-if="!collapsed" class="truncate">{{ t(item.key) }}</span>
+              <span
+                v-if="!collapsed && item.to === '/admin/avatars' && pendingAvatarCount > 0"
+                class="nav-badge tabular-nums"
+              >
+                {{ pendingAvatarCount }}
+              </span>
             </router-link>
           </el-tooltip>
         </div>
@@ -181,6 +217,12 @@ function isActive(item: AdminNavItem): boolean {
             >
               <el-icon><component :is="item.icon" /></el-icon>
               <span>{{ t(item.key) }}</span>
+              <span
+                v-if="item.to === '/admin/avatars' && pendingAvatarCount > 0"
+                class="nav-badge tabular-nums"
+              >
+                {{ pendingAvatarCount }}
+              </span>
             </router-link>
           </div>
         </nav>
@@ -302,6 +344,21 @@ function isActive(item: AdminNavItem): boolean {
   font-size: var(--fs-base);
   font-weight: var(--fw-medium);
   color: var(--text-secondary);
+}
+
+.nav-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--accent-amber);
+  color: var(--text-on-brand);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .nav-group {

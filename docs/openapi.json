@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.18.0"
+    "version": "3.19.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -137,6 +137,322 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AnnouncementRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/assets": {
+      "get": {
+        "tags": [
+          "Admin Assets"
+        ],
+        "operationId": "admin_list_assets",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "scope_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "review_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "uploaded_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "unreferenced",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminAssetItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/assets/batch-delete": {
+      "post": {
+        "tags": [
+          "Admin Assets"
+        ],
+        "operationId": "admin_batch_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchAssetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchAssetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/assets/batch-purge": {
+      "post": {
+        "tags": [
+          "Admin Assets"
+        ],
+        "operationId": "admin_batch_purge",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchAssetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchAssetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/assets/batch-restore": {
+      "post": {
+        "tags": [
+          "Admin Assets"
+        ],
+        "operationId": "admin_batch_restore",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchAssetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchAssetResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/assets/usage": {
+      "get": {
+        "tags": [
+          "Admin Assets"
+        ],
+        "operationId": "admin_asset_usage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetUsageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/assets/{public_id}/purge": {
+      "delete": {
+        "tags": [
+          "Admin Assets"
+        ],
+        "operationId": "admin_purge_asset",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Asset public UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/assets/{public_id}/references": {
+      "get": {
+        "tags": [
+          "Admin Assets"
+        ],
+        "operationId": "admin_asset_references",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Asset public UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AssetReferenceView"
+                  }
                 }
               }
             }
@@ -581,6 +897,164 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PruneAuditLogsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/avatars": {
+      "get": {
+        "tags": [
+          "Admin Avatars"
+        ],
+        "operationId": "admin_list_avatars",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_AdminAvatarRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/avatars/pending-count": {
+      "get": {
+        "tags": [
+          "Admin Avatars"
+        ],
+        "operationId": "admin_pending_avatar_count",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingAvatarCount"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/avatars/{public_id}/approve": {
+      "post": {
+        "tags": [
+          "Admin Avatars"
+        ],
+        "operationId": "admin_approve_avatar",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Avatar asset public UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/avatars/{public_id}/reject": {
+      "post": {
+        "tags": [
+          "Admin Avatars"
+        ],
+        "operationId": "admin_reject_avatar",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Avatar asset public UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectAvatarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarActionResponse"
                 }
               }
             }
@@ -2654,6 +3128,55 @@
         }
       }
     },
+    "/api/v1/admin/problems/import/package": {
+      "post": {
+        "tags": [
+          "Admin Packages"
+        ],
+        "operationId": "admin_import_package",
+        "requestBody": {
+          "description": "package ZIP",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageImportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/import/package/ticket": {
+      "post": {
+        "tags": [
+          "Admin Packages"
+        ],
+        "operationId": "admin_import_package_ticket",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageTicket"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/problems/{id}": {
       "delete": {
         "tags": [
@@ -2737,6 +3260,62 @@
         "responses": {
           "200": {
             "description": "HUSTOJ FPS 1.2 XML export"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/export/package": {
+      "get": {
+        "tags": [
+          "Admin Packages"
+        ],
+        "operationId": "admin_export_package",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Problem package ZIP"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/export/package/ticket": {
+      "post": {
+        "tags": [
+          "Admin Packages"
+        ],
+        "operationId": "admin_export_package_ticket",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageTicket"
+                }
+              }
+            }
           }
         }
       }
@@ -3227,6 +3806,211 @@
         }
       }
     },
+    "/api/v1/admin/storage": {
+      "get": {
+        "tags": [
+          "Admin Storage"
+        ],
+        "operationId": "admin_get_storage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageSettingsView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin Storage"
+        ],
+        "operationId": "admin_update_storage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageSettingsView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/storage/migrations": {
+      "get": {
+        "tags": [
+          "Admin Storage"
+        ],
+        "operationId": "admin_list_migrations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MigrationJobRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin Storage"
+        ],
+        "operationId": "admin_create_migration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMigrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationJobRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/storage/migrations/{id}": {
+      "get": {
+        "tags": [
+          "Admin Storage"
+        ],
+        "operationId": "admin_get_migration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Migration job ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationJobRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/storage/migrations/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Admin Storage"
+        ],
+        "operationId": "admin_cancel_migration",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Migration job ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MigrationJobRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/storage/rotate-keys": {
+      "post": {
+        "tags": [
+          "Admin Storage"
+        ],
+        "operationId": "admin_rotate_storage_keys",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotateKeysResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/storage/test": {
+      "post": {
+        "tags": [
+          "Admin Storage"
+        ],
+        "operationId": "admin_test_storage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageTestResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/tags": {
       "get": {
         "tags": [
@@ -3552,6 +4336,37 @@
         }
       }
     },
+    "/api/v1/admin/users/{id}/avatar": {
+      "delete": {
+        "tags": [
+          "Admin Avatars"
+        ],
+        "operationId": "admin_reset_user_avatar",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/users/{id}/passkeys": {
       "get": {
         "tags": [
@@ -3800,6 +4615,192 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AnnouncementRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets": {
+      "post": {
+        "tags": [
+          "Assets"
+        ],
+        "operationId": "upload_asset",
+        "requestBody": {
+          "description": "file, purpose(problem|announcement|contest|global), scope_id",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetUploadResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/config": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "operationId": "asset_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetConfigResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{public_id}": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "operationId": "get_asset",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Asset public UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Asset bytes"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Assets"
+        ],
+        "operationId": "delete_asset",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Asset public UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetActionResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{public_id}/restore": {
+      "post": {
+        "tags": [
+          "Assets"
+        ],
+        "operationId": "restore_asset",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Asset public UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{public_id}/thumb": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "operationId": "get_asset_thumb",
+        "parameters": [
+          {
+            "name": "public_id",
+            "in": "path",
+            "description": "Asset public UUID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Asset thumbnail"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
                 }
               }
             }
@@ -5134,6 +6135,40 @@
         }
       }
     },
+    "/api/v1/contests/{id}/assets": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "operationId": "contest_assets",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminAssetItem"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/contests/{id}/join": {
       "post": {
         "tags": [
@@ -5702,6 +6737,60 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotificationActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/package/export/{ticket}": {
+      "get": {
+        "tags": [
+          "Packages"
+        ],
+        "operationId": "direct_export_package",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "path",
+            "description": "One-shot export ticket",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Problem package ZIP"
+          }
+        }
+      }
+    },
+    "/api/v1/package/import": {
+      "post": {
+        "tags": [
+          "Packages"
+        ],
+        "operationId": "direct_import_package",
+        "requestBody": {
+          "description": "package ZIP with Bearer ticket",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageImportResponse"
                 }
               }
             }
@@ -7690,6 +8779,98 @@
         }
       }
     },
+    "/api/v1/users/me/avatar": {
+      "get": {
+        "tags": [
+          "Avatars"
+        ],
+        "operationId": "get_my_avatar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Avatars"
+        ],
+        "operationId": "upload_my_avatar",
+        "requestBody": {
+          "description": "file",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarUploadResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarUploadResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Avatars"
+        ],
+        "operationId": "delete_my_avatar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/avatar/pending": {
+      "delete": {
+        "tags": [
+          "Avatars"
+        ],
+        "operationId": "cancel_my_pending_avatar",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/{id}": {
       "get": {
         "tags": [
@@ -7906,6 +9087,167 @@
           "user_id": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "AdminAssetItem": {
+        "type": "object",
+        "required": [
+          "public_id",
+          "url",
+          "thumb_url",
+          "kind",
+          "mime",
+          "ext",
+          "original_name",
+          "storage_backend",
+          "size_bytes",
+          "scope",
+          "review_status",
+          "uploader_name",
+          "reference_count",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deleted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ext": {
+            "type": "string"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssetKind"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "original_name": {
+            "type": "string"
+          },
+          "public_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reference_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/AssetReviewStatus"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "scope_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "storage_backend": {
+            "$ref": "#/components/schemas/StorageBackend"
+          },
+          "thumb_url": {
+            "type": "string"
+          },
+          "trash_days_left": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "uploaded_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "uploader_name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AdminAvatarRow": {
+        "type": "object",
+        "required": [
+          "public_id",
+          "status",
+          "user_id",
+          "username",
+          "nickname",
+          "size_bytes",
+          "submitted_at"
+        ],
+        "properties": {
+          "nickname": {
+            "type": "string"
+          },
+          "public_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "review_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssetReviewStatus"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
           }
         }
       },
@@ -9067,6 +10409,7 @@
           "is_active",
           "must_change_password",
           "created_at",
+          "avatar_is_custom",
           "points_balance",
           "lifetime_points",
           "growth_level",
@@ -9092,6 +10435,9 @@
           "accepted_submissions": {
             "type": "integer",
             "format": "int64"
+          },
+          "avatar_is_custom": {
+            "type": "boolean"
           },
           "avatar_url": {
             "type": [
@@ -9466,6 +10812,307 @@
           }
         }
       },
+      "AssetActionResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "public_id"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "public_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "AssetConfigResponse": {
+        "type": "object",
+        "required": [
+          "upload_rate_per_min",
+          "max_image_bytes",
+          "max_attachment_bytes",
+          "max_avatar_bytes",
+          "max_total_bytes"
+        ],
+        "properties": {
+          "max_attachment_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_avatar_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_image_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_total_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "upload_rate_per_min": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AssetKind": {
+        "type": "string",
+        "description": "Asset category. Images get re-encoded and thumbnailed; attachments are stored verbatim.",
+        "enum": [
+          "image",
+          "attachment"
+        ]
+      },
+      "AssetReferenceView": {
+        "type": "object",
+        "required": [
+          "public_id",
+          "ref_type",
+          "ref_id",
+          "field"
+        ],
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "public_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ref_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ref_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ref_type": {
+            "type": "string"
+          },
+          "ref_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "AssetReviewStatus": {
+        "type": "string",
+        "description": "Avatar review lifecycle (regular assets default to `Approved`).",
+        "enum": [
+          "approved",
+          "pending",
+          "rejected",
+          "canceled"
+        ]
+      },
+      "AssetUploadResponse": {
+        "type": "object",
+        "required": [
+          "public_id",
+          "url",
+          "thumb_url",
+          "markdown",
+          "kind",
+          "mime",
+          "ext",
+          "original_name",
+          "size",
+          "scope",
+          "review_status",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ext": {
+            "type": "string"
+          },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssetKind"
+          },
+          "markdown": {
+            "type": "string"
+          },
+          "mime": {
+            "type": "string"
+          },
+          "original_name": {
+            "type": "string"
+          },
+          "public_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "review_status": {
+            "$ref": "#/components/schemas/AssetReviewStatus"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "scope_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "thumb_url": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "AssetUsage": {
+        "type": "object",
+        "required": [
+          "total_bytes",
+          "assets_bytes",
+          "variants_bytes",
+          "image_bytes",
+          "attachment_bytes",
+          "trash_bytes",
+          "avatar_bytes",
+          "local_bytes",
+          "s3_bytes",
+          "active_count",
+          "trashed_count",
+          "pending_avatar_count",
+          "max_total_bytes"
+        ],
+        "properties": {
+          "active_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "assets_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "attachment_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "avatar_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "image_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "local_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_total_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending_avatar_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "s3_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trash_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "trashed_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "variants_bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AssetUsageResponse": {
+        "type": "object",
+        "required": [
+          "usage",
+          "warn_percent",
+          "warn_threshold_hit",
+          "min_free_bytes",
+          "default_backend",
+          "s3_configured"
+        ],
+        "properties": {
+          "default_backend": {
+            "$ref": "#/components/schemas/StorageBackend"
+          },
+          "local_free_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "min_free_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "s3_configured": {
+            "type": "boolean"
+          },
+          "s3_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "usage": {
+            "$ref": "#/components/schemas/AssetUsage"
+          },
+          "warn_percent": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "warn_threshold_hit": {
+            "type": "boolean"
+          }
+        }
+      },
       "AuditFacetItem": {
         "type": "object",
         "required": [
@@ -9735,6 +11382,42 @@
           }
         }
       },
+      "AvatarActionResponse": {
+        "type": "object",
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AvatarAssetView": {
+        "type": "object",
+        "required": [
+          "public_id",
+          "url",
+          "thumb_url",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "public_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "thumb_url": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
       "AvatarProvider": {
         "type": "string",
         "description": "Gravatar-compatible avatar service used to resolve `avatar_url` from the account email.",
@@ -9743,6 +11426,136 @@
           "cravatar",
           "gravatar"
         ]
+      },
+      "AvatarSettings": {
+        "type": "object",
+        "required": [
+          "upload_enabled",
+          "review_required",
+          "pending_ttl_days",
+          "upload_rate_per_day"
+        ],
+        "properties": {
+          "pending_ttl_days": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "review_required": {
+            "type": "boolean"
+          },
+          "upload_enabled": {
+            "type": "boolean"
+          },
+          "upload_rate_per_day": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AvatarSettingsUpdate": {
+        "type": "object",
+        "properties": {
+          "pending_ttl_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "review_required": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "upload_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "upload_rate_per_day": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "AvatarStatusResponse": {
+        "type": "object",
+        "required": [
+          "can_upload",
+          "upload_enabled",
+          "review_required",
+          "is_custom"
+        ],
+        "properties": {
+          "approved": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AvatarAssetView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "can_upload": {
+            "type": "boolean"
+          },
+          "is_custom": {
+            "type": "boolean"
+          },
+          "pending": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PendingAvatarView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejected": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RejectedAvatarView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_required": {
+            "type": "boolean"
+          },
+          "upload_enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AvatarUploadResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "avatar"
+        ],
+        "properties": {
+          "avatar": {
+            "$ref": "#/components/schemas/AvatarStatusResponse"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
       },
       "BackfillPointsResponse": {
         "type": "object",
@@ -9797,6 +11610,55 @@
           "upserted_count": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "BatchAssetItemResult": {
+        "type": "object",
+        "required": [
+          "public_id",
+          "ok"
+        ],
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "public_id": {
+            "type": "string"
+          }
+        }
+      },
+      "BatchAssetRequest": {
+        "type": "object",
+        "required": [
+          "public_ids"
+        ],
+        "properties": {
+          "public_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BatchAssetResponse": {
+        "type": "object",
+        "required": [
+          "results"
+        ],
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchAssetItemResult"
+            }
           }
         }
       },
@@ -11393,6 +13255,17 @@
           }
         }
       },
+      "CreateMigrationRequest": {
+        "type": "object",
+        "required": [
+          "target_backend"
+        ],
+        "properties": {
+          "target_backend": {
+            "$ref": "#/components/schemas/StorageBackend"
+          }
+        }
+      },
       "CreateProblemBankRequest": {
         "type": "object",
         "required": [
@@ -12896,6 +14769,81 @@
           "count"
         ]
       },
+      "MigrationJobRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_backend",
+          "status",
+          "total_assets",
+          "done_assets",
+          "failed_assets",
+          "total_bytes",
+          "copied_bytes",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "copied_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "done_assets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "failed_assets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "last_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "target_backend": {
+            "$ref": "#/components/schemas/StorageBackend"
+          },
+          "total_assets": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ModerateCommentAction": {
         "type": "string",
         "enum": [
@@ -13377,6 +15325,265 @@
         "properties": {
           "ok": {
             "type": "boolean"
+          }
+        }
+      },
+      "PackageImportResponse": {
+        "type": "object",
+        "required": [
+          "problem_id",
+          "title",
+          "imported_assets",
+          "imported_testdata"
+        ],
+        "properties": {
+          "imported_assets": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "imported_testdata": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "PackageTicket": {
+        "type": "object",
+        "required": [
+          "ticket",
+          "url",
+          "expires_at"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
+      "PaginatedResponse_AdminAssetItem": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "public_id",
+                "url",
+                "thumb_url",
+                "kind",
+                "mime",
+                "ext",
+                "original_name",
+                "storage_backend",
+                "size_bytes",
+                "scope",
+                "review_status",
+                "uploader_name",
+                "reference_count",
+                "created_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "deleted_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "ext": {
+                  "type": "string"
+                },
+                "height": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32"
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/AssetKind"
+                },
+                "mime": {
+                  "type": "string"
+                },
+                "original_name": {
+                  "type": "string"
+                },
+                "public_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "reference_count": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "review_status": {
+                  "$ref": "#/components/schemas/AssetReviewStatus"
+                },
+                "scope": {
+                  "type": "string"
+                },
+                "scope_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "storage_backend": {
+                  "$ref": "#/components/schemas/StorageBackend"
+                },
+                "thumb_url": {
+                  "type": "string"
+                },
+                "trash_days_left": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "uploaded_by": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "uploader_name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "width": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PaginatedResponse_AdminAvatarRow": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "public_id",
+                "status",
+                "user_id",
+                "username",
+                "nickname",
+                "size_bytes",
+                "submitted_at"
+              ],
+              "properties": {
+                "nickname": {
+                  "type": "string"
+                },
+                "public_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "review_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "reviewed_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/AssetReviewStatus"
+                },
+                "submitted_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "user_id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "username": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "page_size": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -15617,6 +17824,43 @@
           "none"
         ]
       },
+      "PendingAvatarCount": {
+        "type": "object",
+        "required": [
+          "pending_count"
+        ],
+        "properties": {
+          "pending_count": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PendingAvatarView": {
+        "type": "object",
+        "required": [
+          "public_id",
+          "url",
+          "thumb_url",
+          "submitted_at"
+        ],
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "thumb_url": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        }
+      },
       "PinCommentRequest": {
         "type": "object",
         "required": [
@@ -17244,6 +19488,42 @@
           }
         }
       },
+      "RejectAvatarRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RejectedAvatarView": {
+        "type": "object",
+        "required": [
+          "public_id"
+        ],
+        "properties": {
+          "public_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "RejudgeRequest": {
         "type": "object",
         "required": [
@@ -17392,6 +19672,22 @@
           }
         }
       },
+      "RotateKeysResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "rotated_credentials"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "rotated_credentials": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "RunningJobSnapshot": {
         "type": "object",
         "required": [
@@ -17440,6 +19736,24 @@
             "minimum": 0
           }
         }
+      },
+      "S3AddressingStyle": {
+        "type": "string",
+        "description": "S3 addressing style. Alibaba OSS only supports virtual-hosted-style.",
+        "enum": [
+          "path",
+          "virtual"
+        ]
+      },
+      "S3Provider": {
+        "type": "string",
+        "description": "S3-compatible provider preset.",
+        "enum": [
+          "minio",
+          "aliyun_oss",
+          "rustfs",
+          "generic"
+        ]
       },
       "ScoreboardProblemCell": {
         "type": "object",
@@ -18513,6 +20827,385 @@
           "total_users": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "StorageBackend": {
+        "type": "string",
+        "description": "Physical storage backend for an asset or variant.",
+        "enum": [
+          "local",
+          "s3"
+        ]
+      },
+      "StorageConfigUpdate": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StorageBackend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_total_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "min_free_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "package_max_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "s3_access_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plaintext access key. `None` keeps the stored value; empty string clears it."
+          },
+          "s3_addressing_style": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/S3AddressingStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_bucket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_disable_bulk_delete": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "s3_endpoint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_prefix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_provider": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/S3Provider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_secret_key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plaintext secret key. `None` keeps the stored value; empty string clears it."
+          },
+          "trash_retention_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "unbound_ttl_hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "upload_rate_per_min": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "warn_percent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "StorageSettingsView": {
+        "type": "object",
+        "required": [
+          "backend",
+          "s3_provider",
+          "s3_endpoint",
+          "s3_bucket",
+          "s3_region",
+          "s3_prefix",
+          "s3_addressing_style",
+          "s3_disable_bulk_delete",
+          "access_key_configured",
+          "secret_key_configured",
+          "key_writable",
+          "max_total_bytes",
+          "warn_percent",
+          "min_free_bytes",
+          "trash_retention_days",
+          "unbound_ttl_hours",
+          "upload_rate_per_min",
+          "package_max_bytes",
+          "local_dir",
+          "default_backend",
+          "s3_configured",
+          "usage",
+          "avatar"
+        ],
+        "properties": {
+          "access_key_configured": {
+            "type": "boolean"
+          },
+          "avatar": {
+            "$ref": "#/components/schemas/AvatarSettings"
+          },
+          "backend": {
+            "$ref": "#/components/schemas/StorageBackend"
+          },
+          "credentials_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "default_backend": {
+            "$ref": "#/components/schemas/StorageBackend"
+          },
+          "key_writable": {
+            "type": "boolean"
+          },
+          "local_dir": {
+            "type": "string"
+          },
+          "max_total_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "min_free_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "package_max_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "s3_addressing_style": {
+            "$ref": "#/components/schemas/S3AddressingStyle"
+          },
+          "s3_bucket": {
+            "type": "string"
+          },
+          "s3_configured": {
+            "type": "boolean"
+          },
+          "s3_disable_bulk_delete": {
+            "type": "boolean"
+          },
+          "s3_endpoint": {
+            "type": "string"
+          },
+          "s3_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_prefix": {
+            "type": "string"
+          },
+          "s3_provider": {
+            "$ref": "#/components/schemas/S3Provider"
+          },
+          "s3_region": {
+            "type": "string"
+          },
+          "secret_key_configured": {
+            "type": "boolean"
+          },
+          "trash_retention_days": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "unbound_ttl_hours": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "upload_rate_per_min": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/AssetUsage"
+          },
+          "warn_percent": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "StorageTestRequest": {
+        "type": "object",
+        "properties": {
+          "backend": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StorageBackend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_access_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_addressing_style": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/S3AddressingStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_bucket": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_disable_bulk_delete": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "s3_endpoint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_prefix": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_provider": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/S3Provider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_region": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "s3_secret_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "StorageTestResponse": {
+        "type": "object",
+        "required": [
+          "ok",
+          "backend",
+          "message"
+        ],
+        "properties": {
+          "backend": {
+            "$ref": "#/components/schemas/StorageBackend"
+          },
+          "latency_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StorageUpdateRequest": {
+        "type": "object",
+        "required": [
+          "storage"
+        ],
+        "properties": {
+          "avatar": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AvatarSettingsUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "storage": {
+            "$ref": "#/components/schemas/StorageConfigUpdate"
           }
         }
       },
@@ -19823,15 +22516,19 @@
           "role",
           "must_change_password",
           "points_balance",
-          "lifetime_points"
+          "lifetime_points",
+          "avatar_is_custom"
         ],
         "properties": {
+          "avatar_is_custom": {
+            "type": "boolean"
+          },
           "avatar_url": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Gravatar-compatible avatar URL (`d=404`); `null` when the site avatar provider is `none`."
+            "description": "Custom asset URL when approved, otherwise Gravatar-compatible (`d=404`) or `null`."
           },
           "bio": {
             "type": [

@@ -57,6 +57,7 @@ export default {
     inputPlaceholder: 'Please enter',
     optional: ' (optional)',
     clickToRefresh: 'Click to refresh',
+    copyFailed: 'Copy failed',
     operationFailed: 'Operation failed',
     saveFailed: 'Failed to save',
     deleteFailed: 'Failed to delete',

@@ -52,6 +52,7 @@ export default {
     more: '更多',
     editEmail: '修改邮箱',
     resetPassword: '重置密码',
+    resetAvatar: '重置头像',
     passkeys: '通行密钥',
   },
   passkeys: {
@@ -262,8 +263,14 @@ export default {
     enabled: '账号已启用',
     disabled: '账号已禁用并注销会话',
     resetFailed: '重置失败',
+    avatarReset: '已重置该用户头像',
+    avatarResetFailed: '重置头像失败',
     tempPasswordCopied: '临时密码已复制',
     emailUpdated: '用户邮箱已更新',
     emailFailed: '修改邮箱失败',
+  },
+  resetAvatar: {
+    title: '重置头像',
+    message: '确定重置用户 {username} 的自定义头像并回退到默认头像吗？',
   },
 }

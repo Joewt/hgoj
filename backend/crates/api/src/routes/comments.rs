@@ -562,7 +562,11 @@ pub async fn post_comment(
                     }
                     CommentTargetType::Global => format!("/discussions#comment-{}", new_id),
                 };
-                let actor_avatar = hgoj_domain::avatar_url(site.avatar_provider, &user.email);
+                let actor_avatar = hgoj_domain::avatar_url(
+                    site.avatar_provider,
+                    &user.email,
+                    user.avatar_asset_public_id,
+                );
                 crate::routes::notifications::notify_best_effort(
                     &state.pool,
                     hgoj_db::notifications::CreateNotificationInput {

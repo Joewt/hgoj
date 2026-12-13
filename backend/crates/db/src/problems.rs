@@ -1,14 +1,13 @@
 use crate::models::{DifficultyProgressItem, ProblemRow, ProblemStatsResponse, ProblemSummaryRow};
 use crate::search::like_pattern;
 use crate::taxonomy::{
-    get_default_bank_id, is_problem_favorited, load_banks_map, load_tags_for_problems,
-    replace_problem_tags_tx,
+    is_problem_favorited, load_banks_map, load_tags_for_problems, replace_problem_tags_tx,
 };
 use hgoj_domain::{
     ProblemSample, DIFFICULTY_EASY, DIFFICULTY_HARD, DIFFICULTY_INTRO, DIFFICULTY_MEDIUM,
     DIFFICULTY_UNRATED,
 };
-use sqlx::PgPool;
+use sqlx::{PgPool, Postgres, Transaction};
 use std::collections::BTreeMap;
 
 pub struct CreateProblemInput<'a> {
@@ -483,6 +482,18 @@ pub async fn create_problem(
     pool: &PgPool,
     input: CreateProblemInput<'_>,
 ) -> Result<ProblemRow, sqlx::Error> {
+    let mut tx = pool.begin().await?;
+    let mut problem = create_problem_tx(&mut tx, input).await?;
+    tx.commit().await?;
+    hydrate_problem_row(pool, &mut problem, None).await?;
+    Ok(problem)
+}
+
+/// Insert a problem inside an existing transaction so callers can sync asset references atomically.
+pub async fn create_problem_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    input: CreateProblemInput<'_>,
+) -> Result<ProblemRow, sqlx::Error> {
     let spj_type = if input.is_special_judge {
         "hustoj"
     } else {
@@ -490,7 +501,14 @@ pub async fn create_problem(
     };
     let resolved_bank_id = match input.bank_id {
         Some(id) => Some(id),
-        None => get_default_bank_id(pool).await?,
+        None => {
+            let row: Option<(i64,)> = sqlx::query_as(
+                "SELECT id FROM problem_banks WHERE slug = 'main' ORDER BY id ASC LIMIT 1",
+            )
+            .fetch_optional(&mut **tx)
+            .await?;
+            row.map(|(id,)| id)
+        }
     };
 
     let (resolved_samples, resolved_sample_in, resolved_sample_out) = match input.samples {
@@ -521,8 +539,7 @@ pub async fn create_problem(
     let samples_json =
         serde_json::to_value(&resolved_samples).unwrap_or_else(|_| serde_json::json!([]));
 
-    let mut tx = pool.begin().await?;
-    let mut problem = sqlx::query_as::<_, ProblemRow>(
+    let problem = sqlx::query_as::<_, ProblemRow>(
         r#"
         INSERT INTO problems (
             title, statement_md, input_md, output_md, sample_input, sample_output, samples,
@@ -555,15 +572,12 @@ pub async fn create_problem(
     .bind(spj_type)
     .bind(input.is_visible)
     .bind(input.created_by)
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut **tx)
     .await?;
 
     if !input.tag_ids.is_empty() {
-        replace_problem_tags_tx(&mut tx, problem.id, input.tag_ids).await?;
+        replace_problem_tags_tx(tx, problem.id, input.tag_ids).await?;
     }
-
-    tx.commit().await?;
-    hydrate_problem_row(pool, &mut problem, None).await?;
     Ok(problem)
 }
 
@@ -575,10 +589,25 @@ pub async fn update_problem(
     let Some(existing) = get_problem_by_id(pool, id, true).await? else {
         return Ok(None);
     };
+    let mut tx = pool.begin().await?;
+    let mut updated = update_problem_tx(&mut tx, id, input, &existing).await?;
+    tx.commit().await?;
+    if let Some(ref mut problem) = updated {
+        hydrate_problem_row(pool, problem, None).await?;
+    }
+    Ok(updated)
+}
 
+/// Update a problem inside an existing transaction so callers can sync asset references atomically.
+pub async fn update_problem_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: i64,
+    input: UpdateProblemInput<'_>,
+    existing: &ProblemRow,
+) -> Result<Option<ProblemRow>, sqlx::Error> {
     let source = match input.source {
         Some(v) => v.map(str::to_string),
-        None => existing.source,
+        None => existing.source.clone(),
     };
     let bank_id = match input.bank_id {
         Some(v) => v,
@@ -626,8 +655,7 @@ pub async fn update_problem(
     let samples_json =
         serde_json::to_value(&resolved_samples).unwrap_or_else(|_| serde_json::json!([]));
 
-    let mut tx = pool.begin().await?;
-    let mut updated = sqlx::query_as::<_, ProblemRow>(
+    let updated = sqlx::query_as::<_, ProblemRow>(
         r#"
         UPDATE problems
         SET
@@ -672,17 +700,11 @@ pub async fn update_problem(
     .bind(input.memory_limit_kb.unwrap_or(existing.memory_limit_kb))
     .bind(input.is_special_judge.unwrap_or(existing.is_special_judge))
     .bind(input.is_visible.unwrap_or(existing.is_visible))
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut **tx)
     .await?;
 
     if let Some(tag_ids) = input.tag_ids {
-        replace_problem_tags_tx(&mut tx, id, tag_ids).await?;
-    }
-
-    tx.commit().await?;
-
-    if let Some(ref mut problem) = updated {
-        hydrate_problem_row(pool, problem, None).await?;
+        replace_problem_tags_tx(tx, id, tag_ids).await?;
     }
     Ok(updated)
 }
@@ -906,4 +928,15 @@ pub async fn recalculate_all_problem_counts(pool: &PgPool) -> Result<(), sqlx::E
     .execute(pool)
     .await?;
     Ok(())
+}
+
+pub async fn delete_problem_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    id: i64,
+) -> Result<bool, sqlx::Error> {
+    let res = sqlx::query("DELETE FROM problems WHERE id = $1")
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+    Ok(res.rows_affected() > 0)
 }

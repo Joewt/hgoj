@@ -103,6 +103,13 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Mirror RustFS base image to GHCR
+        if: matrix.component == 'api'
+        run: |
+          set -euo pipefail
+          docker buildx imagetools create \
+            -t "${REGISTRY}/${NAMESPACE}/hgoj-mirror/rustfs:latest" \
+            "docker.io/rustfs/rustfs:latest"
       - name: Build and push hgoj-${{ matrix.component }} (demo)
         uses: docker/build-push-action@v6
         with:
@@ -219,3 +226,4 @@ jobs:
           check_page "/problems"
 
           curl -sS -A "$UA" "https://${DEMO_DOMAIN}/api/v1/problems" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("Problems total:", d.get("total"))'
+          curl -sf -A "$UA" "https://${DEMO_DOMAIN}/api/v1/assets/config" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("Asset config OK, max_image_bytes:", d.get("max_image_bytes"))'

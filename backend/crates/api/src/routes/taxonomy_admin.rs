@@ -163,6 +163,35 @@ pub async fn admin_batch_update_problems(
         }
     }
 
+    if req.is_visible == Some(false) {
+        let conflict: Option<(i64, uuid::Uuid)> = sqlx::query_as(
+            r#"
+            SELECT r.ref_id, a.public_id
+            FROM asset_references r
+            JOIN assets a ON a.id = r.asset_id
+            WHERE r.ref_type = 'problem'
+              AND r.ref_id = ANY($1)
+              AND a.scope_type = 'global'
+              AND a.deleted_at IS NULL
+            LIMIT 1
+            "#,
+        )
+        .bind(&req.problem_ids)
+        .fetch_optional(&state.pool)
+        .await?;
+        if let Some((problem_id, public_id)) = conflict {
+            return Err(AppError::BadRequest {
+                code: "asset_public_scope_forbidden",
+                message: "隐藏题目不能引用全局资源，请先替换为绑定到本内容的私有资源".to_string(),
+                details: Some(serde_json::json!({
+                    "problem_id": problem_id,
+                    "public_id": public_id,
+                })),
+            }
+            .into());
+        }
+    }
+
     let updated_count = batch_update_problems(
         &state.pool,
         BatchUpdateProblemsInput {

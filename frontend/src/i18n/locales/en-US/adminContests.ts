@@ -154,4 +154,12 @@ export default {
     updateFailed: 'Failed to update contest',
     saveProblemsFailed: 'Failed to save contest problems',
   },
+  assets: {
+    manage: 'Manage contest assets',
+    title: 'Contest assets',
+    empty: 'No contest assets',
+    deleteConfirm: 'Delete this asset? It will fail while still referenced.',
+    deleteTitle: 'Delete asset',
+    deleted: 'Asset deleted',
+  },
 }

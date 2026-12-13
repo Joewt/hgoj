@@ -1,0 +1,23 @@
+export default {
+  toolbar: 'Markdown 工具栏',
+  bold: '加粗',
+  italic: '斜体',
+  code: '行内代码',
+  heading: '标题',
+  link: '链接',
+  image: '上传图片',
+  attachment: '上传附件',
+  preview: '预览',
+  edit: '编辑',
+  uploading: '上传中 {percent}%',
+  sampleText: '文本',
+  sampleCode: '代码',
+  hint: '支持粘贴或拖拽图片/附件；图片 png/jpeg/webp/gif ≤5MB，附件 pdf/zip ≤20MB。',
+  messages: { uploaded: '上传成功' },
+  errors: {
+    imageTooLarge: '图片不能超过 5MB',
+    attachmentTooLarge: '附件不能超过 20MB',
+    unsupported: '仅支持 PNG/JPEG/WebP/GIF、PDF、ZIP',
+    uploadFailed: '上传失败',
+  },
+}

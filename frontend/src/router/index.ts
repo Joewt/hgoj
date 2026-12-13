@@ -303,6 +303,18 @@ const router = createRouter({
           component: () => import('@/views/admin/AdminAuditLogsView.vue'),
         },
         {
+          path: 'assets',
+          name: 'admin-assets',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.assets' },
+          component: () => import('@/views/admin/AdminAssetsView.vue'),
+        },
+        {
+          path: 'avatars',
+          name: 'admin-avatars',
+          meta: { requiresAdmin: true, titleKey: 'admin.menu.avatars' },
+          component: () => import('@/views/admin/AdminAvatarsView.vue'),
+        },
+        {
           path: 'settings',
           name: 'admin-settings',
           meta: { requiresAdmin: true, titleKey: 'admin.menu.settings' },

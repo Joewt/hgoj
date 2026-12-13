@@ -1,5 +1,6 @@
 pub mod admin_overview;
 pub mod announcements;
+pub mod assets;
 pub mod audit;
 pub mod comments;
 pub mod contests;
@@ -21,6 +22,7 @@ pub mod search;
 pub mod sessions;
 pub mod settings;
 pub mod solutions;
+pub mod storage;
 pub mod submissions;
 pub mod taxonomy;
 pub mod users;

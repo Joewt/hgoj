@@ -1,0 +1,39 @@
+# Local SILO (MinIO-compatible fork) for the v3.19.0 storage matrix (S3 path-style).
+# MinIO Community was archived on 2026-04-25 and its Docker Hub images were removed.
+# SILO keeps the MinIO API, console, environment variables and data layout.
+# Usage:
+#   docker compose -f docker-compose.silo.yml up -d
+#   export TEST_S3_ENDPOINT=http://127.0.0.1:9000
+#   export TEST_S3_BUCKET=hgoj-test TEST_S3_REGION=us-east-1
+#   export TEST_S3_ACCESS_KEY=minioadmin TEST_S3_SECRET_KEY=minioadmin
+services:
+  silo:
+    image: pgsty/silo:latest
+    command: server /data --address :9000 --console-address :9001
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin}
+    ports:
+      - "${SILO_PORT:-9000}:9000"
+      - "${SILO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - silo_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "mc alias set local http://127.0.0.1:9000 $${MINIO_ROOT_USER:-minioadmin} $${MINIO_ROOT_PASSWORD:-minioadmin} >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  silo-init:
+    image: pgsty/silo:latest
+    depends_on:
+      silo:
+        condition: service_healthy
+    entrypoint: /bin/sh
+    command: >
+      -c "mc alias set local http://silo:9000 $${MINIO_ROOT_USER:-minioadmin} $${MINIO_ROOT_PASSWORD:-minioadmin} &&
+      mc mb --ignore-existing local/${TEST_S3_BUCKET:-hgoj-test} &&
+      echo 'SILO bucket ready'"
+
+volumes:
+  silo_data:

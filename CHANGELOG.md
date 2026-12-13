@@ -18,6 +18,33 @@
 
 ---
 
+## [3.19.0] - 2026-12-12
+
+> 需求文档：[docs/releases/v3.19.0/PRD.md](docs/releases/v3.19.0/PRD.md) ｜ 技术设计：[docs/releases/v3.19.0/DESIGN.md](docs/releases/v3.19.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.19.0/TASKS.md](docs/releases/v3.19.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.19.0/RELEASE_NOTES.md](docs/releases/v3.19.0/RELEASE_NOTES.md)
+
+### Added
+
+- **通用资源存储与资源库（模块 A）**：
+  - 新增迁移 `0019_asset_storage.sql`：`assets`（内部 BIGSERIAL + 对外唯一 `public_id UUIDv4`）、`asset_variants`、`asset_references`、`storage_migration_jobs`，并为 `users` 增加 `avatar_asset_id` / `avatar_asset_public_id`。
+  - 新增 `POST /api/v1/assets`、`GET /api/v1/assets/{public_id}`、`/thumb`、软删除/恢复/彻底删除、后台资源库/引用/用量与批量操作接口；URL 只暴露 public_id，数字 ID/非法 UUID 一律 404。
+  - 图片 PNG/JPEG/WebP/GIF ≤5MB、最长边 4096px、EXIF 方向纠正、去元数据重编码、GIF 保留动画、动画 WebP 拒绝、256px WebP 缩略图；附件 PDF/ZIP ≤20MB；SVG/HTML 拒绝。
+  - 读取支持 ETag/304、单区间 Range 206、多区间 416、公开长缓存与私有 `no-store`；隐藏题/未发布公告/隐藏比赛按内容可见性鉴权。
+  - 保存题目/公告/比赛时同事务同步 `asset_references`；隐藏内容引用 global 资源返回 `asset_public_scope_forbidden`，公开转隐藏重新校验。
+  - 引用保护 409、30 天回收站、未绑定 24h 清理、50GB 默认配额、80% 告警、本地 1GB 余量保护。
+- **本地 / S3 / 阿里云 OSS 存储内核（模块 B）**：
+  - `AssetStorage` trait + `LocalStorage`（临时文件+rename、0640、越界检查）+ `S3Storage`（object_store 0.14、path/virtual、OSS 自动 bucket 子域、`disable_bulk_delete`）。
+  - `STORAGE_ENCRYPTION_KEY` AES-256-GCM 加密 S3 凭证（`v1:` 密文）、历史密钥解密与后台轮换；配置热加载与健康检查。
+  - 后台存储设置、连接测试、迁移任务（复制并切读、源对象保留、进度/失败/取消）与审计。
+- **用户头像（模块 C）**：
+  - 上传 ≤2MB、居中裁剪 512×512 WebP、256 缩略图、GIF 首帧；默认先审后显，独立 `/admin/avatars` 审核页、7 天超时退回、通过/驳回/重置与通知。
+  - `avatar_url(provider, email, public_id)` 全站解析自定义头像；评论/题解/讨论/个人主页/管理端/通知均返回 `avatar_asset_public_id` 对应 URL；`UserInfo` 新增 `avatar_is_custom`。
+- **完整题目包（模块 D）**：ZIP `manifest.json + problem.xml + assets/{old_public_id}/ + testdata/` 导出/导入，256MB；导入生成新 public_id 并重写 Markdown、整体回滚；一次性直传票据（10 分钟、单次、绑定用户/用途、CORS 白名单）。
+- **前端**：`MarkdownEditor`、资源库 `/admin/assets`、头像审核 `/admin/avatars`、存储设置/迁移面板、个人中心头像卡片；zh-CN/en-US 文案与设计令牌；新增 Vitest 用例。
+
+### Changed
+
+- 版本号同步至 `3.19.0`（后端 workspace、前端、OpenAPI）；新增 `docker-compose.minio.yml`、`scripts/storage-matrix.sh`，CI 增加 MinIO 存储矩阵。
+
 ## [3.18.0] - 2026-12-12
 
 > 需求文档：[docs/releases/v3.18.0/PRD.md](docs/releases/v3.18.0/PRD.md) ｜ 技术设计：[docs/releases/v3.18.0/DESIGN.md](docs/releases/v3.18.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.18.0/TASKS.md](docs/releases/v3.18.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.18.0/RELEASE_NOTES.md](docs/releases/v3.18.0/RELEASE_NOTES.md)

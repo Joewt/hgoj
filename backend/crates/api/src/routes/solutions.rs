@@ -739,7 +739,11 @@ pub async fn tip_solution_route(
     .await?;
 
     if !res.idempotent_replay {
-        let tipper_avatar = avatar_url(site.avatar_provider, &user.email);
+        let tipper_avatar = avatar_url(
+            site.avatar_provider,
+            &user.email,
+            user.avatar_asset_public_id,
+        );
         let link = format!(
             "/problems/{}?tab=solutions#solution-{}",
             res.problem_id, res.solution_id

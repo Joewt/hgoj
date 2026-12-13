@@ -5,6 +5,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { api, extractApiError, type AnnouncementRow } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
+import MarkdownEditor from '@/components/MarkdownEditor.vue'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -133,7 +134,7 @@ onMounted(fetchList)
       <el-form label-position="top">
         <el-form-item :label="t('common.fields.title')"><el-input v-model="form.title" /></el-form-item>
         <el-form-item :label="t('adminAnnouncements.form.content')">
-          <el-input v-model="form.content_md" type="textarea" :rows="6" />
+          <MarkdownEditor v-model="form.content_md" :rows="8" purpose="announcement" :scope-id="editingId" />
         </el-form-item>
         <div style="display: flex; gap: 20px">
           <el-checkbox v-model="form.is_pinned">{{ t('adminAnnouncements.form.isPinned') }}</el-checkbox>
