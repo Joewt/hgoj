@@ -1,6 +1,35 @@
 export default {
   title: '站点设置',
-  subtitle: '配置站点名称、注册开放开关、人机验证方式与邮箱验证策略',
+  subtitle: '按页签分组管理站点基础信息、注册安全、排行榜、头像、通行密钥与存储资源，每组独立保存',
+  tabs: {
+    basic: '基础信息',
+    security: '注册与安全',
+    ranklist: '排行榜',
+    avatar: '头像',
+    passkey: '通行密钥',
+    storage: '存储与资源',
+  },
+  sections: {
+    basic: '站点名称会用于全站品牌展示与浏览器标题，保存后立即生效。',
+    security: '控制用户自主注册、登录与注册时的人机验证方式，以及未验证邮箱用户的写操作限制。',
+    ranklist: '控制全站刷题榜与竞赛 Rating 榜的统计范围。',
+    avatar:
+      '选择用户头像来源；自定义上传头像由下方「存储与资源」页签中的头像设置控制。',
+    passkey: '管理通行密钥登录开关，并查看后端 RP ID / Origins 运行环境。',
+  },
+  status: {
+    active: '运行中',
+    inactive: '未生效',
+    turnstileConfigured: 'Turnstile 已配置',
+    turnstileSiteKey: 'Site Key',
+    mailConfigured: '发信通道已配置',
+  },
+  unsavedDot: '有未保存的修改',
+  leaveConfirmTitle: '有未保存的修改',
+  leaveConfirmMessage: '离开后当前页签中未保存的修改将丢失，确定离开吗？',
+  leaveConfirmLeave: '离开',
+  leaveConfirmStay: '留下',
+  nameRequired: '站点名称不能为空',
   fields: {
     siteName: '站点名称',
     registrationEnabled: '开放用户自主注册',

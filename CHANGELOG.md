@@ -18,6 +18,27 @@
 
 ---
 
+## [3.19.1] - 2026-12-13
+
+> 需求文档：[docs/releases/v3.19.1/PRD.md](docs/releases/v3.19.1/PRD.md) ｜ 技术设计：[docs/releases/v3.19.1/DESIGN.md](docs/releases/v3.19.1/DESIGN.md) ｜ 实施清单：[docs/releases/v3.19.1/TASKS.md](docs/releases/v3.19.1/TASKS.md) ｜ 发布说明：[docs/releases/v3.19.1/RELEASE_NOTES.md](docs/releases/v3.19.1/RELEASE_NOTES.md)
+
+### Changed
+
+- **后台站点设置分区化（纯前端交互重构）**：`/admin/settings` 由单卡片长表单改为 6 个页签（基础信息 / 注册与安全 / 排行榜 / 头像 / 通行密钥 / 存储与资源），默认基础信息，支持 `?tab=` 深链、切换写回与浏览器前进/后退同步。
+- 每个页签独立「保存」，只 PATCH 本组字段；保存成功后只回写该组表单与基线，不覆盖其他页签未保存的编辑。
+- 页签存在未保存改动时标题显示圆点（带 `aria-label`），离开路由时弹确认；存储页签通过 `dirty-change` 上报自身脏状态，同样计入圆点与离开确认；不拦截浏览器刷新/关闭。
+- `AdminStoragePanel` 新增 `embedded` 形态并嵌入「存储与资源」页签，隐藏重复标题/副标题/卡片外框；存储页签懒渲染，首次打开才加载存储设置。
+- 补齐只读运行状态：Turnstile site key、`mail_configured`、`passkey_active`（运行中/未生效）。
+- 站点名为空时前端拦截并提示，不再静默交给后端忽略。
+- 新增 `frontend/tests/admin-settings.test.ts`（15 个用例）覆盖分组 payload、空名校验、脏标记、深链、存储脏状态与离开确认；zh-CN / en-US 文案与设计令牌同步。
+
+### Notes
+
+- 无数据库迁移、无 API 契约变更；`backend/Cargo.toml`、`frontend/package.json`、`openapi.rs` 版本号同步至 `3.19.1`。
+- 拆分保存后每次操作各产生一条 `settings_update` 审计记录（按路由+方法记录，属预期变化）。
+
+---
+
 ## [3.19.0] - 2026-12-12
 
 > 需求文档：[docs/releases/v3.19.0/PRD.md](docs/releases/v3.19.0/PRD.md) ｜ 技术设计：[docs/releases/v3.19.0/DESIGN.md](docs/releases/v3.19.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.19.0/TASKS.md](docs/releases/v3.19.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.19.0/RELEASE_NOTES.md](docs/releases/v3.19.0/RELEASE_NOTES.md)

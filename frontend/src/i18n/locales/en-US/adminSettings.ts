@@ -1,6 +1,37 @@
 export default {
   title: 'Site settings',
-  subtitle: 'Configure the site name, open registration, human verification mode and email verification',
+  subtitle:
+    'Manage site basics, registration security, ranking, avatars, passkeys and storage per tab, saving each group independently',
+  tabs: {
+    basic: 'Basics',
+    security: 'Registration & security',
+    ranklist: 'Ranking',
+    avatar: 'Avatars',
+    passkey: 'Passkeys',
+    storage: 'Storage & assets',
+  },
+  sections: {
+    basic: 'The site name is used for branding and browser titles across the site, and takes effect immediately after saving.',
+    security:
+      'Controls self-registration, the human verification used for sign-in and sign-up, and write restrictions for unverified email accounts.',
+    ranklist: 'Controls which roles are counted in the global practice and rating leaderboards.',
+    avatar:
+      'Choose the avatar source; uploaded custom avatars are governed by the avatar settings in the Storage & assets tab.',
+    passkey: 'Manage the passkey sign-in switch and inspect the backend RP ID / Origins environment.',
+  },
+  status: {
+    active: 'Active',
+    inactive: 'Inactive',
+    turnstileConfigured: 'Turnstile configured',
+    turnstileSiteKey: 'Site key',
+    mailConfigured: 'Mail provider configured',
+  },
+  unsavedDot: 'Unsaved changes',
+  leaveConfirmTitle: 'Unsaved changes',
+  leaveConfirmMessage: 'Unsaved changes in the current tab will be lost if you leave. Leave anyway?',
+  leaveConfirmLeave: 'Leave',
+  leaveConfirmStay: 'Stay',
+  nameRequired: 'The site name cannot be empty',
   fields: {
     siteName: 'Site name',
     registrationEnabled: 'Allow users to register on their own',

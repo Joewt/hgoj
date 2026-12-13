@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Connection, Key, VideoPlay, Close, Refresh } from '@element-plus/icons-vue'
@@ -7,6 +7,8 @@ import { api, extractApiError, type Schemas } from '@/api/client'
 import { formatBytes } from '@/api/assets'
 
 const { t } = useI18n()
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
+const emit = defineEmits<{ 'dirty-change': [value: boolean] }>()
 const loading = ref(false)
 const saving = ref(false)
 const testing = ref(false)
@@ -41,6 +43,9 @@ const cfg = ref({
 })
 
 const keyWritable = computed(() => settings.value?.key_writable ?? false)
+type StorageCfg = typeof cfg.value
+/** 最后一次加载/保存后的快照，用于判断存储页签是否有未保存改动。 */
+const baseline = ref<StorageCfg | null>(null)
 const maxGb = computed({
   get: () => (cfg.value.max_total_bytes > 0 ? Number((cfg.value.max_total_bytes / 1024 ** 3).toFixed(2)) : 0),
   set: (value: number) => {
@@ -73,7 +78,21 @@ function apply(data: Schemas['StorageSettingsView']) {
     avatar_pending_ttl_days: data.avatar.pending_ttl_days,
     avatar_upload_rate_per_day: data.avatar.upload_rate_per_day,
   })
+  baseline.value = { ...cfg.value }
 }
+
+/**
+ * 存储页签的未保存状态：新填写的凭证无法回读比对，只要非空即视为改动；
+ * 其余字段与基线逐项比较（含 GB 换算后的 max_total_bytes）。
+ */
+const dirty = computed(() => {
+  if (!baseline.value) return false
+  if (cfg.value.s3_access_key !== '' || cfg.value.s3_secret_key !== '') return true
+  const keys = Object.keys(baseline.value) as (keyof StorageCfg)[]
+  return keys.some((key) => cfg.value[key] !== baseline.value?.[key])
+})
+
+watch(dirty, (value) => emit('dirty-change', value), { immediate: true })
 
 async function loadMigrations() {
   const jobs = await api.GET('/api/v1/admin/storage/migrations')
@@ -230,8 +249,17 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-loading="loading" class="surface-card panel storage-panel">
-    <div class="panel-head">
+  <div
+    v-loading="loading"
+    class="panel storage-panel"
+    :class="{ embedded: props.embedded, 'surface-card': !props.embedded }"
+  >
+    <div v-if="props.embedded" class="embedded-status">
+      <el-tag :type="keyWritable ? 'success' : 'warning'" effect="plain">
+        {{ keyWritable ? t('adminSettings.storage.keyReady') : t('adminSettings.storage.keyMissing') }}
+      </el-tag>
+    </div>
+    <div v-else class="panel-head">
       <div>
         <h2 class="panel-title">{{ t('adminSettings.storage.title') }}</h2>
         <p class="panel-sub">{{ t('adminSettings.storage.subtitle') }}</p>
@@ -375,6 +403,17 @@ onBeforeUnmount(() => {
 .storage-panel {
   margin-top: var(--space-6);
   padding: var(--space-5);
+}
+.storage-panel.embedded {
+  margin-top: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.embedded-status {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
 }
 .panel-head {
   display: flex;

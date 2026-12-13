@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { onBeforeRouteLeave, useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   api,
   extractApiError,
@@ -11,18 +12,35 @@ import {
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import AdminStoragePanel from './AdminStoragePanel.vue'
+import SiteBasicTab from './settings/SiteBasicTab.vue'
+import SiteSecurityTab from './settings/SiteSecurityTab.vue'
+import SiteRanklistTab from './settings/SiteRanklistTab.vue'
+import SiteAvatarTab from './settings/SiteAvatarTab.vue'
+import SitePasskeyTab from './settings/SitePasskeyTab.vue'
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
-const loading = ref(false)
-const saving = ref(false)
-const mailConfigured = ref(false)
-const turnstileConfigured = ref(false)
-const passkeyConfigured = ref(false)
-const passkeyRpId = ref<string | null>(null)
-const passkeyRpOrigins = ref<string[]>([])
 
-const form = reactive<{
+const loading = ref(false)
+
+const SETTINGS_TABS = ['basic', 'security', 'ranklist', 'avatar', 'passkey', 'storage'] as const
+type SettingsTab = (typeof SETTINGS_TABS)[number]
+type SettingsGroup = Exclude<SettingsTab, 'storage'>
+
+const GROUPS: SettingsGroup[] = ['basic', 'security', 'ranklist', 'avatar', 'passkey']
+
+/** 读取 ?tab=，未识别时回退到基础信息页签。 */
+function normalizeTab(value: unknown): SettingsTab {
+  return typeof value === 'string' && (SETTINGS_TABS as readonly string[]).includes(value)
+    ? (value as SettingsTab)
+    : 'basic'
+}
+
+const activeTab = ref<SettingsTab>(normalizeTab(route.query.tab))
+
+interface SettingsForm {
   name: string
   registration_enabled: boolean
   captcha_provider: CaptchaProvider
@@ -30,15 +48,67 @@ const form = reactive<{
   ranklist_exclude_staff: boolean
   avatar_provider: AvatarProvider
   passkey_enabled: boolean
-}>({
-  name: 'HGOJ',
-  registration_enabled: true,
-  captcha_provider: 'image',
-  email_verification_required: false,
-  ranklist_exclude_staff: false,
-  avatar_provider: 'cravatar',
-  passkey_enabled: true,
+}
+
+type FormKey = keyof SettingsForm
+
+const GROUP_FIELDS: Record<SettingsGroup, FormKey[]> = {
+  basic: ['name'],
+  security: ['registration_enabled', 'captcha_provider', 'email_verification_required'],
+  ranklist: ['ranklist_exclude_staff'],
+  avatar: ['avatar_provider'],
+  passkey: ['passkey_enabled'],
+}
+
+function defaultForm(): SettingsForm {
+  return {
+    name: 'HGOJ',
+    registration_enabled: true,
+    captcha_provider: 'image',
+    email_verification_required: false,
+    ranklist_exclude_staff: false,
+    avatar_provider: 'cravatar',
+    passkey_enabled: true,
+  }
+}
+
+const form = reactive<SettingsForm>(defaultForm())
+const baseline = reactive<SettingsForm>(defaultForm())
+
+const saving = reactive<Record<SettingsGroup, boolean>>({
+  basic: false,
+  security: false,
+  ranklist: false,
+  avatar: false,
+  passkey: false,
 })
+
+// ---------------------------------------------------------------------------
+// Read-only runtime state (not saved through the settings form)
+// ---------------------------------------------------------------------------
+const turnstileConfigured = ref(false)
+const turnstileSiteKey = ref<string | null>(null)
+const mailConfigured = ref(false)
+const passkeyConfigured = ref(false)
+const passkeyActive = ref(false)
+const passkeyRpId = ref<string | null>(null)
+const passkeyRpOrigins = ref<string[]>([])
+
+function applyReadonly(data: AdminSiteSettings) {
+  turnstileConfigured.value = Boolean(data.turnstile_configured)
+  turnstileSiteKey.value = data.turnstile_site_key ?? null
+  mailConfigured.value = Boolean(data.mail_configured)
+  passkeyConfigured.value = Boolean(data.passkey_configured)
+  passkeyActive.value = Boolean(data.passkey_active)
+  passkeyRpId.value = data.passkey_rp_id ?? null
+  passkeyRpOrigins.value = data.passkey_rp_origins ?? []
+}
+
+function snapshotBaseline() {
+  for (const key of Object.keys(form) as FormKey[]) {
+    Object.assign(baseline, { [key]: form[key] })
+  }
+}
 
 function applySettings(data: AdminSiteSettings) {
   form.name = data.name
@@ -48,49 +118,136 @@ function applySettings(data: AdminSiteSettings) {
   form.ranklist_exclude_staff = Boolean(data.ranklist_exclude_staff)
   form.avatar_provider = data.avatar_provider ?? 'cravatar'
   form.passkey_enabled = Boolean(data.passkey_enabled)
-  mailConfigured.value = Boolean(data.mail_configured)
-  turnstileConfigured.value = Boolean(data.turnstile_configured)
-  passkeyConfigured.value = Boolean(data.passkey_configured)
-  passkeyRpId.value = data.passkey_rp_id ?? null
-  passkeyRpOrigins.value = data.passkey_rp_origins ?? []
+  applyReadonly(data)
+  snapshotBaseline()
 }
 
+/** 局部保存成功后只回写该组字段，避免覆盖其他页签未保存的编辑。 */
+function applyGroup(data: AdminSiteSettings, group: SettingsGroup) {
+  for (const key of GROUP_FIELDS[group]) {
+    if (key === 'name') form.name = data.name
+    else if (key === 'registration_enabled') form.registration_enabled = data.registration_enabled
+    else if (key === 'captcha_provider') {
+      form.captcha_provider = data.captcha_provider ?? (data.captcha_enabled ? 'image' : 'none')
+    } else if (key === 'email_verification_required') {
+      form.email_verification_required = Boolean(data.email_verification_required)
+    } else if (key === 'ranklist_exclude_staff') {
+      form.ranklist_exclude_staff = Boolean(data.ranklist_exclude_staff)
+    } else if (key === 'avatar_provider') {
+      form.avatar_provider = data.avatar_provider ?? 'cravatar'
+    } else {
+      form.passkey_enabled = Boolean(data.passkey_enabled)
+    }
+    Object.assign(baseline, { [key]: form[key] })
+  }
+  applyReadonly(data)
+}
+
+// ---------------------------------------------------------------------------
+// Dirty tracking
+// ---------------------------------------------------------------------------
+function isDirty(group: SettingsGroup): boolean {
+  return GROUP_FIELDS[group].some((key) => form[key] !== baseline[key])
+}
+
+/** 存储面板自带保存按钮，由它上报自身是否有未保存改动。 */
+const storageDirty = ref(false)
+
+const hasDirty = computed(() => GROUPS.some((group) => isDirty(group)) || storageDirty.value)
+
+// ---------------------------------------------------------------------------
+// Load & save
+// ---------------------------------------------------------------------------
 onMounted(async () => {
   loading.value = true
   try {
     const { data } = await api.GET('/api/v1/admin/settings')
-    if (data) {
-      applySettings(data)
-    }
+    if (data) applySettings(data)
   } finally {
     loading.value = false
   }
 })
 
-async function handleSave() {
-  saving.value = true
+async function saveGroup(group: SettingsGroup) {
+  if (group === 'basic' && !form.name.trim()) {
+    ElMessage.warning(t('adminSettings.nameRequired'))
+    return
+  }
+  if (group === 'passkey' && !passkeyConfigured.value) return
+
+  saving[group] = true
   try {
-    const { data, error } = await api.PATCH('/api/v1/admin/settings', {
-      body: {
-        name: form.name,
+    let body: Record<string, unknown>
+    if (group === 'basic') {
+      body = { name: form.name.trim() }
+    } else if (group === 'security') {
+      body = {
         registration_enabled: form.registration_enabled,
         captcha_provider: form.captcha_provider,
         email_verification_required: form.email_verification_required,
-        ranklist_exclude_staff: form.ranklist_exclude_staff,
-        avatar_provider: form.avatar_provider,
-        passkey_enabled: passkeyConfigured.value ? form.passkey_enabled : undefined,
-      },
+      }
+    } else if (group === 'ranklist') {
+      body = { ranklist_exclude_staff: form.ranklist_exclude_staff }
+    } else if (group === 'avatar') {
+      body = { avatar_provider: form.avatar_provider }
+    } else {
+      body = { passkey_enabled: form.passkey_enabled }
+    }
+
+    const { data, error } = await api.PATCH('/api/v1/admin/settings', {
+      body: body as never,
     })
     if (error || !data) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
-    applySettings(data)
-    await auth.fetchMe()
+    applyGroup(data, group)
+    if (group === 'basic') await auth.fetchMe()
     ElMessage.success(t('adminSettings.saved'))
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
   } finally {
-    saving.value = false
+    saving[group] = false
   }
 }
+
+// ---------------------------------------------------------------------------
+// ?tab= deep link: read, react to history/URL changes, write back
+// ---------------------------------------------------------------------------
+watch(
+  () => route.query.tab,
+  (value) => {
+    const next = normalizeTab(value)
+    if (next === activeTab.value) return
+    activeTab.value = next
+  },
+)
+
+watch(activeTab, (tab) => {
+  if (normalizeTab(route.query.tab) === tab) return
+  const query: LocationQueryRaw = { ...route.query }
+  if (tab === 'basic') delete query.tab
+  else query.tab = tab
+  void router.replace({ query })
+})
+
+// ---------------------------------------------------------------------------
+// Leave protection
+// ---------------------------------------------------------------------------
+onBeforeRouteLeave(async () => {
+  if (!hasDirty.value) return true
+  try {
+    await ElMessageBox.confirm(
+      t('adminSettings.leaveConfirmMessage'),
+      t('adminSettings.leaveConfirmTitle'),
+      {
+        confirmButtonText: t('adminSettings.leaveConfirmLeave'),
+        cancelButtonText: t('adminSettings.leaveConfirmStay'),
+        type: 'warning',
+      },
+    )
+    return true
+  } catch {
+    return false
+  }
+})
 </script>
 
 <template>
@@ -98,158 +255,155 @@ async function handleSave() {
     <h1 class="title">{{ t('adminSettings.title') }}</h1>
     <p class="sub">{{ t('adminSettings.subtitle') }}</p>
 
-    <div class="surface-card panel">
-      <el-form label-position="top" @submit.prevent="handleSave">
-        <el-form-item :label="t('adminSettings.fields.siteName')">
-          <el-input v-model="form.name" style="max-width: 320px" />
-        </el-form-item>
-        <el-form-item :label="t('adminSettings.fields.registrationEnabled')">
-          <el-switch v-model="form.registration_enabled" />
-        </el-form-item>
-        <el-form-item :label="t('adminSettings.fields.captchaProvider')">
-          <el-radio-group v-model="form.captcha_provider">
-            <el-radio-button value="none">
-              {{ t('adminSettings.captchaModes.none') }}
-            </el-radio-button>
-            <el-radio-button value="image">
-              {{ t('adminSettings.captchaModes.image') }}
-            </el-radio-button>
-            <el-radio-button
-              value="turnstile"
-              :disabled="!turnstileConfigured && form.captcha_provider !== 'turnstile'"
-            >
-              {{ t('adminSettings.captchaModes.turnstile') }}
-            </el-radio-button>
-          </el-radio-group>
-          <div class="field-hint">{{ t('adminSettings.fields.captchaProviderHint') }}</div>
-        </el-form-item>
-        <el-alert
-          v-if="!turnstileConfigured"
-          :title="t('adminSettings.turnstileNotConfiguredWarning')"
-          :type="form.captcha_provider === 'turnstile' ? 'warning' : 'info'"
-          :closable="false"
-          show-icon
-          class="setting-alert"
-        />
-        <el-alert
-          v-else-if="form.captcha_provider === 'turnstile'"
-          :title="t('adminSettings.turnstileConfiguredHint')"
-          type="success"
-          :closable="false"
-          show-icon
-          class="setting-alert"
-        />
-        <el-form-item :label="t('adminSettings.fields.emailVerificationRequired')">
-          <el-switch v-model="form.email_verification_required" />
-          <div class="field-hint">{{ t('adminSettings.fields.emailVerificationRequiredHint') }}</div>
-        </el-form-item>
-        <el-alert
-          v-if="!mailConfigured"
-          :title="t('adminSettings.mailNotConfiguredWarning')"
-          type="warning"
-          :closable="false"
-          show-icon
-          class="setting-alert"
-        />
-        <el-form-item :label="t('adminSettings.fields.ranklistExcludeStaff')">
-          <el-switch v-model="form.ranklist_exclude_staff" />
-          <div class="field-hint">{{ t('adminSettings.fields.ranklistExcludeStaffHint') }}</div>
-        </el-form-item>
-        <el-form-item :label="t('adminSettings.fields.avatarProvider')">
-          <el-radio-group v-model="form.avatar_provider">
-            <el-radio-button value="cravatar">{{ t('adminSettings.avatarModes.cravatar') }}</el-radio-button>
-            <el-radio-button value="gravatar">{{ t('adminSettings.avatarModes.gravatar') }}</el-radio-button>
-            <el-radio-button value="none">{{ t('adminSettings.avatarModes.none') }}</el-radio-button>
-          </el-radio-group>
-          <div class="field-hint">{{ t('adminSettings.fields.avatarProviderHint') }}</div>
-        </el-form-item>
-
-        <el-divider />
-
-        <div class="passkey-block">
-          <div class="passkey-header">
-            <span class="passkey-title">{{ t('adminSettings.passkeySectionTitle') }}</span>
-            <el-tag size="small" effect="plain" :type="passkeyConfigured ? 'success' : 'info'">
-              {{
-                passkeyConfigured
-                  ? t('adminSettings.passkeyStatusConfigured')
-                  : t('adminSettings.passkeyStatusUnconfigured')
-              }}
-            </el-tag>
-          </div>
-
-          <el-descriptions v-if="passkeyConfigured" :column="1" border size="small" class="passkey-desc">
-            <el-descriptions-item :label="t('adminSettings.passkeyRpIdLabel')">
-              <span class="mono">{{ passkeyRpId }}</span>
-            </el-descriptions-item>
-            <el-descriptions-item :label="t('adminSettings.passkeyOriginsLabel')">
-              <div class="origins-list">
-                <span v-for="origin in passkeyRpOrigins" :key="origin" class="mono origin-chip">
-                  {{ origin }}
-                </span>
-              </div>
-            </el-descriptions-item>
-          </el-descriptions>
-
-          <el-alert
-            v-if="!passkeyConfigured"
-            :title="t('adminSettings.passkeyNotConfiguredWarning')"
-            type="warning"
-            :closable="false"
-            show-icon
-            class="setting-alert"
+    <div class="surface-card settings-card">
+      <el-tabs v-model="activeTab">
+        <el-tab-pane name="basic" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminSettings.tabs.basic') }}
+              <span
+                v-if="isDirty('basic')"
+                class="dirty-dot"
+                role="img"
+                :aria-label="t('adminSettings.unsavedDot')"
+              />
+            </span>
+          </template>
+          <SiteBasicTab
+            v-model:name="form.name"
+            :saving="saving.basic"
+            @save="saveGroup('basic')"
           />
-          <el-alert
-            v-else
-            :title="t('adminSettings.passkeyRpIdImmutableTip')"
-            type="info"
-            :closable="false"
-            show-icon
-            class="setting-alert"
+        </el-tab-pane>
+
+        <el-tab-pane name="security" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminSettings.tabs.security') }}
+              <span
+                v-if="isDirty('security')"
+                class="dirty-dot"
+                role="img"
+                :aria-label="t('adminSettings.unsavedDot')"
+              />
+            </span>
+          </template>
+          <SiteSecurityTab
+            v-model:registration-enabled="form.registration_enabled"
+            v-model:captcha-provider="form.captcha_provider"
+            v-model:email-verification-required="form.email_verification_required"
+            :turnstile-configured="turnstileConfigured"
+            :turnstile-site-key="turnstileSiteKey"
+            :mail-configured="mailConfigured"
+            :saving="saving.security"
+            @save="saveGroup('security')"
           />
+        </el-tab-pane>
 
-          <el-form-item :label="t('adminSettings.fields.passkeyEnabled')">
-            <div class="passkey-toggle-row">
-              <el-switch v-model="form.passkey_enabled" :disabled="!passkeyConfigured" />
-              <router-link to="/profile/security#passkeys" class="manage-passkeys-link">
-                {{ t('adminSettings.manageMyPasskeys') }}
-              </router-link>
-            </div>
-            <div class="field-hint">{{ t('adminSettings.fields.passkeyEnabledHint') }}</div>
-          </el-form-item>
-        </div>
+        <el-tab-pane name="ranklist" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminSettings.tabs.ranklist') }}
+              <span
+                v-if="isDirty('ranklist')"
+                class="dirty-dot"
+                role="img"
+                :aria-label="t('adminSettings.unsavedDot')"
+              />
+            </span>
+          </template>
+          <SiteRanklistTab
+            v-model:ranklist-exclude-staff="form.ranklist_exclude_staff"
+            :saving="saving.ranklist"
+            @save="saveGroup('ranklist')"
+          />
+        </el-tab-pane>
 
-        <el-button type="primary" native-type="submit" :loading="saving">{{ t('adminSettings.save') }}</el-button>
-      </el-form>
+        <el-tab-pane name="avatar" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminSettings.tabs.avatar') }}
+              <span
+                v-if="isDirty('avatar')"
+                class="dirty-dot"
+                role="img"
+                :aria-label="t('adminSettings.unsavedDot')"
+              />
+            </span>
+          </template>
+          <SiteAvatarTab
+            v-model:avatar-provider="form.avatar_provider"
+            :saving="saving.avatar"
+            @save="saveGroup('avatar')"
+          />
+        </el-tab-pane>
+
+        <el-tab-pane name="passkey" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminSettings.tabs.passkey') }}
+              <span
+                v-if="isDirty('passkey')"
+                class="dirty-dot"
+                role="img"
+                :aria-label="t('adminSettings.unsavedDot')"
+              />
+            </span>
+          </template>
+          <SitePasskeyTab
+            v-model:passkey-enabled="form.passkey_enabled"
+            :passkey-configured="passkeyConfigured"
+            :passkey-active="passkeyActive"
+            :passkey-rp-id="passkeyRpId"
+            :passkey-rp-origins="passkeyRpOrigins"
+            :saving="saving.passkey"
+            @save="saveGroup('passkey')"
+          />
+        </el-tab-pane>
+
+        <el-tab-pane name="storage" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminSettings.tabs.storage') }}
+              <span
+                v-if="storageDirty"
+                class="dirty-dot"
+                role="img"
+                :aria-label="t('adminSettings.unsavedDot')"
+              />
+            </span>
+          </template>
+          <AdminStoragePanel embedded @dirty-change="storageDirty = $event" />
+        </el-tab-pane>
+      </el-tabs>
     </div>
-
-    <AdminStoragePanel />
   </div>
 </template>
 
 <style scoped>
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 18px; font-size: var(--fs-sm); color: var(--text-secondary); }
-.panel { padding: 20px; max-width: 600px; }
-.field-hint { width: 100%; margin-top: 6px; font-size: var(--fs-xs); color: var(--text-secondary); line-height: 1.5; }
-.setting-alert { margin-bottom: 16px; }
-.passkey-block { margin-bottom: var(--space-4); }
-.passkey-header { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
-.passkey-title { font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--text-primary); }
-.passkey-desc { margin-bottom: var(--space-3); }
-.origins-list { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.origin-chip {
-  padding: 2px var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  font-size: var(--fs-xs);
+.title {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 700;
 }
-.passkey-toggle-row { display: flex; align-items: center; gap: var(--space-4); width: 100%; }
-.manage-passkeys-link {
-  font-size: var(--fs-xs);
-  color: var(--brand-primary);
-  text-decoration: none;
-  font-weight: var(--fw-medium);
+.sub {
+  margin: var(--space-1) 0 var(--space-4);
+  font-size: var(--fs-sm);
+  color: var(--text-secondary);
 }
-.manage-passkeys-link:hover { text-decoration: underline; }
+.settings-card {
+  padding: var(--space-3) var(--space-5) var(--space-5);
+  max-width: 880px;
+}
+.tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.dirty-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-primary);
+}
 </style>
