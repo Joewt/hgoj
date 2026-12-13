@@ -10,7 +10,8 @@
 #   Redis      : prod -> DB 0 (legacy `hgoj:*` Pub/Sub namespace)
 #                demo -> DB 1 (`hgoj:db1:*` Pub/Sub namespace, derived automatically from the DB index)
 #   RustFS     : prod -> bucket `hgoj-prod-assets`  demo -> bucket `hgoj-demo-assets`
-#                S3 API + web console: 127.0.0.1:19000 -> Cloudflare Tunnel `s3.hgoj.ac`
+#                S3 API: 127.0.0.1:19000 · web console: 127.0.0.1:19001 -> Cloudflare Tunnel `s3.hgoj.ac`
+#                (the tunnel hostname must target 19001 for the console; 19000 is S3-only)
 #                (`demo-s3.hgoj.ac` stays as an alias of the same console; buckets tell tenants apart)
 #
 # App stacks (docker-compose.prod.yml / docker-compose.demo-prod.yml) attach ONLY their `api`
@@ -100,8 +101,10 @@ services:
     volumes:
       - rustfs_data:/data
     ports:
-      # Loopback only; public access (S3 API + /rustfs/console) goes through Cloudflare Tunnel.
+      # Loopback only. The Cloudflare Tunnel hostname must target the CONSOLE port (19001) for the
+      # web UI: RustFS 9000 only answers S3, /rustfs/console/ on it returns AccessDenied.
       - "${RUSTFS_BIND:-127.0.0.1:19000}:9000"
+      - "${RUSTFS_CONSOLE_BIND:-127.0.0.1:19001}:9001"
     mem_limit: ${RUSTFS_MEM_LIMIT:-384m}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9000/health >/dev/null || exit 1"]

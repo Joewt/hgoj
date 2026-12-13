@@ -44,7 +44,7 @@ API 与判题机通过内网 `ws://api:8080/api/v1/internal/judge/ws` 通信；�
 
 - 只有 `api` 服务接入外部网络 `hgoj-infra`；`judge` 不接触数据库与 Redis。
 - Redis Pub/Sub 是全局频道、不受 `SELECT` 分库影响，因此 `REDIS_URL` 里的 DB 号会自动转成频道前缀；需要自定义时设置 `REDIS_CHANNEL_NAMESPACE`。
-- S3 控制台：`https://s3.hgoj.ac/rustfs/console/`（Cloudflare Tunnel 回源 `127.0.0.1:19000`）。`demo-s3.hgoj.ac` 保留为同一控制台的别名，登录后用桶区分生产/Demo；应用自身的 S3 endpoint 始终走内网 `http://infra-rustfs:9000`，不经过公网。
+- S3 控制台：`https://s3.hgoj.ac/rustfs/console/`（Cloudflare Tunnel 回源控制台端口 `127.0.0.1:19001`；19000 只提供 S3 API）。`demo-s3.hgoj.ac` 保留为同一控制台的别名，登录后用桶区分生产/Demo；应用自身的 S3 endpoint 始终走内网 `http://infra-rustfs:9000`，不经过公网。
 - CI 部署脚本只调用 `infra-remote.sh check` 与 `ensure-bucket`，底座升级/备份由人工执行。
 
 ### 2.1 从旧架构无损迁移（一次性）
@@ -93,7 +93,8 @@ RustFS 桶需与数据库、`STORAGE_ENCRYPTION_KEY` 一起备份；桶本身可
 
 ### 2.3 Cloudflare / DNS（手动）
 
-- `s3.hgoj.ac`：在现有 Tunnel（与 `demo-s3.hgoj.ac` 相同）上新增 Public Hostname，service 指向 `http://127.0.0.1:19000`；DNS 由 Tunnel 自动创建 CNAME。
+- `s3.hgoj.ac`：在现有 Tunnel（与 `demo-s3.hgoj.ac` 相同）上新增 Public Hostname，service 指向 **`http://127.0.0.1:19001`**（控制台端口，不是 19000）；DNS 由 Tunnel 自动创建 CNAME。
+- 已有的 `demo-s3.hgoj.ac` 需要把 Tunnel service 从 `http://127.0.0.1:19000` 改成 `http://127.0.0.1:19001`，否则访问到的是 S3 API，返回 `AccessDenied: Signature is required`。
 - 若不想新增域名，也可继续只用 `demo-s3.hgoj.ac`，它迁移后指向同一个共享控制台，只是名字带 demo。
 - 应用资源读取始终经 API 代理，不依赖公网 S3 域名；如未来需要 presigned 直链，再单独评估是否暴露 S3 API 端口。
 - 不需要修改 Worker；前端仍只访问 `hgoj.ac` / `demo.hgoj.ac` 与对应 API。
