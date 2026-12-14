@@ -43,7 +43,7 @@ use hgoj_db::users::{
 use hgoj_domain::{
     activity_streaks, growth_level_for, screen_profile_text, AppError, AssetScope, AvatarProvider,
     CaptchaProvider, CommentFeedScope, CommentFeedSort, GrowthLevelInfo, PaginatedResponse,
-    ProfileTextScreen, UserRole, BIO_MAX_CHARS,
+    ProfileTextScreen, ThemeId, UserRole, BIO_MAX_CHARS,
 };
 use rand::RngExt;
 use serde::{Deserialize, Serialize};
@@ -283,6 +283,7 @@ pub struct UpdateSiteSettingsRequest {
     pub ranklist_exclude_staff: Option<bool>,
     pub avatar_provider: Option<AvatarProvider>,
     pub passkey_enabled: Option<bool>,
+    pub default_theme: Option<ThemeId>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -302,6 +303,7 @@ pub struct AdminSiteSettings {
     pub passkey_active: bool,
     pub passkey_rp_id: Option<String>,
     pub passkey_rp_origins: Vec<String>,
+    pub default_theme: ThemeId,
 }
 
 impl AdminSiteSettings {
@@ -326,6 +328,7 @@ impl AdminSiteSettings {
                 .as_ref()
                 .map(|s| s.rp_origins().to_vec())
                 .unwrap_or_default(),
+            default_theme: site.default_theme,
         }
     }
 }
@@ -1321,6 +1324,7 @@ pub async fn admin_update_settings(
         req.ranklist_exclude_staff,
         req.avatar_provider,
         req.passkey_enabled,
+        req.default_theme,
     )
     .await?;
     if req.ranklist_exclude_staff.is_some() {

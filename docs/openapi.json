@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.19.1"
+    "version": "3.20.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -10039,7 +10039,8 @@
           "passkey_enabled",
           "passkey_configured",
           "passkey_active",
-          "passkey_rp_origins"
+          "passkey_rp_origins",
+          "default_theme"
         ],
         "properties": {
           "avatar_provider": {
@@ -10050,6 +10051,9 @@
           },
           "captcha_provider": {
             "$ref": "#/components/schemas/CaptchaProvider"
+          },
+          "default_theme": {
+            "$ref": "#/components/schemas/ThemeId"
           },
           "email_verification_required": {
             "type": "boolean"
@@ -20252,6 +20256,9 @@
           "captcha_provider": {
             "$ref": "#/components/schemas/CaptchaProvider"
           },
+          "default_theme": {
+            "$ref": "#/components/schemas/ThemeId"
+          },
           "email_verification_required": {
             "type": "boolean"
           },
@@ -21724,6 +21731,17 @@
           }
         }
       },
+      "ThemeId": {
+        "type": "string",
+        "description": "Built-in visual themes. The id is the only stable contract between backend and frontend.",
+        "enum": [
+          "classic",
+          "geek",
+          "paper",
+          "solarized",
+          "nord"
+        ]
+      },
       "TieBreaker": {
         "type": "string",
         "description": "Tie-breaking rule when primary and secondary metrics are identical.",
@@ -22309,6 +22327,16 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/CaptchaProvider"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_theme": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ThemeId"
               },
               {
                 "type": "null"

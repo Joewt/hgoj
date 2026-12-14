@@ -1,4 +1,9 @@
 @import './tokens.css';
+@import './themes/classic.css';
+@import './themes/geek.css';
+@import './themes/paper.css';
+@import './themes/solarized.css';
+@import './themes/nord.css';
 @import './element.css';
 @import './base.css';
 @import './utilities.css';

@@ -278,6 +278,8 @@ pub struct SiteSettings {
     pub passkey_configured: bool,
     #[serde(default)]
     pub passkey_active: bool,
+    #[serde(default)]
+    pub default_theme: hgoj_domain::ThemeId,
 }
 
 fn default_passkey_enabled() -> bool {
@@ -300,6 +302,7 @@ impl Default for SiteSettings {
             passkey_enabled: true,
             passkey_configured: false,
             passkey_active: false,
+            default_theme: hgoj_domain::ThemeId::Classic,
         }
     }
 }

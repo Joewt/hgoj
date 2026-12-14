@@ -3462,6 +3462,7 @@ export interface components {
             avatar_provider: components["schemas"]["AvatarProvider"];
             captcha_enabled: boolean;
             captcha_provider: components["schemas"]["CaptchaProvider"];
+            default_theme: components["schemas"]["ThemeId"];
             email_verification_required: boolean;
             mail_configured: boolean;
             name: string;
@@ -6457,6 +6458,7 @@ export interface components {
             avatar_provider?: components["schemas"]["AvatarProvider"];
             captcha_enabled: boolean;
             captcha_provider?: components["schemas"]["CaptchaProvider"];
+            default_theme?: components["schemas"]["ThemeId"];
             email_verification_required: boolean;
             mail_configured?: boolean;
             name: string;
@@ -6863,6 +6865,11 @@ export interface components {
             test_case_count: number;
         };
         /**
+         * @description Built-in visual themes. The id is the only stable contract between backend and frontend.
+         * @enum {string}
+         */
+        ThemeId: "classic" | "geek" | "paper" | "solarized" | "nord";
+        /**
          * @description Tie-breaking rule when primary and secondary metrics are identical.
          * @enum {string}
          */
@@ -7000,6 +7007,7 @@ export interface components {
             avatar_provider?: components["schemas"]["AvatarProvider"] | null;
             captcha_enabled?: boolean | null;
             captcha_provider?: components["schemas"]["CaptchaProvider"] | null;
+            default_theme?: components["schemas"]["ThemeId"] | null;
             email_verification_required?: boolean | null;
             name?: string | null;
             passkey_enabled?: boolean | null;

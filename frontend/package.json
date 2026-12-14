@@ -1,6 +1,6 @@
 {
   "name": "hgoj-frontend",
-  "version": "3.19.1",
+  "version": "3.20.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -24,10 +24,12 @@
     "@codemirror/lang-java": "^6.0.1",
     "@codemirror/lang-python": "^6.1.6",
     "@codemirror/lang-rust": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.5.2",
     "@codemirror/theme-one-dark": "^6.1.2",
     "@codemirror/view": "^6.36.5",
     "@element-plus/icons-vue": "^2.3.1",
+    "@lezer/highlight": "^1.2.5",
     "@simplewebauthn/browser": "^14.0.0",
     "@tanstack/vue-query": "^5.74.3",
     "codemirror": "^6.0.1",

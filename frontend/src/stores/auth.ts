@@ -29,6 +29,7 @@ export const useAuthStore = defineStore('auth', () => {
     passkey_enabled: true,
     passkey_configured: false,
     passkey_active: false,
+    default_theme: 'classic',
   })
   const initialized = ref(false)
   /** 认证引导请求失败（网络异常/超时），用于页面提示「服务暂时不可用」。 */

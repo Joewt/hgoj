@@ -23,6 +23,7 @@ import {
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore, type ThemeMode } from '@/stores/theme'
+import type { ThemeId } from '@/constants/themes'
 import { useLocaleStore } from '@/stores/locale'
 import { useSubmissionEvents } from '@/composables/useSubmissionEvents'
 import MarkdownView from '@/components/MarkdownView.vue'
@@ -1143,7 +1144,10 @@ function setupBroadcastSync() {
       if (!msg || typeof msg !== 'object') return
       if (msg.type === 'theme_changed') {
         const nextMode = msg.mode as ThemeMode
-        if (nextMode !== themeStore.mode) {
+        const nextTheme = msg.theme
+        if (nextTheme) {
+          themeStore.syncRemote(nextMode, nextTheme as ThemeId)
+        } else if (nextMode !== themeStore.mode) {
           themeStore.setMode(nextMode, false)
         }
       } else if (msg.type === 'locale_changed') {

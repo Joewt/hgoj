@@ -9,8 +9,8 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.19.1`（PATCH，后台站点设置分区化与分组保存：6 页签、局部 PATCH、脏标记与离开确认、`?tab=` 深链、存储面板嵌入、只读运行状态补显；纯前端交互重构，无迁移/无契约变更。继承 `v3.19.0` 通用资源存储与用户头像、`v3.18.0` 社区盘活与 `v3.17.0` 通用日志审计，判题仍在远端）。
-  - **后续版本 TODO 候选**：教学班级/课程作业与赛中答疑（Clarifications）、悬赏问答/积分商店、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
+  - **当前代码基线**：`v3.20.0`（MINOR，多主题体系：主题 × 明暗两维、经典/极客/纸感/Solarized/Nord 5 套主题、管理员站点默认主题、个人中心独立外观页与「跟随站点默认」（顶部导航仅保留明暗三档）、代码编辑器主题化、后台「外观」页签；迁移 `0020`。经典主题像素级不变，布局重排顺延至 `v3.21.0`。继承 `v3.19.1` 站点设置分区化、`v3.19.0` 通用资源存储与用户头像、`v3.18.0` 社区盘活与 `v3.17.0` 通用日志审计，判题仍在远端）。
+  - **后续版本 TODO 候选**：`v3.21.0` 六处布局重排（导航/首页/题目详情/列表/个人中心/后台）；教学班级/课程作业与赛中答疑（Clarifications）、悬赏问答/积分商店、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
 
 ---
 
@@ -23,7 +23,9 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 站点设置分区化与分组保存（当前基线 `v3.19.1`）：[`PRD`](docs/releases/v3.19.1/PRD.md) · [`DESIGN`](docs/releases/v3.19.1/DESIGN.md) · [`TASKS`](docs/releases/v3.19.1/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.19.1/RELEASE_NOTES.md)
+   - 多主题体系（当前基线 `v3.20.0`）：[`PRD`](docs/releases/v3.20.0/PRD.md) · [`DESIGN`](docs/releases/v3.20.0/DESIGN.md) · [`TASKS`](docs/releases/v3.20.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.20.0/RELEASE_NOTES.md)
+   - 下一版布局重排（`v3.21.0`，规划中）：[`PRD`](docs/releases/v3.21.0/PRD.md) · [`DESIGN`](docs/releases/v3.21.0/DESIGN.md) · [`TASKS`](docs/releases/v3.21.0/TASKS.md)
+   - 站点设置分区化与分组保存（`v3.19.1`）：[`PRD`](docs/releases/v3.19.1/PRD.md) · [`DESIGN`](docs/releases/v3.19.1/DESIGN.md) · [`TASKS`](docs/releases/v3.19.1/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.19.1/RELEASE_NOTES.md)
    - 通用资源存储、资源库与用户头像（`v3.19.0`）：[`PRD`](docs/releases/v3.19.0/PRD.md) · [`DESIGN`](docs/releases/v3.19.0/DESIGN.md) · [`TASKS`](docs/releases/v3.19.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.19.0/RELEASE_NOTES.md) · [`STORAGE_ACCEPTANCE`](docs/releases/v3.19.0/STORAGE_ACCEPTANCE.md)
    - 社区盘活与全站体验升级（`v3.18.0`）：[`PRD`](docs/releases/v3.18.0/PRD.md) · [`DESIGN`](docs/releases/v3.18.0/DESIGN.md) · [`TASKS`](docs/releases/v3.18.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.18.0/RELEASE_NOTES.md)
    - 通用日志审计（`v3.17.0`）：[`PRD`](docs/releases/v3.17.0/PRD.md) · [`DESIGN`](docs/releases/v3.17.0/DESIGN.md) · [`TASKS`](docs/releases/v3.17.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.17.0/RELEASE_NOTES.md)
@@ -44,7 +46,7 @@
 ```text
 backend/
 ├── Cargo.toml                            # Workspace 版本号 [workspace.package].version
-├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0019 起递增）
+├── migrations/                           # sqlx 自动迁移（禁止修改已发布脚本，新迁移从 0021 起递增）
 │   ├── 0001_init.sql                     # 核心表（users/sessions/languages/problems/contests/submissions...）
 │   ├── 0002_v12_features.sql             # SPJ 类型、考试模式、custom_runs、submission_similarities
 │   ├── 0003_judge_control_plane.sql      # judge_tokens、judge_nodes、testdata_sha256、fencing token
@@ -62,7 +64,9 @@ backend/
 │   ├── 0015_global_discussions.sql       # global 评论目标、discussion_channels 与动态流索引
 │   ├── 0016_device_auth.sql              # 桌面客户端系统浏览器设备授权 device_auth_requests 表
 │   ├── 0017_audit_logs.sql               # 通用日志审计 audit_logs（动态维度 + details JSON + 多维索引）
-│   └── 0018_community_and_ux.sql         # 独立题解与打赏、站内通知、题目多组样例、活跃会话元数据
+│   ├── 0018_community_and_ux.sql         # 独立题解与打赏、站内通知、题目多组样例、活跃会话元数据
+│   ├── 0019_asset_storage.sql            # v3.19.0 通用资源存储、资源引用与迁移任务
+│   └── 0020_default_theme.sql            # v3.20.0 站点默认主题（site.default_theme = "classic"）
 └── crates/
     ├── domain/src/                       # 共享枚举、AppError、分页结构、判题协议（无 IO）
     ├── db/src/                           # sqlx Model 与查询（models.rs/problems.rs/submissions.rs/contests.rs...）
@@ -84,8 +88,14 @@ frontend/
     ├── api/schema.d.ts                   # ⚠️ 自动生成，禁止手动编辑！运行 scripts/export-openapi.sh 更新
     ├── router/index.ts                   # 公开与 /admin 路由及角色守卫（meta.titleKey 驱动标题）
     ├── i18n/                             # 语言注册表、28 个命名空间语言包、标题/日期工具、CONVENTIONS.md
-    ├── stores/{auth,theme,locale,notifications}.ts # Pinia 登录态、亮暗主题、当前语言与站内通知
-    ├── styles/theme.css                  # CSS 变量（亮/暗双主题、verdict 配色、surface-card）
+    ├── stores/{auth,theme,locale,notifications}.ts # Pinia 登录态、主题×明暗、当前语言与站内通知
+    ├── styles/theme.css                  # CSS 入口：tokens → themes/* → element → base → utilities
+    ├── styles/tokens.css                 # 基础令牌（唯一基础源）+ 经典亮/暗值
+    ├── styles/themes/*.css               # 5 套主题差异覆盖（classic/geek/paper/solarized/nord）
+    ├── constants/themes.ts               # THEME_IDS / ThemeId / 元数据 / 本地存储键
+    ├── components/ThemePanel.vue         # 外观面板（导航栏与个人中心共用）
+    ├── components/ThemePreviewCard.vue   # 主题卡片（亮/暗双预览，data-theme-preview）
+    ├── components/codeEditorTheme.ts     # CodeMirror 令牌驱动语法高亮
     ├── components/                       # MarkdownView、CodeEditor、ResultBadge、TestcaseGrid 等
     └── views/                            # 公开页（ProblemListView、ProblemDetailView...）与 views/admin/
 
@@ -116,8 +126,8 @@ scripts/
    - 未来可能插档或扩展的有序分级字段（如题目难度）优先使用稀疏整数（`smallint`）而非写死的 PostgreSQL `ENUM`。
 6. **聚合状态强一致红线**：
    - 修改提交创建（`create_submission`）、判题完成（`finish_submission`）或管理员重判（`rejudge_by_scope`）逻辑时，必须确保 `problems.submission_count / accepted_count` 与 `user_problem_status`（v3.1.0+）在事务内同步一致，特别注意重判导致 AC 降级为 WA 时的重算。
-7. **亮/暗双主题与样式令牌一致性（v3.8.0+）**：
-   - 前端新增页面与组件必须优先使用 `frontend/src/styles/tokens.css` 中的设计令牌（颜色 `--bg-surface`、`--border-default`、`--text-primary`、`--text-on-brand` 等，字号 `--fs-*`，圆角 `--radius-*`，间距 `--space-*`，动效 `--duration-*` / `--ease-*`），禁止写死色值、裸字号/圆角或大量静态内联 `style="..."`；数据驱动的极少数例外需按 `frontend/src/styles/README.md` 添加 `style-allow` 注释说明原因。
+7. **亮/暗双主题与样式令牌一致性（v3.8.0+，v3.20.0+ 扩展为多主题）**：
+   - 前端新增页面与组件必须优先使用 `frontend/src/styles/tokens.css` 与 `frontend/src/styles/themes/*.css` 中的设计令牌（颜色 `--bg-surface`、`--border-default`、`--text-primary`、`--text-on-brand` 等，字号 `--fs-*`，圆角 `--radius-*`，间距 `--space-*`，动效 `--duration-*` / `--ease-*`），禁止写死色值、裸字号/圆角或大量静态内联 `style="..."`；数据驱动的极少数例外需按 `frontend/src/styles/README.md` 添加 `style-allow` 注释说明原因。
    - 提交前必须运行 `pnpm style:check`（已接入 CI，零 error 且静态内联样式不超过门禁阈值），确保亮/暗三态主题与全站视觉一致性不退化。
 8. **国际化（i18n）红线（v3.1.1+）**：
    - 所有面向用户的文案（模板文本、表头、按钮、`placeholder`、`title`、`ElMessage`/`ElMessageBox`、校验提示等）必须通过 `useI18n()` 的 `t()` 获取，**禁止硬编码中文或英文**；技术性例外仅限 `frontend/src/i18n/CONVENTIONS.md` 第 5 节清单。
@@ -136,6 +146,13 @@ scripts/
     - 所有 `/api/v1/admin/` 写接口必须落入 `audit_logs`；新增后台路由需在 `backend/crates/api/src/audit/registry.rs` 补充动作规格，未登记时由 resource + method 兜底。
     - 禁止记录请求体、密码、验证码、Token、源码、测试数据；登录只记录脱敏 identifier。
     - 审计日志仅 Admin 可读；新增事件来源/分类优先复用 `AuditEvent` 与 `AuditRecorder`，不为单一来源另建表。
+12. **多主题红线（v3.20.0+）**：
+    - 主题 id 唯一定义：后端 `backend/crates/domain/src/theme.rs` 的 `ThemeId` 与前端 `frontend/src/constants/themes.ts` 的 `THEME_IDS` 必须一致（`classic | geek | paper | solarized | nord`），新增主题两处同步。
+    - 主题色值只允许出现在 `frontend/src/styles/tokens.css` 与 `frontend/src/styles/themes/*.css`；业务组件、Vue 模板与 TS 中禁止写死颜色，`pnpm style:check` 为强门禁。
+    - 主题选择器必须使用 `:is(html[data-theme='x']:not(.dark), [data-theme-preview='x']:not(.dark))` 与 `:is(html[data-theme='x'].dark, [data-theme-preview='x'].dark)`；禁止只写 `html[data-theme='x']`。
+    - 主题只允许改变颜色、字体、圆角、阴影与动效；不得修改间距、栅格、布局尺寸或增加每主题布局分支（布局重排统一在 v3.21.0）。
+    - 经典主题必须保持像素级不变：`themes/classic.css` 只允许注释，不得新增覆盖值。
+    - 用户主题偏好仅存 `localStorage`；站点默认主题经 `GET /api/v1/site` 下发，写接口仅 Admin + CSRF；不得新增未授权的公开写接口。
 
 ---
 

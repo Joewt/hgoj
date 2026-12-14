@@ -128,7 +128,7 @@ export function formatDesktopError(e: unknown, fallback = 'Operation failed'): s
 
 export type DesktopSyncMessage =
   | { type: 'submission_created'; problemId: number; submissionId: number }
-  | { type: 'theme_changed'; mode: string }
+  | { type: 'theme_changed'; mode: string; theme?: string }
   | { type: 'locale_changed'; locale: string }
 
 export const DESKTOP_CHANNEL_NAME = 'hgoj-desktop'

@@ -37,6 +37,7 @@ const t = i18n.global.t
 function settingsFixture(overrides: Partial<AdminSiteSettings> = {}): AdminSiteSettings {
   return {
     name: 'HGOJ',
+    default_theme: 'classic',
     registration_enabled: true,
     captcha_enabled: true,
     captcha_provider: 'image',
@@ -118,6 +119,7 @@ type SettingsVm = {
   activeTab: string
   form: {
     name: string
+    default_theme: string
     registration_enabled: boolean
     captcha_provider: string
     email_verification_required: boolean
@@ -163,16 +165,17 @@ beforeEach(() => {
 })
 
 describe('v3.19.1 admin settings grouped tabs', () => {
-  it('renders the six tabs in the required order', async () => {
+  it('renders the seven tabs in the required order', async () => {
     const { view } = await mountView()
     const labels = view.findAll('.el-tabs__item').map((node) => node.text().replace(/\s+/g, ' ').trim())
-    expect(labels).toHaveLength(6)
+    expect(labels).toHaveLength(7)
     expect(labels[0]).toContain(t('adminSettings.tabs.basic'))
-    expect(labels[1]).toContain(t('adminSettings.tabs.security'))
-    expect(labels[2]).toContain(t('adminSettings.tabs.ranklist'))
-    expect(labels[3]).toContain(t('adminSettings.tabs.avatar'))
-    expect(labels[4]).toContain(t('adminSettings.tabs.passkey'))
-    expect(labels[5]).toContain(t('adminSettings.tabs.storage'))
+    expect(labels[1]).toContain(t('adminSettings.tabs.appearance'))
+    expect(labels[2]).toContain(t('adminSettings.tabs.security'))
+    expect(labels[3]).toContain(t('adminSettings.tabs.ranklist'))
+    expect(labels[4]).toContain(t('adminSettings.tabs.avatar'))
+    expect(labels[5]).toContain(t('adminSettings.tabs.passkey'))
+    expect(labels[6]).toContain(t('adminSettings.tabs.storage'))
   })
 
   it('saves only the site name for the basic tab', async () => {
@@ -185,6 +188,19 @@ describe('v3.19.1 admin settings grouped tabs', () => {
 
     expect(apiMocks.patch).toHaveBeenCalledWith('/api/v1/admin/settings', {
       body: { name: 'HGOJ Next' },
+    })
+  })
+
+  it('saves only the site default theme from the appearance tab', async () => {
+    const { view } = await mountView('/admin/settings?tab=appearance')
+    const vm = view.vm as unknown as SettingsVm
+
+    vm.form.default_theme = 'nord'
+    apiMocks.patch.mockResolvedValueOnce({ data: settingsFixture({ default_theme: 'nord' }) })
+    await vm.saveGroup('appearance')
+
+    expect(apiMocks.patch).toHaveBeenLastCalledWith('/api/v1/admin/settings', {
+      body: { default_theme: 'nord' },
     })
   })
 

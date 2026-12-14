@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { BREAKPOINTS } from '@/constants/breakpoints'
 import { CODE_TEMPLATES } from '@/constants/codeTemplates'
+import { DEFAULT_THEME_ID, THEME_IDS, THEME_META } from '@/constants/themes'
 import { GROWTH_LEVEL_TIERS, getGrowthLevel } from '@/constants/pointsLevels'
 import {
   CONTEST_PRESETS,
@@ -40,6 +41,16 @@ describe('constants', () => {
       expect(CODE_TEMPLATES[lang]).toBeTruthy()
     }
     expect(CODE_TEMPLATES.rust).toContain('fn main()')
+  })
+
+  it('defines the five built-in themes with complete metadata', () => {
+    expect(THEME_IDS).toEqual(['classic', 'geek', 'paper', 'solarized', 'nord'])
+    expect(DEFAULT_THEME_ID).toBe('classic')
+    for (const id of THEME_IDS) {
+      expect(THEME_META[id].id).toBe(id)
+      expect(THEME_META[id].nameKey).toBe(`appearance.themes.${id}.name`)
+      expect(THEME_META[id].descriptionKey).toBe(`appearance.themes.${id}.description`)
+    }
   })
 
   it('maps 7-tier growth levels matching backend domain thresholds', () => {
@@ -156,6 +167,11 @@ describe('i18n registry, datetime, and document title', () => {
 describe('views/profile menu & usePointsProgress', () => {
   it('defines profile menu groups and forced password path', () => {
     expect(PROFILE_MENU).toHaveLength(2)
+    expect(PROFILE_MENU[1].items.map((item) => item.name)).toEqual([
+      'profile-settings',
+      'profile-appearance',
+      'profile-security',
+    ])
     expect(FORCE_PASSWORD_PATH).toBe('/profile/security')
   })
 

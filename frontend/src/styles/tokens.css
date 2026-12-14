@@ -4,7 +4,7 @@
  *   sm: 640px | md: 768px | lg: 1024px | xl: 1280px
  */
 
-:root {
+:is(:root, [data-theme-preview]:not(.dark)) {
   /* ---- Core Surface & Neutral Colors (Light) ---- */
   --bg-canvas: #f8fafc;
   --bg-surface: #ffffff;
@@ -123,6 +123,26 @@
   /* ---- Typography ---- */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Noto Sans SC', sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-heading: var(--font-sans);
+  --meta-theme-color: #ffffff;
+
+  /* ---- Code Editor / Syntax (classic light) ---- */
+  --code-bg: #f8fafc;
+  --code-text: #0f172a;
+  --code-gutter-bg: #f1f5f9;
+  --code-gutter-text: #94a3b8;
+  --code-selection: rgba(37, 99, 235, 0.18);
+  --code-active-line: rgba(15, 23, 42, 0.04);
+  --code-keyword: #7c3aed;
+  --code-string: #15803d;
+  --code-comment: #64748b;
+  --code-number: #b45309;
+  --code-function: #2563eb;
+  --code-type: #0e7490;
+  --code-operator: #be185d;
+  --code-punctuation: #64748b;
+  --code-variable: #0f172a;
+  --code-invalid: #dc2626;
 
   --fs-2xs: 11px;
   --fs-xs: 12px;
@@ -193,7 +213,7 @@
   --center-aside-width: 240px;
 }
 
-html.dark {
+:is(html.dark, [data-theme-preview].dark) {
   /* ---- Core Surface & Neutral Colors (Dark) ---- */
   --bg-canvas: #0b0f19;
   --bg-surface: #111827;
@@ -312,4 +332,24 @@ html.dark {
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
   --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+  --meta-theme-color: #111827;
+
+  /* ---- Code Editor / Syntax (classic dark) ---- */
+  --code-bg: #111827;
+  --code-text: #f1f5f9;
+  --code-gutter-bg: #1e293b;
+  --code-gutter-text: #64748b;
+  --code-selection: rgba(96, 165, 250, 0.24);
+  --code-active-line: rgba(255, 255, 255, 0.05);
+  --code-keyword: #c084fc;
+  --code-string: #86efac;
+  --code-comment: #94a3b8;
+  --code-number: #fbbf24;
+  --code-function: #60a5fa;
+  --code-type: #22d3ee;
+  --code-operator: #f472b6;
+  --code-punctuation: #94a3b8;
+  --code-variable: #f1f5f9;
+  --code-invalid: #f87171;
 }

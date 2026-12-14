@@ -55,6 +55,15 @@ function walk(dir, out = []) {
   return out
 }
 
+function walkStyles(dir, out = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name)
+    if (entry.isDirectory()) walkStyles(full, out)
+    else if (entry.name.endsWith('.css')) out.push(full)
+  }
+  return out
+}
+
 function stripVarFallbacks(line) {
   // Remove `var(--name, fallback)` contents so fallback colors inside var() don't false-positive
   return line.replace(/var\([^)]*\)/g, 'var()')
@@ -113,21 +122,21 @@ const inlineStyleByFile = new Map()
 const globalTokens = new Set()
 const stylesDir = path.join(SRC_DIR, 'styles')
 if (fs.existsSync(stylesDir)) {
-  for (const entry of fs.readdirSync(stylesDir, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.css')) {
-      const css = fs.readFileSync(path.join(stylesDir, entry.name), 'utf8')
-      let dm
-      CUSTOM_PROP_DECL_RE.lastIndex = 0
-      while ((dm = CUSTOM_PROP_DECL_RE.exec(css)) !== null) {
-        globalTokens.add(dm[1])
-      }
+  for (const file of walkStyles(stylesDir)) {
+    const css = fs.readFileSync(file, 'utf8')
+    let dm
+    CUSTOM_PROP_DECL_RE.lastIndex = 0
+    while ((dm = CUSTOM_PROP_DECL_RE.exec(css)) !== null) {
+      globalTokens.add(dm[1])
     }
   }
 }
 
 for (const file of walk(SRC_DIR)) {
   const rel = path.relative(SRC_DIR, file).replace(/\\/g, '/')
-  if (rel === 'styles/tokens.css') continue
+  // tokens.css and styles/themes/*.css are token definition files (the only files allowed to
+  // contain raw colour literals and theme overrides).
+  if (rel === 'styles/tokens.css' || rel.startsWith('styles/themes/')) continue
 
   const raw = fs.readFileSync(file, 'utf8')
   const localTokens = new Set()

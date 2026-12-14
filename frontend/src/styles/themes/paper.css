@@ -1,0 +1,242 @@
+/*
+ * Paper theme — warm paper canvas, serif headings, small radii and soft warm shadows.
+ * Semantic colours are slightly desaturated and warmed so judge/difficulty badges still read.
+ */
+
+:is(html[data-theme='paper']:not(.dark), [data-theme-preview='paper']:not(.dark)) {
+  --bg-canvas: #f6f1e7;
+  --bg-surface: #fffdf8;
+  --bg-subtle: #efe8d9;
+  --bg-hover: #efe8d9;
+  --bg-active: #e6dcc9;
+  --bg-nav: rgba(255, 253, 248, 0.9);
+  --bg-nav-solid: #fffdf8;
+  --border-default: #ddd2bd;
+  --border-strong: #c2b49a;
+  --text-primary: #2b2620;
+  --text-secondary: #6b6253;
+  --text-tertiary: #746a5b;
+  --text-on-brand: #fffdf8;
+  --brand-primary: #8a5a2b;
+  --brand-hover: #6f4620;
+  --focus-ring: 0 0 0 3px rgba(138, 90, 43, 0.35);
+  --overlay-mask: rgba(43, 38, 32, 0.45);
+  --favorite: #b45309;
+  --meta-theme-color: #f6f1e7;
+
+  --font-heading: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Songti SC', 'Noto Serif SC', Georgia, serif;
+
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+
+  --shadow-xs: 0 1px 2px rgba(76, 60, 38, 0.06);
+  --shadow-sm: 0 1px 3px rgba(76, 60, 38, 0.1), 0 1px 2px rgba(76, 60, 38, 0.06);
+  --shadow-md: 0 4px 12px rgba(76, 60, 38, 0.1);
+  --shadow-lg: 0 12px 32px rgba(76, 60, 38, 0.14);
+
+  --accent-blue: #5b7899;
+  --accent-blue-bg: rgba(91, 120, 153, 0.12);
+  --accent-emerald: #5f7d52;
+  --accent-emerald-bg: rgba(95, 125, 82, 0.12);
+  --accent-purple: #7d668f;
+  --accent-purple-bg: rgba(125, 102, 143, 0.12);
+  --accent-amber: #b07a3c;
+  --accent-amber-bg: rgba(176, 122, 60, 0.14);
+  --accent-rose: #a9535f;
+  --accent-rose-bg: rgba(169, 83, 95, 0.12);
+  --accent-cyan: #4f7f88;
+  --accent-cyan-bg: rgba(79, 127, 136, 0.12);
+
+  --verdict-ac: #5f7d52;
+  --verdict-ac-bg: rgba(95, 125, 82, 0.14);
+  --verdict-wa: #b04a44;
+  --verdict-wa-bg: rgba(176, 74, 68, 0.12);
+  --verdict-tle: #b07a3c;
+  --verdict-tle-bg: rgba(176, 122, 60, 0.14);
+  --verdict-mle: #7d668f;
+  --verdict-mle-bg: rgba(125, 102, 143, 0.12);
+  --verdict-re: #a9535f;
+  --verdict-re-bg: rgba(169, 83, 95, 0.12);
+  --verdict-ce: #a08a2f;
+  --verdict-ce-bg: rgba(160, 138, 47, 0.14);
+  --verdict-pe: #4f7f88;
+  --verdict-pe-bg: rgba(79, 127, 136, 0.12);
+  --verdict-ole: #b4602f;
+  --verdict-ole-bg: rgba(180, 96, 47, 0.14);
+  --verdict-pending: #6b6253;
+  --verdict-pending-bg: rgba(107, 98, 83, 0.12);
+
+  --diff-unrated: #6b6253;
+  --diff-unrated-bg: rgba(107, 98, 83, 0.12);
+  --diff-intro: #4f7f88;
+  --diff-intro-bg: rgba(79, 127, 136, 0.12);
+  --diff-easy: #5f7d52;
+  --diff-easy-bg: rgba(95, 125, 82, 0.12);
+  --diff-medium: #b07a3c;
+  --diff-medium-bg: rgba(176, 122, 60, 0.14);
+  --diff-hard: #b04a44;
+  --diff-hard-bg: rgba(176, 74, 68, 0.12);
+
+  --medal-gold: #8a6a1f;
+  --medal-gold-bg: rgba(181, 138, 42, 0.2);
+  --medal-silver: #6b6253;
+  --medal-silver-bg: rgba(150, 140, 120, 0.22);
+  --medal-bronze: #90603a;
+  --medal-bronze-bg: rgba(160, 100, 60, 0.18);
+  --scoreboard-me-bg: #f1e9d8;
+  --scoreboard-highlight-bg: #f7edc8;
+
+  --heat-0: #e9e2d4;
+  --heat-1: #d9e3c6;
+  --heat-2: #b7ce9e;
+  --heat-3: #8faf72;
+  --heat-4: #6a8f52;
+  --heat-outline: rgba(76, 60, 38, 0.07);
+
+  --code-bg: #fffdf8;
+  --code-text: #2b2620;
+  --code-gutter-bg: #efe8d9;
+  --code-gutter-text: #8c8272;
+  --code-selection: rgba(138, 90, 43, 0.18);
+  --code-active-line: rgba(76, 60, 38, 0.05);
+  --code-keyword: #8a5a2b;
+  --code-string: #4f6b3a;
+  --code-comment: #7d7263;
+  --code-number: #a05a2c;
+  --code-function: #6b4c8a;
+  --code-type: #3f6b74;
+  --code-operator: #8a5a2b;
+  --code-punctuation: #6f6555;
+  --code-variable: #2b2620;
+  --code-invalid: #b04a44;
+
+  /* Element Plus primary shades — light */
+  --el-color-primary-light-3: #ad8c6b;
+  --el-color-primary-light-5: #c5ad95;
+  --el-color-primary-light-7: #dccebf;
+  --el-color-primary-light-8: #e8ded5;
+  --el-color-primary-light-9: #f3efea;
+  --el-color-primary-dark-2: #6e4822;
+}
+
+:is(html[data-theme='paper'].dark, [data-theme-preview='paper'].dark) {
+  --bg-canvas: #1b1815;
+  --bg-surface: #24201b;
+  --bg-subtle: #2c2722;
+  --bg-hover: #322c26;
+  --bg-active: #3a332b;
+  --bg-nav: rgba(27, 24, 21, 0.9);
+  --bg-nav-solid: #1b1815;
+  --border-default: #3d362e;
+  --border-strong: #574d41;
+  --text-primary: #f0e9dd;
+  --text-secondary: #c0b5a3;
+  --text-tertiary: #948a79;
+  --text-on-brand: #1b1815;
+  --brand-primary: #d9a76a;
+  --brand-hover: #e7bc87;
+  --focus-ring: 0 0 0 3px rgba(217, 167, 106, 0.45);
+  --overlay-mask: rgba(0, 0, 0, 0.68);
+  --favorite: #fbbf24;
+  --meta-theme-color: #1b1815;
+
+  --font-heading: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Songti SC', 'Noto Serif SC', Georgia, serif;
+
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+  --accent-blue: #8aa4c2;
+  --accent-blue-bg: rgba(138, 164, 194, 0.16);
+  --accent-emerald: #8fa87a;
+  --accent-emerald-bg: rgba(143, 168, 122, 0.16);
+  --accent-purple: #b09ac4;
+  --accent-purple-bg: rgba(176, 154, 196, 0.16);
+  --accent-amber: #d8a75f;
+  --accent-amber-bg: rgba(216, 167, 95, 0.16);
+  --accent-rose: #cf8893;
+  --accent-rose-bg: rgba(207, 136, 147, 0.16);
+  --accent-cyan: #7fb3bd;
+  --accent-cyan-bg: rgba(127, 179, 189, 0.16);
+
+  --verdict-ac: #8fa87a;
+  --verdict-ac-bg: rgba(143, 168, 122, 0.16);
+  --verdict-wa: #e08a84;
+  --verdict-wa-bg: rgba(224, 138, 132, 0.16);
+  --verdict-tle: #d8a75f;
+  --verdict-tle-bg: rgba(216, 167, 95, 0.16);
+  --verdict-mle: #b09ac4;
+  --verdict-mle-bg: rgba(176, 154, 196, 0.16);
+  --verdict-re: #cf8893;
+  --verdict-re-bg: rgba(207, 136, 147, 0.16);
+  --verdict-ce: #d6c06a;
+  --verdict-ce-bg: rgba(214, 192, 106, 0.16);
+  --verdict-pe: #7fb3bd;
+  --verdict-pe-bg: rgba(127, 179, 189, 0.16);
+  --verdict-ole: #dd9a68;
+  --verdict-ole-bg: rgba(221, 154, 104, 0.16);
+  --verdict-pending: #c0b5a3;
+  --verdict-pending-bg: rgba(192, 181, 163, 0.16);
+
+  --diff-unrated: #c0b5a3;
+  --diff-unrated-bg: rgba(192, 181, 163, 0.16);
+  --diff-intro: #7fb3bd;
+  --diff-intro-bg: rgba(127, 179, 189, 0.16);
+  --diff-easy: #8fa87a;
+  --diff-easy-bg: rgba(143, 168, 122, 0.16);
+  --diff-medium: #d8a75f;
+  --diff-medium-bg: rgba(216, 167, 95, 0.16);
+  --diff-hard: #e08a84;
+  --diff-hard-bg: rgba(224, 138, 132, 0.16);
+
+  --medal-gold: #e0b36a;
+  --medal-gold-bg: rgba(224, 179, 106, 0.18);
+  --medal-silver: #d0c6b6;
+  --medal-silver-bg: rgba(180, 170, 155, 0.22);
+  --medal-bronze: #cf9168;
+  --medal-bronze-bg: rgba(180, 120, 80, 0.18);
+  --scoreboard-me-bg: #322a20;
+  --scoreboard-highlight-bg: #3d3520;
+
+  --heat-0: #2c2722;
+  --heat-1: #3a4a32;
+  --heat-2: #557049;
+  --heat-3: #75925f;
+  --heat-4: #9ab37f;
+  --heat-outline: rgba(255, 255, 255, 0.04);
+
+  --code-bg: #24201b;
+  --code-text: #f0e9dd;
+  --code-gutter-bg: #2c2722;
+  --code-gutter-text: #948a79;
+  --code-selection: rgba(217, 167, 106, 0.22);
+  --code-active-line: rgba(255, 255, 255, 0.05);
+  --code-keyword: #e0a970;
+  --code-string: #a8c08e;
+  --code-comment: #948a79;
+  --code-number: #e0b36a;
+  --code-function: #c7a9d8;
+  --code-type: #8fc0c8;
+  --code-operator: #d9a76a;
+  --code-punctuation: #a89d8c;
+  --code-variable: #f0e9dd;
+  --code-invalid: #e08a84;
+
+  /* Element Plus primary shades — dark */
+  --el-color-primary-light-3: #a37e52;
+  --el-color-primary-light-5: #7f6443;
+  --el-color-primary-light-7: #5a4933;
+  --el-color-primary-light-8: #483b2b;
+  --el-color-primary-light-9: #362e23;
+  --el-color-primary-dark-2: #e1b988;
+}

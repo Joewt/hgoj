@@ -13,6 +13,7 @@ pub mod scoreboard;
 pub mod sessions;
 pub mod sim;
 pub mod solutions;
+pub mod theme;
 pub mod types;
 
 pub use assets::{
@@ -81,6 +82,7 @@ pub use solutions::{
     SOLUTION_SUMMARY_MAX_CHARS, SOLUTION_TIP_MESSAGE_MAX_CHARS, SOLUTION_TITLE_MAX_CHARS,
     SOLUTION_TITLE_MIN_CHARS,
 };
+pub use theme::ThemeId;
 pub use types::{
     difficulty_code, normalize_problem_samples, parse_difficulty_token, validate_problem_samples,
     CaptchaProvider, JudgeCaseDetail, JudgeNodeStatus, JudgeResult, PaginatedResponse,

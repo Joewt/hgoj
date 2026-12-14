@@ -3,6 +3,7 @@ export default {
   subtitle: '按页签分组管理站点基础信息、注册安全、排行榜、头像、通行密钥与存储资源，每组独立保存',
   tabs: {
     basic: '基础信息',
+    appearance: '外观',
     security: '注册与安全',
     ranklist: '排行榜',
     avatar: '头像',
@@ -11,6 +12,8 @@ export default {
   },
   sections: {
     basic: '站点名称会用于全站品牌展示与浏览器标题，保存后立即生效。',
+    appearance:
+      '选择全站默认主题。用户可在外观面板中自选任意内置主题；已显式选择主题的用户不会被默认值覆盖。',
     security: '控制用户自主注册、登录与注册时的人机验证方式，以及未验证邮箱用户的写操作限制。',
     ranklist: '控制全站刷题榜与竞赛 Rating 榜的统计范围。',
     avatar:
@@ -32,6 +35,9 @@ export default {
   nameRequired: '站点名称不能为空',
   fields: {
     siteName: '站点名称',
+    defaultTheme: '全站默认主题',
+    defaultThemeHint:
+      '未显式选择主题的用户将使用该主题；已自选主题的用户保持不变。管理员保存后自己立即生效，其他在线用户下次加载生效。',
     registrationEnabled: '开放用户自主注册',
     captchaProvider: '登录/注册人机验证方式',
     captchaProviderHint:

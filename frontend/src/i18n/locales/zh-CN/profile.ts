@@ -105,6 +105,7 @@ export default {
     solutions: '我的题解',
     comments: '我的评论',
     settings: '基本资料',
+    appearance: '外观',
     security: '账号安全',
     publicHome: '我的公开主页',
     centerTitle: '个人中心',

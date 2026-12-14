@@ -74,6 +74,7 @@ async fn start_server() -> Option<TestServer> {
         None,
         None,
         Some(true),
+        None,
     )
     .await
     .expect("configure test site settings");
@@ -3377,4 +3378,58 @@ async fn v3_19_security_and_lifecycle_regressions() {
         .await
         .unwrap();
     assert_eq!(replay_imp.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn site_default_theme_admin_read_write_and_validation() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "thadm", UserRole::Admin).await;
+    let (_uid, user_u, user_p) = seed_user(&server, "thusr", UserRole::User).await;
+
+    let mut anon = TestClient::new(&server);
+    let original_site: Value = anon.get("/api/v1/site").await.json().await.unwrap();
+    let original = original_site["default_theme"]
+        .as_str()
+        .unwrap_or("classic")
+        .to_string();
+
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let updated = admin
+        .patch("/api/v1/admin/settings", json!({ "default_theme": "nord" }))
+        .await;
+    assert_eq!(updated.status(), StatusCode::OK);
+    let updated_body: Value = updated.json().await.unwrap();
+    assert_eq!(updated_body["default_theme"], "nord");
+
+    // Public read reflects the saved site default.
+    let public_site: Value = anon.get("/api/v1/site").await.json().await.unwrap();
+    assert_eq!(public_site["default_theme"], "nord");
+
+    // Non-admin cannot change the default theme.
+    let mut user = TestClient::new(&server);
+    user.login(&user_u, &user_p).await;
+    let denied = user
+        .patch("/api/v1/admin/settings", json!({ "default_theme": "geek" }))
+        .await;
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+
+    // Unknown ids are rejected by the typed request body.
+    let invalid = admin
+        .patch("/api/v1/admin/settings", json!({ "default_theme": "neon" }))
+        .await;
+    assert!(invalid.status().is_client_error());
+    let still_nord: Value = anon.get("/api/v1/site").await.json().await.unwrap();
+    assert_eq!(still_nord["default_theme"], "nord");
+
+    // Restore the prior value for other tests sharing the database.
+    let restored = admin
+        .patch(
+            "/api/v1/admin/settings",
+            json!({ "default_theme": original }),
+        )
+        .await;
+    assert_eq!(restored.status(), StatusCode::OK);
 }

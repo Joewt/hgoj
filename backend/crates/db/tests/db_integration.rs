@@ -170,6 +170,7 @@ async fn migrations_seed_languages_and_site_settings_roundtrip() {
         None,
         Some(AvatarProvider::Cravatar),
         None,
+        None,
     )
     .await
     .unwrap();
@@ -177,9 +178,19 @@ async fn migrations_seed_languages_and_site_settings_roundtrip() {
     assert_eq!(updated.captcha_provider, CaptchaProvider::None);
 
     // Restore original site name
-    update_site_settings(&pool, Some(&orig.name), None, None, None, None, None, None)
-        .await
-        .unwrap();
+    update_site_settings(
+        &pool,
+        Some(&orig.name),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
 }
 
 #[tokio::test]

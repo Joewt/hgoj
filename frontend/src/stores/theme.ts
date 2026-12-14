@@ -1,15 +1,52 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import {
+  DEFAULT_THEME_ID,
+  THEME_META,
+  THEME_STORAGE_KEYS,
+  isThemeId,
+  normalizeThemeId,
+  type ThemeId,
+} from '@/constants/themes'
 import { broadcastDesktopMessage } from '@/utils/desktop'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-const STORAGE_KEY = 'hgoj_theme'
-const NAV_BG_LIGHT = '#ffffff'
-const NAV_BG_DARK = '#111827'
+const STORAGE_KEY = THEME_STORAGE_KEYS.mode
+const EXPLICIT_KEY = THEME_STORAGE_KEYS.explicit
+const SITE_KEY = THEME_STORAGE_KEYS.site
+
+function readStorage(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeStorage(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Ignore storage failures in restricted contexts
+  }
+}
+
+function removeStorage(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // Ignore storage failures in restricted contexts
+  }
+}
 
 export const useThemeStore = defineStore('theme', () => {
   const mode = ref<ThemeMode>('system')
+  const themeId = ref<ThemeId>(DEFAULT_THEME_ID)
+  /** True when the user explicitly picked a theme (stored in `hgoj_theme_id`). */
+  const explicitTheme = ref(false)
+  /** Last site default received from `/api/v1/site` (also cached for first paint). */
+  const siteTheme = ref<ThemeId>(DEFAULT_THEME_ID)
   const isDark = ref(false)
   let mql: MediaQueryList | null = null
   let listenerBound = false
@@ -22,14 +59,27 @@ export const useThemeStore = defineStore('theme', () => {
       : false
   }
 
-  function applyResolved(dark: boolean) {
+  function metaColor(dark: boolean): string {
+    if (typeof document !== 'undefined') {
+      const value = getComputedStyle(document.documentElement)
+        .getPropertyValue('--meta-theme-color')
+        .trim()
+      if (value) return value
+    }
+    const meta = THEME_META[themeId.value]
+    return dark ? meta.metaColorDark : meta.metaColorLight
+  }
+
+  function applyResolved(dark = resolveDark(mode.value)) {
     isDark.value = dark
     if (typeof document === 'undefined') return
-    document.documentElement.classList.toggle('dark', dark)
-    document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+    const root = document.documentElement
+    root.setAttribute('data-theme', themeId.value)
+    root.classList.toggle('dark', dark)
+    root.style.colorScheme = dark ? 'dark' : 'light'
     const meta = document.querySelector('meta[name="theme-color"]')
     if (meta) {
-      meta.setAttribute('content', dark ? NAV_BG_DARK : NAV_BG_LIGHT)
+      meta.setAttribute('content', metaColor(dark))
     }
   }
 
@@ -46,40 +96,97 @@ export const useThemeStore = defineStore('theme', () => {
     listenerBound = true
   }
 
-  function setMode(next: ThemeMode, broadcast = true) {
+  function broadcast() {
+    broadcastDesktopMessage({ type: 'theme_changed', mode: mode.value, theme: themeId.value })
+  }
+
+  function setMode(next: ThemeMode, notify = true) {
     mode.value = next
-    try {
-      localStorage.setItem(STORAGE_KEY, next)
-    } catch {
-      // Ignore storage failures in restricted contexts
-    }
+    writeStorage(STORAGE_KEY, next)
     ensureSystemListener()
-    applyResolved(resolveDark(next))
-    if (broadcast) {
-      broadcastDesktopMessage({ type: 'theme_changed', mode: next })
+    applyResolved()
+    if (notify) broadcast()
+  }
+
+  /** Explicitly pick a theme (stops following the site default). */
+  function setTheme(next: ThemeId, notify = true) {
+    themeId.value = normalizeThemeId(next)
+    explicitTheme.value = true
+    writeStorage(EXPLICIT_KEY, themeId.value)
+    applyResolved()
+    if (notify) broadcast()
+  }
+
+  /** Drop the explicit marker and follow the current site default again. */
+  function followSiteDefault(notify = true) {
+    explicitTheme.value = false
+    removeStorage(EXPLICIT_KEY)
+    themeId.value = siteTheme.value
+    applyResolved()
+    if (notify) broadcast()
+  }
+
+  /**
+   * Apply the site default fetched from `/api/v1/site`. Explicit user choices always win; the
+   * cache is refreshed either way so the first paint of the next visit is closer to truth.
+   */
+  function applySiteDefault(next: ThemeId, notify = false) {
+    siteTheme.value = normalizeThemeId(next)
+    writeStorage(SITE_KEY, siteTheme.value)
+    if (!explicitTheme.value) {
+      themeId.value = siteTheme.value
+      applyResolved()
+      if (notify) broadcast()
     }
   }
 
+  /** Cross-window sync (desktop workbench): apply without touching storage or explicit state. */
+  function syncRemote(nextMode: ThemeMode, nextTheme: ThemeId) {
+    mode.value = nextMode
+    themeId.value = normalizeThemeId(nextTheme)
+    applyResolved()
+  }
+
   function initTheme() {
-    let saved: string | null = null
-    try {
-      saved = localStorage.getItem(STORAGE_KEY)
-    } catch {
-      saved = null
-    }
-    if (saved === 'light' || saved === 'dark' || saved === 'system') {
-      mode.value = saved
+    const savedMode = readStorage(STORAGE_KEY)
+    if (savedMode === 'light' || savedMode === 'dark' || savedMode === 'system') {
+      mode.value = savedMode
     } else {
       // Keep default 'system' without locking localStorage to a resolved light/dark value
       mode.value = 'system'
     }
+
+    const savedExplicit = readStorage(EXPLICIT_KEY)
+    const savedSite = readStorage(SITE_KEY)
+    siteTheme.value = normalizeThemeId(savedSite)
+    if (savedExplicit && isThemeId(savedExplicit)) {
+      themeId.value = savedExplicit
+      explicitTheme.value = true
+    } else {
+      themeId.value = siteTheme.value
+      explicitTheme.value = false
+    }
+
     ensureSystemListener()
-    applyResolved(resolveDark(mode.value))
+    applyResolved()
   }
 
   function toggleTheme() {
     setMode(isDark.value ? 'light' : 'dark')
   }
 
-  return { mode, isDark, setMode, initTheme, toggleTheme }
+  return {
+    mode,
+    themeId,
+    explicitTheme,
+    siteTheme,
+    isDark,
+    setMode,
+    setTheme,
+    followSiteDefault,
+    applySiteDefault,
+    syncRemote,
+    initTheme,
+    toggleTheme,
+  }
 })

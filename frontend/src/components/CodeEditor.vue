@@ -8,8 +8,9 @@ import { java } from '@codemirror/lang-java'
 import { python } from '@codemirror/lang-python'
 import { go } from '@codemirror/lang-go'
 import { rust } from '@codemirror/lang-rust'
-import { oneDark } from '@codemirror/theme-one-dark'
 import { useThemeStore } from '@/stores/theme'
+import type { ThemeId } from '@/constants/themes'
+import { editorThemeExtension } from '@/components/codeEditorTheme'
 
 const props = withDefaults(
   defineProps<{
@@ -56,16 +57,8 @@ function langExtension(code: string) {
   }
 }
 
-function themeExtension(dark: boolean) {
-  const surfaceAlign = EditorView.theme({
-    '&': { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' },
-    '.cm-gutters': {
-      backgroundColor: 'var(--bg-subtle)',
-      color: 'var(--text-secondary)',
-      borderRight: '1px solid var(--border-default)',
-    },
-  })
-  return dark ? [oneDark, surfaceAlign] : surfaceAlign
+function themeExtension(themeId: ThemeId, dark: boolean) {
+  return editorThemeExtension(themeId, dark)
 }
 
 function fontExtension(size: number) {
@@ -82,7 +75,7 @@ onMounted(() => {
     extensions: [
       basicSetup,
       langCompartment.of(langExtension(props.languageCode)),
-      themeCompartment.of(themeExtension(themeStore.isDark)),
+      themeCompartment.of(themeExtension(themeStore.themeId, themeStore.isDark)),
       readOnlyCompartment.of(EditorState.readOnly.of(props.readOnly)),
       fontCompartment.of(fontExtension(props.fontSize)),
       keymap.of([
@@ -123,9 +116,9 @@ watch(
 )
 
 watch(
-  () => themeStore.isDark,
-  (dark) => {
-    view?.dispatch({ effects: themeCompartment.reconfigure(themeExtension(dark)) })
+  [() => themeStore.themeId, () => themeStore.isDark],
+  ([themeId, dark]) => {
+    view?.dispatch({ effects: themeCompartment.reconfigure(themeExtension(themeId, dark)) })
   },
 )
 

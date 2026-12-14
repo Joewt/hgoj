@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import {
   Bell,
+  Brush,
   ChatDotRound,
   Coin,
   Collection,
@@ -46,6 +47,12 @@ export const PROFILE_MENU: ProfileMenuGroup[] = [
     labelKey: 'profile.menu.groupSettings',
     items: [
       { name: 'profile-settings', path: '/profile/settings', labelKey: 'profile.menu.settings', icon: Setting },
+      {
+        name: 'profile-appearance',
+        path: '/profile/appearance',
+        labelKey: 'profile.menu.appearance',
+        icon: Brush,
+      },
       { name: 'profile-security', path: '/profile/security', labelKey: 'profile.menu.security', icon: Lock },
     ],
   },

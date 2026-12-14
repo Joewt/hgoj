@@ -1,5 +1,5 @@
 use crate::models::{LanguageRow, SiteSettings};
-use hgoj_domain::{AvatarProvider, CaptchaProvider};
+use hgoj_domain::{AvatarProvider, CaptchaProvider, ThemeId};
 use sqlx::PgPool;
 
 pub async fn list_languages(
@@ -122,6 +122,11 @@ pub async fn get_site_settings(pool: &PgPool) -> Result<SiteSettings, sqlx::Erro
                     cfg.passkey_enabled = b;
                 }
             }
+            "site.default_theme" => {
+                if let Some(t) = v.as_str().and_then(ThemeId::parse) {
+                    cfg.default_theme = t;
+                }
+            }
             _ => {}
         }
     }
@@ -142,6 +147,7 @@ pub async fn update_site_settings(
     ranklist_exclude_staff: Option<bool>,
     avatar_provider: Option<AvatarProvider>,
     passkey_enabled: Option<bool>,
+    default_theme: Option<ThemeId>,
 ) -> Result<SiteSettings, sqlx::Error> {
     if let Some(p) = avatar_provider {
         sqlx::query(
@@ -234,6 +240,18 @@ pub async fn update_site_settings(
             "#,
         )
         .bind(serde_json::json!(pk))
+        .execute(pool)
+        .await?;
+    }
+    if let Some(theme) = default_theme {
+        sqlx::query(
+            r#"
+            INSERT INTO settings (key, value, updated_at)
+            VALUES ('site.default_theme', $1, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+            "#,
+        )
+        .bind(serde_json::json!(theme.as_str()))
         .execute(pool)
         .await?;
     }

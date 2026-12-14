@@ -1,0 +1,226 @@
+/*
+ * Nord theme — cold gray-blue surfaces with frost accents. Body text uses Nord snow storm on
+ * dark and Nord polar night on light, with borders strengthened for long reading sessions.
+ */
+
+:is(html[data-theme='nord']:not(.dark), [data-theme-preview='nord']:not(.dark)) {
+  --bg-canvas: #eceff4;
+  --bg-surface: #ffffff;
+  --bg-subtle: #e5e9f0;
+  --bg-hover: #e5e9f0;
+  --bg-active: #d8dee9;
+  --bg-nav: rgba(236, 239, 244, 0.9);
+  --bg-nav-solid: #eceff4;
+  --border-default: #cdd4e0;
+  --border-strong: #b0bacb;
+  --text-primary: #2e3440;
+  --text-secondary: #4c566a;
+  --text-tertiary: #6d7789;
+  --text-on-brand: #eceff4;
+  --brand-primary: #4c6f99;
+  --brand-hover: #3d5a80;
+  --focus-ring: 0 0 0 3px rgba(76, 111, 153, 0.35);
+  --overlay-mask: rgba(46, 52, 64, 0.4);
+  --favorite: #d08770;
+  --meta-theme-color: #eceff4;
+
+  --shadow-xs: 0 1px 2px rgba(46, 52, 64, 0.06);
+  --shadow-sm: 0 1px 3px rgba(46, 52, 64, 0.1), 0 1px 2px rgba(46, 52, 64, 0.05);
+  --shadow-md: 0 4px 12px rgba(46, 52, 64, 0.1);
+  --shadow-lg: 0 12px 32px rgba(46, 52, 64, 0.14);
+
+  --accent-blue: #5e81ac;
+  --accent-blue-bg: rgba(94, 129, 172, 0.12);
+  --accent-emerald: #5f7d4f;
+  --accent-emerald-bg: rgba(95, 125, 79, 0.12);
+  --accent-purple: #8b6fa8;
+  --accent-purple-bg: rgba(139, 111, 168, 0.12);
+  --accent-amber: #b8863b;
+  --accent-amber-bg: rgba(184, 134, 59, 0.14);
+  --accent-rose: #bf616a;
+  --accent-rose-bg: rgba(191, 97, 106, 0.12);
+  --accent-cyan: #4f8f9c;
+  --accent-cyan-bg: rgba(79, 143, 156, 0.12);
+
+  --verdict-ac: #4f7d45;
+  --verdict-ac-bg: rgba(79, 125, 69, 0.14);
+  --verdict-wa: #bf616a;
+  --verdict-wa-bg: rgba(191, 97, 106, 0.12);
+  --verdict-tle: #a9762f;
+  --verdict-tle-bg: rgba(169, 118, 47, 0.14);
+  --verdict-mle: #8b6fa8;
+  --verdict-mle-bg: rgba(139, 111, 168, 0.12);
+  --verdict-re: #bf616a;
+  --verdict-re-bg: rgba(191, 97, 106, 0.12);
+  --verdict-ce: #9a7b2f;
+  --verdict-ce-bg: rgba(154, 123, 47, 0.14);
+  --verdict-pe: #4f8f9c;
+  --verdict-pe-bg: rgba(79, 143, 156, 0.12);
+  --verdict-ole: #c26a3f;
+  --verdict-ole-bg: rgba(194, 106, 63, 0.14);
+  --verdict-pending: #4c566a;
+  --verdict-pending-bg: rgba(76, 86, 106, 0.12);
+
+  --diff-unrated: #4c566a;
+  --diff-unrated-bg: rgba(76, 86, 106, 0.12);
+  --diff-intro: #4f8f9c;
+  --diff-intro-bg: rgba(79, 143, 156, 0.12);
+  --diff-easy: #4f7d45;
+  --diff-easy-bg: rgba(79, 125, 69, 0.12);
+  --diff-medium: #a9762f;
+  --diff-medium-bg: rgba(169, 118, 47, 0.14);
+  --diff-hard: #bf616a;
+  --diff-hard-bg: rgba(191, 97, 106, 0.12);
+
+  --medal-gold: #a9762f;
+  --medal-gold-bg: rgba(169, 118, 47, 0.18);
+  --medal-silver: #7b8798;
+  --medal-silver-bg: rgba(123, 135, 152, 0.2);
+  --medal-bronze: #b06a45;
+  --medal-bronze-bg: rgba(176, 106, 69, 0.16);
+  --scoreboard-me-bg: #e4ebf5;
+  --scoreboard-highlight-bg: #f4ecd0;
+
+  --heat-0: #e5e9f0;
+  --heat-1: #d6e3d0;
+  --heat-2: #a3be8c;
+  --heat-3: #6f9459;
+  --heat-4: #4f7d45;
+  --heat-outline: rgba(46, 52, 64, 0.06);
+
+  --code-bg: #ffffff;
+  --code-text: #2e3440;
+  --code-gutter-bg: #e5e9f0;
+  --code-gutter-text: #6d7789;
+  --code-selection: rgba(76, 111, 153, 0.18);
+  --code-active-line: rgba(46, 52, 64, 0.05);
+  --code-keyword: #4c6f99;
+  --code-string: #4f7d45;
+  --code-comment: #5e6a7a;
+  --code-number: #7a5c99;
+  --code-function: #4c6f99;
+  --code-type: #3f7580;
+  --code-operator: #4c6f99;
+  --code-punctuation: #6d7789;
+  --code-variable: #2e3440;
+  --code-invalid: #bf616a;
+
+  /* Element Plus primary shades — light */
+  --el-color-primary-light-3: #829ab8;
+  --el-color-primary-light-5: #a6b7cc;
+  --el-color-primary-light-7: #c9d4e0;
+  --el-color-primary-light-8: #dbe2eb;
+  --el-color-primary-light-9: #edf1f5;
+  --el-color-primary-dark-2: #3d597a;
+}
+
+:is(html[data-theme='nord'].dark, [data-theme-preview='nord'].dark) {
+  --bg-canvas: #2e3440;
+  --bg-surface: #3b4252;
+  --bg-subtle: #434c5e;
+  --bg-hover: #434c5e;
+  --bg-active: #4c566a;
+  --bg-nav: rgba(46, 52, 64, 0.9);
+  --bg-nav-solid: #2e3440;
+  --border-default: #4c566a;
+  --border-strong: #616e88;
+  --text-primary: #eceff4;
+  --text-secondary: #d8dee9;
+  --text-tertiary: #a8b4c8;
+  --text-on-brand: #2e3440;
+  --brand-primary: #88c0d0;
+  --brand-hover: #9bd0de;
+  --focus-ring: 0 0 0 3px rgba(136, 192, 208, 0.4);
+  --overlay-mask: rgba(0, 0, 0, 0.65);
+  --favorite: #ebcb8b;
+  --meta-theme-color: #2e3440;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+  --accent-blue: #88c0d0;
+  --accent-blue-bg: rgba(136, 192, 208, 0.16);
+  --accent-emerald: #a3be8c;
+  --accent-emerald-bg: rgba(163, 190, 140, 0.16);
+  --accent-purple: #b48ead;
+  --accent-purple-bg: rgba(180, 142, 173, 0.16);
+  --accent-amber: #ebcb8b;
+  --accent-amber-bg: rgba(235, 203, 139, 0.16);
+  --accent-rose: #bf616a;
+  --accent-rose-bg: rgba(191, 97, 106, 0.16);
+  --accent-cyan: #8fbcbb;
+  --accent-cyan-bg: rgba(143, 188, 187, 0.16);
+
+  --verdict-ac: #a3be8c;
+  --verdict-ac-bg: rgba(163, 190, 140, 0.16);
+  --verdict-wa: #e07a82;
+  --verdict-wa-bg: rgba(224, 122, 130, 0.16);
+  --verdict-tle: #ebcb8b;
+  --verdict-tle-bg: rgba(235, 203, 139, 0.16);
+  --verdict-mle: #b48ead;
+  --verdict-mle-bg: rgba(180, 142, 173, 0.16);
+  --verdict-re: #e07a82;
+  --verdict-re-bg: rgba(224, 122, 130, 0.16);
+  --verdict-ce: #d9c06a;
+  --verdict-ce-bg: rgba(217, 192, 106, 0.16);
+  --verdict-pe: #8fbcbb;
+  --verdict-pe-bg: rgba(143, 188, 187, 0.16);
+  --verdict-ole: #d08770;
+  --verdict-ole-bg: rgba(208, 135, 112, 0.16);
+  --verdict-pending: #d8dee9;
+  --verdict-pending-bg: rgba(216, 222, 233, 0.16);
+
+  --diff-unrated: #d8dee9;
+  --diff-unrated-bg: rgba(216, 222, 233, 0.16);
+  --diff-intro: #8fbcbb;
+  --diff-intro-bg: rgba(143, 188, 187, 0.16);
+  --diff-easy: #a3be8c;
+  --diff-easy-bg: rgba(163, 190, 140, 0.16);
+  --diff-medium: #ebcb8b;
+  --diff-medium-bg: rgba(235, 203, 139, 0.16);
+  --diff-hard: #e07a82;
+  --diff-hard-bg: rgba(224, 122, 130, 0.16);
+
+  --medal-gold: #ebcb8b;
+  --medal-gold-bg: rgba(235, 203, 139, 0.18);
+  --medal-silver: #d8dee9;
+  --medal-silver-bg: rgba(216, 222, 233, 0.22);
+  --medal-bronze: #d08770;
+  --medal-bronze-bg: rgba(208, 135, 112, 0.18);
+  --scoreboard-me-bg: #404a5c;
+  --scoreboard-highlight-bg: #4a452c;
+
+  --heat-0: #434c5e;
+  --heat-1: #4f6b4f;
+  --heat-2: #6f9459;
+  --heat-3: #8faf7a;
+  --heat-4: #c3d9b0;
+  --heat-outline: rgba(255, 255, 255, 0.04);
+
+  --code-bg: #3b4252;
+  --code-text: #eceff4;
+  --code-gutter-bg: #434c5e;
+  --code-gutter-text: #a3aec2;
+  --code-selection: rgba(136, 192, 208, 0.24);
+  --code-active-line: rgba(255, 255, 255, 0.05);
+  --code-keyword: #9dbbd8;
+  --code-string: #a3be8c;
+  --code-comment: #a8b6cc;
+  --code-number: #cba8c4;
+  --code-function: #88c0d0;
+  --code-type: #8fbcbb;
+  --code-operator: #9dbbd8;
+  --code-punctuation: #d8dee9;
+  --code-variable: #eceff4;
+  --code-invalid: #e07a82;
+
+  /* Element Plus primary shades — dark */
+  --el-color-primary-light-3: #719aaa;
+  --el-color-primary-light-5: #628191;
+  --el-color-primary-light-7: #526878;
+  --el-color-primary-light-8: #4a5b6b;
+  --el-color-primary-light-9: #434f5f;
+  --el-color-primary-dark-2: #a0cdd9;
+}

@@ -142,6 +142,12 @@ const router = createRouter({
               component: () => import('@/views/profile/sections/SettingsSection.vue'),
             },
             {
+              path: 'appearance',
+              name: 'profile-appearance',
+              meta: { titleKey: 'profile.menu.appearance' },
+              component: () => import('@/views/profile/sections/AppearanceSection.vue'),
+            },
+            {
               path: 'security',
               name: 'profile-security',
               meta: { titleKey: 'profile.menu.security' },

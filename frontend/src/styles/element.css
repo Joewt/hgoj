@@ -149,6 +149,50 @@ html.dark {
   font-weight: var(--fw-semibold);
 }
 
+/*
+ * Element Plus hardcodes white text for solid coloured buttons, check marks and active pages.
+ * Themes with a light primary (notably geek dark) need the tokenised on-brand colour instead.
+ * Classic resolves to white here, so its appearance is unchanged.
+ */
+.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-dashed),
+.el-button--success:not(.is-plain):not(.is-text):not(.is-link):not(.is-dashed),
+.el-button--warning:not(.is-plain):not(.is-text):not(.is-link):not(.is-dashed),
+.el-button--danger:not(.is-plain):not(.is-text):not(.is-link):not(.is-dashed),
+.el-button--info:not(.is-plain):not(.is-text):not(.is-link):not(.is-dashed) {
+  --el-button-text-color: var(--text-on-brand);
+  --el-button-hover-text-color: var(--text-on-brand);
+  --el-button-active-text-color: var(--text-on-brand);
+}
+
+.el-button--primary.is-plain,
+.el-button--success.is-plain,
+.el-button--warning.is-plain,
+.el-button--danger.is-plain,
+.el-button--info.is-plain {
+  --el-button-hover-text-color: var(--text-on-brand);
+  --el-button-active-text-color: var(--text-on-brand);
+}
+
+.el-checkbox {
+  --el-checkbox-checked-icon-color: var(--text-on-brand);
+}
+
+.el-radio-button {
+  --el-radio-button-checked-text-color: var(--text-on-brand);
+}
+
+.el-radio__input.is-checked .el-radio__inner::after {
+  background-color: var(--text-on-brand);
+}
+
+.el-switch.is-checked .el-switch__action {
+  background-color: var(--text-on-brand);
+}
+
+.el-pager li.is-active {
+  color: var(--text-on-brand);
+}
+
 .el-card {
   box-shadow: none;
   border-color: var(--border-default);

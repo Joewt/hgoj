@@ -4,6 +4,7 @@ export default {
     'Manage site basics, registration security, ranking, avatars, passkeys and storage per tab, saving each group independently',
   tabs: {
     basic: 'Basics',
+    appearance: 'Appearance',
     security: 'Registration & security',
     ranklist: 'Ranking',
     avatar: 'Avatars',
@@ -12,6 +13,8 @@ export default {
   },
   sections: {
     basic: 'The site name is used for branding and browser titles across the site, and takes effect immediately after saving.',
+    appearance:
+      'Choose the site-wide default theme. Users can pick any built-in theme in their appearance panel; explicit choices are never overwritten.',
     security:
       'Controls self-registration, the human verification used for sign-in and sign-up, and write restrictions for unverified email accounts.',
     ranklist: 'Controls which roles are counted in the global practice and rating leaderboards.',
@@ -34,6 +37,9 @@ export default {
   nameRequired: 'The site name cannot be empty',
   fields: {
     siteName: 'Site name',
+    defaultTheme: 'Site default theme',
+    defaultThemeHint:
+      'Users without an explicit choice use this theme; users who picked their own keep it. Admins see the change immediately, other online users on their next load.',
     registrationEnabled: 'Allow users to register on their own',
     captchaProvider: 'Human verification for sign-in / sign-up',
     captchaProviderHint:

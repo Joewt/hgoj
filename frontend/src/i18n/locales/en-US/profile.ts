@@ -105,6 +105,7 @@ export default {
     solutions: 'My Solutions',
     comments: 'My Comments',
     settings: 'Profile',
+    appearance: 'Appearance',
     security: 'Security',
     publicHome: 'My public profile',
     centerTitle: 'Personal Center',

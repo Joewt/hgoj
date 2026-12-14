@@ -18,6 +18,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Theme headings (classic keeps the sans stack through --font-heading). */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  font-family: var(--font-heading);
+}
+
 :focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);

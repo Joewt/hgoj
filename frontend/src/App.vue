@@ -1,14 +1,29 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
 import { useLocaleStore } from '@/stores/locale'
 import { fatalError } from '@/utils/appFatal'
 import { navigationPending } from '@/utils/navigationProgress'
 
 const { t } = useI18n()
 const localeStore = useLocaleStore()
+const authStore = useAuthStore()
+const themeStore = useThemeStore()
 const router = useRouter()
+
+// Apply the site default theme when auth bootstrap / admin saves update it. Wait for the site
+// response so the cached theme used by the first paint is not briefly replaced by the store
+// default; explicit user choices are protected inside the store.
+watch(
+  [() => authStore.initialized, () => authStore.bootstrapFailed, () => authStore.site.default_theme],
+  ([ready, failed, id]) => {
+    if (ready && !failed && id) themeStore.applySiteDefault(id)
+  },
+  { immediate: true },
+)
 
 /**
  * 首次导航完成前展示占位界面。

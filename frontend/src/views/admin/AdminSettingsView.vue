@@ -11,8 +11,11 @@ import {
   type CaptchaProvider,
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { useThemeStore } from '@/stores/theme'
+import type { ThemeId } from '@/constants/themes'
 import AdminStoragePanel from './AdminStoragePanel.vue'
 import SiteBasicTab from './settings/SiteBasicTab.vue'
+import SiteAppearanceTab from './settings/SiteAppearanceTab.vue'
 import SiteSecurityTab from './settings/SiteSecurityTab.vue'
 import SiteRanklistTab from './settings/SiteRanklistTab.vue'
 import SiteAvatarTab from './settings/SiteAvatarTab.vue'
@@ -22,14 +25,23 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const theme = useThemeStore()
 
 const loading = ref(false)
 
-const SETTINGS_TABS = ['basic', 'security', 'ranklist', 'avatar', 'passkey', 'storage'] as const
+const SETTINGS_TABS = [
+  'basic',
+  'appearance',
+  'security',
+  'ranklist',
+  'avatar',
+  'passkey',
+  'storage',
+] as const
 type SettingsTab = (typeof SETTINGS_TABS)[number]
 type SettingsGroup = Exclude<SettingsTab, 'storage'>
 
-const GROUPS: SettingsGroup[] = ['basic', 'security', 'ranklist', 'avatar', 'passkey']
+const GROUPS: SettingsGroup[] = ['basic', 'appearance', 'security', 'ranklist', 'avatar', 'passkey']
 
 /** 读取 ?tab=，未识别时回退到基础信息页签。 */
 function normalizeTab(value: unknown): SettingsTab {
@@ -42,6 +54,7 @@ const activeTab = ref<SettingsTab>(normalizeTab(route.query.tab))
 
 interface SettingsForm {
   name: string
+  default_theme: ThemeId
   registration_enabled: boolean
   captcha_provider: CaptchaProvider
   email_verification_required: boolean
@@ -54,6 +67,7 @@ type FormKey = keyof SettingsForm
 
 const GROUP_FIELDS: Record<SettingsGroup, FormKey[]> = {
   basic: ['name'],
+  appearance: ['default_theme'],
   security: ['registration_enabled', 'captcha_provider', 'email_verification_required'],
   ranklist: ['ranklist_exclude_staff'],
   avatar: ['avatar_provider'],
@@ -63,6 +77,7 @@ const GROUP_FIELDS: Record<SettingsGroup, FormKey[]> = {
 function defaultForm(): SettingsForm {
   return {
     name: 'HGOJ',
+    default_theme: 'classic',
     registration_enabled: true,
     captcha_provider: 'image',
     email_verification_required: false,
@@ -77,6 +92,7 @@ const baseline = reactive<SettingsForm>(defaultForm())
 
 const saving = reactive<Record<SettingsGroup, boolean>>({
   basic: false,
+  appearance: false,
   security: false,
   ranklist: false,
   avatar: false,
@@ -112,6 +128,7 @@ function snapshotBaseline() {
 
 function applySettings(data: AdminSiteSettings) {
   form.name = data.name
+  form.default_theme = data.default_theme ?? 'classic'
   form.registration_enabled = data.registration_enabled
   form.captcha_provider = data.captcha_provider ?? (data.captcha_enabled ? 'image' : 'none')
   form.email_verification_required = Boolean(data.email_verification_required)
@@ -126,6 +143,7 @@ function applySettings(data: AdminSiteSettings) {
 function applyGroup(data: AdminSiteSettings, group: SettingsGroup) {
   for (const key of GROUP_FIELDS[group]) {
     if (key === 'name') form.name = data.name
+    else if (key === 'default_theme') form.default_theme = data.default_theme ?? 'classic'
     else if (key === 'registration_enabled') form.registration_enabled = data.registration_enabled
     else if (key === 'captcha_provider') {
       form.captcha_provider = data.captcha_provider ?? (data.captcha_enabled ? 'image' : 'none')
@@ -180,6 +198,8 @@ async function saveGroup(group: SettingsGroup) {
     let body: Record<string, unknown>
     if (group === 'basic') {
       body = { name: form.name.trim() }
+    } else if (group === 'appearance') {
+      body = { default_theme: form.default_theme }
     } else if (group === 'security') {
       body = {
         registration_enabled: form.registration_enabled,
@@ -200,6 +220,10 @@ async function saveGroup(group: SettingsGroup) {
     if (error || !data) throw new Error(extractApiError(error, 'common.hints.saveFailed'))
     applyGroup(data, group)
     if (group === 'basic') await auth.fetchMe()
+    if (group === 'appearance') {
+      auth.site.default_theme = data.default_theme
+      theme.applySiteDefault(data.default_theme)
+    }
     ElMessage.success(t('adminSettings.saved'))
   } catch (e: unknown) {
     ElMessage.error(e instanceof Error ? e.message : t('common.hints.saveFailed'))
@@ -273,6 +297,26 @@ onBeforeRouteLeave(async () => {
             v-model:name="form.name"
             :saving="saving.basic"
             @save="saveGroup('basic')"
+          />
+        </el-tab-pane>
+
+        <el-tab-pane name="appearance" lazy>
+          <template #label>
+            <span class="tab-label">
+              {{ t('adminSettings.tabs.appearance') }}
+              <span
+                v-if="isDirty('appearance')"
+                class="dirty-dot"
+                role="img"
+                :aria-label="t('adminSettings.unsavedDot')"
+              />
+            </span>
+          </template>
+          <SiteAppearanceTab
+            v-model="form.default_theme"
+            :current-default="baseline.default_theme"
+            :saving="saving.appearance"
+            @save="saveGroup('appearance')"
           />
         </el-tab-pane>
 

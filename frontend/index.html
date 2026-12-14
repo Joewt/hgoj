@@ -10,20 +10,42 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <title>HGOJ - Online Judge</title>
+    <style id="boot-theme-style">
+      /* Neutral first-paint canvas before design tokens load (reduces dark-mode white flash).
+         Removed by main.ts once the token stylesheet is active so themes control the canvas. */
+      html {
+        background-color: #f8fafc;
+      }
+      html.dark {
+        background-color: #0b0f19;
+      }
+    </style>
     <script>
       (function () {
         try {
-          var s = localStorage.getItem('hgoj_theme');
+          var themes = ['classic', 'geek', 'paper', 'solarized', 'nord'];
+          var metaColors = {
+            classic: ['#ffffff', '#111827'],
+            geek: ['#f4f4f4', '#0a0a0a'],
+            paper: ['#f6f1e7', '#1b1815'],
+            solarized: ['#fdf6e3', '#002b36'],
+            nord: ['#eceff4', '#2e3440'],
+          };
+          var mode = localStorage.getItem('hgoj_theme');
           var dark =
-            s === 'dark' ||
-            ((s === null || s === 'system') &&
+            mode === 'dark' ||
+            ((mode === null || mode === 'system') &&
               window.matchMedia &&
               window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = localStorage.getItem('hgoj_theme_id');
+          if (themes.indexOf(theme) < 0) theme = localStorage.getItem('hgoj_site_theme');
+          if (themes.indexOf(theme) < 0) theme = 'classic';
           var el = document.documentElement;
+          el.setAttribute('data-theme', theme);
           if (dark) el.classList.add('dark');
           el.style.colorScheme = dark ? 'dark' : 'light';
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute('content', dark ? '#111827' : '#ffffff');
+          if (meta) meta.setAttribute('content', metaColors[theme][dark ? 1 : 0]);
         } catch (e) {}
       })();
     </script>

@@ -11,10 +11,35 @@
 
 ### Planned
 - 下一版 TODO 候选：
+  - **布局重排**：`v3.21.0` 六处布局重排（导航/首页/题目详情/列表/个人中心/后台），详见 [v3.21.0 PRD](docs/releases/v3.21.0/PRD.md)。
   - **题面图床 / 图库**：图片上传、存储托管（本地持久化卷 / 对象存储）与后台图库管理。
   - **教学与竞赛**：班级 / 课程作业与赛中答疑（Clarifications）。
   - **社区与国际化**：悬赏问答 / 积分商店、后端 `Accept-Language` 服务端文案本地化。
 - 工程跟进：TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；桌面端商业签名公证与三平台实机验收。
+
+---
+
+## [3.20.0] - 2026-12-13
+
+> 需求文档：[docs/releases/v3.20.0/PRD.md](docs/releases/v3.20.0/PRD.md) ｜ 技术设计：[docs/releases/v3.20.0/DESIGN.md](docs/releases/v3.20.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.20.0/TASKS.md](docs/releases/v3.20.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.20.0/RELEASE_NOTES.md](docs/releases/v3.20.0/RELEASE_NOTES.md)
+
+### Added
+
+- **多主题体系（主题 × 明暗两维）**：`html[data-theme]` 与 `.dark` 正交，首批 5 套主题——经典（classic）、极客（geek）、纸感（paper）、Solarized、Nord，每套都有亮 / 暗令牌；经典主题保持像素级不变。
+- **主题令牌分层**：`tokens.css` 新增 `--font-heading`、`--code-*`、`--meta-theme-color`；新增 `styles/themes/*.css` 只覆盖差异项；每套非经典主题覆盖 Element Plus 主色 6 个色阶；新增 `scripts/gen-element-shades.mjs`。
+- **运行时与首屏**：Theme Store 支持 `themeId`、显式选择、站点默认缓存与「跟随站点默认」；`index.html` 内联脚本在首屏读取 `hgoj_theme` / `hgoj_theme_id` / `hgoj_site_theme` 并设置根属性；`meta[name=theme-color]` 随主题更新。
+- **用户界面**：个人中心新增独立「外观」页（`/profile/appearance`），新增 `ThemePanel` / `ThemePreviewCard`（亮 / 暗双预览：导航条 + 卡片 + 按钮 + 代码）；顶部 `ThemeSwitcher` 保持原有亮 / 暗 / 跟随系统三档，不提供主题选择；「基本资料」页不再包含外观设置；全部新增文案 zh-CN / en-US。
+- **后台**：站点设置新增「外观」页签，只设置全站默认主题；`SettingsForm.default_theme`、局部 PATCH `{ default_theme }`、当前默认标记、保存后管理员即时生效；保留脏标记、`?tab=appearance` 深链与离开确认。
+- **组件对比度**：Element Plus 实心按钮、复选框 / 单选勾选、开关滑块与分页活跃项改用 `--text-on-brand`，修复极客暗色等浅主色主题下白字白底不可读的问题。
+- **代码编辑器**：新增 `components/codeEditorTheme.ts`，用 `--code-*` 令牌构建 HighlightStyle 与 EditorView 主题；经典暗色保留 `oneDark`，其他主题语法色随主题变化。新增直接依赖 `@codemirror/language`、`@lezer/highlight`。
+- **后端契约**：新增 `hgoj_domain::ThemeId`、迁移 `0020_default_theme.sql`（`site.default_theme = "classic"`）、`SiteSettings.default_theme` 读写、`PATCH /api/v1/admin/settings` 的 `default_theme` 字段与 OpenAPI 注册；未知值读取回退 classic、写入拒绝。
+- **测试**：新增 `frontend/tests/theme.test.ts`、主题常量与外观页签用例；后端新增 `ThemeId` 单测与站点默认主题 API 集成测试。
+
+### Notes
+
+- 无 Breaking Change。用户明暗偏好继续使用 `hgoj_theme`，老用户无感；主题偏好只存本机，不跨设备同步。
+- 桌面端需与 Web 同步重建（Tauri 打包前端产物，Web 发布不会自动更新已安装客户端）。
+- 布局重排顺延至 `v3.21.0`，本版不改导航结构、首页布局、题目详情分栏、列表、个人中心与后台布局。
 
 ---
 

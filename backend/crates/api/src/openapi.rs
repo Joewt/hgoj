@@ -60,7 +60,7 @@ use hgoj_domain::{
     PublicSolutionConfig, RunningJobSnapshot, ScoreboardProblemCell, ScoreboardProblemStat,
     ScoreboardRow, ScoringRule, SensitiveWordAction, SolutionConfig, SolutionEligibility,
     SolutionEligibilityReason, SolutionModerationAction, SolutionSort, SubmissionEvent,
-    SubmissionStatus, TieBreaker, TimePrecision, UserRole,
+    SubmissionStatus, ThemeId, TieBreaker, TimePrecision, UserRole,
 };
 use utoipa::OpenApi;
 
@@ -68,7 +68,7 @@ use utoipa::OpenApi;
 #[openapi(
     info(
         title = "HGOJ v3 API",
-        version = "3.19.1",
+        version = "3.20.0",
         description = "HGOJ v3 REST API (Rust + axum + PostgreSQL + Redis + WebSocket Judge Control Plane)"
     ),
     paths(
@@ -335,6 +335,7 @@ use utoipa::OpenApi;
         LanguageRow,
         CaptchaProvider,
         SiteSettings,
+        ThemeId,
         StatsOverview,
         DailySubmissionStat,
         AnnouncementRow,

@@ -18,6 +18,10 @@ import { useThemeStore } from '@/stores/theme'
 import { configureApiClient } from '@/api/client'
 import { autoReloadOnce, markFatalError } from '@/utils/appFatal'
 
+// The neutral first-paint canvas in index.html must not outrank theme tokens. Removing it after
+// the stylesheet imports above have been evaluated lets `--bg-canvas` drive every theme/mode.
+document.getElementById('boot-theme-style')?.remove()
+
 const app = createApp(App)
 const pinia = createPinia()
 

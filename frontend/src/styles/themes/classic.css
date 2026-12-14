@@ -1,0 +1,6 @@
+/*
+ * Classic theme — the v3.19.x visual language, kept pixel-identical in v3.20.0.
+ *
+ * Intentionally defines no overrides: every colour, radius, shadow and Element Plus shade
+ * comes from `tokens.css` / `element.css`. Adding values here risks a full-site regression.
+ */

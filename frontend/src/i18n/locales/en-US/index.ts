@@ -2,6 +2,7 @@ import type { MessageSchema } from '../zh-CN'
 import common from './common'
 import ui from './ui'
 import nav from './nav'
+import appearance from './appearance'
 import auth from './auth'
 import catalog from './catalog'
 import home from './home'
@@ -46,6 +47,7 @@ export const messages: MessageSchema = {
   common,
   ui,
   nav,
+  appearance,
   auth,
   catalog,
   home,
