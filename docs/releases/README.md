@@ -87,6 +87,7 @@ docs/releases/vX.Y.Z/
 - [ ] `backend/Cargo.toml`：`[workspace.package].version`
 - [ ] `frontend/package.json`：`"version"`
 - [ ] `backend/crates/api/src/openapi.rs`：`#[openapi(info(version = "..."))]`
+- [ ] `desktop/Cargo.toml`（`[workspace.package].version`）与 `desktop/hgoj-tauri/tauri.conf.json`：桌面端 5 处版本一致性门禁 `desktop/scripts/prepare-desktop.sh --check-versions`
 - [ ] `docs/openapi.json` 与 `frontend/src/api/schema.d.ts`（通过 `scripts/export-openapi.sh` 与 `pnpm gen:api` 重新生成）
 - [ ] 根目录 [`CHANGELOG.md`](../../CHANGELOG.md)：将 `[Unreleased]` 下已实现条目归档到对应 `[X.Y.Z] - YYYY-MM-DD` 标题下
 - [ ] `docs/releases/vX.Y.Z/TASKS.md`：全部阶段已勾选完成

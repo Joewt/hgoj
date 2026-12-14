@@ -20,10 +20,10 @@
 
 1. **数据库迁移**：无。
 2. **API 契约**：无新增 / 删除字段；`docs/openapi.json` 仅 `info.version` 同步到 `3.22.0`，`schema.d.ts` 无变化。
-3. **版本号**：`backend/Cargo.toml`、`frontend/package.json`、`backend/crates/api/src/openapi.rs` 统一到 `3.22.0`。
+3. **版本号**：`backend/Cargo.toml`、`frontend/package.json`、`backend/crates/api/src/openapi.rs`、`desktop/Cargo.toml`、`desktop/hgoj-tauri/tauri.conf.json` 五处统一到 `3.22.0`；`desktop/Cargo.lock` 随 workspace 成员版本同步。
 4. **前端依赖**：无新增运行时依赖；不引入 Playwright 或视觉回归依赖。
 5. **主题**：未新增主题、未修改 `frontend/src/styles/themes/*.css` 颜色；布局对 5 套主题共享。
-6. **桌面端**：Tauri 打包前端产物，Web 发布不会自动更新已安装客户端；需同步重建桌面端并复验列表、个人中心与后台。
+6. **桌面端**：桌面 CI / Release 的 5 处版本一致性门禁已随本版同步；Tauri 打包前端产物，Web 发布不会自动更新已安装客户端，需以 `v3.22.0` Tag 重建桌面端并复验列表、个人中心与后台。
 7. **历史迁移**：未修改 `0001`–`0020` 任何已发布迁移。
 
 ## 3. 行为说明

@@ -25,12 +25,13 @@
   - `backend/Cargo.toml` 的 `[workspace.package].version`
   - `frontend/package.json` 的 `version`
   - `backend/crates/api/src/openapi.rs` 的 `info(version = ...)`
+  - `desktop/Cargo.toml` 的 `[workspace.package].version` 与 `desktop/hgoj-tauri/tauri.conf.json` 的 `version`（桌面端 5 处一致性门禁）
   - `docs/openapi.json` 的 `info.version`（运行导出脚本）
 - [x] 确认无后端契约、无迁移、无 OpenAPI 字段变更（`schema.d.ts` 无契约漂移）。
 
 **验证**：`git diff --stat` 确认只涉及文档与版本号；`./scripts/export-openapi.sh` 后 `schema.d.ts` 无契约变化。
 
-**备注**：v3.22.0 PRD / DESIGN / TASKS / LAYOUT_ACCEPTANCE 已落地；版本号同步到 `3.22.0`，`Cargo.lock` 随之更新；`./scripts/export-openapi.sh` 重新导出后 `schema.d.ts` 无契约漂移，`docs/openapi.json` 仅 `info.version` 变化。
+**备注**：v3.22.0 PRD / DESIGN / TASKS / LAYOUT_ACCEPTANCE 已落地；版本号同步到 `3.22.0`，`Cargo.lock` 随之更新；`./scripts/export-openapi.sh` 重新导出后 `schema.d.ts` 无契约漂移，`docs/openapi.json` 仅 `info.version` 变化；发布时补同步 `desktop/Cargo.toml` 与 `tauri.conf.json` 到 `3.22.0`（桌面 CI 5 处版本门禁，`prepare-desktop.sh --check-versions` 通过）。
 
 ## 2. 题库列表：粘性筛选、可折叠统计栏、移动端筛选抽屉
 
