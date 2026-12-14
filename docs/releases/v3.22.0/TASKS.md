@@ -1,19 +1,201 @@
-# HGOJ v3.22.0 实施清单（占位）
+# HGOJ v3.22.0 实施清单
 
-> 需求：[PRD](PRD.md) ｜ 设计：[DESIGN](DESIGN.md) ｜ 上一版：[v3.21.0](../v3.21.0/PRD.md)
+> 需求：[PRD](PRD.md) ｜ 设计：[DESIGN](DESIGN.md) ｜ 验收矩阵：[LAYOUT_ACCEPTANCE](LAYOUT_ACCEPTANCE.md) ｜ 上一版：[v3.21.0](../v3.21.0/PRD.md)
 
 ## Steps
 
-- [ ] 1. 布局审计与基线截图（列表 / 个人中心 / 后台）
-- [ ] 2. 题库与比赛列表筛选区、侧边栏、表格密度
-- [ ] 3. 个人中心与用户主页布局
-- [ ] 4. 管理后台侧边栏与表单 / 表格密度
-- [ ] 5. 跨主题响应式回归、可访问性与门禁
-- [ ] 6. 文档、版本号与发布说明
+- [x] 1. 补齐 v3.22.0 文档、版本号与验收矩阵
+- [ ] 2. 题库列表：粘性筛选、可折叠统计栏、移动端筛选抽屉
+- [ ] 3. 比赛列表：全宽表格、列优先级与分页位置
+- [ ] 4. 个人中心与用户主页：收窄侧栏、放宽内容
+- [ ] 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
+- [ ] 6. 移动端与键盘可访问性回归
+- [ ] 7. 跨主题人工截图矩阵与门禁验证
+- [ ] 8. 发布说明与版本交接
+
+---
+
+## 1. 文档、版本号与验收矩阵
+
+- [x] 补全 `docs/releases/v3.22.0/PRD.md`（背景、范围、决策、验收标准）。
+- [x] 补全 `docs/releases/v3.22.0/DESIGN.md`（三处布局、断点、交互、可访问性）。
+- [x] 按本清单展开 `docs/releases/v3.22.0/TASKS.md`。
+- [x] 新增 `docs/releases/v3.22.0/LAYOUT_ACCEPTANCE.md` 人工截图矩阵。
+- [x] 版本号统一到 `3.22.0`：
+  - `backend/Cargo.toml` 的 `[workspace.package].version`
+  - `frontend/package.json` 的 `version`
+  - `backend/crates/api/src/openapi.rs` 的 `info(version = ...)`
+  - `docs/openapi.json` 的 `info.version`（运行导出脚本）
+- [x] 确认无后端契约、无迁移、无 OpenAPI 字段变更（`schema.d.ts` 无契约漂移）。
+
+**验证**：`git diff --stat` 确认只涉及文档与版本号；`./scripts/export-openapi.sh` 后 `schema.d.ts` 无契约变化。
+
+**备注**：v3.22.0 PRD / DESIGN / TASKS / LAYOUT_ACCEPTANCE 已落地；版本号同步到 `3.22.0`，`Cargo.lock` 随之更新；`./scripts/export-openapi.sh` 重新导出后 `schema.d.ts` 无契约漂移，`docs/openapi.json` 仅 `info.version` 变化。
+
+## 2. 题库列表：粘性筛选、可折叠统计栏、移动端筛选抽屉
+
+- [ ] `frontend/src/utils/problemLayout.ts` 新增 `SIDEBAR_COLLAPSED_KEY`、`defaultSidebarCollapsed`、`readSidebarCollapsed`、`writeSidebarCollapsed`。
+- [ ] `ProblemListView.vue`：
+  - [ ] 用 `.filter-sticky` 包住筛选区，`top: var(--nav-height)`、背景 `--bg-canvas`、`z-index: var(--z-sticky)`。
+  - [ ] `.sidebar-col#problem-sidebar` 包裹统计栏，`aria-controls` 目标可用。
+  - [ ] `sidebarCollapsed` 初始化：`≥1280px` 展开、`1024–1279.98px` 折叠；仅用户切换时写本地键。
+  - [ ] `.main-grid` 展开 `minmax(0,1fr) 290px` / 折叠 `minmax(0,1fr)`，`<1024px` 单列且侧栏位于表格下方。
+  - [ ] 移动端「筛选」按钮 + `ProblemFilterDrawer`；应用后关闭并回第 1 页。
+- [ ] `ProblemFilterBar.vue`：
+  - [ ] 新增 `sidebarCollapsed` / `showSidebarToggle` props 与 `toggle-sidebar` emit。
+  - [ ] 工具条末尾「统计栏」切换按钮，`aria-expanded` + `aria-controls`。
+  - [ ] 新增 `variant?: 'default' | 'drawer'`，`drawer` 下控件占满宽度、隐藏随机按钮。
+- [ ] 新增 `ProblemFilterDrawer.vue`：`el-drawer`（btt）、底部清空 / 应用、复用同一筛选状态。
+- [ ] 新增文案 `problem.sidebar.showStats / hideStats`、`problem.filters.openFilters / applyFilters`，zh-CN / en-US 同步。
+- [ ] 标签云、分区、难度、状态、排序、随机抽题、收藏逻辑不变。
+- [ ] 表格保持默认密度与底部右侧分页。
+
+**验证**：
+
+```bash
+cd frontend
+pnpm style:check
+pnpm i18n:check
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+**备注**：
+
+## 3. 比赛列表：全宽表格、列优先级与分页位置
+
+- [ ] `ContestsView.vue` 保持 `PageHeader` + 单张全宽表格；无状态 Tabs、无搜索。
+- [ ] 保持 `id / title / status` 主列与 `startAt / duration / problemCount` 次列优先级。
+- [ ] `title` 列 `min-width` 220 → 260；其余列宽不动。
+- [ ] `.pager` 内边距改为令牌，仍右下对齐并保留顶部分隔线。
+- [ ] 空态与行内状态标签保持；数据请求与分页行为不变。
+
+**验证**：
+
+```bash
+cd frontend
+pnpm style:check
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+**备注**：
+
+## 4. 个人中心与用户主页：收窄侧栏、放宽内容
+
+- [ ] `tokens.css`：`--center-aside-width: 220px`、`--profile-aside-width: 280px`。
+- [ ] `ProfileLayout.vue`：桌面 220px，`<1024px` 200px，`<768px` 单列 + 横向 tabs；header 与 `keep-alive` 不变。
+- [ ] `ProfileNav.vue`：220px 下长文案换行、active 指示条位置正常；移动端 tabs 不变。
+- [ ] `UserHomeView.vue`：栅格 `280px + minmax(0,1fr)`，`gap: var(--space-6)`；`<1024px` 240px，`<768px` 单列。
+- [ ] `UserHomeAside.vue`：280px 下头像、昵称、语言条、badges 不溢出；移动端 72px 摘要不变。
+- [ ] `OverviewTab.vue`：`grid-2` 保持 1.15 / 1；RatingChart、heatmap、recent list 不横向溢出。
+- [ ] `RatingTab / SolvedTab` 宽度回归，不改结构。
+
+**验证**：
+
+```bash
+cd frontend
+pnpm style:check
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+**备注**：
+
+## 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
+
+- [ ] `PageHeader.vue` 新增 `sticky?: boolean`；粘性背景、`top` 与内边距；`<1024px` 偏移 `--nav-height`；插槽兼容。
+- [ ] `AdminLayout.vue`：`.admin-content` 改 `overflow-x: clip` 以支持 sticky；内边距不变。
+- [ ] 12 个页面迁移到 `PageHeader`（列表页 sticky）：
+  - [ ] AdminAnnouncementsView
+  - [ ] AdminAssetsView
+  - [ ] AdminAvatarsView
+  - [ ] AdminCommentsView
+  - [ ] AdminContestsView
+  - [ ] AdminPlagiarismView
+  - [ ] AdminPointsView（非 sticky）
+  - [ ] AdminProblemListsView
+  - [ ] AdminProblemsView
+  - [ ] AdminSolutionsView
+  - [ ] AdminTaxonomyView
+  - [ ] AdminUsersView
+- [ ] 删除各页重复 `.top-bar / .title / .sub` 样式；按钮权限判断、文案与事件不变。
+- [ ] `AdminSettingsView.vue`：标题改 `PageHeader`（非 sticky）；`settings-card` 最大宽 960px；页签、脏标记、离开确认、`?tab=` 深链不变。
+- [ ] 表格保持默认密度；卡片内分页统一 `padding` + `border-top` + 右下对齐。
+- [ ] 侧栏保持 224px / 64px 折叠与分组；筛选条不粘性。
+
+**验证**：
+
+```bash
+cd frontend
+pnpm style:check
+pnpm i18n:check
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+**备注**：
+
+## 6. 移动端与键盘可访问性回归
+
+- [ ] 统计栏切换按钮 `aria-expanded` / `aria-controls` 正确；折叠后表格占满宽度。
+- [ ] 筛选抽屉打开焦点进入、关闭回「筛选」按钮；底部按钮键盘可操作。
+- [ ] 后台粘性页头不遮挡表格首行与分页；`<1024px` 正确避让移动端工具条。
+- [ ] 后台移动端抽屉、题库表格横向滚动、比赛表格横向滚动在 360px 正常。
+- [ ] 所有新增样式只使用令牌，无写死颜色与静态内联样式。
+
+**验证**：浏览器人工检查 + `pnpm style:check`。
+
+**备注**：
+
+## 7. 跨主题人工截图矩阵与门禁验证
+
+- [ ] 按 `LAYOUT_ACCEPTANCE.md` 执行 5 主题 × 亮 / 暗 × 360 / 768 / 1024 / 1280 的题库、比赛、个人中心、用户主页、后台列表截图。
+- [ ] 1440 抽查经典、极客、纸感。
+- [ ] 检查横向溢出、表格列截断、pager 位置、统计栏切换、筛选抽屉、PageHeader sticky、后台移动端抽屉。
+- [ ] 记录未执行项与原因。
+
+**验证**：
+
+```bash
+cd frontend
+pnpm style:check
+pnpm i18n:check
+pnpm test
+pnpm typecheck
+pnpm build
+
+cd ../backend
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace --lib
+```
+
+**备注**：
+
+## 8. 发布说明与版本交接
+
+- [ ] 新增 `docs/releases/v3.22.0/RELEASE_NOTES.md`。
+- [ ] 更新 `CHANGELOG.md` 与 `docs/releases/README.md`。
+- [ ] 更新 `AGENTS.md`：基线切换到 `v3.22.0`，后续候选回到教学班级 / 答疑 / 积分商店。
+- [ ] 全部 TASKS 勾选并记录验证结果。
+- [ ] 汇总未执行的人工验收项与后续动作。
+
+**验证**：文档链接可达；版本总览表状态与版本号一致。
+
+**备注**：
+
+---
 
 ## 约束
 
-- 不新增每主题独立布局分支。
-- 不新增后端契约与迁移，除非另行评审。
-- 所有新增文案 zh-CN / en-US 同步。
+- 不新增每主题独立布局分支，不修改 `styles/themes/*.css` 颜色。
+- 不新增后端契约与迁移；版本号同步不算契约变更。
+- 所有新增文案 zh-CN / en-US 同步，运行 `pnpm i18n:check`。
 - 颜色只允许出现在 `tokens.css` 与 `styles/themes/*.css`。
+- 每个阶段完成后勾选并记录验证结果。
+- 遇到计划与代码冲突先停下说明，不自行改变已确认决策。
