@@ -24,6 +24,8 @@ export default {
   layout: {
     stack: '切换上下布局',
     split: '切换左右分栏',
+    splitDivider: '调整题面与编辑器宽度',
+    resultDivider: '调整结果面板高度',
   },
   meta: {
     timeLimit: '时间限制：{value} ms',

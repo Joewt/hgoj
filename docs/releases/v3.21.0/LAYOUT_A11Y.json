@@ -1,0 +1,22 @@
+{
+  "navEnter": {
+    "open": true,
+    "ariaExpanded": "true",
+    "focused": "nav-group-trigger el-tooltip__trigger el-tooltip__trigger"
+  },
+  "navEscape": {
+    "ariaExpanded": "false",
+    "focused": "nav-group-trigger el-tooltip__trigger el-tooltip__trigger"
+  },
+  "drawerOpen": {
+    "activeTag": "SPAN",
+    "activeClass": "el-drawer__sr-focus",
+    "insideDrawer": true,
+    "drawerRole": "dialog"
+  },
+  "drawerClosed": {
+    "activeTag": "BUTTON",
+    "activeClass": "el-button is-circle is-text mobile-menu-btn",
+    "ariaLabel": "打开导航菜单"
+  }
+}

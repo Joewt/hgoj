@@ -1,0 +1,82 @@
+{
+  "initial": {
+    "ratio": 52,
+    "splitStored": null,
+    "resultPct": null,
+    "resultStored": null,
+    "drawerOpen": false,
+    "paneWidth": 1280
+  },
+  "afterKeys": {
+    "ratio": 56,
+    "splitStored": "56",
+    "resultPct": null,
+    "resultStored": null,
+    "drawerOpen": false,
+    "paneWidth": 1280
+  },
+  "afterReload": {
+    "ratio": 56,
+    "splitStored": "56",
+    "resultPct": null,
+    "resultStored": null,
+    "drawerOpen": false,
+    "paneWidth": 1280
+  },
+  "afterReset": {
+    "ratio": 52,
+    "splitStored": "52",
+    "resultPct": null,
+    "resultStored": null,
+    "drawerOpen": false,
+    "paneWidth": 1280
+  },
+  "afterDrag": {
+    "ratio": 56.7,
+    "splitStored": "56.6875",
+    "resultPct": null,
+    "resultStored": null,
+    "drawerOpen": false,
+    "paneWidth": 1280
+  },
+  "resultInitial": {
+    "ratio": 56.7,
+    "splitStored": "56.6875",
+    "resultPct": 32,
+    "resultStored": null,
+    "drawerOpen": true,
+    "paneWidth": 1280
+  },
+  "resultAfterKeys": {
+    "ratio": 56.7,
+    "splitStored": "56.6875",
+    "resultPct": 36,
+    "resultStored": "36",
+    "drawerOpen": true,
+    "paneWidth": 1280
+  },
+  "resultAfterReload": {
+    "ratio": 56.7,
+    "splitStored": "56.6875",
+    "resultPct": 36,
+    "resultStored": "36",
+    "drawerOpen": true,
+    "paneWidth": 1280
+  },
+  "resultAfterReset": {
+    "ratio": 56.7,
+    "splitStored": "56.6875",
+    "resultPct": 32,
+    "resultStored": "32",
+    "drawerOpen": true,
+    "paneWidth": 1280
+  },
+  "resultAfterDrag": {
+    "ratio": 56.7,
+    "splitStored": "56.6875",
+    "resultPct": 37.3,
+    "resultStored": "37.33175355450237",
+    "drawerOpen": true,
+    "paneWidth": 1280
+  }
+}

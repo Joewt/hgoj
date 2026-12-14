@@ -4,6 +4,7 @@ export default {
   lists: '题单',
   contests: '比赛',
   discussions: '讨论',
+  community: '社区',
   myComments: '我的评论',
   ranklist: '排名',
   status: '提交',

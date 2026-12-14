@@ -1,0 +1,86 @@
+{
+  "generatedAt": "2026-12-14T06:04:39.548Z",
+  "width": 1320,
+  "report": [
+    {
+      "page": "problems",
+      "path": "/problems",
+      "finalUrl": "/problems",
+      "clientWidth": 1320,
+      "scrollWidth": 1320,
+      "overflow": 0,
+      "bad": [],
+      "title": "题库 - HGOJ"
+    },
+    {
+      "page": "contests",
+      "path": "/contests",
+      "finalUrl": "/contests",
+      "clientWidth": 1320,
+      "scrollWidth": 1320,
+      "overflow": 0,
+      "bad": [],
+      "title": "比赛 - HGOJ"
+    },
+    {
+      "page": "ranklist",
+      "path": "/ranklist",
+      "finalUrl": "/ranklist",
+      "clientWidth": 1320,
+      "scrollWidth": 1320,
+      "overflow": 0,
+      "bad": [],
+      "title": "排名 - HGOJ"
+    },
+    {
+      "page": "lists",
+      "path": "/lists",
+      "finalUrl": "/lists",
+      "clientWidth": 1320,
+      "scrollWidth": 1320,
+      "overflow": 0,
+      "bad": [],
+      "title": "题单 - HGOJ"
+    },
+    {
+      "page": "discussions",
+      "path": "/discussions",
+      "finalUrl": "/discussions",
+      "clientWidth": 1320,
+      "scrollWidth": 1320,
+      "overflow": 0,
+      "bad": [],
+      "title": "讨论 - HGOJ"
+    },
+    {
+      "page": "user-home",
+      "path": "/users/1",
+      "finalUrl": "/users/1",
+      "clientWidth": 1320,
+      "scrollWidth": 1320,
+      "overflow": 0,
+      "bad": [],
+      "title": "用户主页 - HGOJ"
+    },
+    {
+      "page": "profile-overview",
+      "path": "/profile/overview",
+      "finalUrl": "/login",
+      "clientWidth": 1320,
+      "scrollWidth": 1320,
+      "overflow": 0,
+      "bad": [],
+      "title": "登录 - HGOJ"
+    },
+    {
+      "page": "admin-problems",
+      "path": "/admin/problems",
+      "finalUrl": "/login",
+      "clientWidth": 1320,
+      "scrollWidth": 1320,
+      "overflow": 0,
+      "bad": [],
+      "title": "登录 - HGOJ"
+    }
+  ]
+}

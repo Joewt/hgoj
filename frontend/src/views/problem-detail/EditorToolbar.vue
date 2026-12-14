@@ -51,7 +51,7 @@ const { t } = useI18n()
         <el-option :value="14" label="14px" />
         <el-option :value="16" label="16px" />
       </el-select>
-      <el-button size="small" text @click="emit('reset-template')">
+      <el-button size="small" text class="reset-btn" @click="emit('reset-template')">
         {{ t('problemDetail.toolbar.resetTemplate') }}
       </el-button>
     </div>
@@ -95,13 +95,32 @@ const { t } = useI18n()
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
   flex-wrap: wrap;
+}
+
+.toolbar-left,
+.toolbar-right {
+  min-width: 0;
 }
 
 .lang-select { width: 140px; }
 .size-select { width: 82px; }
 .btn-icon { margin-right: var(--space-1); }
+
+@media (max-width: 1023.98px) {
+  .editor-toolbar {
+    padding: var(--space-2) var(--space-3);
+  }
+  .lang-select { width: 120px; }
+  .size-select { width: 72px; }
+}
+
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .reset-btn {
+    display: none;
+  }
+}
 
 @media (max-width: 767.98px) {
   .toolbar-right {

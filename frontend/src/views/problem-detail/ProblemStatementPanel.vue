@@ -132,7 +132,7 @@ onMounted(() => {
 <template>
   <section
     class="pane statement-pane"
-    :style="isSplitLayout ? { width: `${leftRatio}%` } : undefined"
+    :style="isSplitLayout ? { '--split-left': `${leftRatio}%` } : undefined"
   >
     <div class="pane-header">
       <div class="title-group">
@@ -383,6 +383,8 @@ onMounted(() => {
 }
 
 .statement-pane {
+  --split-left: 52%;
+  width: var(--split-left);
   height: 100%;
   border-right: 1px solid var(--border-default);
 }

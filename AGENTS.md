@@ -9,8 +9,8 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.20.0`（MINOR，多主题体系：主题 × 明暗两维、经典/极客/纸感/Solarized/Nord 5 套主题、管理员站点默认主题、个人中心独立外观页与「跟随站点默认」（顶部导航仅保留明暗三档）、代码编辑器主题化、后台「外观」页签；迁移 `0020`。经典主题像素级不变，布局重排顺延至 `v3.21.0`。继承 `v3.19.1` 站点设置分区化、`v3.19.0` 通用资源存储与用户头像、`v3.18.0` 社区盘活与 `v3.17.0` 通用日志审计，判题仍在远端）。
-  - **后续版本 TODO 候选**：`v3.21.0` 六处布局重排（导航/首页/题目详情/列表/个人中心/后台）；教学班级/课程作业与赛中答疑（Clarifications）、悬赏问答/积分商店、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
+  - **当前代码基线**：`v3.21.0`（MINOR，核心页布局重排：1320px 内容宽度、响应式导航（≥1280px 7 个扁平入口 / 768–1279.98px 4 个主入口 / <768px 抽屉分组）、首页 hero/数据带/1.9 栅格与赛事聚焦空态、题目详情 52/48 可拖拽分栏与比例记忆、结果面板可拖拽高度；无迁移、无契约变更）。继承 `v3.20.0` 多主题体系（5 套主题 × 明暗、经典/极客/纸感/Solarized/Nord、站点默认主题、个人中心外观页）与 `v3.19.1` 站点设置分区化、`v3.19.0` 通用资源存储与用户头像、`v3.18.0` 社区盘活与 `v3.17.0` 通用日志审计，判题仍在远端。
+  - **后续版本 TODO 候选**：`v3.22.0` 列表/个人中心/后台布局重排（题库/比赛列表、个人中心/用户主页、管理后台）；教学班级/课程作业与赛中答疑（Clarifications）、悬赏问答/积分商店、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
 
 ---
 
@@ -23,8 +23,9 @@
 3. **v3 底层基线规范（API / RBAC / 安全 / UI 风格）**：[`docs/v3-spec-api-rbac-ui.md`](docs/v3-spec-api-rbac-ui.md)
 4. **已发布基线需求（理解系统已有全部能力）**：[`docs/releases/v3.0.0/PRD.md`](docs/releases/v3.0.0/PRD.md)
 5. **当前版本需求、技术设计与任务进度**：
-   - 多主题体系（当前基线 `v3.20.0`）：[`PRD`](docs/releases/v3.20.0/PRD.md) · [`DESIGN`](docs/releases/v3.20.0/DESIGN.md) · [`TASKS`](docs/releases/v3.20.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.20.0/RELEASE_NOTES.md)
-   - 下一版布局重排（`v3.21.0`，规划中）：[`PRD`](docs/releases/v3.21.0/PRD.md) · [`DESIGN`](docs/releases/v3.21.0/DESIGN.md) · [`TASKS`](docs/releases/v3.21.0/TASKS.md)
+   - 核心页布局重排（当前基线 `v3.21.0`）：[`PRD`](docs/releases/v3.21.0/PRD.md) · [`DESIGN`](docs/releases/v3.21.0/DESIGN.md) · [`TASKS`](docs/releases/v3.21.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.21.0/RELEASE_NOTES.md) · [`LAYOUT_ACCEPTANCE`](docs/releases/v3.21.0/LAYOUT_ACCEPTANCE.md)
+   - 下一版列表/个人中心/后台布局（`v3.22.0`，规划中）：[`PRD`](docs/releases/v3.22.0/PRD.md) · [`DESIGN`](docs/releases/v3.22.0/DESIGN.md) · [`TASKS`](docs/releases/v3.22.0/TASKS.md)
+   - 多主题体系（`v3.20.0`）：[`PRD`](docs/releases/v3.20.0/PRD.md) · [`DESIGN`](docs/releases/v3.20.0/DESIGN.md) · [`TASKS`](docs/releases/v3.20.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.20.0/RELEASE_NOTES.md)
    - 站点设置分区化与分组保存（`v3.19.1`）：[`PRD`](docs/releases/v3.19.1/PRD.md) · [`DESIGN`](docs/releases/v3.19.1/DESIGN.md) · [`TASKS`](docs/releases/v3.19.1/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.19.1/RELEASE_NOTES.md)
    - 通用资源存储、资源库与用户头像（`v3.19.0`）：[`PRD`](docs/releases/v3.19.0/PRD.md) · [`DESIGN`](docs/releases/v3.19.0/DESIGN.md) · [`TASKS`](docs/releases/v3.19.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.19.0/RELEASE_NOTES.md) · [`STORAGE_ACCEPTANCE`](docs/releases/v3.19.0/STORAGE_ACCEPTANCE.md)
    - 社区盘活与全站体验升级（`v3.18.0`）：[`PRD`](docs/releases/v3.18.0/PRD.md) · [`DESIGN`](docs/releases/v3.18.0/DESIGN.md) · [`TASKS`](docs/releases/v3.18.0/TASKS.md) · [`RELEASE_NOTES`](docs/releases/v3.18.0/RELEASE_NOTES.md)
@@ -93,6 +94,8 @@ frontend/
     ├── styles/tokens.css                 # 基础令牌（唯一基础源）+ 经典亮/暗值
     ├── styles/themes/*.css               # 5 套主题差异覆盖（classic/geek/paper/solarized/nord）
     ├── constants/themes.ts               # THEME_IDS / ThemeId / 元数据 / 本地存储键
+    ├── constants/publicNav.ts            # 公共导航：大屏 7 扁平 / 中屏 4 分组与 active 判定
+    ├── utils/problemLayout.ts            # 题目分栏 / 结果面板比例 clamp 与持久化
     ├── components/ThemePanel.vue         # 外观面板（导航栏与个人中心共用）
     ├── components/ThemePreviewCard.vue   # 主题卡片（亮/暗双预览，data-theme-preview）
     ├── components/codeEditorTheme.ts     # CodeMirror 令牌驱动语法高亮
@@ -150,7 +153,7 @@ scripts/
     - 主题 id 唯一定义：后端 `backend/crates/domain/src/theme.rs` 的 `ThemeId` 与前端 `frontend/src/constants/themes.ts` 的 `THEME_IDS` 必须一致（`classic | geek | paper | solarized | nord`），新增主题两处同步。
     - 主题色值只允许出现在 `frontend/src/styles/tokens.css` 与 `frontend/src/styles/themes/*.css`；业务组件、Vue 模板与 TS 中禁止写死颜色，`pnpm style:check` 为强门禁。
     - 主题选择器必须使用 `:is(html[data-theme='x']:not(.dark), [data-theme-preview='x']:not(.dark))` 与 `:is(html[data-theme='x'].dark, [data-theme-preview='x'].dark)`；禁止只写 `html[data-theme='x']`。
-    - 主题只允许改变颜色、字体、圆角、阴影与动效；不得修改间距、栅格、布局尺寸或增加每主题布局分支（布局重排统一在 v3.21.0）。
+    - 主题只允许改变颜色、字体、圆角、阴影与动效；不得修改间距、栅格、布局尺寸或增加每主题布局分支（布局重排按 `v3.21.0` / `v3.22.0` 分批，统一共享布局）。
     - 经典主题必须保持像素级不变：`themes/classic.css` 只允许注释，不得新增覆盖值。
     - 用户主题偏好仅存 `localStorage`；站点默认主题经 `GET /api/v1/site` 下发，写接口仅 Admin + CSRF；不得新增未授权的公开写接口。
 

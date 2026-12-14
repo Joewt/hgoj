@@ -21,6 +21,8 @@ export default {
   },
   spotlight: {
     title: 'Contest spotlight',
+    emptyTitle: 'No contests yet',
+    emptyHint: 'New contests are being prepared. Browse all contests to see what is coming.',
     running: 'Live',
     upcoming: 'Upcoming',
     ended: 'Ended',

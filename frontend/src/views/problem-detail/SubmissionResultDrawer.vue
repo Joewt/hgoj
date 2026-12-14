@@ -1,7 +1,16 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Close } from '@element-plus/icons-vue'
 import type { CustomRunRow, SubmissionEvent } from '@/api/client'
+import {
+  RESULT_DEFAULT,
+  RESULT_MAX,
+  RESULT_MIN,
+  clampResultHeight,
+  readResultHeight,
+  writeResultHeight,
+} from '@/utils/problemLayout'
 import ResultBadge from '@/components/ResultBadge.vue'
 import TestcaseGrid from '@/components/TestcaseGrid.vue'
 
@@ -24,10 +33,93 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+
+const drawerRef = ref<HTMLElement | null>(null)
+const resultHeight = ref(readResultHeight())
+const drawerStyle = computed<Record<string, string>>(() => ({
+  '--result-height': `${resultHeight.value}%`,
+}))
+
+let resizing = false
+let resizeStartY = 0
+let resizeStartHeight = RESULT_DEFAULT
+let paneHeight = 0
+
+function setResultHeight(value: number) {
+  resultHeight.value = clampResultHeight(value)
+}
+
+function startResize(e: PointerEvent) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  if (typeof window !== 'undefined' && window.innerWidth < 1024) return
+  const pane = drawerRef.value?.parentElement
+  if (!pane || pane.clientHeight <= 0) return
+  resizing = true
+  resizeStartY = e.clientY
+  resizeStartHeight = resultHeight.value
+  paneHeight = pane.clientHeight
+  e.preventDefault()
+  window.addEventListener('pointermove', onResize)
+  window.addEventListener('pointerup', stopResize)
+  window.addEventListener('pointercancel', stopResize)
+}
+
+function onResize(e: PointerEvent) {
+  if (!resizing || paneHeight <= 0) return
+  const deltaPct = ((e.clientY - resizeStartY) / paneHeight) * 100
+  setResultHeight(resizeStartHeight - deltaPct)
+}
+
+function stopResize() {
+  if (resizing) {
+    resizing = false
+    writeResultHeight(resultHeight.value)
+  }
+  window.removeEventListener('pointermove', onResize)
+  window.removeEventListener('pointerup', stopResize)
+  window.removeEventListener('pointercancel', stopResize)
+}
+
+function onHandleKeydown(e: KeyboardEvent) {
+  if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    setResultHeight(resultHeight.value + 2)
+    writeResultHeight(resultHeight.value)
+    return
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    setResultHeight(resultHeight.value - 2)
+    writeResultHeight(resultHeight.value)
+    return
+  }
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    setResultHeight(RESULT_DEFAULT)
+    writeResultHeight(RESULT_DEFAULT)
+  }
+}
+
+onBeforeUnmount(stopResize)
 </script>
 
 <template>
-  <div class="result-drawer">
+  <div ref="drawerRef" class="result-drawer" :style="drawerStyle">
+    <div
+      class="result-resize-handle"
+      role="separator"
+      aria-orientation="horizontal"
+      :aria-valuemin="RESULT_MIN"
+      :aria-valuemax="RESULT_MAX"
+      :aria-valuenow="Math.round(resultHeight)"
+      :aria-label="t('problemDetail.layout.resultDivider')"
+      tabindex="0"
+      @pointerdown="startResize"
+      @keydown="onHandleKeydown"
+    >
+      <span class="resize-grip" />
+    </div>
+
     <div class="drawer-head">
       <div class="drawer-title">
         <el-radio-group
@@ -142,11 +234,43 @@ const { t } = useI18n()
 
 <style scoped>
 .result-drawer {
+  --result-height: 32%;
   border-top: 1px solid var(--border-default);
   background: var(--bg-surface);
+  height: clamp(20%, var(--result-height), 44%);
+  min-height: 20%;
   max-height: 44%;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
+}
+
+.result-resize-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 10px;
+  flex: 0 0 auto;
+  cursor: row-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.result-resize-handle:hover {
+  background: var(--bg-subtle);
+}
+
+.result-resize-handle:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: -2px;
+  background: var(--bg-subtle);
+}
+
+.resize-grip {
+  width: 40px;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
 }
 
 .drawer-head {
@@ -190,6 +314,8 @@ const { t } = useI18n()
 }
 
 .drawer-body {
+  flex: 1;
+  min-height: 0;
   padding: var(--space-3) var(--space-4);
   overflow-y: auto;
 }
@@ -245,6 +371,17 @@ const { t } = useI18n()
   margin: 0 0 var(--space-2);
   font-size: var(--fs-sm);
   color: var(--verdict-wa);
+}
+
+@media (max-width: 1023.98px) {
+  .result-drawer {
+    height: auto;
+    min-height: 0;
+    max-height: 50vh;
+  }
+  .result-resize-handle {
+    display: none;
+  }
 }
 
 @media (max-width: 767.98px) {

@@ -21,6 +21,8 @@ export default {
   },
   spotlight: {
     title: '赛事聚焦',
+    emptyTitle: '暂无赛事',
+    emptyHint: '新的比赛正在筹备中，先去看看全部比赛吧。',
     running: '进行中',
     upcoming: '即将开始',
     ended: '已结束',

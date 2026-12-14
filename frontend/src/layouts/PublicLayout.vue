@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -12,8 +13,16 @@ import {
   Collection,
   ChatDotRound,
   Tools,
+  ArrowDown,
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import {
+  PUBLIC_NAV,
+  PUBLIC_NAV_FLAT,
+  isNavGroupActive,
+  isNavLinkActive,
+  isNavPathActive,
+} from '@/constants/publicNav'
 import LocaleSwitcher from '@/components/LocaleSwitcher.vue'
 import ThemeSwitcher from '@/components/ThemeSwitcher.vue'
 import BrandLogo from '@/components/BrandLogo.vue'
@@ -27,13 +36,52 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const drawerOpen = ref(false)
+const openNavKey = ref<string | null>(null)
+
+type DropdownHandle = { handleClose?: () => void }
+const navDropdownRefs = new Map<string, DropdownHandle>()
+const navTriggerRefs = new Map<string, HTMLButtonElement>()
+
+function setNavDropdownRef(key: string, el: Element | ComponentPublicInstance | null) {
+  if (el) navDropdownRefs.set(key, el as unknown as DropdownHandle)
+  else navDropdownRefs.delete(key)
+}
+
+function setNavTriggerRef(key: string, el: Element | ComponentPublicInstance | null) {
+  if (el instanceof HTMLButtonElement) navTriggerRefs.set(key, el)
+  else navTriggerRefs.delete(key)
+}
 
 watch(
   () => route.fullPath,
   () => {
     drawerOpen.value = false
+    openNavKey.value = null
   },
 )
+
+watch(drawerOpen, (open) => {
+  if (open) return
+  void nextTick(() => {
+    document.querySelector<HTMLButtonElement>('.mobile-menu-btn')?.focus()
+  })
+})
+
+function onNavVisible(key: string, visible: boolean) {
+  if (visible) openNavKey.value = key
+  else if (openNavKey.value === key) openNavKey.value = null
+}
+
+function closeNav(key: string) {
+  navDropdownRefs.get(key)?.handleClose?.()
+  openNavKey.value = null
+  navTriggerRefs.get(key)?.focus()
+}
+
+function onNavCommand(to: string) {
+  openNavKey.value = null
+  if (route.path !== to) void router.push(to)
+}
 
 async function handleCommand(cmd: string) {
   drawerOpen.value = false
@@ -67,29 +115,60 @@ async function handleCommand(cmd: string) {
             <BrandLogo :size="28" />
             <span class="brand-text truncate">{{ auth.site.name }}</span>
           </router-link>
-          <nav class="nav-links" aria-label="Primary">
-            <router-link to="/" :class="{ active: route.path === '/' }">{{ t('nav.home') }}</router-link>
-            <router-link to="/problems" :class="{ active: route.path.startsWith('/problems') }">
-              {{ t('nav.problems') }}
-            </router-link>
-            <router-link to="/lists" :class="{ active: route.path.startsWith('/lists') }">
-              {{ t('nav.lists') }}
-            </router-link>
-            <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
-              {{ t('nav.contests') }}
-            </router-link>
-            <router-link to="/discussions" :class="{ active: route.path.startsWith('/discussions') }">
-              {{ t('nav.discussions') }}
-            </router-link>
-            <router-link to="/ranklist" :class="{ active: route.path.startsWith('/ranklist') }">
-              {{ t('nav.ranklist') }}
-            </router-link>
+          <nav class="nav-links nav-links-flat" aria-label="Primary">
             <router-link
-              to="/status"
-              :class="{ active: route.path.startsWith('/status') || route.path.startsWith('/submissions') }"
+              v-for="item in PUBLIC_NAV_FLAT"
+              :key="item.key"
+              :to="item.to"
+              :class="{ active: isNavLinkActive(item, route.path) }"
+              :aria-current="isNavLinkActive(item, route.path) ? 'page' : undefined"
             >
-              {{ t('nav.status') }}
+              {{ t(item.labelKey) }}
             </router-link>
+          </nav>
+          <nav class="nav-links nav-links-grouped" aria-label="Primary">
+            <template v-for="group in PUBLIC_NAV" :key="group.key">
+              <el-dropdown
+                v-if="group.children.length > 0"
+                :ref="(el: Element | ComponentPublicInstance | null) => setNavDropdownRef(group.key, el)"
+                trigger="click"
+                @command="onNavCommand"
+                @visible-change="(visible: boolean) => onNavVisible(group.key, visible)"
+              >
+                <button
+                  type="button"
+                  class="nav-group-trigger"
+                  :ref="(el: Element | ComponentPublicInstance | null) => setNavTriggerRef(group.key, el)"
+                  :class="{ active: isNavGroupActive(group, route.path) }"
+                  aria-haspopup="menu"
+                  :aria-expanded="openNavKey === group.key ? 'true' : 'false'"
+                  @keydown.esc.stop.prevent="closeNav(group.key)"
+                >
+                  <span>{{ t(group.labelKey) }}</span>
+                  <el-icon :size="12" class="nav-group-arrow"><ArrowDown /></el-icon>
+                </button>
+                <template #dropdown>
+                  <el-dropdown-menu @keydown.esc.stop.prevent="closeNav(group.key)">
+                    <el-dropdown-item
+                      v-for="child in group.children"
+                      :key="child.key"
+                      :command="child.to"
+                      :aria-current="isNavPathActive(child.to, route.path) ? 'page' : undefined"
+                    >
+                      {{ t(child.labelKey) }}
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              <router-link
+                v-else
+                :to="group.to"
+                :class="{ active: isNavGroupActive(group, route.path) }"
+                :aria-current="isNavPathActive(group.to, route.path) ? 'page' : undefined"
+              >
+                {{ t(group.labelKey) }}
+              </router-link>
+            </template>
           </nav>
         </div>
 
@@ -102,9 +181,14 @@ async function handleCommand(cmd: string) {
               :to="auth.isAdmin ? '/admin/problems' : '/admin/contests'"
               class="admin-link"
             >
-              <el-button size="small" plain>
+              <el-button
+                size="small"
+                plain
+                :title="auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin')"
+                :aria-label="auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin')"
+              >
                 <el-icon class="btn-icon"><Setting /></el-icon>
-                {{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}
+                <span class="admin-label">{{ auth.isAdmin ? t('nav.admin') : t('nav.contestAdmin') }}</span>
               </el-button>
             </router-link>
           </div>
@@ -191,29 +275,28 @@ async function handleCommand(cmd: string) {
       :title="auth.site.name"
     >
       <div class="mobile-drawer-body">
-        <nav class="drawer-nav">
-          <router-link to="/" :class="{ active: route.path === '/' }">{{ t('nav.home') }}</router-link>
-          <router-link to="/problems" :class="{ active: route.path.startsWith('/problems') }">
-            {{ t('nav.problems') }}
-          </router-link>
-          <router-link to="/lists" :class="{ active: route.path.startsWith('/lists') }">
-            {{ t('nav.lists') }}
-          </router-link>
-          <router-link to="/contests" :class="{ active: route.path.startsWith('/contests') }">
-            {{ t('nav.contests') }}
-          </router-link>
-          <router-link to="/discussions" :class="{ active: route.path.startsWith('/discussions') }">
-            {{ t('nav.discussions') }}
-          </router-link>
-          <router-link to="/ranklist" :class="{ active: route.path.startsWith('/ranklist') }">
-            {{ t('nav.ranklist') }}
-          </router-link>
-          <router-link
-            to="/status"
-            :class="{ active: route.path.startsWith('/status') || route.path.startsWith('/submissions') }"
-          >
-            {{ t('nav.status') }}
-          </router-link>
+        <nav class="drawer-nav" aria-label="Primary">
+          <div v-for="group in PUBLIC_NAV" :key="group.key" class="drawer-nav-group">
+            <router-link
+              :to="group.to"
+              class="drawer-nav-main"
+              :class="{ active: isNavGroupActive(group, route.path) }"
+              :aria-current="isNavPathActive(group.to, route.path) ? 'page' : undefined"
+            >
+              {{ t(group.labelKey) }}
+            </router-link>
+            <div v-if="group.children.length > 1" class="drawer-subnav">
+              <router-link
+                v-for="child in group.children.filter((child) => child.to !== group.to)"
+                :key="child.key"
+                :to="child.to"
+                :class="{ active: isNavPathActive(child.to, route.path) }"
+                :aria-current="isNavPathActive(child.to, route.path) ? 'page' : undefined"
+              >
+                {{ t(child.labelKey) }}
+              </router-link>
+            </div>
+          </div>
         </nav>
 
         <div class="drawer-section">
@@ -295,7 +378,7 @@ async function handleCommand(cmd: string) {
 }
 
 .nav-inner {
-  max-width: 1440px;
+  max-width: var(--content-max-width);
   height: 100%;
   margin: 0 auto;
   padding: 0 var(--space-5);
@@ -329,7 +412,21 @@ async function handleCommand(cmd: string) {
   gap: var(--space-1);
 }
 
-.nav-links a {
+.nav-links-flat {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .nav-links-flat {
+    display: flex;
+  }
+  .nav-links-grouped {
+    display: none;
+  }
+}
+
+.nav-links a,
+.nav-group-trigger {
   text-decoration: none;
   color: var(--text-secondary);
   font-size: var(--fs-base);
@@ -340,10 +437,37 @@ async function handleCommand(cmd: string) {
   white-space: nowrap;
 }
 
+.nav-group-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
 .nav-links a:hover,
-.nav-links a.active {
+.nav-links a.active,
+.nav-group-trigger:hover,
+.nav-group-trigger.active {
   color: var(--text-primary);
   background: var(--bg-subtle);
+}
+
+.nav-links a:focus-visible,
+.nav-group-trigger:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+}
+
+.nav-group-arrow {
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.nav-group-trigger[aria-expanded='true'] .nav-group-arrow {
+  transform: rotate(180deg);
 }
 
 .nav-right {
@@ -421,7 +545,20 @@ async function handleCommand(cmd: string) {
 .drawer-nav {
   display: flex;
   flex-direction: column;
+  gap: var(--space-3);
+}
+
+.drawer-nav-group {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-1);
+}
+
+.drawer-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: var(--space-3);
 }
 
 .drawer-nav a {
@@ -433,10 +570,20 @@ async function handleCommand(cmd: string) {
   border-radius: var(--radius-md);
 }
 
+.drawer-subnav a {
+  font-size: var(--fs-sm);
+  padding: var(--space-1) var(--space-3);
+}
+
 .drawer-nav a.active,
 .drawer-nav a:hover {
   background: var(--bg-subtle);
   color: var(--text-primary);
+}
+
+.drawer-nav a:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
 }
 
 .drawer-section {
@@ -463,6 +610,31 @@ async function handleCommand(cmd: string) {
 
 .main-body {
   flex: 1;
+}
+
+@media (max-width: 1023.98px) {
+  .nav-left {
+    gap: var(--space-3);
+  }
+  .brand-text {
+    max-width: 120px;
+  }
+  .nav-links a,
+  .nav-group-trigger {
+    padding: var(--space-1) var(--space-2);
+  }
+  .admin-label {
+    display: none;
+  }
+  .admin-link .btn-icon {
+    margin-right: 0;
+  }
+  .user-name {
+    display: none;
+  }
+  .user-trigger {
+    max-width: none;
+  }
 }
 
 @media (max-width: 767.98px) {

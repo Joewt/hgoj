@@ -11,11 +11,41 @@
 
 ### Planned
 - 下一版 TODO 候选：
-  - **布局重排**：`v3.21.0` 六处布局重排（导航/首页/题目详情/列表/个人中心/后台），详见 [v3.21.0 PRD](docs/releases/v3.21.0/PRD.md)。
+  - **布局重排（第二批）**：`v3.22.0` 题库 / 比赛列表、个人中心 / 用户主页、管理后台，详见 [v3.22.0 PRD](docs/releases/v3.22.0/PRD.md)。
   - **题面图床 / 图库**：图片上传、存储托管（本地持久化卷 / 对象存储）与后台图库管理。
   - **教学与竞赛**：班级 / 课程作业与赛中答疑（Clarifications）。
   - **社区与国际化**：悬赏问答 / 积分商店、后端 `Accept-Language` 服务端文案本地化。
 - 工程跟进：TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；桌面端商业签名公证与三平台实机验收。
+
+---
+
+## [3.21.0] - 2026-12-14
+
+> 需求文档：[docs/releases/v3.21.0/PRD.md](docs/releases/v3.21.0/PRD.md) ｜ 技术设计：[docs/releases/v3.21.0/DESIGN.md](docs/releases/v3.21.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.21.0/TASKS.md](docs/releases/v3.21.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.21.0/RELEASE_NOTES.md](docs/releases/v3.21.0/RELEASE_NOTES.md) ｜ 验收矩阵：[docs/releases/v3.21.0/LAYOUT_ACCEPTANCE.md](docs/releases/v3.21.0/LAYOUT_ACCEPTANCE.md)
+
+### Changed
+
+- **全局内容宽度**：`--content-max-width` 从 `1240px` 提升到 `1320px`，顶部导航 `.nav-inner` 与 `.page-container` 对齐；题库 / 比赛列表、个人中心、后台同步变宽，本期只做不溢出抽查。
+- **顶部导航**：响应式三档——`≥1280px` 恢复 7 个扁平入口（首页 / 题库 / 题单 / 比赛 / 讨论 / 排名 / 提交）；`768–1279.98px` 收为 4 个主入口（题库 / 比赛 / 社区 / 提交），题库展开题库 / 题单，比赛展开比赛 / 排名；`<768px` 抽屉按组展示。新增点击下拉、父项高亮、`aria-haspopup` / `aria-expanded` / `aria-current`，支持 Enter 打开、Escape 关闭并返回触发项；新增 `nav.community` 中英文案。
+- **移动端抽屉**：复用 `PUBLIC_NAV` 按 4 个主入口分组，保留语言 / 主题 / 用户操作区；关闭后焦点回到触发按钮。
+- **首页**：hero 右侧 340px（`<1280px` 320px），数据带 4 + 1（通过率 220px / 200px），主 / 侧内容 1.9 / 1；`<1024px` 单列，`<768px` 隐藏非关键统计文案；无比赛数据时右侧保留「赛事聚焦」占位卡片（暂无赛事 + 全部比赛）。
+- **题目详情**：默认题面 52 / 编辑器 48；分隔条支持拖拽、方向键 ±2%、Enter / Space 恢复 52%，比例写入 `hgoj_problem_split_ratio`；题面宽度改为 `--split-left` CSS 变量；编辑器高度改为 `clamp`；1024–1279.98px 空间不足时隐藏「重置模板」，保留语言、字号、自测与提交。
+- **结果面板**：编辑器下方内联面板支持高度拖拽，默认 32%、范围 20–44%，写入 `hgoj_problem_result_height`；把手支持上下方向键 ±2%、Enter / Space 恢复 32%；`<1024px` 隐藏把手且最大 50vh。
+- **可访问性**：导航、分栏分隔条、结果面板把手均可键盘操作；移动端抽屉焦点进入 / 返回触发按钮。
+- 版本号同步至 `3.21.0`；`docs/openapi.json` 仅版本号变化，无 API 字段变更。
+
+### Added
+
+- `frontend/src/constants/publicNav.ts`、`frontend/src/utils/problemLayout.ts`、`frontend/tests/layout.test.ts`。
+- `docs/releases/v3.21.0/LAYOUT_ACCEPTANCE.md`、`LAYOUT_REPORT.json`、`LAYOUT_INTERACTION.json`、`LAYOUT_A11Y.json`、`LAYOUT_SPOTCHECK_1320.json` 与代表性截图。
+- `docs/releases/v3.22.0/PRD.md`、`DESIGN.md`、`TASKS.md` 占位。
+
+### Notes
+
+- 无数据库迁移、无 Breaking Change、无新增前后端运行时依赖。
+- 5 主题 × 亮 / 暗 × 360 / 768 / 1024 / 1280 共生成 149 张截图、196 条页面指标，横向溢出 0；全量截图逐张人工目检、1440px Solarized / Nord、真实移动设备与 Safari / Firefox 列为发布前复核项。
+- 未新增主题、未修改 `styles/themes/*.css` 颜色；经典主题只发生布局变化。
+- 桌面端需与 Web 同步重建。
 
 ---
 

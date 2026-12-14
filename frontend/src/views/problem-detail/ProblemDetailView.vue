@@ -18,6 +18,14 @@ import CodeEditor from '@/components/CodeEditor.vue'
 import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import { loadHideTagsPref } from '@/utils/difficulty'
 import {
+  SPLIT_DEFAULT,
+  SPLIT_MAX,
+  SPLIT_MIN,
+  clampSplitRatio,
+  readSplitRatio,
+  writeSplitRatio,
+} from '@/utils/problemLayout'
+import {
   DESKTOP_CHANNEL_NAME,
   isDesktop,
   openWorkbenchInDesktop,
@@ -64,7 +72,8 @@ function tabFromQuery(): 'statement' | 'solutions' | 'discussion' {
 }
 
 const leftTab = ref<'statement' | 'solutions' | 'discussion'>(tabFromQuery())
-const leftRatio = ref(48)
+const leftRatio = ref(readSplitRatio())
+const workspaceRef = ref<HTMLElement | null>(null)
 const showDrawer = ref(false)
 const drawerTab = ref<'run' | 'submit'>('submit')
 const customInput = ref('')
@@ -368,20 +377,54 @@ async function handleSubmit() {
 
 // Resizable split divider
 let dragging = false
-function startDrag() {
+let dragStartX = 0
+let dragStartRatio = readSplitRatio()
+
+function setLeftRatio(value: number) {
+  leftRatio.value = clampSplitRatio(value)
+}
+
+function startDrag(e: PointerEvent) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return
   dragging = true
-  window.addEventListener('mousemove', onDrag)
-  window.addEventListener('mouseup', stopDrag)
+  dragStartX = e.clientX
+  dragStartRatio = leftRatio.value
+  e.preventDefault()
+  window.addEventListener('pointermove', onDrag)
+  window.addEventListener('pointerup', stopDrag)
+  window.addEventListener('pointercancel', stopDrag)
 }
-function onDrag(e: MouseEvent) {
+
+function onDrag(e: PointerEvent) {
   if (!dragging) return
-  const pct = (e.clientX / window.innerWidth) * 100
-  leftRatio.value = Math.min(70, Math.max(28, pct))
+  const rect = workspaceRef.value?.getBoundingClientRect()
+  if (!rect || rect.width <= 0) return
+  const pct = dragStartRatio + ((e.clientX - dragStartX) / rect.width) * 100
+  setLeftRatio(pct)
 }
+
 function stopDrag() {
-  dragging = false
-  window.removeEventListener('mousemove', onDrag)
-  window.removeEventListener('mouseup', stopDrag)
+  if (dragging) {
+    dragging = false
+    writeSplitRatio(leftRatio.value)
+  }
+  window.removeEventListener('pointermove', onDrag)
+  window.removeEventListener('pointerup', stopDrag)
+  window.removeEventListener('pointercancel', stopDrag)
+}
+
+function onDividerKeydown(e: KeyboardEvent) {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault()
+    setLeftRatio(leftRatio.value + (e.key === 'ArrowLeft' ? -2 : 2))
+    writeSplitRatio(leftRatio.value)
+    return
+  }
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    setLeftRatio(SPLIT_DEFAULT)
+    writeSplitRatio(SPLIT_DEFAULT)
+  }
 }
 
 async function loadProblem() {
@@ -508,7 +551,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="problem-workspace" :class="{ stacked: !isSplitLayout }">
+  <div ref="workspaceRef" class="problem-workspace" :class="{ stacked: !isSplitLayout }">
     <div v-if="loading" class="loading-shell">
       <SkeletonBlock preset="article" :rows="8" :loading="true" />
     </div>
@@ -529,7 +572,19 @@ onBeforeUnmount(() => {
         @fill-sample="fillSampleInput"
       />
 
-      <div v-if="isSplitLayout" class="split-divider" @mousedown="startDrag" />
+      <div
+        v-if="isSplitLayout"
+        class="split-divider"
+        role="separator"
+        aria-orientation="vertical"
+        :aria-valuemin="SPLIT_MIN"
+        :aria-valuemax="SPLIT_MAX"
+        :aria-valuenow="Math.round(leftRatio)"
+        :aria-label="t('problemDetail.layout.splitDivider')"
+        tabindex="0"
+        @pointerdown="startDrag"
+        @keydown="onDividerKeydown"
+      />
 
       <section class="pane editor-pane">
         <EditorToolbar
@@ -619,10 +674,11 @@ onBeforeUnmount(() => {
 .problem-workspace.stacked { display: block; height: auto; max-width: 1080px; margin: 0 auto; padding: var(--space-5); overflow: visible; }
 .pane { display: flex; flex-direction: column; background: var(--bg-surface); min-width: 0; }
 .stacked :deep(.statement-pane) { width: 100% !important; height: auto; border: 1px solid var(--border-default); border-radius: var(--radius-lg); margin-bottom: var(--space-5); }
-.split-divider { width: 5px; cursor: col-resize; background: transparent; flex-shrink: 0; transition: background var(--duration-fast) var(--ease-standard); }
+.split-divider { width: 5px; cursor: col-resize; touch-action: none; background: transparent; flex-shrink: 0; transition: background var(--duration-fast) var(--ease-standard); }
 .split-divider:hover { background: var(--brand-primary); }
+.split-divider:focus-visible { outline: 2px solid var(--brand-primary); outline-offset: -2px; background: var(--brand-primary); }
 .editor-pane { flex: 1; height: 100%; }
-.stacked .editor-pane { height: 620px; border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
+.stacked .editor-pane { height: clamp(520px, 62vh, 720px); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
 .editor-body { flex: 1; min-height: 0; overflow: hidden; }
 .mobile-sticky-submit { display: none; }
 .btn-icon { margin-right: var(--space-1); }
@@ -651,11 +707,14 @@ onBeforeUnmount(() => {
   .problem-workspace { display: block; height: auto; padding: var(--space-3); overflow: visible; }
   .problem-workspace :deep(.statement-pane) { width: 100% !important; height: auto; border: 1px solid var(--border-default); border-radius: var(--radius-lg); margin-bottom: var(--space-4); }
   .split-divider { display: none; }
-  .editor-pane { min-height: 460px; height: auto; border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
-  .editor-body { min-height: 360px; }
+  .editor-pane { min-height: clamp(460px, 60vh, 620px); height: auto; border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
+  .editor-body { min-height: clamp(320px, 48vh, 460px); }
 }
 
 @media (max-width: 767.98px) {
+  .editor-pane {
+    min-height: clamp(420px, 58vh, 560px);
+  }
   .mobile-sticky-submit {
     position: sticky; bottom: 0; z-index: var(--z-sticky); display: flex; justify-content: flex-end; gap: var(--space-2);
     padding: var(--space-2) var(--space-3); background: var(--bg-surface); border-top: 1px solid var(--border-default);

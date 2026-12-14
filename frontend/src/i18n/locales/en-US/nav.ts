@@ -4,6 +4,7 @@ export default {
   lists: 'Lists',
   contests: 'Contests',
   discussions: 'Discuss',
+  community: 'Community',
   myComments: 'My comments',
   ranklist: 'Ranking',
   status: 'Submissions',

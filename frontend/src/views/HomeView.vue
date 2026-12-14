@@ -75,7 +75,7 @@ async function openRandomProblem() {
 
 <template>
   <div class="page-container">
-    <section class="hero-band" :class="{ 'is-single': !spotlight }">
+    <section class="hero-band">
       <HomeHero @random="openRandomProblem" />
       <ContestSpotlight
         v-if="spotlight && phase"
@@ -83,6 +83,14 @@ async function openRandomProblem() {
         :phase="phase"
         :remaining-ms="remainingMs"
       />
+      <aside v-else class="contest-spotlight-empty" aria-live="off">
+        <span class="empty-eyebrow">{{ t('home.spotlight.title') }}</span>
+        <h2 class="empty-title">{{ t('home.spotlight.emptyTitle') }}</h2>
+        <p class="empty-hint">{{ t('home.spotlight.emptyHint') }}</p>
+        <router-link to="/contests" class="empty-link">
+          {{ t('home.spotlight.allContests') }} →
+        </router-link>
+      </aside>
     </section>
 
     <div v-if="homeError" class="surface-card home-error">
@@ -250,10 +258,10 @@ async function openRandomProblem() {
 <style scoped>
 .hero-band {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 400px;
-  gap: var(--space-8);
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--space-6);
   align-items: center;
-  padding: var(--space-6) var(--space-8);
+  padding: var(--space-5) var(--space-6);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-xl);
   background:
@@ -266,13 +274,60 @@ async function openRandomProblem() {
     var(--bg-surface);
 }
 
-.hero-band.is-single {
-  grid-template-columns: 1fr;
+.contest-spotlight-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.empty-eyebrow {
+  color: var(--text-secondary);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.4px;
+}
+
+.empty-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  color: var(--text-primary);
+}
+
+.empty-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.empty-link {
+  margin-top: var(--space-1);
+  color: var(--brand-primary);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+
+.empty-link:hover {
+  text-decoration: underline;
+}
+
+.empty-link:focus-visible {
+  outline: 2px solid var(--brand-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-xs);
 }
 
 .stats-band {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr)) 240px;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 220px;
   margin-top: var(--space-4);
 }
 
@@ -280,7 +335,7 @@ async function openRandomProblem() {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-3) var(--space-4);
   border-left: 1px solid var(--border-default);
 }
 
@@ -298,7 +353,7 @@ async function openRandomProblem() {
   flex-direction: column;
   justify-content: center;
   gap: 6px;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-3) var(--space-4);
   border-left: 1px solid var(--border-default);
 }
 
@@ -344,7 +399,7 @@ async function openRandomProblem() {
 
 .content-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
   margin-top: var(--space-4);
@@ -451,17 +506,17 @@ async function openRandomProblem() {
 
 @media (max-width: 1279.98px) {
   .hero-band {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 320px;
     gap: var(--space-5);
-    padding: var(--space-5) var(--space-6);
+    padding: var(--space-4) var(--space-5);
   }
 
   .stats-band {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) 190px;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 200px;
   }
 
   .content-grid {
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   }
 }
 
@@ -495,11 +550,15 @@ async function openRandomProblem() {
 
 @media (max-width: 767.98px) {
   .hero-band {
-    padding: var(--space-5);
+    padding: var(--space-4);
   }
 
   .content-grid {
     grid-template-columns: 1fr;
+  }
+
+  .stat-extra {
+    display: none;
   }
 
   .ann-meta {

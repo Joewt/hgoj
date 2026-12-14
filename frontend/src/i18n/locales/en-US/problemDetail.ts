@@ -25,6 +25,8 @@ export default {
   layout: {
     stack: 'Switch to stacked layout',
     split: 'Switch to side-by-side layout',
+    splitDivider: 'Resize statement and editor',
+    resultDivider: 'Resize result panel',
   },
   meta: {
     timeLimit: 'Time Limit: {value} ms',
