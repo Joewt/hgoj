@@ -227,6 +227,7 @@ defineProps<{ title: string; subtitle?: string; sticky?: boolean }>()
 ```
 
 - 不新增密度切换；不改 `el-pagination` 布局配置。
+- 用户管理筛选条由固定 8 列 Grid 改为可换行 Flex（搜索框 `flex: 1 2 220px`、下拉 `flex: 0 1 150px`、按钮 `flex: 0 0 auto`），避免 `overflow-x: clip` 后 1280px 下「重置筛选」溢出卡片。
 
 ## 7. 移动端与可访问性
 

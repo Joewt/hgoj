@@ -9,9 +9,9 @@
 - [x] 3. 比赛列表：全宽表格、列优先级与分页位置
 - [x] 4. 个人中心与用户主页：收窄侧栏、放宽内容
 - [x] 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
-- [ ] 6. 移动端与键盘可访问性回归
-- [ ] 7. 跨主题人工截图矩阵与门禁验证
-- [ ] 8. 发布说明与版本交接
+- [x] 6. 移动端与键盘可访问性回归
+- [x] 7. 跨主题人工截图矩阵与门禁验证
+- [x] 8. 发布说明与版本交接
 
 ---
 
@@ -138,26 +138,26 @@ pnpm typecheck
 pnpm build
 ```
 
-**备注**：`PageHeader` 新增 `sticky`，粘性时底部留白并入内边距、`<1024px` 偏移 `--nav-height`；`AdminLayout .admin-content` 改 `overflow-x: clip` 使 sticky 生效，横向滚动交给表格 `.scroll-x`。12 个页面（11 个列表 sticky + 积分配置非 sticky）与站点设置页全部迁移，删除旧 `.top-bar / .title / .sub / .actions` 样式；设置页表单最大宽 960px；比赛 / 题目分页内边距改令牌。实测 /admin/problems 在 1280 / 1024 滚动 812/500px 后页头 `top=0`、768 / 360 为 `top=56`（避开移动端工具条）；全部 20 个后台路由在 1280 / 768 均 0 横向溢出、0 内容被 `clip` 截断；settings-card 在 1280 为 960px。
+**备注**：`PageHeader` 新增 `sticky`，粘性时底部留白并入内边距、`<1024px` 偏移 `--nav-height`；`AdminLayout .admin-content` 改 `overflow-x: clip` 使 sticky 生效，横向滚动交给表格 `.scroll-x`。12 个页面（11 个列表 sticky + 积分配置非 sticky）与站点设置页全部迁移，删除旧 `.top-bar / .title / .sub / .actions` 样式；设置页表单最大宽 960px；比赛 / 题目分页内边距改令牌。实测 /admin/problems 在 1280 / 1024 滚动 812/500px 后页头 `top=0`、768 / 360 为 `top=56`（避开移动端工具条）；全部 20 个后台路由在 1280 / 768 均 0 横向溢出、0 内容被 `clip` 截断；settings-card 在 1280 为 960px。另将用户管理筛选条改为可换行 Flex，修复 1280px 下「重置筛选」溢出卡片。
 
 ## 6. 移动端与键盘可访问性回归
 
-- [ ] 统计栏切换按钮 `aria-expanded` / `aria-controls` 正确；折叠后表格占满宽度。
-- [ ] 筛选抽屉打开焦点进入、关闭回「筛选」按钮；底部按钮键盘可操作。
-- [ ] 后台粘性页头不遮挡表格首行与分页；`<1024px` 正确避让移动端工具条。
-- [ ] 后台移动端抽屉、题库表格横向滚动、比赛表格横向滚动在 360px 正常。
-- [ ] 所有新增样式只使用令牌，无写死颜色与静态内联样式。
+- [x] 统计栏切换按钮 `aria-expanded` / `aria-controls` 正确；折叠后表格占满宽度。
+- [x] 筛选抽屉打开焦点进入、关闭回「筛选」按钮；底部按钮键盘可操作。
+- [x] 后台粘性页头不遮挡表格首行与分页；`<1024px` 正确避让移动端工具条。
+- [x] 后台移动端抽屉、题库表格横向滚动、比赛表格横向滚动在 360px 正常。
+- [x] 所有新增样式只使用令牌，无写死颜色与静态内联样式。
 
 **验证**：浏览器人工检查 + `pnpm style:check`。
 
-**备注**：
+**备注**：键盘实测：`.stats-toggle` Tab 聚焦后 Enter / Space 均切换（`aria-expanded` true→false→true，`aria-controls="problem-sidebar"`，写入 `1` / `0`，栅格 `922px 290px` ↔ `1232px`）；焦点环为 `outline: solid 2px` + `box-shadow` 3px（按钮、筛选、后台页头操作区一致）。360px「筛选」按钮 Enter 打开抽屉，焦点进入 `.el-drawer__sr-focus`，`#problem-filter-drawer` 与底部两个按钮存在；Escape 关闭并回到「筛选」按钮（补充 document 级 Escape 兜底后连续 3 轮开合均正常）；抽屉 X 按钮关闭同样归还焦点。后台 360px 抽屉分组 5 组 / 18 个链接、焦点进入抽屉；题库 360px 表格宽 334px 与容器一致，无页面横向溢出。
 
 ## 7. 跨主题人工截图矩阵与门禁验证
 
-- [ ] 按 `LAYOUT_ACCEPTANCE.md` 执行 5 主题 × 亮 / 暗 × 360 / 768 / 1024 / 1280 的题库、比赛、个人中心、用户主页、后台列表截图。
-- [ ] 1440 抽查经典、极客、纸感。
-- [ ] 检查横向溢出、表格列截断、pager 位置、统计栏切换、筛选抽屉、PageHeader sticky、后台移动端抽屉。
-- [ ] 记录未执行项与原因。
+- [x] 按 `LAYOUT_ACCEPTANCE.md` 执行 5 主题 × 亮 / 暗 × 360 / 768 / 1024 / 1280 的题库、比赛、个人中心、用户主页、后台列表截图。
+- [x] 1440 抽查经典、极客、纸感。
+- [x] 检查横向溢出、表格列截断、pager 位置、统计栏切换、筛选抽屉、PageHeader sticky、后台移动端抽屉。
+- [x] 记录未执行项与原因。
 
 **验证**：
 
@@ -175,19 +175,19 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --lib
 ```
 
-**备注**：
+**备注**：CDP 矩阵生成 404 张截图、630 条页面指标，覆盖 5 主题 × 亮/暗 × 360/768/1024/1280 + 经典/极客/纸感 1440，页面含题库（默认 / 切换 / 抽屉）、比赛、个人中心、用户主页、后台用户/题目/比赛列表与设置。横向溢出 0；筛选条滚动后 `top=56`（26 次）；1024 默认折叠、1280/1440 默认展开且穿插刷新保留；比赛标题列 260/260/448/704/744px；后台页头滚动后桌面 `top=0`、移动 `top=56`；设置表单 1280/1440 为 960px；个人中心 220px、用户主页 280px/24px。人工目检 24 张代表性截图（含 5 套主题）。门禁：`style:check` 0 error、`i18n:check` 通过、`test` 186 例、`typecheck`、`build` 通过；后端 `fmt` / `clippy` / `test`（185 例）通过。数据见 `LAYOUT_VERIFY.json`。
 
 ## 8. 发布说明与版本交接
 
-- [ ] 新增 `docs/releases/v3.22.0/RELEASE_NOTES.md`。
-- [ ] 更新 `CHANGELOG.md` 与 `docs/releases/README.md`。
-- [ ] 更新 `AGENTS.md`：基线切换到 `v3.22.0`，后续候选回到教学班级 / 答疑 / 积分商店。
-- [ ] 全部 TASKS 勾选并记录验证结果。
-- [ ] 汇总未执行的人工验收项与后续动作。
+- [x] 新增 `docs/releases/v3.22.0/RELEASE_NOTES.md`。
+- [x] 更新 `CHANGELOG.md` 与 `docs/releases/README.md`。
+- [x] 更新 `AGENTS.md`：基线切换到 `v3.22.0`，后续候选回到教学班级 / 答疑 / 积分商店。
+- [x] 全部 TASKS 勾选并记录验证结果。
+- [x] 汇总未执行的人工验收项与后续动作。
 
 **验证**：文档链接可达；版本总览表状态与版本号一致。
 
-**备注**：
+**备注**：新增 `RELEASE_NOTES.md`；`CHANGELOG.md` 增加 `[3.22.0] - 2026-12-14` 并更新 Unreleased；`docs/releases/README.md` 增加 v3.22.0 行；`AGENTS.md` 基线与阅读地图切换到 v3.22.0，后续候选回到教学班级 / 答疑 / 积分商店。未执行项：全量 404 张截图逐张目检、1440 Solarized/Nord、真实移动设备、Safari/Firefox、大数据量分页、清单外后台页面的 PageHeader 迁移，已在 `LAYOUT_ACCEPTANCE.md` §9 说明。
 
 ---
 

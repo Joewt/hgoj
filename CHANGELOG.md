@@ -11,11 +11,39 @@
 
 ### Planned
 - 下一版 TODO 候选：
-  - **布局重排（第二批）**：`v3.22.0` 题库 / 比赛列表、个人中心 / 用户主页、管理后台，详见 [v3.22.0 PRD](docs/releases/v3.22.0/PRD.md)。
-  - **题面图床 / 图库**：图片上传、存储托管（本地持久化卷 / 对象存储）与后台图库管理。
-  - **教学与竞赛**：班级 / 课程作业与赛中答疑（Clarifications）。
+  - **教学与竞赛**：教学班级 / 课程作业与赛中答疑（Clarifications）。
   - **社区与国际化**：悬赏问答 / 积分商店、后端 `Accept-Language` 服务端文案本地化。
+  - **题面图床 / 图库**：图片上传、存储托管（本地持久化卷 / 对象存储）与后台图库管理。
 - 工程跟进：TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；桌面端商业签名公证与三平台实机验收。
+
+---
+
+## [3.22.0] - 2026-12-14
+
+> 需求文档：[docs/releases/v3.22.0/PRD.md](docs/releases/v3.22.0/PRD.md) ｜ 技术设计：[docs/releases/v3.22.0/DESIGN.md](docs/releases/v3.22.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.22.0/TASKS.md](docs/releases/v3.22.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.22.0/RELEASE_NOTES.md](docs/releases/v3.22.0/RELEASE_NOTES.md) ｜ 验收矩阵：[docs/releases/v3.22.0/LAYOUT_ACCEPTANCE.md](docs/releases/v3.22.0/LAYOUT_ACCEPTANCE.md)
+
+### Changed
+
+- **题库列表**：桌面筛选工具条粘在顶部导航下方（`top: var(--nav-height)`）；右侧统计栏可展开 / 折叠并写入 `hgoj_problem_sidebar_collapsed`，`≥1280px` 默认展开、`1024–1279.98px` 默认折叠；`<1024px` 隐藏切换按钮并将统计栏放回表格下方；折叠只改变栅格列定义，不重建表格。
+- **题库移动端**：`<768px` 隐藏桌面筛选条，新增「筛选」按钮（带已选条件数量）打开 `el-drawer`；抽屉复用同一套筛选组件与状态，底部固定「清空全部 / 应用筛选」，应用后关闭并回到第 1 页；Escape 关闭并归还焦点。
+- **比赛列表**：标题列 `min-width` 220 → 260，分页内边距改用 `--space-*` 令牌；保持全宽表格、列优先级、行内状态标签与右下分页；不加状态 Tabs、不加搜索框。
+- **个人中心**：`--center-aside-width` 240 → 220px，内容区变宽；1024 / 768 以下沿用 200px 与单列横向 tabs。
+- **用户主页**：`--profile-aside-width` 296 → 280px，栅格间距 32 → 24px；1024 / 768 以下沿用既有响应式规则。
+- **管理后台**：`PageHeader` 新增 `sticky`；12 个手写 `.top-bar` 页面与站点设置页统一为 `PageHeader`，11 个列表页页头粘性、`<1024px` 偏移 `--nav-height`；删除各页重复 `.top-bar / .title / .sub` 样式；`.admin-content` 改为 `overflow-x: clip` 以支持 sticky。
+- **后台表单与表格**：设置页表单最大宽 880 → 960px；比赛 / 题目分页内边距改令牌；用户管理筛选条改为可换行布局，修复 1280px 下按钮溢出卡片；表格密度保持 Element Plus 默认。
+
+### Added
+
+- `frontend/src/views/problems/ProblemFilterDrawer.vue`（移动端筛选抽屉）。
+- `frontend/src/utils/problemLayout.ts` 新增统计栏折叠 helper（`SIDEBAR_COLLAPSED_KEY` / `defaultSidebarCollapsed` / `readSidebarCollapsed` / `writeSidebarCollapsed`）。
+- 文案 `problem.sidebar.showStats / hideStats`、`problem.filters.openFilters / drawerTitle / applyFilters` 中英文同步。
+- `docs/releases/v3.22.0/LAYOUT_ACCEPTANCE.md` 与代表性截图。
+
+### Notes
+
+- 无数据库迁移、无 Breaking Change、无新增前后端运行时依赖、无 OpenAPI 字段变更。
+- 未新增主题、未修改 `styles/themes/*.css` 颜色；经典主题只发生布局变化。
+- 5 主题 × 亮 / 暗 × 360 / 768 / 1024 / 1280 + 1440 抽查全部 0 横向溢出；详细记录与未执行项见验收矩阵。
 
 ---
 
