@@ -576,10 +576,20 @@ onMounted(fetchUsers)
   margin-bottom: var(--space-4);
 }
 .filter-grid {
-  display: grid;
-  grid-template-columns: minmax(200px, 1.6fr) repeat(5, minmax(110px, 1fr)) auto auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
   align-items: center;
+}
+.filter-grid > * {
+  flex: 0 1 150px;
+  min-width: 0;
+}
+.filter-grid > .filter-search {
+  flex: 1 2 220px;
+}
+.filter-grid > .el-button {
+  flex: 0 0 auto;
 }
 .table-card {
   overflow: hidden;
@@ -667,13 +677,13 @@ onMounted(fetchUsers)
   margin-bottom: var(--space-2);
 }
 @media (max-width: 1279.98px) {
-  .filter-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .filter-grid > * {
+    flex-basis: 130px;
   }
 }
 @media (max-width: 767.98px) {
-  .filter-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .filter-grid > * {
+    flex-basis: 120px;
   }
   .grid-3,
   .grid-2 {
