@@ -155,7 +155,7 @@ watch(userId, load, { immediate: true })
 .home-grid {
   display: grid;
   grid-template-columns: var(--profile-aside-width) minmax(0, 1fr);
-  gap: var(--space-8);
+  gap: var(--space-6);
   align-items: start;
 }
 .skeleton-pad {

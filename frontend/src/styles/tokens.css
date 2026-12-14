@@ -209,8 +209,8 @@
   --sidebar-width: 224px;
   --sidebar-width-collapsed: 64px;
   --content-max-width: 1320px;
-  --profile-aside-width: 296px;
-  --center-aside-width: 240px;
+  --profile-aside-width: 280px;
+  --center-aside-width: 220px;
 }
 
 :is(html.dark, [data-theme-preview].dark) {

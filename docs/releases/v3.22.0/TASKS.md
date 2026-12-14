@@ -7,7 +7,7 @@
 - [x] 1. 补齐 v3.22.0 文档、版本号与验收矩阵
 - [x] 2. 题库列表：粘性筛选、可折叠统计栏、移动端筛选抽屉
 - [x] 3. 比赛列表：全宽表格、列优先级与分页位置
-- [ ] 4. 个人中心与用户主页：收窄侧栏、放宽内容
+- [x] 4. 个人中心与用户主页：收窄侧栏、放宽内容
 - [ ] 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
 - [ ] 6. 移动端与键盘可访问性回归
 - [ ] 7. 跨主题人工截图矩阵与门禁验证
@@ -85,13 +85,13 @@ pnpm build
 
 ## 4. 个人中心与用户主页：收窄侧栏、放宽内容
 
-- [ ] `tokens.css`：`--center-aside-width: 220px`、`--profile-aside-width: 280px`。
-- [ ] `ProfileLayout.vue`：桌面 220px，`<1024px` 200px，`<768px` 单列 + 横向 tabs；header 与 `keep-alive` 不变。
-- [ ] `ProfileNav.vue`：220px 下长文案换行、active 指示条位置正常；移动端 tabs 不变。
-- [ ] `UserHomeView.vue`：栅格 `280px + minmax(0,1fr)`，`gap: var(--space-6)`；`<1024px` 240px，`<768px` 单列。
-- [ ] `UserHomeAside.vue`：280px 下头像、昵称、语言条、badges 不溢出；移动端 72px 摘要不变。
-- [ ] `OverviewTab.vue`：`grid-2` 保持 1.15 / 1；RatingChart、heatmap、recent list 不横向溢出。
-- [ ] `RatingTab / SolvedTab` 宽度回归，不改结构。
+- [x] `tokens.css`：`--center-aside-width: 220px`、`--profile-aside-width: 280px`。
+- [x] `ProfileLayout.vue`：桌面 220px，`<1024px` 200px，`<768px` 单列 + 横向 tabs；header 与 `keep-alive` 不变。
+- [x] `ProfileNav.vue`：220px 下长文案换行、active 指示条位置正常；移动端 tabs 不变。
+- [x] `UserHomeView.vue`：栅格 `280px + minmax(0,1fr)`，`gap: var(--space-6)`；`<1024px` 240px，`<768px` 单列。
+- [x] `UserHomeAside.vue`：280px 下头像、昵称、语言条、badges 不溢出；移动端 72px 摘要不变。
+- [x] `OverviewTab.vue`：`grid-2` 保持 1.15 / 1；RatingChart、heatmap、recent list 不横向溢出。
+- [x] `RatingTab / SolvedTab` 宽度回归，不改结构。
 
 **验证**：
 
@@ -103,7 +103,7 @@ pnpm typecheck
 pnpm build
 ```
 
-**备注**：
+**备注**：`tokens.css` 侧栏令牌改为 220px / 280px；`UserHomeView` 栅格间距 32 → 24px。实测 1280：个人中心 `220px + 996px`、用户主页 `280px + 936px / gap 24px`；1024 保持 `220 + 740` / `280 + 680`；768 为 `200 + 500` / `240 + 460`；360 单列且个人中心横向 tabs 可滚动、用户主页 72px 头像摘要正常；各视口 0 横向溢出。ProfileNav 在 220px 下文案未截断，active 指示条位置正常。
 
 ## 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
 
