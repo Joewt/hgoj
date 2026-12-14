@@ -19,6 +19,7 @@ import ProblemSelector, { type ProblemOption } from '@/components/selectors/Prob
 import ContestRuleEditor from '@/components/contest/ContestRuleEditor.vue'
 import ContestParticipantsDialog from '@/components/contest/ContestParticipantsDialog.vue'
 import { DEFAULT_BALLOON_PALETTE, defaultRuleConfigFor } from '@/constants/contestPresets'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -451,13 +452,11 @@ onMounted(async () => {
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminContests.title') }}</h1>
-        <p class="sub">{{ t('adminContests.subtitle') }}</p>
-      </div>
-      <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('adminContests.create') }}</el-button>
-    </div>
+    <PageHeader sticky :title="t('adminContests.title')" :subtitle="t('adminContests.subtitle')">
+      <template #actions>
+        <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('adminContests.create') }}</el-button>
+      </template>
+    </PageHeader>
 
     <div class="surface-card table-card">
       <div class="scroll-x">
@@ -699,11 +698,8 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
-.pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
+.pager { padding: var(--space-3) var(--space-4); display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .native-dt {
   width: 100%;

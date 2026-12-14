@@ -6,6 +6,7 @@ import { Search, Delete, RefreshLeft, Refresh, CopyDocument, Link, View } from '
 import { api, extractApiError, type Schemas } from '@/api/client'
 import { fetchAssetUsage, formatBytes, assetThumbUrl, type AdminAssetItem, type AssetUsageResponse } from '@/api/assets'
 import { formatDateTime } from '@/i18n/datetime'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const tab = ref<'active' | 'trashed'>('active')
@@ -185,13 +186,11 @@ onMounted(refresh)
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminAssets.title') }}</h1>
-        <p class="sub">{{ t('adminAssets.subtitle') }}</p>
-      </div>
-      <el-button :icon="Refresh" @click="refresh">{{ t('common.actions.refresh') }}</el-button>
-    </div>
+    <PageHeader sticky :title="t('adminAssets.title')" :subtitle="t('adminAssets.subtitle')">
+      <template #actions>
+        <el-button :icon="Refresh" @click="refresh">{{ t('common.actions.refresh') }}</el-button>
+      </template>
+    </PageHeader>
 
     <div v-if="usage" class="usage-grid">
       <el-card shadow="never" class="usage-card">
@@ -336,21 +335,6 @@ onMounted(refresh)
 </template>
 
 <style scoped>
-.top-bar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
-}
-.title {
-  margin: 0;
-  font-size: var(--fs-2xl);
-}
-.sub {
-  margin: var(--space-1) 0 0;
-  color: var(--text-secondary);
-}
 .usage-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));

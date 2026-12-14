@@ -8,7 +8,7 @@
 - [x] 2. 题库列表：粘性筛选、可折叠统计栏、移动端筛选抽屉
 - [x] 3. 比赛列表：全宽表格、列优先级与分页位置
 - [x] 4. 个人中心与用户主页：收窄侧栏、放宽内容
-- [ ] 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
+- [x] 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
 - [ ] 6. 移动端与键盘可访问性回归
 - [ ] 7. 跨主题人工截图矩阵与门禁验证
 - [ ] 8. 发布说明与版本交接
@@ -107,25 +107,25 @@ pnpm build
 
 ## 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
 
-- [ ] `PageHeader.vue` 新增 `sticky?: boolean`；粘性背景、`top` 与内边距；`<1024px` 偏移 `--nav-height`；插槽兼容。
-- [ ] `AdminLayout.vue`：`.admin-content` 改 `overflow-x: clip` 以支持 sticky；内边距不变。
-- [ ] 12 个页面迁移到 `PageHeader`（列表页 sticky）：
-  - [ ] AdminAnnouncementsView
-  - [ ] AdminAssetsView
-  - [ ] AdminAvatarsView
-  - [ ] AdminCommentsView
-  - [ ] AdminContestsView
-  - [ ] AdminPlagiarismView
-  - [ ] AdminPointsView（非 sticky）
-  - [ ] AdminProblemListsView
-  - [ ] AdminProblemsView
-  - [ ] AdminSolutionsView
-  - [ ] AdminTaxonomyView
-  - [ ] AdminUsersView
-- [ ] 删除各页重复 `.top-bar / .title / .sub` 样式；按钮权限判断、文案与事件不变。
-- [ ] `AdminSettingsView.vue`：标题改 `PageHeader`（非 sticky）；`settings-card` 最大宽 960px；页签、脏标记、离开确认、`?tab=` 深链不变。
-- [ ] 表格保持默认密度；卡片内分页统一 `padding` + `border-top` + 右下对齐。
-- [ ] 侧栏保持 224px / 64px 折叠与分组；筛选条不粘性。
+- [x] `PageHeader.vue` 新增 `sticky?: boolean`；粘性背景、`top` 与内边距；`<1024px` 偏移 `--nav-height`；插槽兼容。
+- [x] `AdminLayout.vue`：`.admin-content` 改 `overflow-x: clip` 以支持 sticky；内边距不变。
+- [x] 12 个页面迁移到 `PageHeader`（列表页 sticky）：
+  - [x] AdminAnnouncementsView
+  - [x] AdminAssetsView
+  - [x] AdminAvatarsView
+  - [x] AdminCommentsView
+  - [x] AdminContestsView
+  - [x] AdminPlagiarismView
+  - [x] AdminPointsView（非 sticky）
+  - [x] AdminProblemListsView
+  - [x] AdminProblemsView
+  - [x] AdminSolutionsView
+  - [x] AdminTaxonomyView
+  - [x] AdminUsersView
+- [x] 删除各页重复 `.top-bar / .title / .sub` 样式；按钮权限判断、文案与事件不变。
+- [x] `AdminSettingsView.vue`：标题改 `PageHeader`（非 sticky）；`settings-card` 最大宽 960px；页签、脏标记、离开确认、`?tab=` 深链不变。
+- [x] 表格保持默认密度；卡片内分页统一 `padding` + `border-top` + 右下对齐。
+- [x] 侧栏保持 224px / 64px 折叠与分组；筛选条不粘性。
 
 **验证**：
 
@@ -138,7 +138,7 @@ pnpm typecheck
 pnpm build
 ```
 
-**备注**：
+**备注**：`PageHeader` 新增 `sticky`，粘性时底部留白并入内边距、`<1024px` 偏移 `--nav-height`；`AdminLayout .admin-content` 改 `overflow-x: clip` 使 sticky 生效，横向滚动交给表格 `.scroll-x`。12 个页面（11 个列表 sticky + 积分配置非 sticky）与站点设置页全部迁移，删除旧 `.top-bar / .title / .sub / .actions` 样式；设置页表单最大宽 960px；比赛 / 题目分页内边距改令牌。实测 /admin/problems 在 1280 / 1024 滚动 812/500px 后页头 `top=0`、768 / 360 为 `top=56`（避开移动端工具条）；全部 20 个后台路由在 1280 / 768 均 0 横向溢出、0 内容被 `clip` 截断；settings-card 在 1280 为 960px。
 
 ## 6. 移动端与键盘可访问性回归
 

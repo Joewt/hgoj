@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { Check, Close, Refresh } from '@element-plus/icons-vue'
 import { api, extractApiError, type Schemas } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const status = ref<'pending' | 'approved' | 'rejected' | 'canceled' | 'all'>('pending')
@@ -94,17 +95,13 @@ onMounted(refresh)
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminAvatars.title') }}</h1>
-        <p class="sub">{{ t('adminAvatars.subtitle') }}</p>
-      </div>
-      <div class="top-actions">
+    <PageHeader sticky :title="t('adminAvatars.title')" :subtitle="t('adminAvatars.subtitle')">
+      <template #actions>
         <el-badge :value="pendingCount" :hidden="!pendingCount" type="warning">
           <el-button :icon="Refresh" @click="refresh">{{ t('common.actions.refresh') }}</el-button>
         </el-badge>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div class="surface-card table-card">
       <div class="filters">
@@ -186,21 +183,6 @@ onMounted(refresh)
 </template>
 
 <style scoped>
-.top-bar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-5);
-}
-.title {
-  margin: 0;
-  font-size: var(--fs-2xl);
-}
-.sub {
-  margin: var(--space-1) 0 0;
-  color: var(--text-secondary);
-}
 .table-card {
   padding: var(--space-4);
 }

@@ -6,6 +6,7 @@ import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { api, extractApiError, type AnnouncementRow } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
 import MarkdownEditor from '@/components/MarkdownEditor.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -96,13 +97,11 @@ onMounted(fetchList)
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminAnnouncements.title') }}</h1>
-        <p class="sub">{{ t('adminAnnouncements.subtitle') }}</p>
-      </div>
-      <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('adminAnnouncements.actions.create') }}</el-button>
-    </div>
+    <PageHeader sticky :title="t('adminAnnouncements.title')" :subtitle="t('adminAnnouncements.subtitle')">
+      <template #actions>
+        <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('adminAnnouncements.actions.create') }}</el-button>
+      </template>
+    </PageHeader>
 
     <div class="surface-card table-card">
       <div class="scroll-x">
@@ -150,8 +149,5 @@ onMounted(fetchList)
 </template>
 
 <style scoped>
-.top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
 </style>

@@ -13,6 +13,7 @@ import {
   type PointsConfig,
 } from '@/api/client'
 import { formatDateTime } from '@/i18n/datetime'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 
@@ -266,12 +267,7 @@ onMounted(fetchConfig)
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminPoints.title') }}</h1>
-        <p class="sub">{{ t('adminPoints.subtitle') }}</p>
-      </div>
-    </div>
+    <PageHeader :title="t('adminPoints.title')" :subtitle="t('adminPoints.subtitle')" />
 
     <div class="surface-card board-card">
       <el-tabs v-model="activeTab">
@@ -533,9 +529,6 @@ onMounted(fetchConfig)
 </template>
 
 <style scoped>
-.top-bar { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 18px; }
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .board-card { padding: 14px 20px 20px; }
 .config-wrap { display: flex; flex-direction: column; gap: 18px; }
 .enable-banner {

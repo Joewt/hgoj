@@ -30,6 +30,7 @@ import AdminCommentDetailDrawer from './components/AdminCommentDetailDrawer.vue'
 import AdminDiscussionChannelsTab from './components/AdminDiscussionChannelsTab.vue'
 import { commentTargetDisplayName, commentTargetHref } from '@/utils/commentTargets'
 import { formatDateTime, formatNumber } from '@/i18n/datetime'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 
@@ -865,15 +866,13 @@ onMounted(() => {
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminComments.title') }}</h1>
-        <p class="sub">{{ t('adminComments.subtitle') }}</p>
-      </div>
-      <el-button size="small" :icon="Refresh" :loading="summaryLoading" @click="fetchSummary">
-        {{ t('common.actions.refresh') }}
-      </el-button>
-    </div>
+    <PageHeader sticky :title="t('adminComments.title')" :subtitle="t('adminComments.subtitle')">
+      <template #actions>
+        <el-button size="small" :icon="Refresh" :loading="summaryLoading" @click="fetchSummary">
+          {{ t('common.actions.refresh') }}
+        </el-button>
+      </template>
+    </PageHeader>
 
     <div class="kpi-bar surface-card">
       <div class="kpi-head">
@@ -1689,24 +1688,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-  flex-wrap: wrap;
-}
-.title {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: var(--fw-bold);
-}
-.sub {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
 .kpi-bar {
   padding: var(--space-4) var(--space-5);
   margin-bottom: var(--space-4);

@@ -14,6 +14,7 @@ import GrowthLevelBadge from '@/components/GrowthLevelBadge.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatDateTime } from '@/i18n/datetime'
 import UserPasskeysDialog from './components/UserPasskeysDialog.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -286,17 +287,13 @@ onMounted(fetchUsers)
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminUsers.title') }}</h1>
-        <p class="sub">{{ t('adminUsers.subtitle') }}</p>
-      </div>
-      <div class="cluster">
+    <PageHeader sticky :title="t('adminUsers.title')" :subtitle="t('adminUsers.subtitle')">
+      <template #actions>
         <el-button type="primary" :icon="Plus" @click="openBatchDialog">
           {{ t('adminUsers.batchButton') }}
         </el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div class="surface-card filters-card">
       <div class="filter-grid">
@@ -569,24 +566,6 @@ onMounted(fetchUsers)
 </template>
 
 <style scoped>
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: var(--space-4);
-  flex-wrap: wrap;
-  gap: var(--space-3);
-}
-.title {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: var(--fw-bold);
-}
-.sub {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
 .cluster {
   display: flex;
   align-items: center;

@@ -8,6 +8,7 @@ import { formatDateTime } from '@/i18n/datetime'
 import { useAuthStore } from '@/stores/auth'
 import ContestSelector, { type ContestOption } from '@/components/selectors/ContestSelector.vue'
 import ProblemSelector from '@/components/selectors/ProblemSelector.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -160,40 +161,38 @@ onMounted(async () => {
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminPlagiarism.title') }}</h1>
-        <p class="sub">{{ t('adminPlagiarism.subtitle') }}</p>
-      </div>
-      <div class="filters">
-        <div class="selector-wrap">
-          <ContestSelector
-            v-model="contestId"
-            :initial-options="initialContestOptions"
-            :clearable="auth.isAdmin"
-            @change="fetchMatches"
+    <PageHeader sticky :title="t('adminPlagiarism.title')" :subtitle="t('adminPlagiarism.subtitle')">
+      <template #actions>
+        <div class="filters">
+          <div class="selector-wrap">
+            <ContestSelector
+              v-model="contestId"
+              :initial-options="initialContestOptions"
+              :clearable="auth.isAdmin"
+              @change="fetchMatches"
+            />
+          </div>
+          <div class="selector-wrap">
+            <ProblemSelector
+              v-model="problemId"
+              :scope="auth.isAdmin ? 'admin' : 'public'"
+              @change="fetchMatches"
+            />
+          </div>
+          <el-input-number
+            v-model="minSimilarity"
+            :min="50"
+            :max="100"
+            :step="5"
+            style="width: 112px"
+            controls-position="right"
           />
+          <el-button type="primary" :icon="Search" @click="fetchMatches">
+            {{ t('common.actions.filter') }}
+          </el-button>
         </div>
-        <div class="selector-wrap">
-          <ProblemSelector
-            v-model="problemId"
-            :scope="auth.isAdmin ? 'admin' : 'public'"
-            @change="fetchMatches"
-          />
-        </div>
-        <el-input-number
-          v-model="minSimilarity"
-          :min="50"
-          :max="100"
-          :step="5"
-          style="width: 112px"
-          controls-position="right"
-        />
-        <el-button type="primary" :icon="Search" @click="fetchMatches">
-          {{ t('common.actions.filter') }}
-        </el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div v-if="teacherNoContests" class="surface-card empty-hint">
       {{ t('adminPlagiarism.hints.teacherNoContests') }}
@@ -318,9 +317,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.top-bar { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .filters { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .selector-wrap { width: 240px; }
 .empty-hint { padding: 36px 20px; text-align: center; font-size: var(--fs-sm); color: var(--text-secondary); }

@@ -24,6 +24,7 @@ import {
 } from '@/api/client'
 import DifficultyBadge from '@/components/DifficultyBadge.vue'
 import { DIFFICULTY_OPTIONS } from '@/utils/difficulty'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -432,12 +433,8 @@ onMounted(async () => {
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminProblems.title') }}</h1>
-        <p class="sub">{{ t('adminProblems.subtitle') }}</p>
-      </div>
-      <div class="actions">
+    <PageHeader sticky :title="t('adminProblems.title')" :subtitle="t('adminProblems.subtitle')">
+      <template #actions>
         <input
           ref="fpsInputRef"
           type="file"
@@ -463,8 +460,8 @@ onMounted(async () => {
         <el-button type="primary" :icon="Plus" @click="openCreate">
           {{ t('adminProblems.actions.create') }}
         </el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div class="surface-card filter-bar">
       <el-input
@@ -789,17 +786,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.top-bar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
-.actions { display: flex; gap: 8px; }
 .filter-bar {
   padding: 12px 14px;
   margin-bottom: 14px;
@@ -832,7 +818,7 @@ onMounted(async () => {
   border: 1px solid var(--border-default);
 }
 .meta-text { font-size: var(--fs-sm); color: var(--text-secondary); }
-.pager { padding: 12px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
+.pager { padding: var(--space-3) var(--space-4); display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .samples-editor {

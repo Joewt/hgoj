@@ -12,6 +12,7 @@ import {
   type ProblemListVisibility,
 } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -152,15 +153,15 @@ onMounted(fetchLists)
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminLists.title') }}</h1>
-        <p class="sub">
-          {{ auth.isAdmin ? t('adminLists.subtitle.admin') : t('adminLists.subtitle.teacher') }}
-        </p>
-      </div>
-      <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('adminLists.actions.create') }}</el-button>
-    </div>
+    <PageHeader
+      sticky
+      :title="t('adminLists.title')"
+      :subtitle="auth.isAdmin ? t('adminLists.subtitle.admin') : t('adminLists.subtitle.teacher')"
+    >
+      <template #actions>
+        <el-button type="primary" :icon="Plus" @click="openCreate">{{ t('adminLists.actions.create') }}</el-button>
+      </template>
+    </PageHeader>
 
     <div class="surface-card table-card">
       <div class="scroll-x">
@@ -256,15 +257,6 @@ onMounted(fetchLists)
 </template>
 
 <style scoped>
-.top-bar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .table-card { overflow: hidden; }
 .meta { font-size: var(--fs-xs); color: var(--text-secondary); }
 .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }

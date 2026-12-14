@@ -446,7 +446,8 @@ function isActive(item: AdminNavItem): boolean {
 .admin-content {
   flex: 1;
   padding: var(--space-6) var(--space-6);
-  overflow-x: auto;
+  /* sticky 页头需要该层不是滚动容器；横向滚动交给表格自身的 .scroll-x */
+  overflow-x: clip;
 }
 
 @media (max-width: 1023.98px) {

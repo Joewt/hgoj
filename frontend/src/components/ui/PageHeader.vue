@@ -2,11 +2,12 @@
 defineProps<{
   title: string
   subtitle?: string
+  sticky?: boolean
 }>()
 </script>
 
 <template>
-  <header class="ui-page-header">
+  <header class="ui-page-header" :class="{ 'is-sticky': sticky }">
     <div v-if="$slots.breadcrumb" class="ui-ph-breadcrumb">
       <slot name="breadcrumb" />
     </div>
@@ -28,6 +29,22 @@ defineProps<{
 <style scoped>
 .ui-page-header {
   margin-bottom: var(--space-5);
+}
+
+/* 后台列表页粘性页头：底部留白并入内边距，滚动内容不会从页头与卡片之间露出 */
+.ui-page-header.is-sticky {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--bg-canvas);
+  padding-block: var(--space-2) var(--space-4);
+  margin-bottom: 0;
+}
+
+@media (max-width: 1023.98px) {
+  .ui-page-header.is-sticky {
+    top: var(--nav-height);
+  }
 }
 
 .ui-ph-breadcrumb {

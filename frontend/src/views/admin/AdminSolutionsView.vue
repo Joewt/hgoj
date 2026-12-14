@@ -16,6 +16,7 @@ import {
 } from '@/api/client'
 import MarkdownView from '@/components/MarkdownView.vue'
 import { formatDateTime, formatNumber } from '@/i18n/datetime'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 
@@ -253,15 +254,13 @@ onMounted(() => {
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('solutions.admin.title') }}</h1>
-        <p class="sub">{{ t('solutions.admin.subtitle') }}</p>
-      </div>
-      <el-button size="small" :icon="Refresh" @click="refreshCurrent">
-        {{ t('common.actions.refresh') }}
-      </el-button>
-    </div>
+    <PageHeader sticky :title="t('solutions.admin.title')" :subtitle="t('solutions.admin.subtitle')">
+      <template #actions>
+        <el-button size="small" :icon="Refresh" @click="refreshCurrent">
+          {{ t('common.actions.refresh') }}
+        </el-button>
+      </template>
+    </PageHeader>
 
     <div v-if="summary" class="kpi-grid tabular-nums">
       <div class="surface-card kpi-card">
@@ -682,25 +681,8 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
 
-.title {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: var(--fw-bold);
-}
 
-.sub {
-  margin: var(--space-1) 0 0;
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
 
 .kpi-grid {
   display: grid;

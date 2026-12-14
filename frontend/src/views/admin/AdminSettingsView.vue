@@ -20,6 +20,7 @@ import SiteSecurityTab from './settings/SiteSecurityTab.vue'
 import SiteRanklistTab from './settings/SiteRanklistTab.vue'
 import SiteAvatarTab from './settings/SiteAvatarTab.vue'
 import SitePasskeyTab from './settings/SitePasskeyTab.vue'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -276,8 +277,7 @@ onBeforeRouteLeave(async () => {
 
 <template>
   <div v-loading="loading">
-    <h1 class="title">{{ t('adminSettings.title') }}</h1>
-    <p class="sub">{{ t('adminSettings.subtitle') }}</p>
+    <PageHeader :title="t('adminSettings.title')" :subtitle="t('adminSettings.subtitle')" />
 
     <div class="surface-card settings-card">
       <el-tabs v-model="activeTab">
@@ -425,19 +425,9 @@ onBeforeRouteLeave(async () => {
 </template>
 
 <style scoped>
-.title {
-  margin: 0;
-  font-size: var(--fs-2xl);
-  font-weight: 700;
-}
-.sub {
-  margin: var(--space-1) 0 var(--space-4);
-  font-size: var(--fs-sm);
-  color: var(--text-secondary);
-}
 .settings-card {
   padding: var(--space-3) var(--space-5) var(--space-5);
-  max-width: 880px;
+  max-width: 960px;
 }
 .tab-label {
   display: inline-flex;

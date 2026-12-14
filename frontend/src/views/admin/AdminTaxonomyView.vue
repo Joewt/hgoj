@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { api, extractApiError, type ProblemBankRow, type TagRow } from '@/api/client'
+import PageHeader from '@/components/ui/PageHeader.vue'
 
 const { t } = useI18n()
 
@@ -198,20 +199,16 @@ onMounted(fetchAll)
 
 <template>
   <div>
-    <div class="top-bar">
-      <div>
-        <h1 class="title">{{ t('adminTaxonomy.title') }}</h1>
-        <p class="sub">{{ t('adminTaxonomy.subtitle') }}</p>
-      </div>
-      <div class="actions">
+    <PageHeader sticky :title="t('adminTaxonomy.title')" :subtitle="t('adminTaxonomy.subtitle')">
+      <template #actions>
         <el-button v-if="activeTab === 'banks'" type="primary" :icon="Plus" @click="openCreateBank">
           {{ t('adminTaxonomy.actions.createBank') }}
         </el-button>
         <el-button v-else type="primary" :icon="Plus" @click="openCreateTag">
           {{ t('adminTaxonomy.actions.createTag') }}
         </el-button>
-      </div>
-    </div>
+      </template>
+    </PageHeader>
 
     <div class="surface-card panel-card">
       <el-tabs v-model="activeTab" style="padding: 0 16px">
@@ -335,15 +332,6 @@ onMounted(fetchAll)
 </template>
 
 <style scoped>
-.top-bar {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.title { margin: 0; font-size: var(--fs-2xl); font-weight: 700; }
-.sub { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .panel-card { padding-bottom: 14px; overflow: hidden; }
 .tag-preview { display: inline-flex; align-items: center; gap: 7px; }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
