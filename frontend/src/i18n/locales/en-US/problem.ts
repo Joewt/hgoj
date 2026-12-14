@@ -41,6 +41,9 @@ export default {
     statusChip: 'Status: {status}',
     favoriteOnly: 'Favorites only',
     clearAll: 'Clear all',
+    openFilters: 'Filters',
+    drawerTitle: 'Filter problems',
+    applyFilters: 'Apply filters',
   },
   table: {
     acceptRate: 'Acceptance',
@@ -51,6 +54,8 @@ export default {
     myProgress: 'My Progress',
     difficultyDistribution: 'Difficulty Distribution',
     problemCount: '{count} problems',
+    showStats: 'Show stats',
+    hideStats: 'Hide stats',
     goUnsolved: 'Practice unsolved problems',
     loginToTrack: 'Sign in to track your progress',
     myLists: 'My Favorites & Sets',

@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import {
   ArrowDown,
   ArrowUp,
+  Expand,
+  Fold,
   Hide,
   Refresh,
   Search,
@@ -31,6 +33,9 @@ const props = defineProps<{
   isLoggedIn: boolean
   pickingRandom: boolean
   hasActiveFilters: boolean
+  sidebarCollapsed?: boolean
+  showSidebarToggle?: boolean
+  variant?: 'default' | 'drawer'
 }>()
 
 const emit = defineEmits<{
@@ -43,6 +48,7 @@ const emit = defineEmits<{
   (e: 'toggle-tag', slug: string): void
   (e: 'toggle-sort-order'): void
   (e: 'toggle-hide-tags'): void
+  (e: 'toggle-sidebar'): void
   (e: 'apply', resetPage?: boolean): void
   (e: 'clear-all'): void
   (e: 'pick-random'): void
@@ -97,7 +103,7 @@ function statusLabelOf(code: string): string {
 </script>
 
 <template>
-  <div class="stack-3">
+  <div class="stack-3 filter-bar" :class="{ 'is-drawer': variant === 'drawer' }">
     <!-- Collapsible Algorithm Tag Cloud -->
     <section v-if="tags.length > 0" class="surface-card tag-cloud-card">
       <div v-if="!tagsExpanded" class="tag-cloud-compact">
@@ -246,9 +252,21 @@ function statusLabelOf(code: string): string {
           {{ t('problem.filters.favorite') }}
         </el-button>
 
-        <el-button type="primary" plain :loading="pickingRandom" @click="emit('pick-random')">
+        <el-button class="random-btn" type="primary" plain :loading="pickingRandom" @click="emit('pick-random')">
           <el-icon class="btn-icon"><Refresh /></el-icon>
           {{ t('problem.filters.random') }}
+        </el-button>
+
+        <el-button
+          v-if="showSidebarToggle"
+          class="stats-toggle"
+          :aria-expanded="!sidebarCollapsed"
+          aria-controls="problem-sidebar"
+          :title="sidebarCollapsed ? t('problem.sidebar.showStats') : t('problem.sidebar.hideStats')"
+          @click="emit('toggle-sidebar')"
+        >
+          <el-icon class="btn-icon"><Expand v-if="sidebarCollapsed" /><Fold v-else /></el-icon>
+          {{ sidebarCollapsed ? t('problem.sidebar.showStats') : t('problem.sidebar.hideStats') }}
         </el-button>
 
         <el-tooltip :content="hideTags ? t('problem.tags.hideTooltipHidden') : t('problem.tags.hideTooltipVisible')">
@@ -497,5 +515,41 @@ function statusLabelOf(code: string): string {
   .sort-group {
     width: 100%;
   }
+}
+
+/* 统计栏切换只在桌面显示（<1024px 统计栏固定显示在表格下方） */
+.stats-toggle {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .stats-toggle {
+    display: inline-flex;
+  }
+}
+
+/* 移动端筛选抽屉：控件占满宽度，隐藏「随机一题」这类导航型操作 */
+.filter-bar.is-drawer .toolbar-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.filter-bar.is-drawer .ctrl-diff,
+.filter-bar.is-drawer .ctrl-status,
+.filter-bar.is-drawer .ctrl-sort,
+.filter-bar.is-drawer .sort-group {
+  width: 100%;
+}
+
+.filter-bar.is-drawer .search-input {
+  min-width: 0;
+}
+
+.filter-bar.is-drawer .random-btn {
+  display: none;
+}
+
+.filter-bar.is-drawer .tag-cloud-compact {
+  flex-direction: column;
 }
 </style>

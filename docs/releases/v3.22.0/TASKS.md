@@ -5,8 +5,8 @@
 ## Steps
 
 - [x] 1. 补齐 v3.22.0 文档、版本号与验收矩阵
-- [ ] 2. 题库列表：粘性筛选、可折叠统计栏、移动端筛选抽屉
-- [ ] 3. 比赛列表：全宽表格、列优先级与分页位置
+- [x] 2. 题库列表：粘性筛选、可折叠统计栏、移动端筛选抽屉
+- [x] 3. 比赛列表：全宽表格、列优先级与分页位置
 - [ ] 4. 个人中心与用户主页：收窄侧栏、放宽内容
 - [ ] 5. 管理后台：统一 PageHeader、列表页粘性页头、表单宽度
 - [ ] 6. 移动端与键盘可访问性回归
@@ -34,21 +34,21 @@
 
 ## 2. 题库列表：粘性筛选、可折叠统计栏、移动端筛选抽屉
 
-- [ ] `frontend/src/utils/problemLayout.ts` 新增 `SIDEBAR_COLLAPSED_KEY`、`defaultSidebarCollapsed`、`readSidebarCollapsed`、`writeSidebarCollapsed`。
-- [ ] `ProblemListView.vue`：
-  - [ ] 用 `.filter-sticky` 包住筛选区，`top: var(--nav-height)`、背景 `--bg-canvas`、`z-index: var(--z-sticky)`。
-  - [ ] `.sidebar-col#problem-sidebar` 包裹统计栏，`aria-controls` 目标可用。
-  - [ ] `sidebarCollapsed` 初始化：`≥1280px` 展开、`1024–1279.98px` 折叠；仅用户切换时写本地键。
-  - [ ] `.main-grid` 展开 `minmax(0,1fr) 290px` / 折叠 `minmax(0,1fr)`，`<1024px` 单列且侧栏位于表格下方。
-  - [ ] 移动端「筛选」按钮 + `ProblemFilterDrawer`；应用后关闭并回第 1 页。
-- [ ] `ProblemFilterBar.vue`：
-  - [ ] 新增 `sidebarCollapsed` / `showSidebarToggle` props 与 `toggle-sidebar` emit。
-  - [ ] 工具条末尾「统计栏」切换按钮，`aria-expanded` + `aria-controls`。
-  - [ ] 新增 `variant?: 'default' | 'drawer'`，`drawer` 下控件占满宽度、隐藏随机按钮。
-- [ ] 新增 `ProblemFilterDrawer.vue`：`el-drawer`（btt）、底部清空 / 应用、复用同一筛选状态。
-- [ ] 新增文案 `problem.sidebar.showStats / hideStats`、`problem.filters.openFilters / applyFilters`，zh-CN / en-US 同步。
-- [ ] 标签云、分区、难度、状态、排序、随机抽题、收藏逻辑不变。
-- [ ] 表格保持默认密度与底部右侧分页。
+- [x] `frontend/src/utils/problemLayout.ts` 新增 `SIDEBAR_COLLAPSED_KEY`、`defaultSidebarCollapsed`、`readSidebarCollapsed`、`writeSidebarCollapsed`。
+- [x] `ProblemListView.vue`：
+  - [x] 用 `.filter-sticky` 包住筛选区，`top: var(--nav-height)`、背景 `--bg-canvas`、`z-index: var(--z-sticky)`。
+  - [x] `.sidebar-col#problem-sidebar` 包裹统计栏，`aria-controls` 目标可用。
+  - [x] `sidebarCollapsed` 初始化：`≥1280px` 展开、`1024–1279.98px` 折叠；仅用户切换时写本地键。
+  - [x] `.main-grid` 展开 `minmax(0,1fr) 290px` / 折叠 `minmax(0,1fr)`，`<1024px` 单列且侧栏位于表格下方。
+  - [x] 移动端「筛选」按钮 + `ProblemFilterDrawer`；应用后关闭并回第 1 页。
+- [x] `ProblemFilterBar.vue`：
+  - [x] 新增 `sidebarCollapsed` / `showSidebarToggle` props 与 `toggle-sidebar` emit。
+  - [x] 工具条末尾「统计栏」切换按钮，`aria-expanded` + `aria-controls`。
+  - [x] 新增 `variant?: 'default' | 'drawer'`，`drawer` 下控件占满宽度、隐藏随机按钮。
+- [x] 新增 `ProblemFilterDrawer.vue`：`el-drawer`（btt）、底部清空 / 应用、复用同一筛选状态。
+- [x] 新增文案 `problem.sidebar.showStats / hideStats`、`problem.filters.openFilters / applyFilters`，zh-CN / en-US 同步。
+- [x] 标签云、分区、难度、状态、排序、随机抽题、收藏逻辑不变。
+- [x] 表格保持默认密度与底部右侧分页。
 
 **验证**：
 
@@ -61,15 +61,15 @@ pnpm typecheck
 pnpm build
 ```
 
-**备注**：
+**备注**：新增 `SIDEBAR_COLLAPSED_KEY` 与 `defaultSidebarCollapsed / readSidebarCollapsed / writeSidebarCollapsed`；`ProblemListView` 加入 sticky 筛选层、统计栏折叠（≥1280 展开、1024–1279 折叠、<1024 单列在表格下方）与 360px 筛选抽屉；`ProblemFilterBar` 新增 `stats-toggle`、`variant="drawer"`；新增 `ProblemFilterDrawer.vue`。实测 1440 默认 `1280px`（表格占满，展开时 `970+290`）、1024 默认折叠 `976px`、切换后 `666+290` 且刷新保留，滚动 700px 后筛选条 `top=56`；360 抽屉打开、底部「清空全部 / 应用筛选」可用，页面 0 横向溢出。`pnpm style:check / i18n:check / test / typecheck / build` 全绿（186 个前端用例）。
 
 ## 3. 比赛列表：全宽表格、列优先级与分页位置
 
-- [ ] `ContestsView.vue` 保持 `PageHeader` + 单张全宽表格；无状态 Tabs、无搜索。
-- [ ] 保持 `id / title / status` 主列与 `startAt / duration / problemCount` 次列优先级。
-- [ ] `title` 列 `min-width` 220 → 260；其余列宽不动。
-- [ ] `.pager` 内边距改为令牌，仍右下对齐并保留顶部分隔线。
-- [ ] 空态与行内状态标签保持；数据请求与分页行为不变。
+- [x] `ContestsView.vue` 保持 `PageHeader` + 单张全宽表格；无状态 Tabs、无搜索。
+- [x] 保持 `id / title / status` 主列与 `startAt / duration / problemCount` 次列优先级。
+- [x] `title` 列 `min-width` 220 → 260；其余列宽不动。
+- [x] `.pager` 内边距改为令牌，仍右下对齐并保留顶部分隔线。
+- [x] 空态与行内状态标签保持；数据请求与分页行为不变。
 
 **验证**：
 
@@ -81,7 +81,7 @@ pnpm typecheck
 pnpm build
 ```
 
-**备注**：
+**备注**：标题列 `min-width: 260`，`.pager` 改用 `--space-3 / --space-4` 令牌；无状态 Tabs、无搜索框。实测 1440 表格宽 1278、1024 为 982、768 为 726 且标题列均为 260，页面 0 横向溢出；本地演示库无比赛数据，空态与分页右下位置已确认。
 
 ## 4. 个人中心与用户主页：收窄侧栏、放宽内容
 

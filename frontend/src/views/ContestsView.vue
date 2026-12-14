@@ -87,7 +87,7 @@ onMounted(fetchContests)
           <el-table-column prop="id" label="#" width="74">
             <template #default="{ row }"><span class="mono">#{{ row.id }}</span></template>
           </el-table-column>
-          <el-table-column prop="title" :label="t('contests.table.name')" min-width="220">
+          <el-table-column prop="title" :label="t('contests.table.name')" min-width="260">
             <template #default="{ row }">
               <div class="cluster">
                 <span class="contest-title">{{ row.title }}</span>
@@ -141,6 +141,6 @@ onMounted(fetchContests)
 .table-wrap { overflow: hidden; }
 .contest-title { font-weight: var(--fw-semibold); }
 .meta { font-size: var(--fs-sm); color: var(--text-secondary); }
-.pager { padding: 14px 16px; display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
+.pager { padding: var(--space-3) var(--space-4); display: flex; justify-content: flex-end; border-top: 1px solid var(--border-default); }
 :deep(.clickable-row) { cursor: pointer; }
 </style>

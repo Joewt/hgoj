@@ -41,6 +41,9 @@ export default {
     statusChip: '状态：{status}',
     favoriteOnly: '仅看收藏',
     clearAll: '清空全部',
+    openFilters: '筛选',
+    drawerTitle: '筛选条件',
+    applyFilters: '应用筛选',
   },
   table: {
     acceptRate: '通过率',
@@ -51,6 +54,8 @@ export default {
     myProgress: '我的刷题进度',
     difficultyDistribution: '题库难度分布',
     problemCount: '{count} 题',
+    showStats: '显示统计栏',
+    hideStats: '隐藏统计栏',
     goUnsolved: '去刷未通过的题',
     loginToTrack: '登录记录个人刷题进度',
     myLists: '我的收藏与题单',

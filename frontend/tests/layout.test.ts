@@ -12,16 +12,20 @@ import {
   RESULT_HEIGHT_KEY,
   RESULT_MAX,
   RESULT_MIN,
+  SIDEBAR_COLLAPSED_KEY,
   SPLIT_DEFAULT,
   SPLIT_MAX,
   SPLIT_MIN,
   SPLIT_RATIO_KEY,
   clampResultHeight,
   clampSplitRatio,
+  defaultSidebarCollapsed,
   readResultHeight,
+  readSidebarCollapsed,
   readSplitRatio,
   readStoredNumber,
   writeResultHeight,
+  writeSidebarCollapsed,
   writeSplitRatio,
 } from '@/utils/problemLayout'
 
@@ -152,5 +156,44 @@ describe('v3.21.0 problem layout preferences', () => {
     expect(readStoredNumber('missing-key', 12, 0, 100)).toBe(12)
     localStorage.setItem('bounded-key', '120')
     expect(readStoredNumber('bounded-key', 12, 0, 100)).toBe(100)
+  })
+})
+
+describe('v3.22.0 problem sidebar preference', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('defaults to expanded at >=1280px and collapsed below', () => {
+    expect(defaultSidebarCollapsed(1440)).toBe(false)
+    expect(defaultSidebarCollapsed(1280)).toBe(false)
+    expect(defaultSidebarCollapsed(1279)).toBe(true)
+    expect(defaultSidebarCollapsed(1024)).toBe(true)
+    expect(defaultSidebarCollapsed(768)).toBe(true)
+    expect(defaultSidebarCollapsed(Number.NaN)).toBe(true)
+  })
+
+  it('prefers an explicit stored value over the viewport default', () => {
+    expect(readSidebarCollapsed(1440)).toBe(false)
+    expect(readSidebarCollapsed(1024)).toBe(true)
+
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '1')
+    expect(readSidebarCollapsed(1440)).toBe(true)
+
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, '0')
+    expect(readSidebarCollapsed(1024)).toBe(false)
+  })
+
+  it('ignores invalid stored values and falls back to the viewport default', () => {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, 'yes')
+    expect(readSidebarCollapsed(1440)).toBe(false)
+    expect(readSidebarCollapsed(1024)).toBe(true)
+  })
+
+  it('writes only explicit 1 / 0 flags', () => {
+    writeSidebarCollapsed(true)
+    expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe('1')
+    writeSidebarCollapsed(false)
+    expect(localStorage.getItem(SIDEBAR_COLLAPSED_KEY)).toBe('0')
   })
 })

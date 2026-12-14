@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { Collection } from '@element-plus/icons-vue'
+import { Collection, Filter } from '@element-plus/icons-vue'
 import {
   api,
   extractApiError,
@@ -16,8 +16,10 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { useCatalogLabels } from '@/composables/useCatalogLabels'
 import { loadHideTagsPref, saveHideTagsPref } from '@/utils/difficulty'
+import { readSidebarCollapsed, writeSidebarCollapsed } from '@/utils/problemLayout'
 import StudyListCard from './StudyListCard.vue'
 import ProblemFilterBar from './ProblemFilterBar.vue'
+import ProblemFilterDrawer from './ProblemFilterDrawer.vue'
 import ProblemTable from './ProblemTable.vue'
 import ProblemSidebar from './ProblemSidebar.vue'
 
@@ -56,6 +58,17 @@ const pickingRandom = ref(false)
 const hideTags = ref(loadHideTagsPref())
 const total = ref(0)
 const items = ref<ProblemSummary[]>([])
+const sidebarCollapsed = ref(false)
+const filterDrawerOpen = ref(false)
+
+const activeFilterCount = computed(
+  () =>
+    selectedDifficulties.value.length +
+    selectedTags.value.length +
+    (selectedStatus.value ? 1 : 0) +
+    (favoriteOnly.value ? 1 : 0) +
+    (queryText.value.trim() ? 1 : 0),
+)
 
 // Quick create personal list modal
 const createListVisible = ref(false)
@@ -241,6 +254,19 @@ function toggleHideTags() {
   saveHideTagsPref(hideTags.value)
 }
 
+function toggleSidebar() {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  writeSidebarCollapsed(sidebarCollapsed.value)
+}
+
+function openFilterDrawer() {
+  filterDrawerOpen.value = true
+}
+
+function applyDrawerFilters() {
+  applyFilters(true)
+}
+
 async function pickRandom() {
   pickingRandom.value = true
   try {
@@ -346,6 +372,7 @@ watch(
 )
 
 onMounted(async () => {
+  sidebarCollapsed.value = readSidebarCollapsed(window.innerWidth)
   hydrateFromRoute()
   await Promise.all([fetchMeta(), fetchMyLists(), fetchProblems()])
 })
@@ -383,7 +410,7 @@ onMounted(async () => {
       </router-link>
     </div>
 
-    <div class="main-grid">
+    <div class="main-grid" :class="{ 'sidebar-collapsed': sidebarCollapsed }">
       <div class="left-col">
         <!-- Featured Official Study Plans -->
         <section v-if="featuredLists.length > 0" class="featured-section">
@@ -402,27 +429,45 @@ onMounted(async () => {
           </div>
         </section>
 
-        <ProblemFilterBar
-          v-model:selected-difficulties="selectedDifficulties"
-          v-model:tag-mode="tagMode"
-          v-model:selected-status="selectedStatus"
-          v-model:favorite-only="favoriteOnly"
-          v-model:sort-by="sortBy"
-          v-model:query-text="queryText"
-          :tags="tags"
-          :selected-tags="selectedTags"
-          :sort-order="sortOrder"
-          :hide-tags="hideTags"
-          :is-logged-in="auth.isLoggedIn"
-          :picking-random="pickingRandom"
-          :has-active-filters="hasActiveFilters"
-          @toggle-tag="toggleTag"
-          @toggle-sort-order="toggleSortOrder"
-          @toggle-hide-tags="toggleHideTags"
-          @apply="applyFilters"
-          @clear-all="clearAllFilters"
-          @pick-random="pickRandom"
-        />
+        <div class="filter-sticky">
+          <ProblemFilterBar
+            v-model:selected-difficulties="selectedDifficulties"
+            v-model:tag-mode="tagMode"
+            v-model:selected-status="selectedStatus"
+            v-model:favorite-only="favoriteOnly"
+            v-model:sort-by="sortBy"
+            v-model:query-text="queryText"
+            :tags="tags"
+            :selected-tags="selectedTags"
+            :sort-order="sortOrder"
+            :hide-tags="hideTags"
+            :is-logged-in="auth.isLoggedIn"
+            :picking-random="pickingRandom"
+            :has-active-filters="hasActiveFilters"
+            :sidebar-collapsed="sidebarCollapsed"
+            show-sidebar-toggle
+            @toggle-tag="toggleTag"
+            @toggle-sort-order="toggleSortOrder"
+            @toggle-hide-tags="toggleHideTags"
+            @toggle-sidebar="toggleSidebar"
+            @apply="applyFilters"
+            @clear-all="clearAllFilters"
+            @pick-random="pickRandom"
+          />
+        </div>
+
+        <div class="mobile-filter-bar">
+          <el-button
+            class="mobile-filter-btn"
+            :aria-expanded="filterDrawerOpen"
+            :aria-controls="filterDrawerOpen ? 'problem-filter-drawer' : undefined"
+            @click="openFilterDrawer"
+          >
+            <el-icon class="btn-icon"><Filter /></el-icon>
+            {{ t('problem.filters.openFilters') }}
+            <span v-if="activeFilterCount > 0" class="filter-count tabular-nums">{{ activeFilterCount }}</span>
+          </el-button>
+        </div>
 
         <ProblemTable
           v-model:page="page"
@@ -441,19 +486,51 @@ onMounted(async () => {
         />
       </div>
 
-      <ProblemSidebar
-        :stats="stats"
-        :banks="banks"
-        :selected-bank="selectedBank"
-        :my-lists="myLists"
-        :is-logged-in="auth.isLoggedIn"
-        @toggle-difficulty="toggleDifficultyQuick"
-        @go-unsolved="selectedStatus = 'todo'; applyFilters(true)"
-        @go-login="router.push({ path: '/login', query: { redirect: route.fullPath } })"
-        @open-create-list="createListVisible = true"
-        @open-list="(id: number) => router.push(`/lists/${id}`)"
-      />
+      <div id="problem-sidebar" class="sidebar-col">
+        <ProblemSidebar
+          :stats="stats"
+          :banks="banks"
+          :selected-bank="selectedBank"
+          :my-lists="myLists"
+          :is-logged-in="auth.isLoggedIn"
+          @toggle-difficulty="toggleDifficultyQuick"
+          @go-unsolved="selectedStatus = 'todo'; applyFilters(true)"
+          @go-login="router.push({ path: '/login', query: { redirect: route.fullPath } })"
+          @open-create-list="createListVisible = true"
+          @open-list="(id: number) => router.push(`/lists/${id}`)"
+        />
+      </div>
     </div>
+
+    <!-- Mobile Filter Drawer -->
+    <ProblemFilterDrawer
+      v-model:open="filterDrawerOpen"
+      @apply="applyDrawerFilters"
+      @clear-all="clearAllFilters"
+    >
+      <ProblemFilterBar
+        v-model:selected-difficulties="selectedDifficulties"
+        v-model:tag-mode="tagMode"
+        v-model:selected-status="selectedStatus"
+        v-model:favorite-only="favoriteOnly"
+        v-model:sort-by="sortBy"
+        v-model:query-text="queryText"
+        variant="drawer"
+        :tags="tags"
+        :selected-tags="selectedTags"
+        :sort-order="sortOrder"
+        :hide-tags="hideTags"
+        :is-logged-in="auth.isLoggedIn"
+        :picking-random="pickingRandom"
+        :has-active-filters="hasActiveFilters"
+        @toggle-tag="toggleTag"
+        @toggle-sort-order="toggleSortOrder"
+        @toggle-hide-tags="toggleHideTags"
+        @apply="applyFilters"
+        @clear-all="clearAllFilters"
+        @pick-random="pickRandom"
+      />
+    </ProblemFilterDrawer>
 
     <!-- Quick Create Personal List Dialog -->
     <el-dialog v-model="createListVisible" :title="t('problem.createList.title')" width="440px">
@@ -511,8 +588,41 @@ onMounted(async () => {
 }
 .all-lists-link:hover { background: var(--bg-subtle); }
 .main-grid { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: var(--space-5); align-items: start; }
+.main-grid.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
 .left-col { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.sidebar-col { min-width: 0; }
+.filter-sticky {
+  position: sticky;
+  top: var(--nav-height);
+  z-index: var(--z-sticky);
+  background: var(--bg-canvas);
+  padding-block: var(--space-2);
+}
+.mobile-filter-bar { display: none; }
+.mobile-filter-btn { width: 100%; justify-content: center; }
+.filter-count {
+  margin-left: var(--space-2);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--brand-primary);
+  color: var(--text-on-brand);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.btn-icon { margin-right: var(--space-1); }
+@media (min-width: 1024px) {
+  .main-grid.sidebar-collapsed .sidebar-col { display: none; }
+}
 @media (max-width: 1023.98px) { .main-grid { grid-template-columns: 1fr; } }
+@media (max-width: 767.98px) {
+  .filter-sticky { display: none; }
+  .mobile-filter-bar { display: flex; margin-bottom: var(--space-1); }
+}
 .featured-section { display: flex; flex-direction: column; gap: var(--space-2); }
 .section-head { display: flex; align-items: center; justify-content: space-between; }
 .section-label { font-size: var(--fs-sm); font-weight: var(--fw-semibold); color: var(--text-secondary); }
