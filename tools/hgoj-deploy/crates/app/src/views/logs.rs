@@ -26,6 +26,7 @@ impl AppRoot {
                 ("api", pick("接口", "API")),
                 ("postgres", pick("数据库", "DB")),
                 ("redis", pick("缓存", "Redis")),
+                ("rustfs", pick("对象存储", "RustFS")),
                 ("judge", pick("判题", "Judge")),
             ]
         } else {

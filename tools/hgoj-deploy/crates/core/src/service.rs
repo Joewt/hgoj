@@ -10,8 +10,8 @@ use crate::admin::{AdminClient, DeviceLoginPoll, DeviceLoginStart};
 use crate::backup;
 use crate::compose::{self, JUDGE_PROJECT_NAME, PROJECT_NAME};
 use crate::config::{
-    default_data_dir, detect_hgoj_dir, load_config, load_secrets, normalize_config, save_config,
-    save_secrets,
+    default_data_dir, detect_hgoj_dir, ensure_secrets_populated, load_config, load_secrets,
+    normalize_config, save_config, save_secrets,
 };
 use crate::docker;
 use crate::doctor::{self, PortCheck};
@@ -268,8 +268,15 @@ impl AppState {
                 stack = value;
             }
         }
-        if let Some(started) = *self.started_at.lock().await {
-            stack.uptime_secs = started.elapsed().as_secs();
+        if stack.running {
+            if stack.uptime_secs == 0 {
+                if let Some(started) = *self.started_at.lock().await {
+                    stack.uptime_secs = started.elapsed().as_secs();
+                }
+            }
+        } else {
+            *self.started_at.lock().await = None;
+            stack.uptime_secs = 0;
         }
         let local_judges = config
             .local_judges
@@ -328,13 +335,16 @@ impl AppState {
             "task.server.starting_compose",
             [(
                 "services".to_string(),
-                json!("postgres / redis / api / web"),
+                json!("postgres / redis / rustfs / api / web"),
             )],
         );
         let (tx, rx) = mpsc::unbounded_channel();
         let logger = self.spawn_task_logger(rx);
         let result = async {
             docker::start_stack_streamed(&paths.compose_dir, PROJECT_NAME, &[], None, tx.clone())
+                .await?;
+            self.emit_task_message("task.server.ensuring_rustfs_bucket");
+            docker::ensure_rustfs_bucket(&paths.compose_dir, PROJECT_NAME, compose::RUSTFS_BUCKET)
                 .await?;
             if include_judges {
                 let has_judges = !self.config.lock().await.local_judges.is_empty();
@@ -356,9 +366,18 @@ impl AppState {
         drop(tx);
         let _ = tokio::time::timeout(Duration::from_secs(2), logger).await;
         result?;
-        let config = self.config.lock().await.clone();
+        let (config, secrets) = self.config_and_secrets().await;
         self.emit_task_message("task.server.waiting_health");
         docker::wait_health(&config.server_url, 180).await?;
+        self.emit_task_message("task.server.seeding_rustfs_settings");
+        let _ = docker::seed_rustfs_storage_settings(
+            &paths.compose_dir,
+            PROJECT_NAME,
+            &secrets,
+            compose::RUSTFS_BUCKET,
+            compose::RUSTFS_REGION,
+        )
+        .await;
         self.emit_task_message("task.server.ready");
         *self.started_at.lock().await = Some(Instant::now());
         Ok(())
@@ -514,12 +533,7 @@ impl AppState {
         paths.ensure()?;
         let mut secrets = load_secrets(&paths.secrets_file).unwrap_or_default();
         secrets.admin_password = input.admin_password.clone();
-        if secrets.db_password.is_empty() {
-            secrets.db_password = format!("hgoj_db_{}", uuid::Uuid::new_v4().simple());
-        }
-        if secrets.bootstrap_token.is_empty() {
-            secrets.bootstrap_token = format!("hgoj_boot_{}", uuid::Uuid::new_v4().simple());
-        }
+        ensure_secrets_populated(&mut secrets);
         if role == Role::Judge {
             if input.judge_server_url.trim().is_empty() || input.judge_token.trim().is_empty() {
                 return Err(AppError::new(
@@ -922,6 +936,9 @@ impl AppState {
             db_password: "***".into(),
             bootstrap_token: "***".into(),
             judge_token: "***".into(),
+            storage_encryption_key: "***".into(),
+            rustfs_access_key: "***".into(),
+            rustfs_secret_key: "***".into(),
             local_tokens: Default::default(),
         };
         for judge in &config.local_judges {
@@ -935,12 +952,304 @@ impl AppState {
         Ok(plan.yaml)
     }
 
+    pub async fn get_service_env(&self, service: String) -> Result<Vec<ServiceEnvEntry>> {
+        let svc = service.trim().to_ascii_lowercase();
+        if !compose::is_editable_service(&svc) {
+            return Err(AppError::new(
+                "env.invalid_service",
+                format!("Unsupported service for env editing: {svc}"),
+            )
+            .with_param("service", svc));
+        }
+        let (config, secrets) = self.config_and_secrets().await;
+        Ok(compose::inspect_service_env(&config, &secrets, &svc))
+    }
+
+    pub async fn reveal_service_env_value(&self, service: String, key: String) -> Result<String> {
+        let svc = service.trim().to_ascii_lowercase();
+        if !compose::is_editable_service(&svc) {
+            return Err(AppError::new(
+                "env.invalid_service",
+                format!("Unsupported service for env editing: {svc}"),
+            )
+            .with_param("service", svc));
+        }
+        let key = key.trim();
+        let (config, secrets) = self.config_and_secrets().await;
+        compose::effective_service_env_value(&config, &secrets, &svc, key).ok_or_else(|| {
+            AppError::new(
+                "env.not_found",
+                format!("Environment variable not found: {key}"),
+            )
+            .with_param("key", key.to_string())
+        })
+    }
+
+    pub async fn set_service_env(
+        &self,
+        service: String,
+        key: String,
+        value: String,
+    ) -> Result<ConfigView> {
+        let svc = service.trim().to_ascii_lowercase();
+        if !compose::is_editable_service(&svc) {
+            return Err(AppError::new(
+                "env.invalid_service",
+                format!("Unsupported service for env editing: {svc}"),
+            )
+            .with_param("service", svc));
+        }
+        let key = key.trim().to_string();
+        if !crate::config::is_valid_env_key(&key) {
+            return Err(AppError::new(
+                "env.invalid_key",
+                format!("Invalid environment variable name: {key}"),
+            )
+            .with_param("key", key));
+        }
+        {
+            let mut config = self.config.lock().await;
+            config
+                .env_overrides
+                .entry(svc)
+                .or_default()
+                .insert(key, value);
+        }
+        self.save().await?;
+        self.get_config().await
+    }
+
+    pub async fn remove_service_env(&self, service: String, key: String) -> Result<ConfigView> {
+        let svc = service.trim().to_ascii_lowercase();
+        let key = key.trim();
+        {
+            let mut config = self.config.lock().await;
+            if let Some(map) = config.env_overrides.get_mut(&svc) {
+                map.remove(key);
+                if map.is_empty() {
+                    config.env_overrides.remove(&svc);
+                }
+            }
+        }
+        self.save().await?;
+        self.get_config().await
+    }
+
+    pub async fn import_service_env(
+        &self,
+        service: String,
+        raw_dotenv: String,
+    ) -> Result<(ConfigView, usize)> {
+        let svc = service.trim().to_ascii_lowercase();
+        if !compose::is_editable_service(&svc) {
+            return Err(AppError::new(
+                "env.invalid_service",
+                format!("Unsupported service for env editing: {svc}"),
+            )
+            .with_param("service", svc));
+        }
+        let pairs = compose::parse_dotenv(&raw_dotenv)?;
+        let count = pairs.len();
+        if count == 0 {
+            return Ok((self.get_config().await?, 0));
+        }
+        {
+            let mut config = self.config.lock().await;
+            let entry = config.env_overrides.entry(svc).or_default();
+            for (k, v) in pairs {
+                entry.insert(k, v);
+            }
+        }
+        self.save().await?;
+        Ok((self.get_config().await?, count))
+    }
+
+    pub async fn reset_service_env(&self, service: String) -> Result<ConfigView> {
+        let svc = service.trim().to_ascii_lowercase();
+        {
+            let mut config = self.config.lock().await;
+            config.env_overrides.remove(&svc);
+        }
+        self.save().await?;
+        self.get_config().await
+    }
+
+    pub async fn apply_service_env(&self, service: String) -> Result<DeployStatus> {
+        let svc = service.trim().to_ascii_lowercase();
+        if !compose::is_editable_service(&svc) {
+            return Err(AppError::new(
+                "env.invalid_service",
+                format!("Unsupported service for env editing: {svc}"),
+            )
+            .with_param("service", svc));
+        }
+        let (config, secrets) = self.config_and_secrets().await;
+        if config.role == Role::Judge {
+            return self.start_judge().await;
+        }
+        let paths = self.write_server_plan().await?;
+        self.emit_task_message_params("task.env.applying", [("service".to_string(), json!(svc))]);
+        let (tx, rx) = mpsc::unbounded_channel();
+        let logger = self.spawn_task_logger(rx);
+        let result = if svc == "judge" {
+            let ids: Vec<String> = config.local_judges.iter().map(|j| j.id.clone()).collect();
+            if ids.is_empty() {
+                Ok(())
+            } else {
+                docker::start_stack_streamed(
+                    &paths.compose_dir,
+                    PROJECT_NAME,
+                    &ids,
+                    Some("judge"),
+                    tx,
+                )
+                .await
+            }
+        } else {
+            docker::start_stack_streamed(
+                &paths.compose_dir,
+                PROJECT_NAME,
+                std::slice::from_ref(&svc),
+                None,
+                tx,
+            )
+            .await
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(2), logger).await;
+        result?;
+        if svc == "rustfs" {
+            let _ = docker::ensure_rustfs_bucket(
+                &paths.compose_dir,
+                PROJECT_NAME,
+                compose::RUSTFS_BUCKET,
+            )
+            .await;
+        }
+        if svc == "api" {
+            self.emit_task_message("task.server.waiting_health");
+            let _ = docker::wait_health(&config.server_url, 120).await;
+            let _ = docker::seed_rustfs_storage_settings(
+                &paths.compose_dir,
+                PROJECT_NAME,
+                &secrets,
+                compose::RUSTFS_BUCKET,
+                compose::RUSTFS_REGION,
+            )
+            .await;
+        }
+        self.emit_task_message("task.env.applied");
+        self.build_status().await
+    }
+
     pub async fn reset_wizard(&self) -> Result<ConfigView> {
         {
             let mut config = self.config.lock().await;
             config.wizard_completed = false;
         }
         self.save().await?;
+        self.get_config().await
+    }
+
+    pub async fn clear_all_data(&self) -> Result<ConfigView> {
+        self.stop_logs_inner().await;
+        *self.admin_session.lock().await = None;
+        *self.started_at.lock().await = None;
+
+        let (paths, preserved_theme, preserved_language) = {
+            let config = self.config.lock().await;
+            (
+                AppPaths::resolve(&config.data_dir),
+                config.theme,
+                config.language.clone(),
+            )
+        };
+        let default_paths = AppPaths::resolve("");
+
+        self.emit_task_message("task.reset.stopping_containers");
+        let docker_status = docker::detect_docker().await;
+        if docker_status.daemon_running {
+            let (tx, mut rx) = mpsc::unbounded_channel();
+            let sink = self.sink.clone();
+            let forward = tokio::spawn(async move {
+                while let Some(event) = rx.recv().await {
+                    sink.emit(DeployEvent::TaskLog(event));
+                }
+            });
+            let server_vols = [
+                format!("{DOCKER_VOLUME_PREFIX}_pgdata"),
+                format!("{DOCKER_VOLUME_PREFIX}_problem_data"),
+                format!("{DOCKER_VOLUME_PREFIX}_asset_data"),
+                format!("{DOCKER_VOLUME_PREFIX}_rustfs_data"),
+            ];
+            let vol_refs: Vec<&str> = server_vols.iter().map(String::as_str).collect();
+            docker::purge_project_resources(
+                &paths.compose_dir,
+                PROJECT_NAME,
+                None,
+                &vol_refs,
+                tx.clone(),
+            )
+            .await;
+            docker::purge_project_resources(
+                &paths.compose_dir,
+                JUDGE_PROJECT_NAME,
+                Some("judge-compose.yml"),
+                &[],
+                tx,
+            )
+            .await;
+            let _ = forward.await;
+        } else {
+            self.emit_task_message("task.reset.docker_offline");
+        }
+
+        self.emit_task_message("task.reset.cleaning_files");
+        for dir in [
+            &paths.compose_dir,
+            &paths.backups_dir,
+            &paths.logs_dir,
+            &paths.data_dir.join("sources"),
+        ] {
+            if dir.exists() {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+        }
+        for file in [&paths.config_file, &paths.secrets_file] {
+            if file.exists() {
+                let _ = std::fs::remove_file(file);
+            }
+        }
+        if default_paths.config_file != paths.config_file && default_paths.config_file.exists() {
+            let _ = std::fs::remove_file(&default_paths.config_file);
+        }
+
+        let target_paths = if paths.data_dir != default_paths.data_dir
+            && std::env::var(crate::config::DATA_DIR_ENV).is_err()
+        {
+            // Keep explicit custom data dir empty and reset back to default dir for a clean start.
+            default_paths
+        } else {
+            paths
+        };
+        target_paths.ensure()?;
+
+        let mut fresh_config = DeployConfig {
+            data_dir: target_paths.data_dir.to_string_lossy().into_owned(),
+            theme: preserved_theme,
+            language: preserved_language,
+            wizard_completed: false,
+            tip_dismissed: false,
+            ..DeployConfig::default()
+        };
+        normalize_config(&mut fresh_config);
+        let fresh_secrets = load_secrets(&target_paths.secrets_file)?;
+        save_config(&target_paths.config_file, &fresh_config)?;
+        save_secrets(&target_paths.secrets_file, &fresh_secrets)?;
+
+        *self.config.lock().await = fresh_config;
+        *self.secrets.lock().await = fresh_secrets;
+
+        self.emit_task_message("task.reset.done");
         self.get_config().await
     }
 
@@ -1243,8 +1552,16 @@ mod tests {
         let (_, secrets) = state.config_and_secrets().await;
         let yaml = state.compose_preview().await.expect("compose preview");
         assert!(yaml.contains("name: hgoj-deploy"));
+        assert!(yaml.contains("rustfs:"));
+        assert!(yaml.contains("STORAGE_BACKEND: s3"));
+        assert!(yaml.contains("S3_PROVIDER: rustfs"));
+        assert!(yaml.contains("S3_ENDPOINT: http://rustfs:9000"));
+        assert!(yaml.contains("S3_BUCKET: hgoj-assets"));
         assert!(!yaml.contains(&secrets.db_password));
         assert!(!yaml.contains(&secrets.bootstrap_token));
+        assert!(!yaml.contains(&secrets.storage_encryption_key));
+        assert!(!yaml.contains(&secrets.rustfs_access_key));
+        assert!(!yaml.contains(&secrets.rustfs_secret_key));
     }
 
     #[tokio::test]
@@ -1295,5 +1612,123 @@ mod tests {
             .await
             .expect("delete valid backup");
         assert!(!good.exists());
+    }
+
+    #[tokio::test]
+    async fn clear_all_data_resets_config_secrets_and_managed_files() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        std::env::set_var(
+            crate::config::DATA_DIR_ENV,
+            dir.path().to_string_lossy().as_ref(),
+        );
+        let sink = Arc::new(RecordingSink::default());
+        let state = AppState::with_data_dir(dir.path().to_path_buf(), sink)
+            .await
+            .expect("state");
+        let paths = state.paths().await;
+        let old_db_password = state.secrets.lock().await.db_password.clone();
+
+        {
+            let mut cfg = state.config.lock().await;
+            cfg.wizard_completed = true;
+            cfg.port = 28080;
+            cfg.theme = ThemeMode::Dark;
+            cfg.language = Some("en".into());
+            cfg.tip_dismissed = true;
+        }
+        state.save().await.expect("save");
+        std::fs::write(paths.backups_dir.join("old.sql"), "-- old").expect("write backup");
+        std::fs::write(paths.compose_dir.join("docker-compose.yml"), "name: test")
+            .expect("write compose");
+        let unrelated = dir.path().join("user-note.txt");
+        std::fs::write(&unrelated, "keep me").expect("write unrelated");
+
+        let view = state.clear_all_data().await.expect("clear all data");
+        assert!(!view.config.wizard_completed);
+        assert_eq!(view.config.port, 8080);
+        assert_eq!(view.config.theme, ThemeMode::Dark);
+        assert_eq!(view.config.language.as_deref(), Some("en"));
+        assert!(!view.config.tip_dismissed);
+        assert!(!view.admin_password_set);
+        assert!(!paths.backups_dir.join("old.sql").exists());
+        assert!(!paths.compose_dir.join("docker-compose.yml").exists());
+        assert!(unrelated.exists(), "must not delete unrelated user files");
+        let new_db_password = state.secrets.lock().await.db_password.clone();
+        assert_ne!(old_db_password, new_db_password);
+        std::env::remove_var(crate::config::DATA_DIR_ENV);
+    }
+
+    #[tokio::test]
+    async fn service_env_overrides_merge_import_and_reset() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let sink = Arc::new(RecordingSink::default());
+        let state = AppState::with_data_dir(dir.path().to_path_buf(), sink)
+            .await
+            .expect("state");
+
+        state
+            .set_service_env(
+                "api".into(),
+                "RUST_LOG".into(),
+                "debug,hgoj_api=trace".into(),
+            )
+            .await
+            .expect("set env");
+        let (_, imported) = state
+            .import_service_env(
+                "api".into(),
+                "# comment\nCOOKIE_SECURE=true\nexport SMTP_HOST=\"smtp.example.com\"\n".into(),
+            )
+            .await
+            .expect("import dotenv");
+        assert_eq!(imported, 2);
+
+        let entries = state.get_service_env("api".into()).await.expect("inspect");
+        let rust_log = entries
+            .iter()
+            .find(|e| e.key == "RUST_LOG")
+            .expect("RUST_LOG");
+        assert!(rust_log.overridden);
+        assert_eq!(rust_log.value, "debug,hgoj_api=trace");
+        let smtp = entries
+            .iter()
+            .find(|e| e.key == "SMTP_HOST")
+            .expect("SMTP_HOST");
+        assert!(smtp.overridden);
+        assert_eq!(smtp.value, "smtp.example.com");
+        let db_url = entries
+            .iter()
+            .find(|e| e.key == "DATABASE_URL")
+            .expect("DATABASE_URL");
+        assert!(!db_url.overridden);
+        assert!(db_url.sensitive);
+        assert_eq!(db_url.value, "••••••");
+        let revealed_db = state
+            .reveal_service_env_value("api".into(), "DATABASE_URL".into())
+            .await
+            .expect("reveal");
+        assert!(revealed_db.starts_with("postgres://hgoj:"));
+        assert_ne!(revealed_db, "••••••");
+        let revealed_log = state
+            .reveal_service_env_value("api".into(), "RUST_LOG".into())
+            .await
+            .expect("reveal overridden");
+        assert_eq!(revealed_log, "debug,hgoj_api=trace");
+
+        let yaml = state.compose_preview().await.expect("preview");
+        assert!(yaml.contains("RUST_LOG: debug,hgoj_api=trace"));
+        assert!(yaml.contains("COOKIE_SECURE: 'true'") || yaml.contains("COOKIE_SECURE: \"true\""));
+        assert!(yaml.contains("SMTP_HOST: smtp.example.com"));
+
+        state
+            .remove_service_env("api".into(), "SMTP_HOST".into())
+            .await
+            .expect("remove");
+        let after_rm = state.get_service_env("api".into()).await.expect("inspect");
+        assert!(!after_rm.iter().any(|e| e.key == "SMTP_HOST"));
+
+        state.reset_service_env("api".into()).await.expect("reset");
+        let after_reset = state.get_service_env("api".into()).await.expect("inspect");
+        assert!(!after_reset.iter().any(|e| e.overridden));
     }
 }

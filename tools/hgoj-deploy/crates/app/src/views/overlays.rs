@@ -1428,4 +1428,762 @@ impl AppRoot {
             )
             .into_any_element()
     }
+
+    pub(super) fn render_env_editor_drawer(
+        &self,
+        theme: &Theme,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let is_server = self.config.as_ref().map(|c| c.role) == Some(Role::Server);
+        let services: &[&str] = if is_server {
+            &["api", "rustfs", "judge", "postgres", "redis", "web"]
+        } else {
+            &["judge"]
+        };
+        let active_svc = self.env_editor_service.clone();
+        let active_label = Self::service_label(&active_svc);
+        let override_count = self.env_entries.iter().filter(|e| e.overridden).count();
+        let query = self
+            .read_input(&self.inputs.env_search, cx)
+            .trim()
+            .to_lowercase();
+        let filtered: Vec<ServiceEnvEntry> = self
+            .env_entries
+            .iter()
+            .filter(|e| {
+                query.is_empty()
+                    || e.key.to_lowercase().contains(&query)
+                    || e.value.to_lowercase().contains(&query)
+            })
+            .cloned()
+            .collect();
+
+        let presets: &[(&str, &str)] = match active_svc.as_str() {
+            "api" => &[
+                ("RUST_LOG", "debug,hgoj_api=debug"),
+                ("COOKIE_SECURE", "false"),
+                ("STORAGE_BACKEND", "s3"),
+                ("S3_ENDPOINT", "http://rustfs:9000"),
+                ("S3_BUCKET", "hgoj-assets"),
+                ("JUDGE_SIM_ENABLE", "true"),
+                ("JUDGE_SIM_THRESHOLD", "75"),
+                ("AUDIT_LOG_RETENTION_DAYS", "180"),
+                ("SMTP_HOST", "smtp.example.com"),
+                ("SMTP_PORT", "465"),
+                ("WEBAUTHN_RP_ID", "localhost"),
+                ("TURNSTILE_SITE_KEY", ""),
+            ],
+            "judge" => &[
+                ("RUST_LOG", "debug,hgoj_judge=debug,hgoj_sandbox=debug"),
+                ("JUDGE_MAX_TOTAL_TIME_MS", "15000"),
+                ("JUDGE_HTTP_TIMEOUT_SECS", "300"),
+                ("JUDGE_CACHE_MAX_BYTES", "2147483648"),
+                ("JUDGE_USE_SECCOMP", "true"),
+                ("JUDGE_USE_LANDLOCK", "true"),
+            ],
+            "rustfs" => &[
+                ("RUSTFS_OBS_LOGGER_LEVEL", "info"),
+                ("RUSTFS_CONSOLE_ENABLE", "true"),
+                ("RUSTFS_REGION", "us-east-1"),
+            ],
+            "postgres" => &[("TZ", "Asia/Shanghai")],
+            "redis" => &[("TZ", "Asia/Shanghai")],
+            _ => &[("TZ", "Asia/Shanghai")],
+        };
+
+        let hover_bg = theme.hover;
+        let saving = self.env_saving;
+
+        div()
+            .id("env-drawer-backdrop")
+            .occlude()
+            .absolute()
+            .inset_0()
+            .bg(theme.overlay)
+            .flex()
+            .flex_row()
+            .justify_end()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    if !this.env_saving {
+                        this.env_editor_open = false;
+                        cx.notify();
+                    }
+                }),
+            )
+            .child(
+                div()
+                    .id("env-drawer")
+                    .w(px(700.0))
+                    .h_full()
+                    .bg(theme.surface)
+                    .border_l_1()
+                    .border_color(theme.border)
+                    .shadow_lg()
+                    .flex()
+                    .flex_col()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    // Header
+                    .child(
+                        div()
+                            .px(px(20.0))
+                            .py(px(15.0))
+                            .border_b_1()
+                            .border_color(theme.border)
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(px(9.0))
+                                    .child(icon(IconName::FileCode, 18.0, theme.brand))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .child(
+                                                div()
+                                                    .text_size(px(15.5))
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .child(pick(
+                                                        "服务环境变量编辑器（Env）",
+                                                        "Service Environment Editor",
+                                                    )),
+                                            )
+                                            .child(
+                                                div()
+                                                    .text_size(px(11.5))
+                                                    .text_color(text_color(theme.text_2))
+                                                    .child(pick(
+                                                        "精确添加、覆盖或恢复任意服务环境变量，支持粘贴 .env 并重建容器生效",
+                                                        "Add, override, or reset env vars per service; supports pasting .env and recreating containers",
+                                                    )),
+                                            ),
+                                    ),
+                            )
+                            .child(
+                                icon_btn("env-drawer-close", IconName::X, false, theme).on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        if !this.env_saving {
+                                            this.env_editor_open = false;
+                                            cx.notify();
+                                        }
+                                    }),
+                                ),
+                            ),
+                    )
+                    // Service tabs bar
+                    .child(
+                        div()
+                            .px(px(20.0))
+                            .py(px(10.0))
+                            .border_b_1()
+                            .border_color(theme.border)
+                            .bg(theme.subtle)
+                            .flex()
+                            .flex_row()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(6.0))
+                            .children(services.iter().map(|svc| {
+                                let selected = active_svc == *svc;
+                                let count = self
+                                    .config
+                                    .as_ref()
+                                    .and_then(|c| c.env_overrides.get(*svc))
+                                    .map(|m| m.len())
+                                    .unwrap_or(0);
+                                let svc_str = svc.to_string();
+                                div()
+                                    .id(format!("env-tab-{svc}"))
+                                    .h(px(30.0))
+                                    .px(px(10.0))
+                                    .rounded(px(7.0))
+                                    .bg(if selected {
+                                        theme.surface
+                                    } else {
+                                        gpui::rgba(0x00000000)
+                                    })
+                                    .border_1()
+                                    .border_color(if selected {
+                                        theme.brand
+                                    } else {
+                                        gpui::rgba(0x00000000)
+                                    })
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(px(6.0))
+                                    .cursor_pointer()
+                                    .hover(move |s| {
+                                        s.bg(if selected { theme.surface } else { hover_bg })
+                                    })
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if this.env_editor_service != svc_str {
+                                            this.env_editor_service = svc_str.clone();
+                                            this.env_error.clear();
+                                            this.set_input(&this.inputs.env_key.clone(), "", cx);
+                                            this.set_input(&this.inputs.env_value.clone(), "", cx);
+                                            this.load_service_env(svc_str.clone(), cx);
+                                        }
+                                    }))
+                                    .child(icon(
+                                        IconName::for_service(svc),
+                                        13.0,
+                                        if selected { theme.brand } else { theme.text_2 },
+                                    ))
+                                    .child(
+                                        div()
+                                            .text_size(px(12.0))
+                                            .font_weight(if selected {
+                                                FontWeight::SEMIBOLD
+                                            } else {
+                                                FontWeight::NORMAL
+                                            })
+                                            .text_color(text_color(if selected {
+                                                theme.brand
+                                            } else {
+                                                theme.text
+                                            }))
+                                            .child(Self::service_label(svc)),
+                                    )
+                                    .when(count > 0, |this| {
+                                        this.child(badge(count.to_string(), Tone::Info, theme))
+                                    })
+                            })),
+                    )
+                    // Editor body
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h(px(0.0))
+                            .flex()
+                            .flex_col()
+                            .gap(px(12.0))
+                            .p(px(18.0))
+                            // Add / Override form
+                            .child(
+                                div()
+                                    .p(px(12.0))
+                                    .rounded(px(10.0))
+                                    .bg(theme.subtle)
+                                    .border_1()
+                                    .border_color(theme.border)
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(10.0))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .justify_between()
+                                            .child(
+                                                div()
+                                                    .text_size(px(12.0))
+                                                    .font_weight(FontWeight::SEMIBOLD)
+                                                    .child(pick(
+                                                        format!("添加或覆盖 {active_label} ({active_svc}) 环境变量"),
+                                                        format!("Add or override {active_label} ({active_svc}) env var"),
+                                                    )),
+                                            )
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .flex_row()
+                                                    .gap(px(6.0))
+                                                    .child(
+                                                        btn(
+                                                            "env-import-clip",
+                                                            pick("粘贴导入 .env", "Paste .env"),
+                                                            Some(IconName::Plus),
+                                                            ButtonVariant::Default,
+                                                            true,
+                                                            saving,
+                                                            theme,
+                                                        )
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            if !this.env_saving {
+                                                                this.import_env_from_clipboard_flow(cx);
+                                                            }
+                                                        })),
+                                                    )
+                                                    .child(
+                                                        btn(
+                                                            "env-export-clip",
+                                                            pick("导出 .env", "Copy .env"),
+                                                            Some(IconName::Copy),
+                                                            ButtonVariant::Default,
+                                                            true,
+                                                            self.env_entries.is_empty(),
+                                                            theme,
+                                                        )
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.export_env_to_clipboard_flow(cx);
+                                                        })),
+                                                    ),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(8.0))
+                                            .child(self.input_box(
+                                                &self.inputs.env_key,
+                                                Some(210.0),
+                                                theme,
+                                                window,
+                                                cx,
+                                            ))
+                                            .child(self.input_box(
+                                                &self.inputs.env_value,
+                                                None,
+                                                theme,
+                                                window,
+                                                cx,
+                                            ))
+                                            .child(
+                                                btn(
+                                                    "env-save-entry",
+                                                    if saving {
+                                                        pick("保存中…", "Saving…")
+                                                    } else {
+                                                        pick("保存覆盖", "Save")
+                                                    },
+                                                    Some(IconName::Check),
+                                                    ButtonVariant::Primary,
+                                                    false,
+                                                    saving,
+                                                    theme,
+                                                )
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    if !this.env_saving {
+                                                        this.save_env_entry_flow(cx);
+                                                    }
+                                                })),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_row()
+                                            .flex_wrap()
+                                            .items_center()
+                                            .gap(px(5.0))
+                                            .child(
+                                                div()
+                                                    .text_size(px(11.0))
+                                                    .text_color(text_color(theme.text_3))
+                                                    .child(pick("常用变量：", "Presets:")),
+                                            )
+                                            .children(presets.iter().enumerate().map(
+                                                |(i, (pk, pv))| {
+                                                    let k = (*pk).to_string();
+                                                    let v = (*pv).to_string();
+                                                    div()
+                                                        .id(("env-preset", i))
+                                                        .px(px(7.0))
+                                                        .py(px(2.0))
+                                                        .rounded(px(5.0))
+                                                        .bg(theme.surface)
+                                                        .border_1()
+                                                        .border_color(theme.border)
+                                                        .text_size(px(11.0))
+                                                        .text_color(text_color(theme.text_2))
+                                                        .cursor_pointer()
+                                                        .hover(move |s| s.bg(hover_bg))
+                                                        .on_click(cx.listener(
+                                                            move |this, _, _, cx| {
+                                                                this.set_input(
+                                                                    &this.inputs.env_key.clone(),
+                                                                    k.clone(),
+                                                                    cx,
+                                                                );
+                                                                this.set_input(
+                                                                    &this.inputs.env_value.clone(),
+                                                                    v.clone(),
+                                                                    cx,
+                                                                );
+                                                                cx.notify();
+                                                            },
+                                                        ))
+                                                        .child(*pk)
+                                                },
+                                            )),
+                                    ),
+                            )
+                            .when(!self.env_error.is_empty(), |this| {
+                                this.child(banner_box(
+                                    IconName::Alert,
+                                    self.env_error.clone(),
+                                    Tone::Danger,
+                                    theme,
+                                ))
+                            })
+                            // Search + stats row
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .justify_between()
+                                    .gap(px(10.0))
+                                    .child(
+                                        div()
+                                            .text_size(px(12.0))
+                                            .text_color(text_color(theme.text_2))
+                                            .child(pick(
+                                                format!(
+                                                    "生效变量 {} 项（自定义覆盖 {} 项）",
+                                                    filtered.len(),
+                                                    override_count
+                                                ),
+                                                format!(
+                                                    "{} effective vars ({} overridden)",
+                                                    filtered.len(),
+                                                    override_count
+                                                ),
+                                            )),
+                                    )
+                                    .child(
+                                        div()
+                                            .h(px(30.0))
+                                            .w(px(230.0))
+                                            .px(px(9.0))
+                                            .rounded(px(8.0))
+                                            .bg(if theme.dark {
+                                                theme.canvas
+                                            } else {
+                                                theme.surface
+                                            })
+                                            .border_1()
+                                            .border_color(
+                                                if self.inputs.env_search.read(cx).is_focused(window)
+                                                {
+                                                    theme.brand
+                                                } else {
+                                                    theme.border
+                                                },
+                                            )
+                                            .flex()
+                                            .flex_row()
+                                            .items_center()
+                                            .gap(px(6.0))
+                                            .child(icon(IconName::Search, 13.0, theme.text_3))
+                                            .child(
+                                                div()
+                                                    .flex_1()
+                                                    .h_full()
+                                                    .min_w(px(0.0))
+                                                    .child(self.inputs.env_search.clone()),
+                                            ),
+                                    ),
+                            )
+                            // Entries list
+                            .child(
+                                div()
+                                    .id("env-entries-scroll")
+                                    .flex_1()
+                                    .min_h(px(0.0))
+                                    .overflow_y_scroll()
+                                    .rounded(px(10.0))
+                                    .border_1()
+                                    .border_color(theme.border)
+                                    .flex()
+                                    .flex_col()
+                                    .when(self.env_loading, |this| {
+                                        this.child(
+                                            div()
+                                                .p(px(16.0))
+                                                .text_size(px(12.5))
+                                                .text_color(text_color(theme.text_3))
+                                                .child(pick("正在加载环境变量…", "Loading env vars…")),
+                                        )
+                                    })
+                                    .when(!self.env_loading && filtered.is_empty(), |this| {
+                                        this.child(
+                                            div()
+                                                .p(px(24.0))
+                                                .text_center()
+                                                .text_size(px(12.5))
+                                                .text_color(text_color(theme.text_3))
+                                                .child(pick(
+                                                    "暂无环境变量；可在上方表单添加自定义 KEY=VALUE。",
+                                                    "No environment variables yet; add custom KEY=VALUE overrides above.",
+                                                )),
+                                        )
+                                    })
+                                    .children(filtered.into_iter().enumerate().map(
+                                        |(idx, entry)| {
+                                            let edit_k = entry.key.clone();
+                                            let edit_v = if entry.overridden || !entry.sensitive {
+                                                entry.value.clone()
+                                            } else {
+                                                String::new()
+                                            };
+                                            let copy_entry = entry.clone();
+                                            let rm_k = entry.key.clone();
+                                            let mut row = div()
+                                                .px(px(12.0))
+                                                .py(px(9.0))
+                                                .flex()
+                                                .flex_row()
+                                                .items_center()
+                                                .justify_between()
+                                                .gap(px(10.0))
+                                                .hover(move |s| s.bg(hover_bg))
+                                                .child(
+                                                    div()
+                                                        .flex_1()
+                                                        .min_w(px(0.0))
+                                                        .flex()
+                                                        .flex_col()
+                                                        .gap(px(2.0))
+                                                        .child(
+                                                            div()
+                                                                .flex()
+                                                                .flex_row()
+                                                                .items_center()
+                                                                .gap(px(6.0))
+                                                                .child(
+                                                                    div()
+                                                                        .text_size(px(12.5))
+                                                                        .font_weight(
+                                                                            FontWeight::MEDIUM,
+                                                                        )
+                                                                        .text_color(text_color(
+                                                                            if entry.overridden {
+                                                                                theme.brand
+                                                                            } else {
+                                                                                theme.text
+                                                                            },
+                                                                        ))
+                                                                        .truncate()
+                                                                        .child(entry.key.clone()),
+                                                                )
+                                                                .child(badge(
+                                                                    if entry.overridden {
+                                                                        pick("已覆盖", "Override")
+                                                                    } else {
+                                                                        pick("默认", "Default")
+                                                                    },
+                                                                    if entry.overridden {
+                                                                        Tone::Info
+                                                                    } else {
+                                                                        Tone::Neutral
+                                                                    },
+                                                                    theme,
+                                                                )),
+                                                        )
+                                                        .child(
+                                                            div()
+                                                                .text_size(px(11.5))
+                                                                .text_color(text_color(
+                                                                    theme.text_2,
+                                                                ))
+                                                                .truncate()
+                                                                .child(if entry.value.is_empty() {
+                                                                    pick("（空字符串）", "(empty)")
+                                                                } else {
+                                                                    entry.value.clone()
+                                                                }),
+                                                        )
+                                                        .when_some(
+                                                            entry.overridden.then_some(
+                                                                entry.default_value.clone(),
+                                                            ).flatten(),
+                                                            |this, def_val| {
+                                                                this.child(
+                                                                    div()
+                                                                        .text_size(px(10.5))
+                                                                        .text_color(text_color(
+                                                                            theme.text_3,
+                                                                        ))
+                                                                        .truncate()
+                                                                        .child(pick(
+                                                                            format!(
+                                                                                "默认值：{def_val}"
+                                                                            ),
+                                                                            format!(
+                                                                                "Default: {def_val}"
+                                                                            ),
+                                                                        )),
+                                                                )
+                                                            },
+                                                        ),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .flex()
+                                                        .flex_row()
+                                                        .gap(px(6.0))
+                                                        .flex_none()
+                                                        .child(
+                                                            btn(
+                                                                ("env-row-copy", idx),
+                                                                pick("复制", "Copy"),
+                                                                Some(IconName::Copy),
+                                                                ButtonVariant::Default,
+                                                                true,
+                                                                false,
+                                                                theme,
+                                                            )
+                                                            .on_click(cx.listener(
+                                                                move |this, _, _, cx| {
+                                                                    this.copy_env_value_flow(
+                                                                        copy_entry.clone(),
+                                                                        cx,
+                                                                    );
+                                                                },
+                                                            )),
+                                                        )
+                                                        .child(
+                                                            btn(
+                                                                ("env-row-edit", idx),
+                                                                if entry.overridden {
+                                                                    pick("修改", "Edit")
+                                                                } else {
+                                                                    pick("覆盖", "Override")
+                                                                },
+                                                                None,
+                                                                ButtonVariant::Default,
+                                                                true,
+                                                                saving,
+                                                                theme,
+                                                            )
+                                                            .on_click(cx.listener(
+                                                                move |this, _, _, cx| {
+                                                                    this.set_input(
+                                                                        &this
+                                                                            .inputs
+                                                                            .env_key
+                                                                            .clone(),
+                                                                        edit_k.clone(),
+                                                                        cx,
+                                                                    );
+                                                                    this.set_input(
+                                                                        &this
+                                                                            .inputs
+                                                                            .env_value
+                                                                            .clone(),
+                                                                        edit_v.clone(),
+                                                                        cx,
+                                                                    );
+                                                                    cx.notify();
+                                                                },
+                                                            )),
+                                                        )
+                                                        .when(entry.overridden, |this| {
+                                                            this.child(
+                                                                btn(
+                                                                    ("env-row-reset", idx),
+                                                                    pick("恢复默认", "Reset"),
+                                                                    None,
+                                                                    ButtonVariant::GhostDanger,
+                                                                    true,
+                                                                    saving,
+                                                                    theme,
+                                                                )
+                                                                .on_click(cx.listener(
+                                                                    move |this, _, _, cx| {
+                                                                        if !this.env_saving {
+                                                                            this.remove_env_entry_flow(
+                                                                                rm_k.clone(),
+                                                                                cx,
+                                                                            );
+                                                                        }
+                                                                    },
+                                                                )),
+                                                            )
+                                                        }),
+                                                );
+                                            if idx > 0 {
+                                                row = row.border_t_1().border_color(theme.border);
+                                            }
+                                            row
+                                        },
+                                    )),
+                            ),
+                    )
+                    // Footer
+                    .child(
+                        div()
+                            .px(px(20.0))
+                            .py(px(14.0))
+                            .border_t_1()
+                            .border_color(theme.border)
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                btn(
+                                    "env-reset-all",
+                                    pick("清空本服务覆盖", "Clear Service Overrides"),
+                                    Some(IconName::Trash),
+                                    ButtonVariant::GhostDanger,
+                                    false,
+                                    override_count == 0 || saving,
+                                    theme,
+                                )
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if override_count > 0 && !this.env_saving {
+                                        this.reset_service_env_flow(cx);
+                                    }
+                                })),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .gap(px(8.0))
+                                    .child(
+                                        btn(
+                                            "env-close-btn",
+                                            pick("关闭", "Close"),
+                                            None,
+                                            ButtonVariant::Default,
+                                            false,
+                                            saving,
+                                            theme,
+                                        )
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            if !this.env_saving {
+                                                this.env_editor_open = false;
+                                                cx.notify();
+                                            }
+                                        })),
+                                    )
+                                    .child(
+                                        btn(
+                                            "env-apply-btn",
+                                            pick(
+                                                format!("应用并重建 {active_label}"),
+                                                format!("Apply & Recreate {active_label}"),
+                                            ),
+                                            Some(IconName::Rotate),
+                                            ButtonVariant::Primary,
+                                            false,
+                                            saving,
+                                            theme,
+                                        )
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            if !this.env_saving {
+                                                this.apply_service_env_flow(cx);
+                                            }
+                                        })),
+                                    ),
+                            ),
+                    ),
+            )
+            .into_any_element()
+    }
 }

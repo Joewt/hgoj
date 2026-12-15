@@ -135,6 +135,7 @@ impl AppRoot {
         }
 
         page = page
+            .child(self.render_settings_env_card(theme, cx))
             .child(self.render_settings_version(theme, window, cx))
             .child(self.render_settings_advanced(theme, cx));
 
@@ -1280,6 +1281,172 @@ impl AppRoot {
                         )
                     }),
             )
+            .child(divider(theme))
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .child(
+                                div()
+                                    .text_size(px(12.5))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(text_color(theme.danger))
+                                    .child(pick("清除全部数据并重置", "Clear All Data & Reset")),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(11.5))
+                                    .text_color(text_color(theme.text_3))
+                                    .child(pick(
+                                        "停止并删除容器、Docker 数据卷及本地配置/密钥/备份，然后从首启向导重新开始。",
+                                        "Remove containers, Docker volumes, and local config/secrets/backups, then restart from the setup wizard.",
+                                    )),
+                            ),
+                    )
+                    .child(
+                        btn(
+                            "set-data-clear-all",
+                            pick("清除数据并重新引导", "Clear Data & Reset"),
+                            Some(IconName::Trash),
+                            ButtonVariant::GhostDanger,
+                            false,
+                            false,
+                            theme,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.clear_all_data_flow(cx);
+                        })),
+                    ),
+            )
+    }
+
+    fn render_settings_env_card(&self, theme: &Theme, cx: &mut Context<Self>) -> Div {
+        let is_server = self.config.as_ref().map(|c| c.role) == Some(Role::Server);
+        let services: &[&str] = if is_server {
+            &["api", "rustfs", "judge", "postgres", "redis", "web"]
+        } else {
+            &["judge"]
+        };
+        let total_overrides: usize = self
+            .config
+            .as_ref()
+            .map(|c| c.env_overrides.values().map(|m| m.len()).sum())
+            .unwrap_or(0);
+        let hover_bg = theme.hover;
+
+        card(theme)
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(section_head(
+                                Some(IconName::FileCode),
+                                pick("服务环境变量（Env 精确修改）", "Service Environment Variables"),
+                                theme,
+                            ))
+                            .when(total_overrides > 0, |this| {
+                                this.child(pill(
+                                    pick(
+                                        format!("已覆盖 {total_overrides} 项"),
+                                        format!("{total_overrides} override(s)"),
+                                    ),
+                                    Tone::Info,
+                                    false,
+                                    theme,
+                                ))
+                            }),
+                    )
+                    .child(
+                        btn(
+                            "set-open-env-editor",
+                            pick("打开 Env 编辑器", "Open Env Editor"),
+                            Some(IconName::Sliders),
+                            ButtonVariant::Primary,
+                            true,
+                            false,
+                            theme,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_env_editor(if is_server { "api" } else { "judge" }, cx);
+                        })),
+                    ),
+            )
+            .child(
+                div()
+                    .text_size(px(12.0))
+                    .text_color(text_color(theme.text_2))
+                    .child(pick(
+                        "按服务精准查看、修改或粘贴导入 .env 覆盖配置（如 RUST_LOG、S3_*、SMTP_*、WEBAUTHN_*、JUDGE_*），并一键重建对应容器使其立即生效。",
+                        "Inspect, override, or paste .env snippets per service (RUST_LOG, S3_*, SMTP_*, WEBAUTHN_*, JUDGE_*) and recreate only that container.",
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_wrap()
+                    .gap(px(8.0))
+                    .children(services.iter().map(|svc| {
+                        let count = self
+                            .config
+                            .as_ref()
+                            .and_then(|c| c.env_overrides.get(*svc))
+                            .map(|m| m.len())
+                            .unwrap_or(0);
+                        let svc_name = svc.to_string();
+                        div()
+                            .id(format!("set-env-chip-{svc}"))
+                            .px(px(11.0))
+                            .py(px(7.0))
+                            .rounded(px(8.0))
+                            .bg(if count > 0 {
+                                theme.brand_soft
+                            } else {
+                                theme.subtle
+                            })
+                            .border_1()
+                            .border_color(if count > 0 {
+                                theme.brand.opacity(0.45)
+                            } else {
+                                theme.border
+                            })
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(px(7.0))
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(hover_bg))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.open_env_editor(svc_name.clone(), cx);
+                            }))
+                            .child(icon(IconName::for_service(svc), 14.0, theme.brand))
+                            .child(
+                                div()
+                                    .text_size(px(12.0))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(format!("{} ({svc})", Self::service_label(svc))),
+                            )
+                            .when(count > 0, |this| {
+                                this.child(badge(count.to_string(), Tone::Info, theme))
+                            })
+                    })),
+            )
     }
 
     fn render_settings_version(
@@ -1754,23 +1921,42 @@ impl AppRoot {
                                 .items_center()
                                 .justify_between()
                                 .child(
-                                    btn(
-                                        "adv-rerun-wizard",
-                                        pick(
-                                            "重新运行初始化向导 / 切换角色",
-                                            "Re-run Setup Wizard / Switch Role",
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .gap(px(8.0))
+                                        .child(
+                                            btn(
+                                                "adv-rerun-wizard",
+                                                pick("重新运行初始化向导", "Re-run Setup Wizard"),
+                                                Some(IconName::Sliders),
+                                                ButtonVariant::Default,
+                                                false,
+                                                false,
+                                                theme,
+                                            )
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
+                                                    this.reset_wizard_flow(cx);
+                                                }),
+                                            ),
+                                        )
+                                        .child(
+                                            btn(
+                                                "adv-clear-all",
+                                                pick("清除全部数据并重置", "Clear All Data"),
+                                                Some(IconName::Trash),
+                                                ButtonVariant::GhostDanger,
+                                                false,
+                                                false,
+                                                theme,
+                                            )
+                                            .on_click(
+                                                cx.listener(|this, _, _, cx| {
+                                                    this.clear_all_data_flow(cx);
+                                                }),
+                                            ),
                                         ),
-                                        Some(IconName::Sliders),
-                                        ButtonVariant::Default,
-                                        false,
-                                        false,
-                                        theme,
-                                    )
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            this.reset_wizard_flow(cx);
-                                        },
-                                    )),
                                 )
                                 .child(
                                     div()

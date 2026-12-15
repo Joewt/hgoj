@@ -251,6 +251,10 @@ pub fn error_text(payload: &ErrorPayload) -> String {
         "api.unauthorized" => zh_en("需要登录后才能执行该操作", "Authentication is required"),
         "api.http_error" => zh_en("HGOJ API 请求失败", "HGOJ API request failed"),
         "port.in_use" => zh_en("端口已被占用：{error}", "Port is already in use: {error}"),
+        "env.invalid_service" => zh_en("不支持编辑该服务的环境变量：{service}", "Unsupported service for env editing: {service}"),
+        "env.invalid_key" => zh_en("环境变量名无效（仅支持字母、数字与下划线且不能以数字开头）：{key}", "Invalid env var name (letters, digits, underscore, non-digit start): {key}"),
+        "env.invalid_line" => zh_en("第 {line} 行不是合法的 KEY=VALUE 格式", "Line {line} is not a valid KEY=VALUE pair"),
+        "env.not_found" => zh_en("未找到环境变量：{key}", "Environment variable not found: {key}"),
         _ => return interp(&payload.message, params),
     };
     interp(template, params)
@@ -295,6 +299,22 @@ pub fn task_text(event: &TaskLogEvent) -> String {
                 "task.server.starting_local_judges" => {
                     zh_en("启动本机判题容器", "Starting local judge containers")
                 }
+                "task.server.ensuring_rustfs_bucket" => zh_en(
+                    "初始化 RustFS 对象存储桶（hgoj-assets）…",
+                    "Ensuring RustFS S3 bucket (hgoj-assets)…",
+                ),
+                "task.server.seeding_rustfs_settings" => zh_en(
+                    "同步 RustFS S3 存储设置到 HGOJ 后台数据库…",
+                    "Syncing RustFS S3 storage settings into HGOJ database…",
+                ),
+                "task.env.applying" => zh_en(
+                    "正在使用最新环境变量重建 {service} 容器…",
+                    "Recreating {service} container with updated environment variables…",
+                ),
+                "task.env.applied" => zh_en(
+                    "环境变量已应用到容器",
+                    "Environment variables applied to container",
+                ),
                 "task.server.waiting_health" => {
                     zh_en("等待 HGOJ API 健康检查…", "Waiting for HGOJ API health check…")
                 }
@@ -318,6 +338,22 @@ pub fn task_text(event: &TaskLogEvent) -> String {
                     "本地 Docker 凭据被镜像仓库拒绝（可能已过期），尝试以匿名方式拉取公开镜像…",
                     "Local Docker credentials were rejected by the registry (possibly expired); retrying anonymously for public images…",
                 ),
+                "task.reset.stopping_containers" => zh_en(
+                    "正在停止并移除 HGOJ Deploy 容器与数据卷…",
+                    "Stopping and removing HGOJ Deploy containers and data volumes…",
+                ),
+                "task.reset.docker_offline" => zh_en(
+                    "Docker 守护进程未运行，跳过容器/数据卷清理，仅清理本地数据文件…",
+                    "Docker daemon is offline; skipping container/volume purge and cleaning local files…",
+                ),
+                "task.reset.cleaning_files" => zh_en(
+                    "正在清理本地配置、密钥、编排文件、日志与备份…",
+                    "Cleaning local config, secrets, compose files, logs, and backups…",
+                ),
+                "task.reset.done" => zh_en(
+                    "数据已全部清除，正在重新进入初始化向导…",
+                    "All data cleared; restarting setup wizard…",
+                ),
                 other => {
                     let fallback = zh_en("任务：{code}", "Task: {code}");
                     let mut result = interp(fallback, params);
@@ -338,6 +374,22 @@ pub fn port_reason_text(code: &str, reason: &str, params: &BTreeMap<String, Stri
             "No permission to bind this port (ports below 1024 usually require privileges)",
         ),
         "port.in_use" => zh_en("端口已被占用：{error}", "Port is already in use: {error}"),
+        "env.invalid_service" => zh_en(
+            "不支持编辑该服务的环境变量：{service}",
+            "Unsupported service for env editing: {service}",
+        ),
+        "env.invalid_key" => zh_en(
+            "环境变量名无效（仅支持字母、数字与下划线且不能以数字开头）：{key}",
+            "Invalid env var name (letters, digits, underscore, non-digit start): {key}",
+        ),
+        "env.invalid_line" => zh_en(
+            "第 {line} 行不是合法的 KEY=VALUE 格式",
+            "Line {line} is not a valid KEY=VALUE pair",
+        ),
+        "env.not_found" => zh_en(
+            "未找到环境变量：{key}",
+            "Environment variable not found: {key}",
+        ),
         "port.current_stack" => zh_en(
             "当前 HGOJ 服务正在使用该端口",
             "The running HGOJ service is using this port",

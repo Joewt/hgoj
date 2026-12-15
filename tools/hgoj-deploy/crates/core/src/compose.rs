@@ -4,13 +4,16 @@ use std::path::{Path, PathBuf};
 
 use serde_yaml::{Mapping, Value};
 
+use crate::config::is_valid_env_key;
 use crate::error::{AppError, Result};
-use crate::models::{DeployConfig, ImageMode, LocalJudge, Secrets};
+use crate::models::{DeployConfig, ImageMode, LocalJudge, Secrets, ServiceEnvEntry};
 
 pub const PROJECT_NAME: &str = "hgoj-deploy";
 pub const JUDGE_PROJECT_NAME: &str = "hgoj-deploy-judge";
 pub const CONTAINER_PREFIX: &str = "hgoj-deploy-";
 pub const JUDGE_CONTAINER_NAME: &str = "hgoj-deploy-judge-1";
+pub const RUSTFS_BUCKET: &str = "hgoj-assets";
+pub const RUSTFS_REGION: &str = "us-east-1";
 
 pub fn local_judge_container_name(judge_id: &str) -> String {
     format!("{CONTAINER_PREFIX}{judge_id}-1")
@@ -39,8 +42,225 @@ fn seq(values: Vec<Value>) -> Value {
     Value::Sequence(values)
 }
 
-fn env_map(pairs: Vec<(&str, String)>) -> Value {
-    map(pairs.into_iter().map(|(k, v)| (k, s(v))).collect())
+fn env_map_with_overrides(
+    pairs: Vec<(&str, String)>,
+    config: &DeployConfig,
+    service: &str,
+) -> Value {
+    let mut out = Mapping::new();
+    for (k, v) in pairs {
+        out.insert(Value::String(k.to_string()), s(v));
+    }
+    if let Some(overrides) = config.env_overrides.get(service) {
+        for (k, v) in overrides {
+            if is_valid_env_key(k) {
+                out.insert(Value::String(k.clone()), s(v.clone()));
+            }
+        }
+    }
+    Value::Mapping(out)
+}
+
+pub fn is_editable_service(service: &str) -> bool {
+    matches!(
+        service,
+        "api" | "rustfs" | "judge" | "postgres" | "redis" | "web"
+    )
+}
+
+pub fn is_sensitive_env_key(key: &str) -> bool {
+    let upper = key.to_ascii_uppercase();
+    upper.contains("PASSWORD")
+        || upper.contains("SECRET")
+        || upper.contains("TOKEN")
+        || upper.contains("ENCRYPTION_KEY")
+        || upper == "DATABASE_URL"
+        || upper == "S3_ACCESS_KEY_ID"
+        || upper == "RUSTFS_ACCESS_KEY"
+}
+
+pub fn parse_dotenv(raw: &str) -> Result<Vec<(String, String)>> {
+    let mut out = Vec::new();
+    for (idx, line) in raw.lines().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        let body = trimmed.strip_prefix("export ").unwrap_or(trimmed).trim();
+        let Some((left, right)) = body.split_once('=') else {
+            return Err(AppError::new(
+                "env.invalid_line",
+                format!("Line {} is not a valid KEY=VALUE pair", idx + 1),
+            )
+            .with_param("line", (idx + 1) as i64));
+        };
+        let key = left.trim();
+        if !is_valid_env_key(key) {
+            return Err(AppError::new(
+                "env.invalid_key",
+                format!("Invalid environment variable name: {key}"),
+            )
+            .with_param("key", key.to_string()));
+        }
+        let mut val = right.trim().to_string();
+        if val.len() >= 2
+            && ((val.starts_with('"') && val.ends_with('"'))
+                || (val.starts_with('\'') && val.ends_with('\'')))
+        {
+            val = val[1..val.len() - 1].to_string();
+        }
+        out.push((key.to_string(), val));
+    }
+    Ok(out)
+}
+
+fn default_env_pairs(
+    config: &DeployConfig,
+    secrets: &Secrets,
+    service: &str,
+) -> Vec<(String, String)> {
+    let pairs: Vec<(&str, String)> = match service {
+        "postgres" => vec![
+            ("POSTGRES_USER", "hgoj".into()),
+            ("POSTGRES_PASSWORD", secrets.db_password.clone()),
+            ("POSTGRES_DB", "hgoj".into()),
+        ],
+        "redis" => vec![],
+        "rustfs" => vec![
+            ("RUSTFS_VOLUMES", "/data".into()),
+            ("RUSTFS_ADDRESS", "0.0.0.0:9000".into()),
+            ("RUSTFS_CONSOLE_ADDRESS", "0.0.0.0:9001".into()),
+            ("RUSTFS_CONSOLE_ENABLE", "true".into()),
+            ("RUSTFS_REGION", RUSTFS_REGION.into()),
+            ("RUSTFS_ACCESS_KEY", secrets.rustfs_access_key.clone()),
+            ("RUSTFS_SECRET_KEY", secrets.rustfs_secret_key.clone()),
+            ("RUSTFS_OBS_LOGGER_LEVEL", "error".into()),
+        ],
+        "api" => vec![
+            (
+                "DATABASE_URL",
+                format!("postgres://hgoj:{}@postgres:5432/hgoj", secrets.db_password),
+            ),
+            ("REDIS_URL", "redis://redis:6379".into()),
+            ("BIND_ADDR", "0.0.0.0:8080".into()),
+            ("PROBLEMS_DATA_DIR", "/data/problems".into()),
+            ("ASSETS_DATA_DIR", "/data/assets".into()),
+            ("STORAGE_BACKEND", "s3".into()),
+            (
+                "STORAGE_ENCRYPTION_KEY",
+                secrets.storage_encryption_key.clone(),
+            ),
+            ("S3_PROVIDER", "rustfs".into()),
+            ("S3_ENDPOINT", "http://rustfs:9000".into()),
+            ("S3_BUCKET", RUSTFS_BUCKET.into()),
+            ("S3_REGION", RUSTFS_REGION.into()),
+            ("S3_PREFIX", "assets".into()),
+            ("S3_ADDRESSING_STYLE", "path".into()),
+            ("S3_DISABLE_BULK_DELETE", "true".into()),
+            ("S3_ACCESS_KEY_ID", secrets.rustfs_access_key.clone()),
+            ("S3_SECRET_ACCESS_KEY", secrets.rustfs_secret_key.clone()),
+            ("COOKIE_SECURE", "false".into()),
+            ("JUDGE_BOOTSTRAP_TOKEN", secrets.bootstrap_token.clone()),
+            ("JUDGE_SIM_ENABLE", "true".into()),
+            ("JUDGE_SIM_THRESHOLD", "75".into()),
+            ("AUDIT_LOG_RETENTION_DAYS", "180".into()),
+            ("NOTIFICATION_RETENTION_DAYS", "90".into()),
+            ("INIT_ADMIN_USERNAME", config.admin.username.clone()),
+            ("INIT_ADMIN_EMAIL", config.admin.email.clone()),
+            ("INIT_ADMIN_PASSWORD", secrets.admin_password.clone()),
+            ("RUST_LOG", "info,hgoj_api=info".into()),
+        ],
+        "web" => vec![],
+        "judge" => vec![
+            ("JUDGE_WORK_DIR", "/data/judge".into()),
+            ("JUDGE_CACHE_DIR", "/data/judge-cache".into()),
+            ("JUDGE_CACHE_MAX_BYTES", "2147483648".into()),
+            ("JUDGE_USE_CHROOT", "false".into()),
+            ("JUDGE_USE_PTRACE", "true".into()),
+            ("JUDGE_USE_SECCOMP", "true".into()),
+            ("JUDGE_USE_LANDLOCK", "true".into()),
+            ("JUDGE_MAX_TOTAL_TIME_MS", "15000".into()),
+            ("JUDGE_HTTP_TIMEOUT_SECS", "300".into()),
+            ("RUST_LOG", "info,hgoj_judge=info,hgoj_sandbox=info".into()),
+        ],
+        _ => vec![],
+    };
+    pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect()
+}
+
+pub fn inspect_service_env(
+    config: &DeployConfig,
+    secrets: &Secrets,
+    service: &str,
+) -> Vec<ServiceEnvEntry> {
+    let defaults = default_env_pairs(config, secrets, service);
+    let overrides = config.env_overrides.get(service);
+    let mut entries = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+
+    for (k, default_val) in defaults {
+        seen.insert(k.clone());
+        let sensitive = is_sensitive_env_key(&k);
+        let masked_default = if sensitive {
+            "••••••".to_string()
+        } else {
+            default_val.clone()
+        };
+        if let Some(ov) = overrides.and_then(|m| m.get(&k)) {
+            entries.push(ServiceEnvEntry {
+                key: k,
+                value: ov.clone(),
+                default_value: Some(masked_default),
+                overridden: true,
+                sensitive,
+            });
+        } else {
+            entries.push(ServiceEnvEntry {
+                key: k,
+                value: masked_default.clone(),
+                default_value: Some(masked_default),
+                overridden: false,
+                sensitive,
+            });
+        }
+    }
+
+    if let Some(ov_map) = overrides {
+        for (k, v) in ov_map {
+            if !seen.contains(k) {
+                entries.push(ServiceEnvEntry {
+                    key: k.clone(),
+                    value: v.clone(),
+                    default_value: None,
+                    overridden: true,
+                    sensitive: is_sensitive_env_key(k),
+                });
+            }
+        }
+    }
+
+    // Show overridden variables first so custom changes are immediately visible.
+    entries.sort_by(|a, b| {
+        b.overridden
+            .cmp(&a.overridden)
+            .then_with(|| a.key.cmp(&b.key))
+    });
+    entries
+}
+
+pub fn effective_service_env_value(
+    config: &DeployConfig,
+    secrets: &Secrets,
+    service: &str,
+    key: &str,
+) -> Option<String> {
+    if let Some(ov) = config.env_overrides.get(service).and_then(|m| m.get(key)) {
+        return Some(ov.clone());
+    }
+    default_env_pairs(config, secrets, service)
+        .into_iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v)
 }
 
 fn custom_image<'a>(kind: &str, config: &'a DeployConfig) -> Option<&'a str> {
@@ -151,17 +371,21 @@ pub fn hub_url(server_url: &str) -> Result<String> {
     Ok(format!("{scheme}://{host}{port}/api/v1/internal/judge/ws"))
 }
 
-fn postgres_service(secrets: &Secrets) -> Value {
+fn postgres_service(config: &DeployConfig, secrets: &Secrets) -> Value {
     map(vec![
         ("image", s("postgres:18-alpine")),
         ("restart", s("unless-stopped")),
         (
             "environment",
-            env_map(vec![
-                ("POSTGRES_USER", "hgoj".into()),
-                ("POSTGRES_PASSWORD", secrets.db_password.clone()),
-                ("POSTGRES_DB", "hgoj".into()),
-            ]),
+            env_map_with_overrides(
+                vec![
+                    ("POSTGRES_USER", "hgoj".into()),
+                    ("POSTGRES_PASSWORD", secrets.db_password.clone()),
+                    ("POSTGRES_DB", "hgoj".into()),
+                ],
+                config,
+                "postgres",
+            ),
         ),
         ("volumes", seq(vec![s("pgdata:/var/lib/postgresql")])),
         (
@@ -179,8 +403,8 @@ fn postgres_service(secrets: &Secrets) -> Value {
     ])
 }
 
-fn redis_service() -> Value {
-    map(vec![
+fn redis_service(config: &DeployConfig) -> Value {
+    let mut fields = vec![
         ("image", s("redis:7-alpine")),
         ("restart", s("unless-stopped")),
         (
@@ -202,6 +426,64 @@ fn redis_service() -> Value {
                 ("retries", Value::Number(12.into())),
             ]),
         ),
+    ];
+    if config
+        .env_overrides
+        .get("redis")
+        .map(|m| !m.is_empty())
+        .unwrap_or(false)
+    {
+        fields.push((
+            "environment",
+            env_map_with_overrides(vec![], config, "redis"),
+        ));
+    }
+    map(fields)
+}
+
+fn rustfs_service(config: &DeployConfig, secrets: &Secrets) -> Value {
+    let image = std::env::var("HGOJ_IMAGE_RUSTFS")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or_else(|| "rustfs/rustfs:latest".into());
+    map(vec![
+        ("image", s(image)),
+        ("restart", s("unless-stopped")),
+        ("command", s("/data")),
+        (
+            "environment",
+            env_map_with_overrides(
+                vec![
+                    ("RUSTFS_VOLUMES", "/data".into()),
+                    ("RUSTFS_ADDRESS", "0.0.0.0:9000".into()),
+                    ("RUSTFS_CONSOLE_ADDRESS", "0.0.0.0:9001".into()),
+                    ("RUSTFS_CONSOLE_ENABLE", "true".into()),
+                    ("RUSTFS_REGION", RUSTFS_REGION.into()),
+                    ("RUSTFS_ACCESS_KEY", secrets.rustfs_access_key.clone()),
+                    ("RUSTFS_SECRET_KEY", secrets.rustfs_secret_key.clone()),
+                    ("RUSTFS_OBS_LOGGER_LEVEL", "error".into()),
+                ],
+                config,
+                "rustfs",
+            ),
+        ),
+        ("volumes", seq(vec![s("rustfs_data:/data")])),
+        (
+            "healthcheck",
+            map(vec![
+                (
+                    "test",
+                    seq(vec![
+                        s("CMD-SHELL"),
+                        s("curl -fsS http://127.0.0.1:9000/health >/dev/null || exit 1"),
+                    ]),
+                ),
+                ("interval", s("5s")),
+                ("timeout", s("5s")),
+                ("start_period", s("10s")),
+                ("retries", Value::Number(20.into())),
+            ]),
+        ),
     ])
 }
 
@@ -215,31 +497,49 @@ fn api_service(config: &DeployConfig, secrets: &Secrets) -> Result<Value> {
         map(vec![
             ("postgres", map(vec![("condition", s("service_healthy"))])),
             ("redis", map(vec![("condition", s("service_healthy"))])),
+            ("rustfs", map(vec![("condition", s("service_healthy"))])),
         ]),
     );
     mapping.insert(
         s_key("environment"),
-        env_map(vec![
-            (
-                "DATABASE_URL",
-                format!("postgres://hgoj:{}@postgres:5432/hgoj", secrets.db_password),
-            ),
-            ("REDIS_URL", "redis://redis:6379".into()),
-            ("BIND_ADDR", "0.0.0.0:8080".to_string()),
-            ("PROBLEMS_DATA_DIR", "/data/problems".into()),
-            ("ASSETS_DATA_DIR", "/data/assets".into()),
-            ("STORAGE_BACKEND", "local".into()),
-            ("COOKIE_SECURE", "false".into()),
-            ("JUDGE_BOOTSTRAP_TOKEN", secrets.bootstrap_token.clone()),
-            ("JUDGE_SIM_ENABLE", "true".into()),
-            ("JUDGE_SIM_THRESHOLD", "75".into()),
-            ("AUDIT_LOG_RETENTION_DAYS", "180".into()),
-            ("NOTIFICATION_RETENTION_DAYS", "90".into()),
-            ("INIT_ADMIN_USERNAME", config.admin.username.clone()),
-            ("INIT_ADMIN_EMAIL", config.admin.email.clone()),
-            ("INIT_ADMIN_PASSWORD", secrets.admin_password.clone()),
-            ("RUST_LOG", "info,hgoj_api=info".into()),
-        ]),
+        env_map_with_overrides(
+            vec![
+                (
+                    "DATABASE_URL",
+                    format!("postgres://hgoj:{}@postgres:5432/hgoj", secrets.db_password),
+                ),
+                ("REDIS_URL", "redis://redis:6379".into()),
+                ("BIND_ADDR", "0.0.0.0:8080".to_string()),
+                ("PROBLEMS_DATA_DIR", "/data/problems".into()),
+                ("ASSETS_DATA_DIR", "/data/assets".into()),
+                ("STORAGE_BACKEND", "s3".into()),
+                (
+                    "STORAGE_ENCRYPTION_KEY",
+                    secrets.storage_encryption_key.clone(),
+                ),
+                ("S3_PROVIDER", "rustfs".into()),
+                ("S3_ENDPOINT", "http://rustfs:9000".into()),
+                ("S3_BUCKET", RUSTFS_BUCKET.into()),
+                ("S3_REGION", RUSTFS_REGION.into()),
+                ("S3_PREFIX", "assets".into()),
+                ("S3_ADDRESSING_STYLE", "path".into()),
+                ("S3_DISABLE_BULK_DELETE", "true".into()),
+                ("S3_ACCESS_KEY_ID", secrets.rustfs_access_key.clone()),
+                ("S3_SECRET_ACCESS_KEY", secrets.rustfs_secret_key.clone()),
+                ("COOKIE_SECURE", "false".into()),
+                ("JUDGE_BOOTSTRAP_TOKEN", secrets.bootstrap_token.clone()),
+                ("JUDGE_SIM_ENABLE", "true".into()),
+                ("JUDGE_SIM_THRESHOLD", "75".into()),
+                ("AUDIT_LOG_RETENTION_DAYS", "180".into()),
+                ("NOTIFICATION_RETENTION_DAYS", "90".into()),
+                ("INIT_ADMIN_USERNAME", config.admin.username.clone()),
+                ("INIT_ADMIN_EMAIL", config.admin.email.clone()),
+                ("INIT_ADMIN_PASSWORD", secrets.admin_password.clone()),
+                ("RUST_LOG", "info,hgoj_api=info".into()),
+            ],
+            config,
+            "api",
+        ),
     );
     mapping.insert(
         s_key("volumes"),
@@ -297,6 +597,17 @@ fn web_service(config: &DeployConfig) -> Result<Value> {
             ("retries", Value::Number(12.into())),
         ]),
     );
+    if config
+        .env_overrides
+        .get("web")
+        .map(|m| !m.is_empty())
+        .unwrap_or(false)
+    {
+        mapping.insert(
+            s_key("environment"),
+            env_map_with_overrides(vec![], config, "web"),
+        );
+    }
     apply_platform(&mut service, config, "web");
     Ok(service)
 }
@@ -329,23 +640,27 @@ fn judge_service(config: &DeployConfig, judge: &LocalJudge, token: &str) -> Resu
     mapping.insert(s_key("mem_limit"), s("2g"));
     mapping.insert(
         s_key("environment"),
-        env_map(vec![
-            ("JUDGE_HUB_URL", "ws://web/api/v1/internal/judge/ws".into()),
-            ("JUDGE_TOKEN", token.to_string()),
-            ("JUDGE_WORKER_ID", judge.id.clone()),
-            ("JUDGE_DISPLAY_NAME", judge.name.clone()),
-            ("JUDGE_WORK_DIR", "/data/judge".into()),
-            ("JUDGE_CACHE_DIR", "/data/judge-cache".into()),
-            ("JUDGE_CACHE_MAX_BYTES", "2147483648".into()),
-            ("JUDGE_CONCURRENCY", judge.concurrency.to_string()),
-            ("JUDGE_USE_CHROOT", "false".into()),
-            ("JUDGE_USE_PTRACE", "true".into()),
-            ("JUDGE_USE_SECCOMP", "true".into()),
-            ("JUDGE_USE_LANDLOCK", "true".into()),
-            ("JUDGE_MAX_TOTAL_TIME_MS", "15000".into()),
-            ("JUDGE_HTTP_TIMEOUT_SECS", "300".into()),
-            ("RUST_LOG", "info,hgoj_judge=info,hgoj_sandbox=info".into()),
-        ]),
+        env_map_with_overrides(
+            vec![
+                ("JUDGE_HUB_URL", "ws://web/api/v1/internal/judge/ws".into()),
+                ("JUDGE_TOKEN", token.to_string()),
+                ("JUDGE_WORKER_ID", judge.id.clone()),
+                ("JUDGE_DISPLAY_NAME", judge.name.clone()),
+                ("JUDGE_WORK_DIR", "/data/judge".into()),
+                ("JUDGE_CACHE_DIR", "/data/judge-cache".into()),
+                ("JUDGE_CACHE_MAX_BYTES", "2147483648".into()),
+                ("JUDGE_CONCURRENCY", judge.concurrency.to_string()),
+                ("JUDGE_USE_CHROOT", "false".into()),
+                ("JUDGE_USE_PTRACE", "true".into()),
+                ("JUDGE_USE_SECCOMP", "true".into()),
+                ("JUDGE_USE_LANDLOCK", "true".into()),
+                ("JUDGE_MAX_TOTAL_TIME_MS", "15000".into()),
+                ("JUDGE_HTTP_TIMEOUT_SECS", "300".into()),
+                ("RUST_LOG", "info,hgoj_judge=info,hgoj_sandbox=info".into()),
+            ],
+            config,
+            "judge",
+        ),
     );
     apply_platform(&mut service, config, "judge");
     Ok(service)
@@ -353,8 +668,9 @@ fn judge_service(config: &DeployConfig, judge: &LocalJudge, token: &str) -> Resu
 
 pub fn server_plan(config: &DeployConfig, secrets: &Secrets) -> Result<ComposePlan> {
     let mut services = Mapping::new();
-    services.insert(s("postgres"), postgres_service(secrets));
-    services.insert(s("redis"), redis_service());
+    services.insert(s("postgres"), postgres_service(config, secrets));
+    services.insert(s("redis"), redis_service(config));
+    services.insert(s("rustfs"), rustfs_service(config, secrets));
     services.insert(s("api"), api_service(config, secrets)?);
     services.insert(s("web"), web_service(config)?);
     for judge in &config.local_judges {
@@ -376,6 +692,7 @@ pub fn server_plan(config: &DeployConfig, secrets: &Secrets) -> Result<ComposePl
                 ("pgdata", map(vec![])),
                 ("problem_data", map(vec![])),
                 ("asset_data", map(vec![])),
+                ("rustfs_data", map(vec![])),
             ]),
         ),
     ]);
@@ -408,23 +725,27 @@ pub fn judge_plan(config: &DeployConfig, token: &str) -> Result<ComposePlan> {
     mapping.insert(s_key("mem_limit"), s("2g"));
     mapping.insert(
         s_key("environment"),
-        env_map(vec![
-            ("JUDGE_HUB_URL", hub),
-            ("JUDGE_TOKEN", token.to_string()),
-            ("JUDGE_WORKER_ID", config.judge.name.clone()),
-            ("JUDGE_DISPLAY_NAME", config.judge.name.clone()),
-            ("JUDGE_CONCURRENCY", config.judge.concurrency.to_string()),
-            ("JUDGE_WORK_DIR", "/data/judge".into()),
-            ("JUDGE_CACHE_DIR", "/data/judge-cache".into()),
-            ("JUDGE_CACHE_MAX_BYTES", "2147483648".into()),
-            ("JUDGE_USE_CHROOT", "false".into()),
-            ("JUDGE_USE_PTRACE", "true".into()),
-            ("JUDGE_USE_SECCOMP", "true".into()),
-            ("JUDGE_USE_LANDLOCK", "true".into()),
-            ("JUDGE_MAX_TOTAL_TIME_MS", "15000".into()),
-            ("JUDGE_HTTP_TIMEOUT_SECS", "300".into()),
-            ("RUST_LOG", "info,hgoj_judge=info,hgoj_sandbox=info".into()),
-        ]),
+        env_map_with_overrides(
+            vec![
+                ("JUDGE_HUB_URL", hub),
+                ("JUDGE_TOKEN", token.to_string()),
+                ("JUDGE_WORKER_ID", config.judge.name.clone()),
+                ("JUDGE_DISPLAY_NAME", config.judge.name.clone()),
+                ("JUDGE_CONCURRENCY", config.judge.concurrency.to_string()),
+                ("JUDGE_WORK_DIR", "/data/judge".into()),
+                ("JUDGE_CACHE_DIR", "/data/judge-cache".into()),
+                ("JUDGE_CACHE_MAX_BYTES", "2147483648".into()),
+                ("JUDGE_USE_CHROOT", "false".into()),
+                ("JUDGE_USE_PTRACE", "true".into()),
+                ("JUDGE_USE_SECCOMP", "true".into()),
+                ("JUDGE_USE_LANDLOCK", "true".into()),
+                ("JUDGE_MAX_TOTAL_TIME_MS", "15000".into()),
+                ("JUDGE_HTTP_TIMEOUT_SECS", "300".into()),
+                ("RUST_LOG", "info,hgoj_judge=info,hgoj_sandbox=info".into()),
+            ],
+            config,
+            "judge",
+        ),
     );
     apply_platform(&mut service, config, "judge");
     let root = map(vec![

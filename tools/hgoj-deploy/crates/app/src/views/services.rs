@@ -32,7 +32,7 @@ impl AppRoot {
             .collect();
         let local_judges = self.local_judges(cx);
         let local_slots = self.local_slots_no_cx();
-        let total_count = core_services.len().max(4) + local_judges.len();
+        let total_count = core_services.len().max(5) + local_judges.len();
 
         let mut page = div().flex().flex_col().gap(px(16.0)).w_full();
 
@@ -175,14 +175,14 @@ impl AppRoot {
                     )
                     .child(
                         div()
-                            .w(px(150.0))
+                            .w(px(210.0))
                             .text_right()
                             .child(pick("操作", "Actions")),
                     ),
             );
 
         let rows_to_show: Vec<ServiceStatus> = if core_services.is_empty() {
-            ["web", "api", "postgres", "redis"]
+            ["web", "api", "postgres", "redis", "rustfs"]
                 .into_iter()
                 .map(|id| ServiceStatus {
                     service: id.into(),
@@ -203,6 +203,13 @@ impl AppRoot {
             let svc_id_restart = svc.service.clone();
             let svc_name_restart = Self::service_label(&svc.service);
             let svc_id_logs = svc.service.clone();
+            let svc_id_env = svc.service.clone();
+            let env_override_count = self
+                .config
+                .as_ref()
+                .and_then(|c| c.env_overrides.get(&svc.service))
+                .map(|m| m.len())
+                .unwrap_or(0);
             let detail_line = if !svc.image.is_empty() && !svc.ports.is_empty() {
                 format!("{} · {}", svc.image, svc.ports)
             } else if !svc.image.is_empty() {
@@ -299,11 +306,35 @@ impl AppRoot {
                     )
                     .child(
                         div()
-                            .w(px(150.0))
+                            .w(px(210.0))
                             .flex()
                             .flex_row()
                             .justify_end()
                             .gap(px(6.0))
+                            .child(
+                                btn(
+                                    ("svc-env", idx),
+                                    if env_override_count > 0 {
+                                        format!("Env ({env_override_count})")
+                                    } else {
+                                        "Env".into()
+                                    },
+                                    Some(IconName::FileCode),
+                                    if env_override_count > 0 {
+                                        ButtonVariant::Primary
+                                    } else {
+                                        ButtonVariant::Default
+                                    },
+                                    true,
+                                    false,
+                                    theme,
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.open_env_editor(svc_id_env.clone(), cx);
+                                    },
+                                )),
+                            )
                             .child(
                                 btn(
                                     ("svc-restart", idx),
@@ -387,18 +418,50 @@ impl AppRoot {
                         )),
                 )
                 .child(
-                    btn(
-                        "svc-add-local-judge",
-                        pick("添加本机判题", "Add Local Judge"),
-                        Some(IconName::Plus),
-                        ButtonVariant::Default,
-                        true,
-                        false,
-                        theme,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.open_add_judge(JudgeLocation::Local, cx);
-                    })),
+                    div()
+                        .flex()
+                        .flex_row()
+                        .gap(px(6.0))
+                        .child(
+                            btn(
+                                "svc-judge-env",
+                                {
+                                    let count = self
+                                        .config
+                                        .as_ref()
+                                        .and_then(|c| c.env_overrides.get("judge"))
+                                        .map(|m| m.len())
+                                        .unwrap_or(0);
+                                    if count > 0 {
+                                        format!("Env ({count})")
+                                    } else {
+                                        "Env".into()
+                                    }
+                                },
+                                Some(IconName::FileCode),
+                                ButtonVariant::Default,
+                                true,
+                                false,
+                                theme,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.open_env_editor("judge", cx);
+                            })),
+                        )
+                        .child(
+                            btn(
+                                "svc-add-local-judge",
+                                pick("添加本机判题", "Add Local Judge"),
+                                Some(IconName::Plus),
+                                ButtonVariant::Default,
+                                true,
+                                false,
+                                theme,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.open_add_judge(JudgeLocation::Local, cx);
+                            })),
+                        ),
                 ),
         );
 
