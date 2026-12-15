@@ -52,6 +52,8 @@ function langExtension(code: string) {
       return go()
     case 'rust':
       return rust()
+    case 'text':
+      return []
     default:
       return cpp()
   }

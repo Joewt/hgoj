@@ -1513,7 +1513,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hgoj-api"
-version = "3.22.0"
+version = "3.23.0"
 dependencies = [
  "aes-gcm 0.10.3",
  "anyhow",
@@ -1535,11 +1535,13 @@ dependencies = [
  "lettre",
  "libc",
  "object_store",
+ "quick-xml 0.42.0",
  "rand 0.10.4",
  "redis",
  "reqwest",
  "serde",
  "serde_json",
+ "serde_yaml_ng",
  "sha2",
  "sqlx",
  "subtle",
@@ -1558,7 +1560,7 @@ dependencies = [
 
 [[package]]
 name = "hgoj-db"
-version = "3.22.0"
+version = "3.23.0"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -1575,7 +1577,7 @@ dependencies = [
 
 [[package]]
 name = "hgoj-domain"
-version = "3.22.0"
+version = "3.23.0"
 dependencies = [
  "chrono",
  "hex",
@@ -1590,7 +1592,7 @@ dependencies = [
 
 [[package]]
 name = "hgoj-judge"
-version = "3.22.0"
+version = "3.23.0"
 dependencies = [
  "anyhow",
  "chrono",
@@ -1614,7 +1616,7 @@ dependencies = [
 
 [[package]]
 name = "hgoj-sandbox"
-version = "3.22.0"
+version = "3.23.0"
 dependencies = [
  "hex",
  "hgoj-domain",
@@ -2559,7 +2561,7 @@ dependencies = [
  "nix 0.31.4",
  "parking_lot",
  "percent-encoding",
- "quick-xml",
+ "quick-xml 0.41.0",
  "rand 0.10.4",
  "reqwest",
  "rustls-pki-types",
@@ -2907,6 +2909,15 @@ checksum = "e660451e55124f798a69a5af3f49ccfbefbd41910eefd25caf2393e1f3473ec1"
 dependencies = [
  "memchr",
  "serde",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -3574,6 +3585,19 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_yaml_ng"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b4db627b98b36d4203a7b458cf3573730f2bb591b28871d916dfa9efabfd41f"
+dependencies = [
+ "indexmap 2.14.2",
+ "itoa",
+ "ryu",
+ "serde",
+ "unsafe-libyaml",
 ]
 
 [[package]]
@@ -4444,6 +4468,12 @@ dependencies = [
  "crypto-common 0.2.2",
  "ctutils",
 ]
+
+[[package]]
+name = "unsafe-libyaml"
+version = "0.2.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
 
 [[package]]
 name = "untrusted"

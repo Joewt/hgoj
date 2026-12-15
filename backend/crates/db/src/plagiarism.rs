@@ -41,6 +41,7 @@ pub async fn fetch_candidate_ac_sources(
         FROM submissions s
         JOIN submission_sources src ON src.submission_id = s.id
         WHERE s.problem_id = $1
+          AND s.virtual_round_id IS NULL
           AND s.user_id <> $2
           AND s.id < $3
           AND s.result = 'accepted'

@@ -1,7 +1,8 @@
 use chrono::{Duration as ChronoDuration, Utc};
 use futures_util::StreamExt;
 use hgoj_domain::{
-    CustomRunEvent, DispatchHint, JudgeControlCommand, JudgeNodeRuntime, SubmissionEvent,
+    ContestEvent, CustomRunEvent, DispatchHint, JudgeControlCommand, JudgeNodeRuntime,
+    SubmissionEvent,
 };
 use redis::aio::ConnectionManager;
 use redis::AsyncCommands;
@@ -16,6 +17,7 @@ use utoipa::ToSchema;
 const CH_DISPATCH: &str = "dispatch";
 const CH_SUBMISSION_EVENTS: &str = "submission_events";
 const CH_RUN_EVENTS: &str = "run_events";
+const CH_CONTEST_EVENTS: &str = "contest_events";
 const CH_JUDGE_CONTROL: &str = "judge_control";
 const CH_JUDGE_EVENTS: &str = "judge_events";
 const CH_STORAGE_CONFIG: &str = "storage.config.changed";
@@ -65,6 +67,7 @@ struct Channels {
     dispatch: String,
     submission_events: String,
     run_events: String,
+    contest_events: String,
     judge_control: String,
     judge_events: String,
     storage_config: String,
@@ -77,6 +80,7 @@ impl Channels {
             dispatch: ch(CH_DISPATCH),
             submission_events: ch(CH_SUBMISSION_EVENTS),
             run_events: ch(CH_RUN_EVENTS),
+            contest_events: ch(CH_CONTEST_EVENTS),
             judge_control: ch(CH_JUDGE_CONTROL),
             judge_events: ch(CH_JUDGE_EVENTS),
             storage_config: ch(CH_STORAGE_CONFIG),
@@ -125,6 +129,7 @@ pub struct RedisBus {
     pub dispatch_tx: broadcast::Sender<DispatchHint>,
     pub submission_tx: broadcast::Sender<SubmissionEvent>,
     pub run_tx: broadcast::Sender<CustomRunEvent>,
+    pub contest_tx: broadcast::Sender<ContestEvent>,
     pub control_tx: broadcast::Sender<JudgeControlCommand>,
     pub judge_event_tx: broadcast::Sender<String>,
     pub storage_config_tx: broadcast::Sender<String>,
@@ -136,6 +141,7 @@ impl RedisBus {
         let (dispatch_tx, _) = broadcast::channel(1024);
         let (submission_tx, _) = broadcast::channel(1024);
         let (run_tx, _) = broadcast::channel(512);
+        let (contest_tx, _) = broadcast::channel(512);
         let (control_tx, _) = broadcast::channel(256);
         let (judge_event_tx, _) = broadcast::channel(512);
         let (storage_config_tx, _) = broadcast::channel(16);
@@ -179,6 +185,7 @@ impl RedisBus {
             dispatch_tx,
             submission_tx,
             run_tx,
+            contest_tx,
             control_tx,
             judge_event_tx,
             storage_config_tx,
@@ -198,6 +205,7 @@ impl RedisBus {
         let dispatch_tx = self.dispatch_tx.clone();
         let submission_tx = self.submission_tx.clone();
         let run_tx = self.run_tx.clone();
+        let contest_tx = self.contest_tx.clone();
         let control_tx = self.control_tx.clone();
         let judge_event_tx = self.judge_event_tx.clone();
         let storage_config_tx = self.storage_config_tx.clone();
@@ -228,6 +236,7 @@ impl RedisBus {
                         ch.dispatch.as_str(),
                         ch.submission_events.as_str(),
                         ch.run_events.as_str(),
+                        ch.contest_events.as_str(),
                         ch.judge_control.as_str(),
                         ch.judge_events.as_str(),
                         ch.storage_config.as_str(),
@@ -258,6 +267,10 @@ impl RedisBus {
                     } else if channel == ch.run_events {
                         if let Ok(ev) = serde_json::from_str::<CustomRunEvent>(&payload) {
                             let _ = run_tx.send(ev);
+                        }
+                    } else if channel == ch.contest_events {
+                        if let Ok(ev) = serde_json::from_str::<ContestEvent>(&payload) {
+                            let _ = contest_tx.send(ev);
                         }
                     } else if channel == ch.judge_control {
                         if let Ok(cmd) = serde_json::from_str::<JudgeControlCommand>(&payload) {
@@ -299,6 +312,18 @@ impl RedisBus {
             }
         }
         let _ = self.submission_tx.send(ev);
+    }
+
+    pub async fn publish_contest_event(&self, ev: ContestEvent) {
+        if let Some(mut conn) = self.conn.clone() {
+            if let Ok(payload) = serde_json::to_string(&ev) {
+                let res: Result<(), _> = conn.publish(&self.channels.contest_events, payload).await;
+                if res.is_ok() {
+                    return;
+                }
+            }
+        }
+        let _ = self.contest_tx.send(ev);
     }
 
     pub async fn publish_custom_run_event(&self, ev: CustomRunEvent) {

@@ -44,6 +44,7 @@ export default {
     avatarExpired: '你的待审核头像超过 7 天未处理，已自动退回',
     avatarReset: '管理员已重置你的自定义头像',
     packageImported: '完整题目包已导入（题目 #{problem_id}）',
+    clarificationReply: '你在比赛中的提问已得到答复（比赛 #{contest_id}）',
     fallback: '你收到一条新的站内通知',
   },
 }

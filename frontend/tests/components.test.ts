@@ -171,6 +171,27 @@ describe('Core UI & visualization components', () => {
     expect(w.text()).toContain('2.0 MB')
   })
 
+  it('groups TestcaseGrid by subtask and shows earned points', () => {
+    const w = mount(TestcaseGrid, {
+      props: {
+        cases: [
+          { case: 'sub1.01', result: 'accepted', time_ms: 1, memory_kb: 100, subtask: 'sub1', points: 1, max_points: 1 },
+          { case: 'sub1.02', result: 'wrong_answer', time_ms: 2, memory_kb: 100, subtask: 'sub1', points: 0, max_points: 1 },
+          { case: 'sub2.01', result: 'accepted', time_ms: 3, memory_kb: 100, subtask: 'sub2', points: 1, max_points: 1 },
+        ],
+        subtasks: [
+          { key: 'sub1', points: 30, max_points: 30, solved: false, depends_on_met: true },
+          { key: 'sub2', points: 70, max_points: 70, solved: true, depends_on_met: false },
+        ],
+      },
+      global: { plugins: [i18n] },
+    })
+    expect(w.findAll('.subtask-group')).toHaveLength(2)
+    expect(w.text()).toContain('30 / 30')
+    expect(w.text()).toContain('70 / 70')
+    expect(w.text()).toContain('依赖未满足')
+  })
+
   it('renders ActivityHeatmap, RatingChart, and TrendChart with interactive tooltips', async () => {
     const heatmap = mount(ActivityHeatmap, {
       props: {

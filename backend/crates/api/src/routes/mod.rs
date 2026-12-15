@@ -4,11 +4,16 @@ pub mod assets;
 pub mod audit;
 pub mod auth;
 pub mod avatars;
+pub mod clarifications;
+pub mod classes;
 pub mod comments;
 pub mod contests;
 pub mod device_auth;
 pub mod extras;
 pub mod fps;
+pub mod import_zip;
+pub mod importer;
+
 pub mod judges;
 pub mod notifications;
 pub mod packages;
@@ -22,6 +27,7 @@ pub mod solutions;
 pub mod storage_admin;
 pub mod submissions;
 pub mod taxonomy_admin;
+pub mod virtual_contests;
 
 use crate::openapi::ApiDoc;
 use crate::state::AppState;
@@ -45,12 +51,50 @@ pub fn build_router(state: AppState) -> Router {
             get(admin::admin_get_testdata).post(admin::admin_upload_testdata),
         )
         .route(
+            "/api/v1/admin/problems/{id}/testdata/files/{name}",
+            get(admin::admin_get_testdata_file)
+                .put(admin::admin_put_testdata_file)
+                .delete(admin::admin_delete_testdata_file),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/testdata/files/{name}/regenerate",
+            post(admin::admin_regenerate_testdata),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/regen-jobs",
+            get(admin::admin_list_regen_jobs),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/regen-jobs/{job_id}/apply",
+            post(admin::admin_apply_regen_job),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/model-solutions",
+            get(admin::admin_list_model_solutions),
+        )
+        .route(
+            "/api/v1/admin/problems/{id}/model-solutions/{tag}",
+            put(admin::admin_put_model_solution).delete(admin::admin_delete_model_solution),
+        )
+        .route(
             "/api/v1/admin/problems/{id}/spj",
             post(admin::admin_upload_spj),
         )
         .route(
+            "/api/v1/admin/problems/{id}/subtasks",
+            get(admin::admin_get_subtasks).put(admin::admin_put_subtasks),
+        )
+        .route(
             "/api/v1/admin/problems/import/fps",
             post(fps::admin_import_fps),
+        )
+        .route(
+            "/api/v1/admin/problems/import/preview",
+            post(importer::admin_import_preview),
+        )
+        .route(
+            "/api/v1/admin/problems/import/apply",
+            post(importer::admin_import_apply),
         )
         .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES));
 
@@ -459,6 +503,88 @@ pub fn build_router(state: AppState) -> Router {
             "/api/v1/internal/problems/{id}/testdata",
             get(judges::internal_download_testdata),
         )
+        // Classes & homework
+        .route(
+            "/api/v1/classes",
+            get(classes::list_my_classes).post(classes::create_class_route),
+        )
+        .route("/api/v1/classes/join", post(classes::join_class_route))
+        .route(
+            "/api/v1/classes/join/{token}",
+            post(classes::join_class_by_token_route),
+        )
+        .route(
+            "/api/v1/classes/{id}",
+            get(classes::get_class_route)
+                .patch(classes::update_class_route)
+                .delete(classes::delete_class_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/members",
+            get(classes::list_members_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/members/import/preview",
+            post(classes::import_members_preview_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/members/import",
+            post(classes::import_members_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/members/{user_id}",
+            patch(classes::update_member_route).delete(classes::remove_member_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/invite/reset",
+            post(classes::reset_invite_code_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/invite-links",
+            get(classes::list_invite_links_route).post(classes::create_invite_link_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/invite-links/{link_id}",
+            delete(classes::revoke_invite_link_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/co-teachers",
+            get(classes::list_co_teachers_route).post(classes::add_co_teacher_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/co-teachers/{user_id}",
+            delete(classes::remove_co_teacher_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/homeworks",
+            get(classes::list_homeworks_route).post(classes::create_homework_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/homeworks/{hid}",
+            get(classes::get_homework_route)
+                .patch(classes::update_homework_route)
+                .delete(classes::delete_homework_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/homeworks/{hid}/problems",
+            get(classes::list_homework_problems_route).put(classes::set_homework_problems_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/homeworks/{hid}/extensions/{user_id}",
+            put(classes::set_extension_route).delete(classes::delete_extension_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/homeworks/{hid}/matrix",
+            get(classes::homework_matrix_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/export.csv",
+            get(classes::export_class_csv_route),
+        )
+        .route(
+            "/api/v1/classes/{id}/homeworks/{hid}/export.csv",
+            get(classes::export_homework_csv_route),
+        )
         // Contests
         .route("/api/v1/contests", get(contests::list_public_contests))
         .route("/api/v1/contests/{id}", get(contests::get_public_contest))
@@ -485,6 +611,32 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/v1/contests/{id}/submissions",
             get(contests::get_contest_submissions),
+        )
+        .route(
+            "/api/v1/contests/{id}/clarifications",
+            get(clarifications::list_contest_clarifications)
+                .post(clarifications::create_contest_clarification),
+        )
+        .route(
+            "/api/v1/contests/{id}/clarifications/events",
+            get(clarifications::contest_clarification_events),
+        )
+        .route(
+            "/api/v1/contests/{id}/clarifications/{cid}",
+            patch(clarifications::update_contest_clarification),
+        )
+        .route(
+            "/api/v1/contests/{id}/virtual",
+            get(virtual_contests::list_contest_virtual_rounds)
+                .post(virtual_contests::create_contest_virtual_round),
+        )
+        .route(
+            "/api/v1/contests/{id}/virtual/{round_id}/join",
+            post(virtual_contests::join_contest_virtual_round),
+        )
+        .route(
+            "/api/v1/contests/{id}/virtual/{round_id}/scoreboard",
+            get(virtual_contests::get_virtual_round_scoreboard),
         )
         // Submissions & SSE
         .route(

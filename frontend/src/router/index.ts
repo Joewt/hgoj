@@ -46,6 +46,24 @@ const router = createRouter({
           component: () => import('@/views/ProblemListDetailView.vue'),
         },
         {
+          path: 'classes',
+          name: 'classes',
+          meta: { requiresAuth: true, titleKey: 'nav.classes' },
+          component: () => import('@/views/ClassesView.vue'),
+        },
+        {
+          path: 'classes/join/:token',
+          name: 'class-join-token',
+          meta: { requiresAuth: true, titleKey: 'nav.classes' },
+          component: () => import('@/views/ClassesView.vue'),
+        },
+        {
+          path: 'classes/:id',
+          name: 'class-detail',
+          meta: { requiresAuth: true, titleKey: 'nav.classes' },
+          component: () => import('@/views/ClassDetailView.vue'),
+        },
+        {
           path: 'contests',
           name: 'contests',
           meta: { titleKey: 'nav.contests' },
@@ -215,14 +233,26 @@ const router = createRouter({
         {
           path: 'problems',
           name: 'admin-problems',
-          meta: { requiresAdmin: true, titleKey: 'admin.menu.problems' },
+          meta: { requiresTeacherOrAdmin: true, titleKey: 'admin.menu.problems' },
           component: () => import('@/views/admin/AdminProblemsView.vue'),
         },
         {
           path: 'problems/:id/data',
           name: 'admin-problem-data',
-          meta: { requiresAdmin: true, titleKey: 'admin.menu.problems' },
+          meta: { requiresTeacherOrAdmin: true, titleKey: 'admin.menu.problems' },
           component: () => import('@/views/admin/AdminProblemDataView.vue'),
+        },
+        {
+          path: 'classes',
+          name: 'admin-classes',
+          meta: { requiresTeacherOrAdmin: true, titleKey: 'admin.menu.classes' },
+          component: () => import('@/views/admin/AdminClassesView.vue'),
+        },
+        {
+          path: 'classes/:id',
+          name: 'admin-class-detail',
+          meta: { requiresTeacherOrAdmin: true, titleKey: 'admin.menu.classes' },
+          component: () => import('@/views/admin/AdminClassDetailView.vue'),
         },
         {
           path: 'taxonomy',

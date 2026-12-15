@@ -1,0 +1,16 @@
+export default {
+  title: '作业详情',
+  due: '截止时间',
+  start: '开始时间',
+  lateAllowed: '允许补交（计入补交列）',
+  lateForbidden: '已截止，不接收补交',
+  problems: '作业题目',
+  points: '分值',
+  open: '开始作答',
+  notStarted: '作业尚未开始',
+  closed: '作业已截止',
+  personalDue: '我的截止时间',
+  noProblems: '作业暂无题目',
+  backToClass: '返回班级',
+  status: { notStarted: '未开始', open: '进行中', closed: '已截止', late: '补交期' },
+}

@@ -136,7 +136,15 @@ pub async fn internal_download_testdata(
         .and_then(|v| v.to_str().ok())
         .map(|s| s.trim().trim_matches('"').to_string());
 
-    let current_sha = match problem.testdata_sha256 {
+    let sidecar_sha = {
+        let dir = dir.clone();
+        tokio::task::spawn_blocking(move || crate::testdata_bundle::read_version_sidecar(&dir))
+            .await
+            .ok()
+            .flatten()
+    };
+    let db_sha = problem.testdata_sha256.clone();
+    let current_sha = match sidecar_sha.clone().or(db_sha) {
         Some(ref sha) if !sha.is_empty() => Some(sha.clone()),
         _ => {
             let dir_clone = dir.clone();
@@ -162,12 +170,22 @@ pub async fn internal_download_testdata(
         }
     }
 
-    let (zip_bytes, sha256) = tokio::task::spawn_blocking(move || build_problem_testdata_zip(&dir))
-        .await
-        .map_err(|e| AppError::Internal(e.to_string()))??;
+    let zip_dir = dir.clone();
+    let (zip_bytes, sha256) =
+        tokio::task::spawn_blocking(move || build_problem_testdata_zip(&zip_dir))
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))??;
 
     if current_sha.as_deref() != Some(sha256.as_str()) {
         let _ = update_problem_testdata_sha256(&state.pool, problem_id, &sha256).await;
+    }
+    {
+        let dir = dir.clone();
+        let sha = sha256.clone();
+        let _ = tokio::task::spawn_blocking(move || {
+            crate::testdata_bundle::write_version_sidecar(&dir, Some(&sha))
+        })
+        .await;
     }
 
     let mut resp = (StatusCode::OK, zip_bytes).into_response();

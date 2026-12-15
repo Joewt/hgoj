@@ -3,6 +3,7 @@ export default {
   problems: 'Problems',
   lists: 'Lists',
   contests: 'Contests',
+  classes: 'Classes',
   discussions: 'Discuss',
   community: 'Community',
   myComments: 'My comments',

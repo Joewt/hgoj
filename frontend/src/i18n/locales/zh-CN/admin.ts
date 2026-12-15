@@ -16,6 +16,7 @@ export default {
     problems: '题目与数据',
     taxonomy: '分类与标签',
     problemLists: '专题与题单',
+    classes: '教学班级',
     contests: '比赛管理',
     plagiarism: '代码查重',
     users: '用户管理',

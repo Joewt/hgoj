@@ -527,8 +527,8 @@ pub async fn list_contest_problems(
             p.time_limit_ms,
             p.memory_limit_kb,
             p.is_special_judge,
-            (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id AND s.result = 'accepted') AS accepted_count,
-            (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id) AS submission_count
+            (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id AND s.result = 'accepted' AND s.virtual_round_id IS NULL) AS accepted_count,
+            (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id AND s.virtual_round_id IS NULL) AS submission_count
         FROM contest_problems cp
         JOIN problems p ON p.id = cp.problem_id
         WHERE cp.contest_id = $1
@@ -558,8 +558,8 @@ pub async fn get_contest_problem_by_label(
             p.time_limit_ms,
             p.memory_limit_kb,
             p.is_special_judge,
-            (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id AND s.result = 'accepted') AS accepted_count,
-            (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id) AS submission_count
+            (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id AND s.result = 'accepted' AND s.virtual_round_id IS NULL) AS accepted_count,
+            (SELECT COUNT(*) FROM submissions s WHERE s.contest_id = cp.contest_id AND s.problem_id = cp.problem_id AND s.virtual_round_id IS NULL) AS submission_count
         FROM contest_problems cp
         JOIN problems p ON p.id = cp.problem_id
         WHERE cp.contest_id = $1 AND upper(cp.label) = upper($2)
@@ -741,6 +741,8 @@ struct ContestSubAggRow {
     status: SubmissionStatus,
     result: Option<JudgeResult>,
     pass_rate: Option<f64>,
+    score: Option<f64>,
+    score_max: Option<i32>,
     queued_at: DateTime<Utc>,
 }
 
@@ -751,21 +753,49 @@ pub async fn compute_scoreboard(
     viewer_is_manager: bool,
     preview_frozen: bool,
 ) -> Result<ScoreboardResponse, sqlx::Error> {
+    compute_scoreboard_window(
+        pool,
+        contest,
+        viewer_is_manager,
+        preview_frozen,
+        contest.start_at,
+        contest.end_at,
+        None,
+    )
+    .await
+}
+
+/// Compute a scoreboard for an explicit window. `virtual_round_id = Some(id)` restricts
+/// submissions to that virtual round; `None` excludes every virtual submission.
+#[allow(clippy::too_many_arguments)]
+pub async fn compute_scoreboard_window(
+    pool: &PgPool,
+    contest: &ContestRow,
+    viewer_is_manager: bool,
+    preview_frozen: bool,
+    window_start: DateTime<Utc>,
+    window_end: DateTime<Utc>,
+    virtual_round_id: Option<i64>,
+) -> Result<ScoreboardResponse, sqlx::Error> {
     let problems = list_contest_problems(pool, contest.id).await?;
-    let participants = list_contest_participants(pool, contest.id).await?;
-    let overrides: HashMap<i64, ScoreboardParticipantOverride> = participants
-        .into_iter()
-        .map(|p| {
-            (
-                p.user_id,
-                ScoreboardParticipantOverride {
-                    is_starred: p.is_starred,
-                    is_disqualified: p.is_disqualified,
-                    remark: p.remark,
-                },
-            )
-        })
-        .collect();
+    let overrides: HashMap<i64, ScoreboardParticipantOverride> = if virtual_round_id.is_some() {
+        HashMap::new()
+    } else {
+        list_contest_participants(pool, contest.id)
+            .await?
+            .into_iter()
+            .map(|p| {
+                (
+                    p.user_id,
+                    ScoreboardParticipantOverride {
+                        is_starred: p.is_starred,
+                        is_disqualified: p.is_disqualified,
+                        remark: p.remark,
+                    },
+                )
+            })
+            .collect()
+    };
 
     let raw_subs = sqlx::query_as::<_, ContestSubAggRow>(
         r#"
@@ -779,19 +809,23 @@ pub async fn compute_scoreboard(
             s.status,
             s.result,
             s.pass_rate::float8 AS pass_rate,
+            s.score::float8 AS score,
+            s.score_max,
             s.queued_at
         FROM submissions s
         JOIN users u ON u.id = s.user_id
         WHERE s.contest_id = $1
           AND s.status <> 'failed'
+          AND s.virtual_round_id IS NOT DISTINCT FROM $4
           AND s.queued_at >= $2
           AND s.queued_at <= $3
         ORDER BY s.queued_at ASC, s.id ASC
         "#,
     )
     .bind(contest.id)
-    .bind(contest.start_at)
-    .bind(contest.end_at)
+    .bind(window_start)
+    .bind(window_end)
+    .bind(virtual_round_id)
     .fetch_all(pool)
     .await?;
 
@@ -816,22 +850,31 @@ pub async fn compute_scoreboard(
             status: s.status,
             result: s.result,
             pass_rate: s.pass_rate,
+            score: s.score,
+            score_max: s.score_max,
             queued_at: s.queued_at,
         })
         .collect();
 
     let now = Utc::now();
+    let is_virtual = virtual_round_id.is_some();
+    let effective_unfrozen_at = if is_virtual {
+        (now > window_end).then_some(window_end)
+    } else {
+        contest.unfrozen_at
+    };
     let out = compute_scoreboard_pure(&ScoreboardComputeParams {
         scoring_rule: contest.scoring_rule,
         rule_config: &contest.rule_config,
-        start_at: contest.start_at,
-        end_at: contest.end_at,
+        start_at: window_start,
+        end_at: window_end,
         freeze_minutes: contest.freeze_minutes,
-        unfrozen_at: contest.unfrozen_at,
+        unfrozen_at: effective_unfrozen_at,
         created_by: contest.created_by,
         now,
         viewer_is_manager,
         preview_frozen,
+        is_virtual,
         problems: &prob_metas,
         overrides: &overrides,
         submissions: &sub_inputs,
@@ -854,7 +897,7 @@ pub async fn compute_scoreboard(
         is_frozen: out.is_frozen,
         scoreboard_hidden: out.scoreboard_hidden,
         freeze_at: out.freeze_at,
-        unfrozen_at: contest.unfrozen_at,
+        unfrozen_at: effective_unfrozen_at,
         is_manager_live_view: out.is_manager_live_view,
         server_time: now,
         total_official_count: out.total_official_count,

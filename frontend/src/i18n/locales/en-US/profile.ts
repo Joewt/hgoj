@@ -94,6 +94,7 @@ export default {
     cell: '{date}: {count} submissions',
   },
   menu: {
+    classes: 'Classes',
     navLabel: 'Personal center navigation',
     groupMine: 'Mine',
     groupSettings: 'Settings',

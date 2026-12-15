@@ -21,6 +21,13 @@ export default {
     addFailed: '加入失败',
     removeFailed: '移出失败',
   },
+  askJury: {
+    open: '向裁判提问',
+    title: '向裁判提问',
+    submit: '提交提问',
+    sent: '提问已提交',
+    failed: '提问失败',
+  },
   layout: {
     stack: '切换上下布局',
     split: '切换左右分栏',

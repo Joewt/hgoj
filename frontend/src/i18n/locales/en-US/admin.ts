@@ -16,6 +16,7 @@ export default {
     problems: 'Problems & Data',
     taxonomy: 'Sections & Tags',
     problemLists: 'Lists',
+    classes: 'Classes',
     contests: 'Contests',
     plagiarism: 'Plagiarism',
     users: 'Users',

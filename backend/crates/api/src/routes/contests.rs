@@ -63,6 +63,7 @@ pub struct ScoreboardQuery {
 pub struct ContestSubmissionsQuery {
     pub user_id: Option<i64>,
     pub problem_id: Option<i64>,
+    pub virtual_round_id: Option<i64>,
     pub page: Option<i64>,
     pub page_size: Option<i64>,
 }
@@ -73,6 +74,13 @@ pub struct ContestDetailResponse {
     pub server_time: DateTime<Utc>,
     pub can_manage: bool,
     pub has_access: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub virtual_round: Option<hgoj_db::virtual_contests::VirtualRoundRow>,
+}
+
+#[derive(Debug, Deserialize, IntoParams, ToSchema)]
+pub struct ContestDetailQuery {
+    pub virtual_round_id: Option<i64>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -230,13 +238,14 @@ pub async fn list_public_contests(
     get,
     path = "/api/v1/contests/{id}",
     tag = "Contests",
-    params(("id" = i64, Path, description = "Contest ID")),
+    params(("id" = i64, Path, description = "Contest ID"), ContestDetailQuery),
     responses((status = 200, body = ContestDetailResponse))
 )]
 pub async fn get_public_contest(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(query): Query<ContestDetailQuery>,
 ) -> ApiResult<Json<ContestDetailResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
     let is_admin = ctx
@@ -256,11 +265,24 @@ pub async fn get_public_contest(
         .unwrap_or(false);
     let has_access = user_has_contest_access(&contest, ctx.user.as_ref(), ctx.session.as_ref());
 
+    let virtual_round = match query.virtual_round_id {
+        Some(round_id) => {
+            let round =
+                hgoj_db::virtual_contests::get_virtual_round(&state.pool, round_id, viewer_id)
+                    .await?
+                    .filter(|r| r.contest_id == id)
+                    .ok_or_else(|| AppError::not_found("虚拟赛场次不存在"))?;
+            Some(round)
+        }
+        None => None,
+    };
+
     Ok(Json(ContestDetailResponse {
         contest,
         server_time: Utc::now(),
         can_manage,
         has_access,
+        virtual_round,
     }))
 }
 
@@ -387,9 +409,21 @@ pub async fn get_contest_problem_detail(
         );
     }
 
-    let (cp, problem) = get_contest_problem_by_label(&state.pool, id, &label)
+    let (cp, mut problem) = get_contest_problem_by_label(&state.pool, id, &label)
         .await?
         .ok_or_else(|| AppError::not_found("赛题不存在"))?;
+    if let Some(user) = ctx.user.as_ref() {
+        if !can_manage
+            && hgoj_db::virtual_contests::user_active_virtual_round_for_contest(
+                &state.pool,
+                user.id,
+                id,
+            )
+            .await?
+        {
+            problem.solutions_locked = true;
+        }
+    }
 
     Ok(Json(ContestProblemDetailResponse {
         contest_id: id,
@@ -706,6 +740,60 @@ pub async fn get_contest_submissions(
         query.user_id
     };
 
+    let mut virtual_round_id = None;
+    let mut user_filter = user_filter;
+    if let Some(req_rid) = query.virtual_round_id {
+        let round = hgoj_db::virtual_contests::get_virtual_round(&state.pool, req_rid, viewer_id)
+            .await?
+            .filter(|r| r.contest_id == id)
+            .ok_or_else(|| AppError::not_found("虚拟赛场次不存在"))?;
+        virtual_round_id = Some(round.id);
+        let round_running = Utc::now() <= round.end_at;
+        if round_running && !can_manage && !round.is_member {
+            return Ok(Json(PaginatedResponse {
+                items: vec![],
+                total: 0,
+                page: 1,
+                page_size: 20,
+            }));
+        }
+        if round_running && !can_manage {
+            match viewer_id {
+                Some(uid) => {
+                    if let Some(req_uid) = query.user_id {
+                        if req_uid != uid {
+                            return Ok(Json(PaginatedResponse {
+                                items: vec![],
+                                total: 0,
+                                page: 1,
+                                page_size: 20,
+                            }));
+                        }
+                    }
+                    user_filter = Some(uid);
+                }
+                None => {
+                    return Ok(Json(PaginatedResponse {
+                        items: vec![],
+                        total: 0,
+                        page: 1,
+                        page_size: 20,
+                    }));
+                }
+            }
+        }
+    } else if let Some(uid) = viewer_id {
+        if !can_manage {
+            if let Some(round) =
+                hgoj_db::virtual_contests::active_virtual_round_for_user(&state.pool, id, uid)
+                    .await?
+            {
+                virtual_round_id = Some(round.id);
+                user_filter = Some(uid);
+            }
+        }
+    }
+
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
 
@@ -722,6 +810,7 @@ pub async fn get_contest_submissions(
             status: None,
             result: None,
             query: None,
+            virtual_round_id,
             page,
             page_size,
         },

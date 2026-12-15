@@ -11,6 +11,10 @@ use hgoj_db::judges::{
     increment_judge_node_stats, mark_judge_node_offline, mark_stale_judge_nodes_offline,
     upsert_judge_node_online, verify_judge_token_hash,
 };
+use hgoj_db::model_solutions::{
+    claim_next_regen_job, fail_regen_job, finish_regen_job, reclaim_regen_jobs_for_node,
+    recover_stale_regen_jobs, requeue_regen_by_token,
+};
 use hgoj_db::plagiarism::{fetch_candidate_ac_sources, upsert_similarity_match};
 use hgoj_db::problems::recalculate_all_problem_counts;
 use hgoj_db::submissions::{
@@ -22,7 +26,7 @@ use hgoj_domain::{
     compute_similarity_pct, CustomRunDispatchPayload, CustomRunEvent, DispatchHint, HubToJudge,
     JudgeControlCommand, JudgeJobType, JudgeNodeMetrics, JudgeNodeRuntime, JudgeNodeStatus,
     JudgeResult, JudgeToHub, RunningJobSnapshot, SubmissionDispatchPayload, SubmissionEvent,
-    SubmissionStatus,
+    SubmissionStatus, TestdataRegenDispatchPayload,
 };
 use rand::RngExt;
 use sha2::{Digest, Sha256};
@@ -392,6 +396,16 @@ impl JudgeHub {
             _ => {}
         }
 
+        let mut need_dispatch_regen = false;
+        match recover_stale_regen_jobs(&self.inner.pool, &alive_nodes).await {
+            Ok(requeued) if requeued > 0 => {
+                warn!(requeued, "Reclaimed stale testdata regen jobs");
+                need_dispatch_regen = true;
+            }
+            Err(e) => error!(error = %e, "Failed to reclaim stale testdata regen jobs"),
+            _ => {}
+        }
+
         // Sweep for any queued items that might have missed a Redis publish during a Redis restart
         if !need_dispatch_sub && !alive_nodes.is_empty() {
             if let Ok(true) = has_queued_submissions(&self.inner.pool).await {
@@ -425,6 +439,18 @@ impl JudgeHub {
                     testdata_sha256: None,
                     language_id: None,
                     priority: 15,
+                })
+                .await;
+        }
+        if need_dispatch_regen {
+            self.inner
+                .redis
+                .publish_dispatch(DispatchHint {
+                    job_type: JudgeJobType::TestdataRegen,
+                    problem_id: None,
+                    testdata_sha256: None,
+                    language_id: None,
+                    priority: 5,
                 })
                 .await;
         }
@@ -588,6 +614,8 @@ impl JudgeHub {
                         spj_sha256: job.spj_sha256,
                         testdata_sha256: job.testdata_sha256,
                         judge_attempts: job.judge_attempts,
+                        scoring_mode: job.scoring_mode,
+                        subtasks: job.subtasks,
                     };
 
                     {
@@ -625,6 +653,9 @@ impl JudgeHub {
                             time_ms: None,
                             memory_kb: None,
                             pass_rate: None,
+                            score: None,
+                            score_max: None,
+                            subtask_scores: vec![],
                             judge_detail: vec![],
                             compile_output: None,
                             runtime_output: None,
@@ -709,9 +740,73 @@ impl JudgeHub {
                     continue;
                 }
                 Ok(None) => {
-                    // Both queues empty
-                    self.release_slot_and_flight(&node_id, None).await;
-                    return;
+                    // Priority 3: asynchronous testdata regeneration.
+                    match claim_next_regen_job(
+                        &self.inner.pool,
+                        &node_id,
+                        &self.inner.api_instance_id,
+                        &dispatch_token,
+                        &supported_langs,
+                    )
+                    .await
+                    {
+                        Ok(Some(job)) => {
+                            let job_id = job.id;
+                            let payload = TestdataRegenDispatchPayload {
+                                id: job.id,
+                                problem_id: job.problem_id,
+                                input_name: job.input_name,
+                                language_id: job.language_id,
+                                source: job.source,
+                                time_limit_ms: job.time_limit_ms,
+                                memory_limit_kb: job.memory_limit_kb,
+                                testdata_sha256: job.testdata_sha256,
+                                judge_attempts: job.judge_attempts,
+                                max_output_bytes: 16 * 1024 * 1024,
+                            };
+                            {
+                                let mut guard = self.inner.nodes.write().await;
+                                if let Some(node) = guard.get_mut(&node_id) {
+                                    node.in_flight.insert(
+                                        (JudgeJobType::TestdataRegen, job_id),
+                                        dispatch_token.clone(),
+                                    );
+                                }
+                            }
+                            if tx
+                                .send(HubToJudge::DispatchTestdataRegen {
+                                    dispatch_token: dispatch_token.clone(),
+                                    job: payload,
+                                })
+                                .is_err()
+                            {
+                                self.release_slot_and_flight(
+                                    &node_id,
+                                    Some((JudgeJobType::TestdataRegen, job_id)),
+                                )
+                                .await;
+                                let _ = requeue_regen_by_token(
+                                    &self.inner.pool,
+                                    job_id,
+                                    &dispatch_token,
+                                )
+                                .await;
+                                return;
+                            }
+                            self.publish_node_rt_update(&node_id).await;
+                            continue;
+                        }
+                        Ok(None) => {
+                            // All queues empty
+                            self.release_slot_and_flight(&node_id, None).await;
+                            return;
+                        }
+                        Err(e) => {
+                            error!(error = %e, "Failed to claim next testdata regen job");
+                            self.release_slot_and_flight(&node_id, None).await;
+                            return;
+                        }
+                    }
                 }
                 Err(e) => {
                     error!(error = %e, "Failed to claim next custom run");
@@ -1017,6 +1112,10 @@ impl JudgeHub {
                             requeue_custom_run_by_token(&self.inner.pool, job_id, &dispatch_token)
                                 .await;
                     }
+                    JudgeJobType::TestdataRegen => {
+                        let _ =
+                            requeue_regen_by_token(&self.inner.pool, job_id, &dispatch_token).await;
+                    }
                 }
                 self.publish_node_rt_update(node_id).await;
                 self.inner
@@ -1050,6 +1149,9 @@ impl JudgeHub {
                             time_ms: None,
                             memory_kb: None,
                             pass_rate: None,
+                            score: None,
+                            score_max: None,
+                            subtask_scores: vec![],
                             judge_detail: details,
                             compile_output: None,
                             runtime_output: None,
@@ -1085,6 +1187,9 @@ impl JudgeHub {
                         memory_kb: outcome.memory_kb,
                         pass_rate: outcome.pass_rate,
                         judge_detail: outcome.judge_detail.clone(),
+                        score: outcome.score,
+                        score_max: outcome.score_max,
+                        subtask_scores: outcome.subtasks.clone(),
                         compile_output: outcome.compile_output.clone(),
                         runtime_output: outcome.runtime_output.clone(),
                         error_message: outcome.error_message.clone(),
@@ -1121,6 +1226,9 @@ impl JudgeHub {
                                 time_ms: Some(outcome.time_ms),
                                 memory_kb: Some(outcome.memory_kb),
                                 pass_rate: outcome.pass_rate,
+                                score: Some(outcome.score),
+                                score_max: Some(outcome.score_max),
+                                subtask_scores: outcome.subtasks,
                                 judge_detail: outcome.judge_detail,
                                 compile_output: outcome.compile_output,
                                 runtime_output: outcome.runtime_output,
@@ -1131,7 +1239,14 @@ impl JudgeHub {
                             })
                             .await;
 
-                        if is_ac {
+                        if let Some(rid) = meta.virtual_round_id {
+                            self.inner
+                                .redis
+                                .del_kv(&format!("hgoj:vscoreboard:{rid}"))
+                                .await;
+                        }
+
+                        if is_ac && meta.virtual_round_id.is_none() {
                             if let Err(e) = hgoj_db::points::award_submission_ac_points(
                                 &self.inner.pool,
                                 &meta,
@@ -1148,7 +1263,7 @@ impl JudgeHub {
                             }
                         }
 
-                        if is_ac && self.inner.sim_enabled {
+                        if is_ac && self.inner.sim_enabled && meta.virtual_round_id.is_none() {
                             let _ = self.inner.sim_tx.try_send(SimTask {
                                 submission_id,
                                 user_id: meta.user_id,
@@ -1260,6 +1375,41 @@ impl JudgeHub {
                 self.publish_node_rt_update(node_id).await;
                 self.try_dispatch_all().await;
             }
+            JudgeToHub::TestdataRegenFinished {
+                job_id,
+                dispatch_token,
+                outcome,
+            } => {
+                self.release_slot_and_flight(node_id, Some((JudgeJobType::TestdataRegen, job_id)))
+                    .await;
+                let persisted = finish_regen_job(
+                    &self.inner.pool,
+                    job_id,
+                    &dispatch_token,
+                    outcome.result,
+                    outcome.time_ms,
+                    outcome.memory_kb,
+                    outcome.output.as_deref(),
+                    outcome.error_message.as_deref(),
+                )
+                .await;
+                if let Err(e) = persisted {
+                    error!(job_id, error = %e, "Failed to persist testdata regen result");
+                    let _ = fail_regen_job(
+                        &self.inner.pool,
+                        job_id,
+                        Some(&dispatch_token),
+                        "保存造数据结果失败",
+                    )
+                    .await;
+                }
+                self.inner
+                    .redis
+                    .publish_judge_event(format!("regen:{job_id}"))
+                    .await;
+                self.publish_node_rt_update(node_id).await;
+                self.try_dispatch_all().await;
+            }
             JudgeToHub::CacheUpdated {
                 problem_id,
                 testdata_sha256,
@@ -1322,6 +1472,17 @@ impl JudgeHub {
             }
         }
 
+        let mut requeued_regen = 0;
+        if let Ok((rq, failed)) =
+            reclaim_regen_jobs_for_node(&self.inner.pool, node_id, &self.inner.api_instance_id, 3)
+                .await
+        {
+            requeued_regen = rq;
+            if rq > 0 || failed > 0 {
+                warn!(node_id = %node_id, requeued = rq, failed, "Reclaimed testdata regen jobs from disconnected judge");
+            }
+        }
+
         self.inner
             .redis
             .publish_judge_event(format!("offline:{}", node_id))
@@ -1348,6 +1509,18 @@ impl JudgeHub {
                     testdata_sha256: None,
                     language_id: None,
                     priority: 15,
+                })
+                .await;
+        }
+        if requeued_regen > 0 {
+            self.inner
+                .redis
+                .publish_dispatch(DispatchHint {
+                    job_type: JudgeJobType::TestdataRegen,
+                    problem_id: None,
+                    testdata_sha256: None,
+                    language_id: None,
+                    priority: 5,
                 })
                 .await;
         }

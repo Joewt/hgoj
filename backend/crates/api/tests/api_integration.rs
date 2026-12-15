@@ -212,6 +212,45 @@ impl TestClient {
         self.raw(Method::DELETE, path, None).await
     }
 
+    async fn put_with_headers(
+        &mut self,
+        path: &str,
+        body: &str,
+        headers: &[(&str, &str)],
+    ) -> Response {
+        let url = format!("{}{}", self.base_url, path);
+        let mut req = self
+            .http
+            .request(Method::PUT, &url)
+            .header("x-csrf-token", &self.csrf)
+            .header("origin", &self.origin)
+            .header("content-type", "text/plain")
+            .body(body.to_string());
+        if let Some(ref sid) = self.sid {
+            req = req.header("cookie", format!("hgoj_sid={}", sid));
+        }
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        req.send().await.unwrap()
+    }
+
+    async fn delete_with_headers(&mut self, path: &str, headers: &[(&str, &str)]) -> Response {
+        let url = format!("{}{}", self.base_url, path);
+        let mut req = self
+            .http
+            .request(Method::DELETE, &url)
+            .header("x-csrf-token", &self.csrf)
+            .header("origin", &self.origin);
+        if let Some(ref sid) = self.sid {
+            req = req.header("cookie", format!("hgoj_sid={}", sid));
+        }
+        for (k, v) in headers {
+            req = req.header(*k, *v);
+        }
+        req.send().await.unwrap()
+    }
+
     async fn post_multipart_file(
         &mut self,
         path: &str,
@@ -451,7 +490,6 @@ async fn rbac_matrix_and_hidden_problem_anti_leak_guardrail() {
     for path in [
         "/api/v1/admin/overview",
         "/api/v1/admin/users",
-        "/api/v1/admin/problems",
         "/api/v1/admin/settings",
         "/api/v1/admin/judges/overview",
         "/api/v1/admin/points/config",
@@ -472,7 +510,6 @@ async fn rbac_matrix_and_hidden_problem_anti_leak_guardrail() {
     for path in [
         "/api/v1/admin/overview",
         "/api/v1/admin/users",
-        "/api/v1/admin/problems",
         "/api/v1/admin/settings",
     ] {
         let r = teacher.get(path).await;
@@ -482,6 +519,12 @@ async fn rbac_matrix_and_hidden_problem_anti_leak_guardrail() {
             "teacher should get 403 on {path}"
         );
     }
+
+    // v3.23.0: teachers may list/create/edit problems they own.
+    assert_eq!(
+        teacher.get("/api/v1/admin/problems").await.status(),
+        StatusCode::OK
+    );
 
     // Admin creates visible problem P_pub and hidden problem P_hid
     let p_pub: Value = admin
@@ -740,6 +783,33 @@ async fn problems_taxonomy_testdata_fps_submissions_source_isolation_and_rejudge
         .unwrap();
     assert_eq!(td_info["test_case_count"], 1);
 
+    let subtasks_url = format!("/api/v1/admin/problems/{pid}/subtasks");
+    let saved = admin
+        .put(
+            &subtasks_url,
+            json!({"subtasks": [{"key": "A", "points": 100, "cases": ["01"]}]}),
+        )
+        .await;
+    assert_eq!(saved.status(), StatusCode::OK);
+    let got: Value = admin.get(&subtasks_url).await.json().await.unwrap();
+    assert_eq!(got["subtasks"][0]["key"], "A");
+    assert_eq!(got["subtasks"][0]["cases"][0], "01");
+
+    let unassigned = admin
+        .put(
+            &subtasks_url,
+            json!({"subtasks": [{"key": "A", "points": 100, "cases": ["missing"]}]}),
+        )
+        .await;
+    assert_eq!(unassigned.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let empty_cases = admin
+        .put(
+            &subtasks_url,
+            json!({"subtasks": [{"key": "A", "points": 100, "cases": []}]}),
+        )
+        .await;
+    assert_eq!(empty_cases.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
     let td_dl = admin
         .get(&format!("/api/v1/admin/problems/{pid}/testdata/download"))
         .await;
@@ -848,7 +918,13 @@ async fn problems_taxonomy_testdata_fps_submissions_source_isolation_and_rejudge
                 result: JudgeResult::Accepted,
                 time_ms: 8,
                 memory_kb: 1024,
+                subtask: None,
+                points: None,
+                max_points: None,
             }],
+            score: 100.0,
+            score_max: 100,
+            subtask_scores: vec![],
             compile_output: None,
             runtime_output: None,
             error_message: None,
@@ -3432,4 +3508,1186 @@ async fn site_default_theme_admin_read_write_and_validation() {
         )
         .await;
     assert_eq!(restored.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn contest_clarifications_visibility_timing_rate_limit_and_withdraw() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "clar_admin", UserRole::Admin).await;
+    let (_tid, teacher_u, teacher_p) = seed_user(&server, "clar_teacher", UserRole::Teacher).await;
+    let (_u1, user1_u, user1_p) = seed_user(&server, "clar_u1", UserRole::User).await;
+    let (_u2, _user2_u, user2_p) = seed_user(&server, "clar_u2", UserRole::User).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_u, &teacher_p).await;
+    let mut user1 = TestClient::new(&server);
+    user1.login(&user1_u, &user1_p).await;
+    let mut user2 = TestClient::new(&server);
+    user2.login(&_user2_u, &user2_p).await;
+
+    let problem: Value = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("ClarProblem"),
+                "statement_md": "sum",
+                "sample_input": "1 2",
+                "sample_output": "3",
+                "difficulty": 100,
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let pid = problem["id"].as_i64().unwrap();
+
+    let now = Utc::now();
+    let contest: Value = teacher
+        .post(
+            "/api/v1/admin/contests",
+            json!({
+                "title": uniq("ClarContest"),
+                "start_at": (now - Duration::minutes(10)).to_rfc3339(),
+                "end_at": (now + Duration::hours(2)).to_rfc3339(),
+                "scoring_rule": "acm",
+                "is_public": true,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let cid = contest["id"].as_i64().unwrap();
+    let attach = teacher
+        .put(
+            &format!("/api/v1/admin/contests/{cid}/problems"),
+            json!({ "problems": [{ "problem_id": pid, "label": "A", "ordinal": 0, "score": 100 }] }),
+        )
+        .await;
+    assert_eq!(attach.status(), StatusCode::OK);
+
+    // Cross-contest problem is rejected.
+    let other_pid = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("OtherProblem"),
+                "statement_md": "x",
+                "difficulty": 100,
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json::<Value>()
+        .await
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let cross = user1
+        .post(
+            &format!("/api/v1/contests/{cid}/clarifications"),
+            json!({ "question_md": "are samples enough?", "problem_id": other_pid }),
+        )
+        .await;
+    assert_eq!(cross.status(), StatusCode::BAD_REQUEST);
+
+    let created: Value = user1
+        .post(
+            &format!("/api/v1/contests/{cid}/clarifications"),
+            json!({ "question_md": "Is the answer 64-bit?", "label": "A" }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let clar_id = created["id"].as_i64().unwrap();
+    assert_eq!(created["is_private"], false);
+
+    let public_list: Value = user2
+        .get(&format!("/api/v1/contests/{cid}/clarifications"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(public_list["items"].as_array().unwrap().len(), 1);
+
+    // Manager makes it private: only asker and managers can see it afterwards.
+    let hidden = teacher
+        .patch(
+            &format!("/api/v1/contests/{cid}/clarifications/{clar_id}"),
+            json!({ "is_private": true }),
+        )
+        .await;
+    assert_eq!(hidden.status(), StatusCode::OK);
+    let user2_list: Value = user2
+        .get(&format!("/api/v1/contests/{cid}/clarifications"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(user2_list["items"].as_array().unwrap().len(), 0);
+    for client in [&mut user1, &mut teacher, &mut admin] {
+        let list: Value = client
+            .get(&format!("/api/v1/contests/{cid}/clarifications"))
+            .await
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(list["items"].as_array().unwrap().len(), 1);
+    }
+
+    // Answer -> notification + answer visible to asker.
+    let answered = teacher
+        .patch(
+            &format!("/api/v1/contests/{cid}/clarifications/{clar_id}"),
+            json!({ "answer_md": "Yes, use **long long**." }),
+        )
+        .await;
+    assert_eq!(answered.status(), StatusCode::OK);
+    let mine: Value = user1
+        .get(&format!("/api/v1/contests/{cid}/clarifications"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(mine["items"][0]["answer_md"], "Yes, use **long long**.");
+
+    // Rate limit: 5 per 60 seconds per user.
+    for i in 0..4 {
+        let r = user1
+            .post(
+                &format!("/api/v1/contests/{cid}/clarifications"),
+                json!({ "question_md": format!("q{i}") }),
+            )
+            .await;
+        assert_eq!(r.status(), StatusCode::CREATED);
+    }
+    let limited = user1
+        .post(
+            &format!("/api/v1/contests/{cid}/clarifications"),
+            json!({ "question_md": "one too many" }),
+        )
+        .await;
+    assert_eq!(limited.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // Withdraw own question; others cannot withdraw it.
+    let withdraw = user1
+        .patch(
+            &format!("/api/v1/contests/{cid}/clarifications/{clar_id}"),
+            json!({ "withdraw": true }),
+        )
+        .await;
+    assert_eq!(withdraw.status(), StatusCode::OK);
+    // Others probing or trying to withdraw a private clarification get 404 (no ID oracle).
+    let denied = user2
+        .patch(
+            &format!("/api/v1/contests/{cid}/clarifications/{clar_id}"),
+            json!({ "withdraw": true }),
+        )
+        .await;
+    assert_eq!(denied.status(), StatusCode::NOT_FOUND);
+
+    // Ended contest is read-only for questions.
+    let ended: Value = teacher
+        .post(
+            "/api/v1/admin/contests",
+            json!({
+                "title": uniq("EndedContest"),
+                "start_at": (now - Duration::hours(3)).to_rfc3339(),
+                "end_at": (now - Duration::hours(1)).to_rfc3339(),
+                "scoring_rule": "acm",
+                "is_public": true,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let closed = user1
+        .post(
+            &format!("/api/v1/contests/{}/clarifications", ended["id"]),
+            json!({ "question_md": "late question" }),
+        )
+        .await;
+    assert_eq!(closed.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn virtual_round_isolated_from_counts_status_points_and_official_scoreboard() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "virt_admin", UserRole::Admin).await;
+    let (_u1, user1_u, user1_p) = seed_user(&server, "virt_u1", UserRole::User).await;
+    let (_u2, user2_u, user2_p) = seed_user(&server, "virt_u2", UserRole::User).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut user1 = TestClient::new(&server);
+    user1.login(&user1_u, &user1_p).await;
+    let mut user2 = TestClient::new(&server);
+    user2.login(&user2_u, &user2_p).await;
+
+    let problem: Value = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": uniq("VirtProblem"),
+                "statement_md": "sum",
+                "sample_input": "1 2",
+                "sample_output": "3",
+                "difficulty": 100,
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let pid = problem["id"].as_i64().unwrap();
+    let now = Utc::now();
+    let contest: Value = admin
+        .post(
+            "/api/v1/admin/contests",
+            json!({
+                "title": uniq("VirtContest"),
+                "start_at": (now - Duration::hours(3)).to_rfc3339(),
+                "end_at": (now - Duration::hours(1)).to_rfc3339(),
+                "scoring_rule": "acm",
+                "is_public": true,
+                "is_visible": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let cid = contest["id"].as_i64().unwrap();
+    admin
+        .put(
+            &format!("/api/v1/admin/contests/{cid}/problems"),
+            json!({ "problems": [{ "problem_id": pid, "label": "A", "ordinal": 0, "score": 100 }] }),
+        )
+        .await;
+
+    let before: (i32, i32) =
+        sqlx::query_as("SELECT submission_count, accepted_count FROM problems WHERE id = $1")
+            .bind(pid)
+            .fetch_one(&server.state.pool)
+            .await
+            .unwrap();
+
+    // Ended contest is required.
+    let round: Value = user1
+        .post(&format!("/api/v1/contests/{cid}/virtual"), json!({}))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let rid = round["id"].as_i64().unwrap();
+    assert_eq!(round["is_member"], true);
+
+    // A second user joins within the 15-minute window.
+    let joined = user2
+        .post(
+            &format!("/api/v1/contests/{cid}/virtual/{rid}/join"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(joined.status(), StatusCode::OK);
+
+    // Inside an active virtual round the participant is re-locked out of solutions and discussion.
+    let cp_detail: Value = user1
+        .get(&format!("/api/v1/contests/{cid}/problems/A"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(cp_detail["problem"]["solutions_locked"], true);
+    let sols = user1
+        .get(&format!("/api/v1/problems/{pid}/solutions"))
+        .await;
+    assert_eq!(sols.status(), StatusCode::FORBIDDEN);
+    let comment = user1
+        .post(
+            "/api/v1/comments",
+            json!({ "target_type": "problem", "target_id": pid, "content_md": "during virtual" }),
+        )
+        .await;
+    assert_eq!(comment.status(), StatusCode::FORBIDDEN);
+
+    // Drain queued jobs from other tests, then submit into the virtual round.
+    sqlx::query("UPDATE submissions SET status = 'failed' WHERE status = 'queued'")
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+    let sub = user1
+        .post(
+            "/api/v1/submissions",
+            json!({
+                "problem_id": pid,
+                "contest_id": cid,
+                "language_id": 1,
+                "source": "int main(){return 0;}",
+                "virtual_round_id": rid
+            }),
+        )
+        .await;
+    assert_eq!(sub.status(), StatusCode::CREATED);
+    let sid = sub.json::<Value>().await.unwrap()["id"].as_i64().unwrap();
+
+    // Finishing as AC must not touch counters, status or points.
+    let tok = uniq("virt_tok");
+    let claimed = claim_next_submission(
+        &server.state.pool,
+        "virt-node",
+        "virt-api",
+        &tok,
+        &[1],
+        &[pid],
+    )
+    .await
+    .unwrap()
+    .expect("claim virtual submission");
+    assert_eq!(claimed.id, sid);
+    assert_eq!(claimed.virtual_round_id, Some(rid));
+    finish_submission(
+        &server.state.pool,
+        FinishSubmissionInput {
+            submission_id: sid,
+            problem_id: pid,
+            result: JudgeResult::Accepted,
+            time_ms: 5,
+            memory_kb: 1024,
+            pass_rate: Some(1.0),
+            judge_detail: vec![],
+            score: 100.0,
+            score_max: 100,
+            subtask_scores: vec![],
+            compile_output: None,
+            runtime_output: None,
+            error_message: None,
+        },
+        &tok,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    let after: (i32, i32) =
+        sqlx::query_as("SELECT submission_count, accepted_count FROM problems WHERE id = $1")
+            .bind(pid)
+            .fetch_one(&server.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(after, before, "virtual submission must not change counters");
+    let status_count: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM user_problem_status WHERE user_id = $1 AND problem_id = $2",
+    )
+    .bind(claimed.user_id)
+    .bind(pid)
+    .fetch_one(&server.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(status_count.0, 0);
+
+    // Public Status hides it; contest tab shows only the participant's own virtual row.
+    let public_list: Value = admin
+        .get(&format!("/api/v1/submissions?problem_id={pid}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(public_list["total"], 0);
+    let contest_tab: Value = user1
+        .get(&format!("/api/v1/contests/{cid}/submissions"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(contest_tab["total"], 1);
+
+    // Official scoreboard has no row; virtual scoreboard has the AC.
+    let official: Value = user1
+        .get(&format!("/api/v1/contests/{cid}/scoreboard"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(official["rows"].as_array().unwrap().len(), 0);
+    let vboard: Value = user1
+        .get(&format!("/api/v1/contests/{cid}/virtual/{rid}/scoreboard"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let rows = vboard["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["user_id"], claimed.user_id);
+    assert_eq!(rows[0]["solved_count"], 1);
+
+    // Active virtual participant cannot submit outside the round.
+    let outside = user1
+        .post(
+            "/api/v1/submissions",
+            json!({ "problem_id": pid, "contest_id": cid, "language_id": 1, "source": "int main(){}" }),
+        )
+        .await;
+    assert_eq!(outside.status(), StatusCode::BAD_REQUEST);
+
+    // Join deadline is enforced.
+    sqlx::query("UPDATE contest_virtual_rounds SET join_deadline = now() - interval '1 minute' WHERE id = $1")
+        .bind(rid)
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+    let late = user2
+        .post(
+            &format!("/api/v1/contests/{cid}/virtual/{rid}/join"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(late.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn classes_homework_matrix_import_visibility_and_export() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "cls_admin", UserRole::Admin).await;
+    let (_tid, teacher_u, teacher_p) = seed_user(&server, "cls_teacher", UserRole::Teacher).await;
+    let (_t2id, co_u, co_p) = seed_user(&server, "cls_co", UserRole::Teacher).await;
+    let (_s1id, s1_u, s1_p) = seed_user(&server, "cls_s1", UserRole::User).await;
+    let (_s2id, s2_u, s2_p) = seed_user(&server, "cls_s2", UserRole::User).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_u, &teacher_p).await;
+    let mut co = TestClient::new(&server);
+    co.login(&co_u, &co_p).await;
+    let mut s1 = TestClient::new(&server);
+    s1.login(&s1_u, &s1_p).await;
+    let mut s2 = TestClient::new(&server);
+    s2.login(&s2_u, &s2_p).await;
+
+    let slug = uniq("cls").replace('_', "-");
+    let class_resp = teacher
+        .post(
+            "/api/v1/classes",
+            json!({ "slug": slug, "name": "Data Structures", "description": "2026" }),
+        )
+        .await;
+    let class_status = class_resp.status();
+    let class_text = class_resp.text().await.unwrap();
+    assert_eq!(class_status, StatusCode::CREATED, "body={class_text}");
+    let class: Value = serde_json::from_str(&class_text).unwrap();
+    let cid = class["id"].as_i64().unwrap();
+    let invite = class["invite_code"].as_str().unwrap().to_string();
+    assert_eq!(class["my_role"], "owner");
+
+    // Co-teacher has equivalent management rights.
+    let co_id = sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE username = $1")
+        .bind(&co_u)
+        .fetch_one(&server.state.pool)
+        .await
+        .unwrap();
+    let add_co = teacher
+        .post(
+            &format!("/api/v1/classes/{cid}/co-teachers"),
+            json!({ "user_id": co_id }),
+        )
+        .await;
+    assert_eq!(add_co.status(), StatusCode::CREATED);
+    let members_as_co = co.get(&format!("/api/v1/classes/{cid}/members")).await;
+    assert_eq!(members_as_co.status(), StatusCode::OK);
+
+    // Student joins with the fixed invite code.
+    let joined = s2
+        .post(
+            "/api/v1/classes/join",
+            json!({ "code": invite, "student_no": "2026002", "real_name": "Bob" }),
+        )
+        .await;
+    assert_eq!(joined.status(), StatusCode::OK);
+    assert_eq!(joined.json::<Value>().await.unwrap()["my_role"], "member");
+
+    // Hidden homework problem created by the class teacher: member can read, non-member gets 404 everywhere.
+    let hidden_title = uniq("HiddenHomework");
+    let problem: Value = teacher
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": hidden_title.clone(),
+                "statement_md": "sum",
+                "sample_input": "1 2",
+                "sample_output": "3",
+                "difficulty": 100,
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": false
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let pid = problem["id"].as_i64().unwrap();
+    let now = Utc::now();
+    let homework: Value = teacher
+        .post(
+            &format!("/api/v1/classes/{cid}/homeworks"),
+            json!({
+                "title": "Sum practice",
+                "description_md": "Do it",
+                "start_at": (now - Duration::hours(1)).to_rfc3339(),
+                "due_at": (now + Duration::hours(1)).to_rfc3339(),
+                "allow_late": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let hid = homework["id"].as_i64().unwrap();
+    let set = teacher
+        .put(
+            &format!("/api/v1/classes/{cid}/homeworks/{hid}/problems"),
+            json!({ "problems": [{ "problem_id": pid, "ordinal": 0, "points": 100 }] }),
+        )
+        .await;
+    assert_eq!(set.status(), StatusCode::OK);
+
+    assert_eq!(
+        s1.get(&format!("/api/v1/problems/{pid}")).await.status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        s2.get(&format!("/api/v1/problems/{pid}")).await.status(),
+        StatusCode::OK
+    );
+    let member_list: Value = s2
+        .get(&format!("/api/v1/problems?q={hidden_title}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(member_list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["id"] == pid));
+    let outsider_list: Value = s1
+        .get(&format!("/api/v1/problems?q={hidden_title}"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(!outsider_list["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["id"] == pid));
+
+    // Non-member cannot submit for homework; member can.
+    let denied = s1
+        .post(
+            "/api/v1/submissions",
+            json!({ "problem_id": pid, "homework_id": hid, "language_id": 1, "source": "int main(){}" }),
+        )
+        .await;
+    assert_eq!(denied.status(), StatusCode::FORBIDDEN);
+    sqlx::query("UPDATE submissions SET status = 'failed' WHERE status = 'queued'")
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+    let sub = s2
+        .post(
+            "/api/v1/submissions",
+            json!({ "problem_id": pid, "homework_id": hid, "language_id": 1, "source": "int main(){}" }),
+        )
+        .await;
+    assert_eq!(sub.status(), StatusCode::CREATED);
+    let sid = sub.json::<Value>().await.unwrap()["id"].as_i64().unwrap();
+    let tok = uniq("hw_tok");
+    claim_next_submission(&server.state.pool, "hw-node", "hw-api", &tok, &[1], &[pid])
+        .await
+        .unwrap()
+        .expect("claim homework submission");
+    finish_submission(
+        &server.state.pool,
+        FinishSubmissionInput {
+            submission_id: sid,
+            problem_id: pid,
+            result: JudgeResult::Accepted,
+            time_ms: 5,
+            memory_kb: 1024,
+            pass_rate: Some(1.0),
+            judge_detail: vec![],
+            score: 100.0,
+            score_max: 100,
+            subtask_scores: vec![],
+            compile_output: None,
+            runtime_output: None,
+            error_message: None,
+        },
+        &tok,
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    let matrix: Value = teacher
+        .get(&format!("/api/v1/classes/{cid}/homeworks/{hid}/matrix"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    let s2id = sqlx::query_scalar::<_, i64>("SELECT id FROM users WHERE username = $1")
+        .bind(&s2_u)
+        .fetch_one(&server.state.pool)
+        .await
+        .unwrap();
+    let row = matrix["members"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["user_id"] == s2id)
+        .unwrap();
+    assert_eq!(row["on_time_score"], 100.0);
+    assert_eq!(row["cells"][0]["solved"], true);
+
+    // CSV export is BOM-prefixed and includes the student.
+    let csv = teacher
+        .get(&format!("/api/v1/classes/{cid}/export.csv"))
+        .await;
+    assert_eq!(csv.status(), StatusCode::OK);
+    let bytes = csv.bytes().await.unwrap();
+    assert_eq!(&bytes[..3], &[0xEF, 0xBB, 0xBF]);
+    assert!(std::str::from_utf8(&bytes[3..])
+        .unwrap()
+        .contains("2026002"));
+
+    // CSV roster import creates namespaced accounts with one-time credentials.
+    let preview: Value = teacher
+        .post(
+            &format!("/api/v1/classes/{cid}/members/import/preview"),
+            json!({ "csv": "student_no,real_name\n2026003,Carol\n" }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(preview["rows"][0]["status"], "ready");
+    assert_eq!(preview["rows"][0]["username"], format!("{slug}_2026003"));
+    let imported: Value = teacher
+        .post(
+            &format!("/api/v1/classes/{cid}/members/import"),
+            json!({ "csv": "student_no,real_name\n2026003,Carol\n" }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(imported["created_count"], 1);
+    assert!(imported["rows"][0]["password"].as_str().unwrap().len() >= 8);
+    let must_change: (bool, Option<i64>) = sqlx::query_as(
+        "SELECT must_change_password, owning_class_id FROM users WHERE username = $1",
+    )
+    .bind(format!("{slug}_2026003"))
+    .fetch_one(&server.state.pool)
+    .await
+    .unwrap();
+    assert!(must_change.0);
+    assert_eq!(must_change.1, Some(cid));
+
+    // Teacher-only matrix: ordinary member is rejected.
+    assert_eq!(
+        s2.get(&format!("/api/v1/classes/{cid}/homeworks/{hid}/matrix"))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn teacher_problem_ownership_testdata_files_model_solutions_and_regen_apply() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "td_admin", UserRole::Admin).await;
+    let (_tid, teacher_u, teacher_p) = seed_user(&server, "td_teacher", UserRole::Teacher).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_u, &teacher_p).await;
+
+    let admin_problem: Value = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({ "title": uniq("AdminOwned"), "statement_md": "x", "difficulty": 100, "time_limit_ms": 1000, "memory_limit_kb": 65536, "is_visible": true }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let admin_pid = admin_problem["id"].as_i64().unwrap();
+
+    let teacher_problem = teacher
+        .post(
+            "/api/v1/admin/problems",
+            json!({ "title": uniq("TeacherOwned"), "statement_md": "x", "difficulty": 100, "time_limit_ms": 1000, "memory_limit_kb": 65536, "is_visible": true }),
+        )
+        .await;
+    assert_eq!(teacher_problem.status(), StatusCode::CREATED);
+    let pid = teacher_problem.json::<Value>().await.unwrap()["id"]
+        .as_i64()
+        .unwrap();
+
+    // Teacher can only operate own problems.
+    assert_eq!(
+        teacher
+            .patch(
+                &format!("/api/v1/admin/problems/{admin_pid}"),
+                json!({ "title": "hijack" })
+            )
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        teacher
+            .get(&format!("/api/v1/admin/problems/{admin_pid}/testdata"))
+            .await
+            .status(),
+        StatusCode::FORBIDDEN
+    );
+
+    let zip_bytes = make_testdata_zip(&[
+        ("01.in", b"1 2\n"),
+        ("01.out", b"3\n"),
+        ("02.in", b"2 3\n"),
+        ("02.out", b"5\n"),
+    ]);
+    let upload = teacher
+        .post_multipart_file(
+            &format!("/api/v1/admin/problems/{pid}/testdata"),
+            "file",
+            "testdata.zip",
+            "application/zip",
+            &zip_bytes,
+        )
+        .await;
+    assert_eq!(upload.status(), StatusCode::OK);
+    let info: Value = upload.json().await.unwrap();
+    let sha = info["testdata_sha256"].as_str().unwrap().to_string();
+
+    let file: Value = teacher
+        .get(&format!(
+            "/api/v1/admin/problems/{pid}/testdata/files/01.in"
+        ))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(file["content"], "1 2\n");
+    assert_eq!(file["testdata_sha256"], sha);
+
+    let bad_name = teacher
+        .get(&format!(
+            "/api/v1/admin/problems/{pid}/testdata/files/spj.c"
+        ))
+        .await;
+    assert_eq!(bad_name.status(), StatusCode::BAD_REQUEST);
+
+    let conflict = teacher
+        .put_with_headers(
+            &format!("/api/v1/admin/problems/{pid}/testdata/files/01.in"),
+            "stale",
+            &[("If-Match", "\"deadbeef\"")],
+        )
+        .await;
+    assert_eq!(conflict.status(), StatusCode::CONFLICT);
+
+    let saved = teacher
+        .put_with_headers(
+            &format!("/api/v1/admin/problems/{pid}/testdata/files/01.in"),
+            "1 5\n",
+            &[("If-Match", &format!("\"{sha}\""))],
+        )
+        .await;
+    assert_eq!(saved.status(), StatusCode::OK);
+    let after: Value = saved.json().await.unwrap();
+    assert_ne!(after["testdata_sha256"], Value::String(sha));
+    let disk = tokio::fs::read_to_string(
+        server
+            .state
+            .problems_data_dir
+            .join(pid.to_string())
+            .join("01.in"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(disk, "1 5\n");
+
+    // Model solutions: multiple tags, one primary.
+    let put_solution = teacher
+        .put(
+            &format!("/api/v1/admin/problems/{pid}/model-solutions/main"),
+            json!({ "language_id": 1, "source": "#include <cstdio>\nint main(){puts(\"0\");}", "is_primary": true }),
+        )
+        .await;
+    assert_eq!(put_solution.status(), StatusCode::OK);
+    let list: Value = teacher
+        .get(&format!("/api/v1/admin/problems/{pid}/model-solutions"))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(list[0]["tag"], "main");
+    assert_eq!(list[0]["is_primary"], true);
+
+    // Queue a regen job, simulate judge success, then apply the output.
+    let regen = teacher
+        .post(
+            &format!("/api/v1/admin/problems/{pid}/testdata/files/02.in/regenerate"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(regen.status(), StatusCode::CREATED);
+    let job: Value = regen.json().await.unwrap();
+    let job_id = job["id"].as_i64().unwrap();
+    assert_eq!(job["status"], "queued");
+    let current_sha = after["testdata_sha256"].as_str().unwrap().to_string();
+    sqlx::query("UPDATE testdata_regen_jobs SET status = 'finished', result = 'accepted', output = '5\n', testdata_sha256 = $2 WHERE id = $1")
+        .bind(job_id)
+        .bind(&current_sha)
+        .execute(&server.state.pool)
+        .await
+        .unwrap();
+    let applied = teacher
+        .post(
+            &format!("/api/v1/admin/problems/{pid}/regen-jobs/{job_id}/apply"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(applied.status(), StatusCode::OK);
+    let out = tokio::fs::read_to_string(
+        server
+            .state
+            .problems_data_dir
+            .join(pid.to_string())
+            .join("02.out"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(out, "5\n");
+
+    // Delete with a stale hash is rejected; with the current hash it succeeds.
+    let current = applied.json::<Value>().await.unwrap()["testdata_sha256"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let stale_delete = teacher
+        .delete_with_headers(
+            &format!("/api/v1/admin/problems/{pid}/testdata/files/02.in"),
+            &[("If-Match", "\"deadbeef\"")],
+        )
+        .await;
+    assert_eq!(stale_delete.status(), StatusCode::CONFLICT);
+    let deleted = teacher
+        .delete_with_headers(
+            &format!("/api/v1/admin/problems/{pid}/testdata/files/02.in"),
+            &[("If-Match", &format!("\"{current}\""))],
+        )
+        .await;
+    assert_eq!(deleted.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn problem_bundle_preview_and_apply_polygon_hydro_and_zip_slip() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "imp_admin", UserRole::Admin).await;
+    let (_tid, teacher_u, teacher_p) = seed_user(&server, "imp_teacher", UserRole::Teacher).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_u, &teacher_p).await;
+
+    let polygon_xml = br#"<problem>
+      <names><name language="english" value="Polygon Sum"/></names>
+      <statements><statement language="english">
+        <description><p>Hello from Polygon</p></description>
+        <input>Two integers</input><output>The sum</output>
+      </statement></statements>
+      <timeLimit>1500</timeLimit><memoryLimit>256</memoryLimit>
+      <testset><tests><test method="standard">
+        <input-path>tests/01</input-path><output-path>tests/01.a</output-path>
+      </test></tests></testset>
+      <checker><source path="checkers/chk.cpp"/></checker>
+    </problem>"#;
+    let polygon_zip = make_testdata_zip(&[
+        ("problem.xml", polygon_xml),
+        ("tests/01", b"1 2\n"),
+        ("tests/01.a", b"3\n"),
+        ("checkers/chk.cpp", b"this is not c++"),
+    ]);
+    let preview = teacher
+        .post_multipart_file(
+            "/api/v1/admin/problems/import/preview",
+            "file",
+            "polygon.zip",
+            "application/zip",
+            &polygon_zip,
+        )
+        .await;
+    let preview_status = preview.status();
+    let preview_text = preview.text().await.unwrap();
+    assert_eq!(preview_status, StatusCode::OK, "body={preview_text}");
+    let preview: Value = serde_json::from_str(&preview_text).unwrap();
+    assert_eq!(preview["problems"][0]["format"], "polygon");
+    assert_eq!(preview["problems"][0]["test_case_count"], 1);
+    assert_eq!(preview["problems"][0]["has_checker"], true);
+    let token = preview["token"].as_str().unwrap().to_string();
+    let applied: Value = teacher
+        .post(
+            "/api/v1/admin/problems/import/apply",
+            json!({ "token": token }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(applied["imported"].as_array().unwrap().len(), 1);
+    let pid = applied["imported"][0]["id"].as_i64().unwrap();
+    let row = hgoj_db::problems::get_problem_by_id(&server.state.pool, pid, true)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(row.title.contains("Polygon Sum"));
+    assert!(row.statement_md.contains("Hello from Polygon"));
+    assert!(!row.statement_md.contains("<p>"));
+    assert_eq!(row.time_limit_ms, 1500);
+    // Checker failed to compile, so SPJ must stay disabled.
+    assert!(!row.is_special_judge);
+    let out = tokio::fs::read_to_string(
+        server
+            .state
+            .problems_data_dir
+            .join(pid.to_string())
+            .join("01.out"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(out, "3\n");
+
+    let hydro_yaml = b"title: Hydro Sum\ntime: 1s\nmemory: 256m\n";
+    let hydro_config = b"subtasks:\n  s1:\n    score: 30\n    cases: [\"01\"]\n";
+    let hydro_zip = make_testdata_zip(&[
+        ("problem.yaml", hydro_yaml),
+        (
+            "problem_zh.md",
+            "# 求和\n\n读入两个整数并输出和。".as_bytes(),
+        ),
+        ("testdata/config.yaml", hydro_config),
+        ("testdata/01.in", b"4 5\n"),
+        ("testdata/01.ans", b"9\n"),
+        (
+            "std.cpp",
+            b"#include <iostream>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}\n",
+        ),
+    ]);
+    let preview = teacher
+        .post_multipart_file(
+            "/api/v1/admin/problems/import/preview",
+            "file",
+            "hydro.zip",
+            "application/zip",
+            &hydro_zip,
+        )
+        .await
+        .json::<Value>()
+        .await
+        .unwrap();
+    assert_eq!(preview["problems"][0]["format"], "hydro");
+    assert_eq!(preview["problems"][0]["subtask_count"], 1);
+    let applied: Value = teacher
+        .post(
+            "/api/v1/admin/problems/import/apply",
+            json!({ "token": preview["token"] }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let hid = applied["imported"][0]["id"].as_i64().unwrap();
+    let subtasks: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM problem_subtasks WHERE problem_id = $1")
+            .bind(hid)
+            .fetch_one(&server.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(subtasks, 1);
+    assert!(tokio::fs::metadata(
+        server
+            .state
+            .problems_data_dir
+            .join(hid.to_string())
+            .join("01.out")
+    )
+    .await
+    .is_ok());
+    let solutions: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM problem_model_solutions WHERE problem_id = $1")
+            .bind(hid)
+            .fetch_one(&server.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(solutions, 1);
+
+    // zip-slip must be rejected before writing anything.
+    let slip = make_testdata_zip(&[("../evil.txt", b"x")]);
+    let rejected = admin
+        .post_multipart_file(
+            "/api/v1/admin/problems/import/preview",
+            "file",
+            "slip.zip",
+            "application/zip",
+            &slip,
+        )
+        .await;
+    assert_eq!(rejected.status(), StatusCode::BAD_REQUEST);
+
+    // Checker compile failure warning must be surfaced in apply response.
+    assert!(
+        applied["warnings"].is_array(),
+        "apply response must include warnings array"
+    );
+}
+
+#[tokio::test]
+async fn v323_security_guardrails_hidden_homework_testdata_download_and_virtual_solutions() {
+    let Some(server) = start_server().await else {
+        return;
+    };
+    let (_aid, admin_u, admin_p) = seed_user(&server, "sec23_admin", UserRole::Admin).await;
+    let (_tid, teacher_u, teacher_p) = seed_user(&server, "sec23_teacher", UserRole::Teacher).await;
+    let mut admin = TestClient::new(&server);
+    admin.login(&admin_u, &admin_p).await;
+    let mut teacher = TestClient::new(&server);
+    teacher.login(&teacher_u, &teacher_p).await;
+
+    // Admin creates a hidden problem with testdata.
+    let hidden_prob: Value = admin
+        .post(
+            "/api/v1/admin/problems",
+            json!({
+                "title": "Secret Contest Problem",
+                "statement_md": "secret",
+                "input_md": "",
+                "output_md": "",
+                "sample_input": "1",
+                "sample_output": "1",
+                "time_limit_ms": 1000,
+                "memory_limit_kb": 65536,
+                "is_visible": false
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let hidden_pid = hidden_prob["id"].as_i64().unwrap();
+    let td_zip = make_testdata_zip(&[("01.in", b"1\n"), ("01.out", b"1\n")]);
+    let up = admin
+        .post_multipart_file(
+            &format!("/api/v1/admin/problems/{hidden_pid}/testdata"),
+            "file",
+            "td.zip",
+            "application/zip",
+            &td_zip,
+        )
+        .await;
+    assert_eq!(up.status(), StatusCode::OK);
+
+    // P0-2: Teacher cannot download another owner's testdata.
+    let dl = teacher
+        .get(&format!(
+            "/api/v1/admin/problems/{hidden_pid}/testdata/download"
+        ))
+        .await;
+    assert_eq!(dl.status(), StatusCode::FORBIDDEN);
+
+    // P0-1: Teacher cannot attach admin's hidden problem to their own class homework.
+    let cls_slug = uniq("sec23").replace('_', "-");
+    let cls: Value = teacher
+        .post(
+            "/api/v1/classes",
+            json!({ "slug": cls_slug, "name": "Sec23 Class" }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let cid = cls["id"].as_i64().unwrap();
+    let now = chrono::Utc::now();
+    let hw: Value = teacher
+        .post(
+            &format!("/api/v1/classes/{cid}/homeworks"),
+            json!({
+                "title": "HW1",
+                "start_at": now.to_rfc3339(),
+                "due_at": (now + chrono::Duration::days(1)).to_rfc3339(),
+                "allow_late": true
+            }),
+        )
+        .await
+        .json()
+        .await
+        .unwrap();
+    let hid = hw["id"].as_i64().unwrap();
+    let attach = teacher
+        .put(
+            &format!("/api/v1/classes/{cid}/homeworks/{hid}/problems"),
+            json!({ "problems": [{ "problem_id": hidden_pid, "ordinal": 0, "points": 100 }] }),
+        )
+        .await;
+    assert_eq!(attach.status(), StatusCode::FORBIDDEN);
+
+    // Verify class management mutation was recorded in audit_logs.
+    let audit_cnt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM audit_logs WHERE action = 'class_create' AND target_type = 'class'",
+    )
+    .fetch_one(&server.state.pool)
+    .await
+    .unwrap();
+    assert!(audit_cnt >= 1, "class_create should be audited");
+
+    // Subtask validation rejects cyclic dependencies and uncovered cases.
+    let cyclic = admin
+        .put(
+            &format!("/api/v1/admin/problems/{hidden_pid}/subtasks"),
+            json!({
+                "subtasks": [
+                    { "key": "s1", "points": 50, "depends_on": ["s2"], "cases": ["01"] },
+                    { "key": "s2", "points": 50, "depends_on": ["s1"], "cases": [] }
+                ]
+            }),
+        )
+        .await;
+    assert_eq!(cyclic.status(), StatusCode::UNPROCESSABLE_ENTITY);
 }

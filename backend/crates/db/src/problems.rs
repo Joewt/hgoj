@@ -65,6 +65,7 @@ pub struct ProblemListFilter<'a> {
     pub sort: &'a str,
     pub order_desc: bool,
     pub viewer_user_id: Option<i64>,
+    pub created_by: Option<i64>,
     pub page: i64,
     pub page_size: i64,
 }
@@ -99,7 +100,19 @@ fn build_order_clause(sort: &str, order_desc: bool) -> &'static str {
 }
 
 const FILTER_WHERE_CLAUSE: &str = r#"
-    WHERE ($1 OR p.is_visible = true)
+    WHERE (
+        $1
+        OR p.is_visible = true
+        OR (
+            $12::bigint IS NOT NULL AND EXISTS (
+                SELECT 1
+                FROM homework_problems hp
+                JOIN class_homeworks h ON h.id = hp.homework_id
+                JOIN class_members cm ON cm.class_id = h.class_id
+                WHERE hp.problem_id = p.id AND cm.user_id = $12
+            )
+        )
+      )
       AND ($2::text IS NULL OR p.title ILIKE $2 OR COALESCE(p.source, '') ILIKE $2 OR CAST(p.id AS text) = $3)
       AND ($4::text IS NULL OR pb.slug = $4)
       AND ($5::smallint[] = '{}' OR p.difficulty = ANY($5))
@@ -146,6 +159,7 @@ const FILTER_WHERE_CLAUSE: &str = r#"
               )
           )
       )
+      AND ($16::bigint IS NULL OR p.created_by = $16)
 "#;
 
 pub async fn list_problems(
@@ -186,6 +200,10 @@ pub async fn list_problems(
         .bind(filter.list_id)
         .bind(filter.favorite_only)
         .bind(filter.viewer_user_id)
+        .bind(None::<i64>)
+        .bind(None::<i64>)
+        .bind(None::<i64>)
+        .bind(filter.created_by)
         .fetch_one(pool)
         .await?;
 
@@ -228,7 +246,7 @@ pub async fn list_problems(
             ON ups.problem_id = p.id AND ups.user_id = $12
         {FILTER_WHERE_CLAUSE}
         ORDER BY {order_clause}
-        LIMIT $13 OFFSET $14
+        LIMIT $17 OFFSET $18
         "#
     );
 
@@ -245,6 +263,10 @@ pub async fn list_problems(
         .bind(filter.list_id)
         .bind(filter.favorite_only)
         .bind(filter.viewer_user_id)
+        .bind(None::<i64>)
+        .bind(None::<i64>)
+        .bind(None::<i64>)
+        .bind(filter.created_by)
         .bind(filter.page_size)
         .bind(offset)
         .fetch_all(pool)
@@ -317,7 +339,7 @@ pub async fn pick_random_problem(
         LEFT JOIN user_problem_status ups
             ON ups.problem_id = p.id AND ups.user_id = $12
         {FILTER_WHERE_CLAUSE}
-          AND (NOT $13 OR $12::bigint IS NULL OR ups.status IS DISTINCT FROM 'solved')
+          AND (NOT $17 OR $12::bigint IS NULL OR ups.status IS DISTINCT FROM 'solved')
         ORDER BY random()
         LIMIT 1
         "#
@@ -336,6 +358,10 @@ pub async fn pick_random_problem(
         .bind(filter.list_id)
         .bind(filter.favorite_only)
         .bind(filter.viewer_user_id)
+        .bind(None::<i64>)
+        .bind(None::<i64>)
+        .bind(None::<i64>)
+        .bind(filter.created_by)
         .bind(exclude_solved)
         .fetch_optional(pool)
         .await?;
@@ -464,11 +490,26 @@ pub async fn get_problem_by_id_for_viewer(
             test_case_count, data_updated_at, accepted_count, submission_count,
             created_by, created_at, updated_at
         FROM problems
-        WHERE id = $1 AND ($2 OR is_visible = true)
+        WHERE id = $1
+          AND (
+            $2
+            OR is_visible = true
+            OR ($3::bigint IS NOT NULL AND created_by = $3)
+            OR (
+                $3::bigint IS NOT NULL AND EXISTS (
+                    SELECT 1
+                    FROM homework_problems hp
+                    JOIN class_homeworks h ON h.id = hp.homework_id
+                    JOIN class_members cm ON cm.class_id = h.class_id
+                    WHERE hp.problem_id = problems.id AND cm.user_id = $3
+                )
+            )
+          )
         "#,
     )
     .bind(id)
     .bind(include_hidden)
+    .bind(viewer_user_id)
     .fetch_optional(pool)
     .await?;
 
@@ -895,8 +936,8 @@ pub async fn recalculate_problem_counts(pool: &PgPool, problem_id: i64) -> Resul
         r#"
         UPDATE problems p
         SET
-            submission_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id),
-            accepted_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id AND s.result = 'accepted')
+            submission_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id AND s.virtual_round_id IS NULL),
+            accepted_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id AND s.result = 'accepted' AND s.virtual_round_id IS NULL)
         WHERE p.id = $1
         "#,
     )
@@ -916,8 +957,8 @@ pub async fn recalculate_all_problem_counts(pool: &PgPool) -> Result<(), sqlx::E
         FROM (
             SELECT
                 problem_id,
-                COUNT(*)::int AS sub_cnt,
-                COUNT(*) FILTER (WHERE result = 'accepted')::int AS ac_cnt
+                COUNT(*) FILTER (WHERE virtual_round_id IS NULL)::int AS sub_cnt,
+                COUNT(*) FILTER (WHERE result = 'accepted' AND virtual_round_id IS NULL)::int AS ac_cnt
             FROM submissions
             GROUP BY problem_id
         ) agg
@@ -939,4 +980,245 @@ pub async fn delete_problem_tx(
         .execute(&mut **tx)
         .await?;
     Ok(res.rows_affected() > 0)
+}
+
+#[derive(Debug, Clone)]
+pub struct SubtaskConfigEntry {
+    pub key: String,
+    pub points: i32,
+    pub depends_on: Vec<String>,
+    pub cases: Vec<String>,
+}
+
+/// Load the configured subtask groups (ordered) with their assigned case names.
+pub async fn get_problem_subtasks(
+    pool: &PgPool,
+    problem_id: i64,
+) -> Result<Vec<SubtaskConfigEntry>, sqlx::Error> {
+    let rows: Vec<(String, i32, Vec<String>)> = sqlx::query_as(
+        "SELECT key, points, depends_on FROM problem_subtasks WHERE problem_id = $1 ORDER BY ordinal ASC, key ASC",
+    )
+    .bind(problem_id)
+    .fetch_all(pool)
+    .await?;
+    let cases: Vec<(String, String)> = sqlx::query_as(
+        "SELECT subtask_key, case_name FROM problem_subtask_cases WHERE problem_id = $1 ORDER BY case_name ASC",
+    )
+    .bind(problem_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(key, points, depends_on)| SubtaskConfigEntry {
+            cases: cases
+                .iter()
+                .filter(|(sub, _)| *sub == key)
+                .map(|(_, name)| name.clone())
+                .collect(),
+            key,
+            points,
+            depends_on,
+        })
+        .collect())
+}
+
+/// Validate a subtask configuration before persisting it.
+pub fn validate_subtasks(
+    entries: &[SubtaskConfigEntry],
+    testdata_cases: &[String],
+) -> Result<(), hgoj_domain::AppError> {
+    if entries.is_empty() {
+        return Ok(());
+    }
+    let mut keys = std::collections::BTreeSet::new();
+    let mut assigned = std::collections::BTreeSet::new();
+    for entry in entries {
+        let key = entry.key.trim();
+        if key.is_empty() {
+            return Err(hgoj_domain::AppError::validation(
+                "子任务 key 不能为空",
+                None,
+            ));
+        }
+        if !keys.insert(key.to_string()) {
+            return Err(hgoj_domain::AppError::validation(
+                format!("子任务 key 重复：{key}"),
+                None,
+            ));
+        }
+        if entry.points <= 0 {
+            return Err(hgoj_domain::AppError::validation(
+                format!("子任务 {key} 的分值必须大于 0"),
+                None,
+            ));
+        }
+        if entry.cases.is_empty() {
+            return Err(hgoj_domain::AppError::validation(
+                format!("子任务 {key} 至少需要一个测试用例"),
+                None,
+            ));
+        }
+        for case in &entry.cases {
+            if !assigned.insert(case.clone()) {
+                return Err(hgoj_domain::AppError::validation(
+                    format!("测试用例 {case} 被多个子任务重复引用"),
+                    None,
+                ));
+            }
+            if !testdata_cases.iter().any(|c| c == case) {
+                return Err(hgoj_domain::AppError::validation(
+                    format!("测试用例 {case} 不存在于当前测资目录"),
+                    None,
+                ));
+            }
+        }
+        for dep in &entry.depends_on {
+            if dep == key {
+                return Err(hgoj_domain::AppError::validation(
+                    format!("子任务 {key} 不能依赖自身"),
+                    None,
+                ));
+            }
+            if !entries.iter().any(|e| e.key == *dep) {
+                return Err(hgoj_domain::AppError::validation(
+                    format!("子任务 {key} 依赖了不存在的子任务 {dep}"),
+                    None,
+                ));
+            }
+        }
+    }
+
+    // Kahn topological sort: any remaining node means a dependency cycle.
+    let mut indegree: std::collections::BTreeMap<&str, usize> = entries
+        .iter()
+        .map(|e| {
+            let unique_deps: std::collections::BTreeSet<&str> =
+                e.depends_on.iter().map(|s| s.as_str()).collect();
+            (e.key.as_str(), unique_deps.len())
+        })
+        .collect();
+    let mut queue: std::collections::VecDeque<&str> = entries
+        .iter()
+        .filter(|e| e.depends_on.is_empty())
+        .map(|e| e.key.as_str())
+        .collect();
+    let mut visited = 0usize;
+    while let Some(key) = queue.pop_front() {
+        visited += 1;
+        for entry in entries {
+            if entry.depends_on.iter().any(|d| d == key) {
+                if let Some(v) = indegree.get_mut(entry.key.as_str()) {
+                    *v = v.saturating_sub(1);
+                    if *v == 0 {
+                        queue.push_back(entry.key.as_str());
+                    }
+                }
+            }
+        }
+    }
+    if visited != entries.len() {
+        return Err(hgoj_domain::AppError::validation("子任务依赖存在环", None));
+    }
+
+    for case in testdata_cases {
+        if !assigned.contains(case) {
+            return Err(hgoj_domain::AppError::validation(
+                format!("测试用例 {case} 未归属任何子任务"),
+                None,
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Replace all subtask groups for a problem in one transaction.
+pub async fn save_problem_subtasks(
+    pool: &PgPool,
+    problem_id: i64,
+    entries: &[SubtaskConfigEntry],
+    testdata_cases: &[String],
+) -> Result<(), hgoj_domain::AppError> {
+    validate_subtasks(entries, testdata_cases)?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(|e| hgoj_domain::AppError::Internal(format!("db tx begin: {e}")))?;
+    sqlx::query("DELETE FROM problem_subtasks WHERE problem_id = $1")
+        .bind(problem_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| hgoj_domain::AppError::Internal(format!("db delete subtasks: {e}")))?;
+    for entry in entries {
+        sqlx::query(
+            "INSERT INTO problem_subtasks (problem_id, key, ordinal, points, depends_on) VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(problem_id)
+        .bind(entry.key.trim())
+        .bind(entries.iter().position(|e| e.key == entry.key).unwrap_or(0) as i32)
+        .bind(entry.points)
+        .bind(&entry.depends_on)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| hgoj_domain::AppError::Internal(format!("db insert subtask: {e}")))?;
+        for case in &entry.cases {
+            sqlx::query(
+                "INSERT INTO problem_subtask_cases (problem_id, subtask_key, case_name) VALUES ($1, $2, $3)",
+            )
+            .bind(problem_id)
+            .bind(entry.key.trim())
+            .bind(case)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| hgoj_domain::AppError::Internal(format!("db insert subtask case: {e}")))?;
+        }
+    }
+    tx.commit()
+        .await
+        .map_err(|e| hgoj_domain::AppError::Internal(format!("db tx commit: {e}")))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod subtask_tests {
+    use super::*;
+
+    fn e(key: &str, points: i32, deps: &[&str], cases: &[&str]) -> SubtaskConfigEntry {
+        SubtaskConfigEntry {
+            key: key.into(),
+            points,
+            depends_on: deps.iter().map(|s| s.to_string()).collect(),
+            cases: cases.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn validates_points_cases_and_coverage() {
+        let cases = vec!["a.1".to_string(), "a.2".to_string()];
+        assert!(validate_subtasks(&[], &cases).is_ok());
+        assert!(validate_subtasks(&[e("a", 0, &[], &["a.1", "a.2"])], &cases).is_err());
+        assert!(validate_subtasks(&[e("a", 10, &[], &["a.1"])], &cases).is_err());
+        assert!(validate_subtasks(&[e("a", 10, &[], &["a.1", "a.2"])], &cases).is_ok());
+        assert!(validate_subtasks(&[e("a", 10, &[], &["missing"])], &cases).is_err());
+    }
+
+    #[test]
+    fn rejects_duplicate_or_self_dependency_and_cycles() {
+        let cases = vec!["a.1".to_string(), "a.2".to_string()];
+        assert!(validate_subtasks(&[e("a", 10, &["a"], &["a.1", "a.2"])], &cases).is_err());
+        assert!(validate_subtasks(
+            &[e("a", 10, &[], &["a.1"]), e("a", 5, &[], &["a.2"])],
+            &cases
+        )
+        .is_err());
+        assert!(validate_subtasks(
+            &[e("a", 10, &["b"], &["a.1"]), e("b", 10, &["a"], &["a.2"]),],
+            &cases
+        )
+        .is_err());
+        assert!(validate_subtasks(
+            &[e("a", 10, &[], &["a.1"]), e("b", 10, &["a"], &["a.2"]),],
+            &cases
+        )
+        .is_ok());
+    }
 }

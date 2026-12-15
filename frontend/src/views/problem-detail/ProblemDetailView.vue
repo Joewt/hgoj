@@ -15,6 +15,7 @@ import {
 import { useAuthStore } from '@/stores/auth'
 import { useSubmissionEvents } from '@/composables/useSubmissionEvents'
 import CodeEditor from '@/components/CodeEditor.vue'
+import MarkdownEditor from '@/components/MarkdownEditor.vue'
 import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import { loadHideTagsPref } from '@/utils/difficulty'
 import {
@@ -47,6 +48,16 @@ const contestId = computed(() => (route.params.contestId ? Number(route.params.c
 const contestLabel = computed(() =>
   typeof route.params.label === 'string' ? route.params.label : null,
 )
+const virtualRoundId = computed(() => {
+  const raw = route.query.virtual
+  const id = typeof raw === 'string' ? Number(raw) : NaN
+  return Number.isFinite(id) && id > 0 ? id : null
+})
+const homeworkId = computed(() => {
+  const raw = route.query.homework
+  const id = typeof raw === 'string' ? Number(raw) : NaN
+  return Number.isFinite(id) && id > 0 ? id : null
+})
 const problemId = computed(() => (problem.value ? problem.value.id : Number(route.params.id || 0)))
 const isPracticeEmailRestricted = computed(() => auth.isEmailRestricted && !contestId.value)
 const inDesktop = computed(() => isDesktop())
@@ -54,6 +65,9 @@ let desktopSyncChannel: BroadcastChannel | null = null
 
 const loading = ref(true)
 const submitting = ref(false)
+const askOpen = ref(false)
+const askQuestion = ref('')
+const asking = ref(false)
 const problem = ref<ProblemDetail | null>(null)
 const languages = ref<LanguageRow[]>([])
 const selectedLangId = ref<number>(Number(localStorage.getItem('hgoj_last_lang') || 1))
@@ -259,6 +273,8 @@ async function handleCustomRun() {
         source: sourceCode.value,
         input_text: customInput.value,
         contest_id: contestId.value ?? undefined,
+        virtual_round_id: virtualRoundId.value ?? undefined,
+        homework_id: homeworkId.value ?? undefined,
       },
     })
     if (error || !data) {
@@ -343,6 +359,26 @@ async function handleCustomRun() {
   }
 }
 
+async function submitAskJury() {
+  if (!contestId.value || !askQuestion.value.trim()) return
+  asking.value = true
+  try {
+    const { error } = await api.POST('/api/v1/contests/{id}/clarifications', {
+      params: { path: { id: contestId.value } },
+      body: { question_md: askQuestion.value, label: contestLabel.value ?? undefined },
+    })
+    if (error) {
+      ElMessage.error(extractApiError(error, 'problemDetail.askJury.failed'))
+      return
+    }
+    askOpen.value = false
+    askQuestion.value = ''
+    ElMessage.success(t('problemDetail.askJury.sent'))
+  } finally {
+    asking.value = false
+  }
+}
+
 async function handleSubmit() {
   if (!auth.isLoggedIn) {
     router.push({ path: '/login', query: { redirect: route.fullPath } })
@@ -358,6 +394,8 @@ async function handleSubmit() {
       body: {
         problem_id: problemId.value,
         contest_id: contestId.value ?? undefined,
+        virtual_round_id: virtualRoundId.value ?? undefined,
+        homework_id: homeworkId.value ?? undefined,
         language_id: selectedLangId.value,
         source: sourceCode.value,
       },
@@ -602,6 +640,12 @@ onBeforeUnmount(() => {
           @submit="handleSubmit"
         />
 
+        <div v-if="contestId && contestLabel && !virtualRoundId && auth.isLoggedIn" class="ask-jury-bar">
+          <el-button size="small" text type="primary" @click="askOpen = true">
+            {{ t('problemDetail.askJury.open') }}
+          </el-button>
+        </div>
+
         <div v-if="isPracticeEmailRestricted" class="email-restrict-bar">
           <span>{{ t('problemDetail.emailVerificationRequired') }}</span>
           <router-link to="/profile/security" class="verify-link">
@@ -659,6 +703,32 @@ onBeforeUnmount(() => {
       :member-list-ids="memberListIds"
       @toggle="toggleListMembership"
     />
+
+    <el-dialog
+      v-if="contestId && !virtualRoundId"
+      v-model="askOpen"
+      :title="t('problemDetail.askJury.title')"
+      width="560px"
+      destroy-on-close
+    >
+      <MarkdownEditor
+        v-model="askQuestion"
+        purpose="contest"
+        :scope-id="contestId"
+        :rows="5"
+      />
+      <template #footer>
+        <el-button @click="askOpen = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button
+          type="primary"
+          :loading="asking"
+          :disabled="!askQuestion.trim()"
+          @click="submitAskJury"
+        >
+          {{ t('problemDetail.askJury.submit') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -680,6 +750,7 @@ onBeforeUnmount(() => {
 .editor-pane { flex: 1; height: 100%; }
 .stacked .editor-pane { height: clamp(520px, 62vh, 720px); border: 1px solid var(--border-default); border-radius: var(--radius-lg); overflow: hidden; }
 .editor-body { flex: 1; min-height: 0; overflow: hidden; }
+.ask-jury-bar { display: flex; justify-content: flex-end; padding: 4px 12px; }
 .mobile-sticky-submit { display: none; }
 .btn-icon { margin-right: var(--space-1); }
 .email-restrict-bar {

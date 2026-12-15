@@ -317,6 +317,11 @@ pub async fn can_read_asset(
             if viewer.user_id().is_some() && creator_matches(created_by, viewer) {
                 return Ok(true);
             }
+            if let Some(uid) = viewer.user_id() {
+                if hgoj_db::classes::user_can_read_homework_problem(pool, uid, id).await? {
+                    return Ok(true);
+                }
+            }
             // Hidden problem inside a visible contest is readable by contest managers anytime,
             // and by participants / public viewers ONLY after the contest has started.
             let now = Utc::now();

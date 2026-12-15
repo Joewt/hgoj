@@ -42,6 +42,8 @@ impl SubmissionStatus {
 #[serde(rename_all = "snake_case")]
 pub enum JudgeResult {
     Accepted,
+    /// Partial score (0 < score < score_max); never counted as solved / AC.
+    PartiallyAccepted,
     PresentationError,
     WrongAnswer,
     TimeLimitExceeded,
@@ -57,14 +59,15 @@ impl JudgeResult {
     pub fn severity(self) -> u8 {
         match self {
             Self::Accepted => 0,
-            Self::PresentationError => 1,
-            Self::WrongAnswer => 2,
-            Self::TimeLimitExceeded => 3,
-            Self::MemoryLimitExceeded => 4,
-            Self::OutputLimitExceeded => 5,
-            Self::RuntimeError => 6,
-            Self::CompileError => 7,
-            Self::InternalError => 8,
+            Self::PartiallyAccepted => 1,
+            Self::PresentationError => 2,
+            Self::WrongAnswer => 3,
+            Self::TimeLimitExceeded => 4,
+            Self::MemoryLimitExceeded => 5,
+            Self::OutputLimitExceeded => 6,
+            Self::RuntimeError => 7,
+            Self::CompileError => 8,
+            Self::InternalError => 9,
         }
     }
 
@@ -217,6 +220,7 @@ mod tests {
 
         let ordered = [
             JudgeResult::Accepted,
+            JudgeResult::PartiallyAccepted,
             JudgeResult::PresentationError,
             JudgeResult::WrongAnswer,
             JudgeResult::TimeLimitExceeded,
@@ -344,12 +348,18 @@ mod tests {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 pub struct JudgeCaseDetail {
     pub case: String,
     pub result: JudgeResult,
     pub time_ms: i32,
     pub memory_kb: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subtask: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub points: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_points: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -360,6 +370,12 @@ pub struct SubmissionEvent {
     pub time_ms: Option<i32>,
     pub memory_kb: Option<i32>,
     pub pass_rate: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score_max: Option<i32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subtask_scores: Vec<crate::judge_protocol::SubtaskResult>,
     pub judge_detail: Vec<JudgeCaseDetail>,
     pub compile_output: Option<String>,
     pub runtime_output: Option<String>,

@@ -8,6 +8,7 @@ use utoipa::ToSchema;
 pub enum JudgeJobType {
     Submission,
     CustomRun,
+    TestdataRegen,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -43,6 +44,39 @@ pub struct RunningJobSnapshot {
     pub total_cases: u32,
 }
 
+/// How the judge should aggregate per-case results into a submission score.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ScoringMode {
+    Acm,
+    Oi,
+    Leetcode,
+    /// Explicit subtask groups supplied in [`SubmissionDispatchPayload::subtasks`].
+    Subtask,
+}
+
+/// One subtask group: a set of testcase names and the points awarded when the
+/// weakest case in the group passes. `depends_on` gates execution on prior groups.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct SubtaskSpec {
+    pub key: String,
+    pub points: i32,
+    #[serde(default)]
+    pub depends_on: Vec<String>,
+    #[serde(default)]
+    pub cases: Vec<String>,
+}
+
+/// Per-group outcome reported back to the API.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
+pub struct SubtaskResult {
+    pub key: String,
+    pub points: f64,
+    pub max_points: i32,
+    pub solved: bool,
+    pub depends_on_met: bool,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SubmissionDispatchPayload {
     pub id: i64,
@@ -58,6 +92,38 @@ pub struct SubmissionDispatchPayload {
     pub spj_sha256: Option<String>,
     pub testdata_sha256: Option<String>,
     pub judge_attempts: i32,
+    /// Explicit aggregation mode. `None` falls back to the legacy `JUDGE_OI_MODE`
+    /// environment variable for one release.
+    #[serde(default)]
+    pub scoring_mode: Option<ScoringMode>,
+    /// Explicit subtask configuration; empty means flat scoring / prefix inference.
+    #[serde(default)]
+    pub subtasks: Vec<SubtaskSpec>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TestdataRegenDispatchPayload {
+    pub id: i64,
+    pub problem_id: i64,
+    pub input_name: String,
+    pub language_id: i16,
+    pub source: String,
+    pub time_limit_ms: i32,
+    pub memory_limit_kb: i32,
+    pub testdata_sha256: Option<String>,
+    pub judge_attempts: i32,
+    /// Hard cap for generated stdout (16 MiB).
+    pub max_output_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TestdataRegenOutcome {
+    pub id: i64,
+    pub result: JudgeResult,
+    pub time_ms: i32,
+    pub memory_kb: i32,
+    pub output: Option<String>,
+    pub error_message: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -78,6 +144,12 @@ pub struct SubmissionJudgeOutcome {
     pub memory_kb: i32,
     pub pass_rate: Option<f64>,
     pub judge_detail: Vec<JudgeCaseDetail>,
+    #[serde(default)]
+    pub score: f64,
+    #[serde(default)]
+    pub score_max: i32,
+    #[serde(default)]
+    pub subtasks: Vec<SubtaskResult>,
     pub compile_output: Option<String>,
     pub runtime_output: Option<String>,
     pub error_message: Option<String>,
@@ -144,6 +216,11 @@ pub enum JudgeToHub {
         dispatch_token: String,
         outcome: CustomRunOutcome,
     },
+    TestdataRegenFinished {
+        job_id: i64,
+        dispatch_token: String,
+        outcome: TestdataRegenOutcome,
+    },
     CacheUpdated {
         problem_id: i64,
         testdata_sha256: String,
@@ -167,6 +244,10 @@ pub enum HubToJudge {
     DispatchCustomRun {
         dispatch_token: String,
         job: CustomRunDispatchPayload,
+    },
+    DispatchTestdataRegen {
+        dispatch_token: String,
+        job: TestdataRegenDispatchPayload,
     },
     CancelJob {
         job_type: JudgeJobType,
@@ -274,6 +355,9 @@ mod tests {
             result: JudgeResult::Accepted,
             time_ms: 12,
             memory_kb: 1024,
+            subtask: None,
+            points: None,
+            max_points: None,
         };
 
         let to_hub_msgs = vec![
@@ -332,6 +416,9 @@ mod tests {
                     memory_kb: 1024,
                     pass_rate: Some(1.0),
                     judge_detail: vec![case_detail],
+                    score: 100.0,
+                    score_max: 100,
+                    subtasks: vec![],
                     compile_output: None,
                     runtime_output: None,
                     error_message: None,
@@ -385,6 +472,13 @@ mod tests {
                     spj_sha256: None,
                     testdata_sha256: Some("abc".into()),
                     judge_attempts: 1,
+                    scoring_mode: Some(ScoringMode::Subtask),
+                    subtasks: vec![SubtaskSpec {
+                        key: "sub1".into(),
+                        points: 30,
+                        depends_on: vec![],
+                        cases: vec!["sub1.01".into()],
+                    }],
                 },
             },
             HubToJudge::DispatchCustomRun {

@@ -1,6 +1,7 @@
 use chrono::{DateTime, Utc};
 use hgoj_domain::{
-    JudgeCaseDetail, JudgeResult, ProblemSample, ScoringRule, SubmissionStatus, UserRole,
+    JudgeCaseDetail, JudgeResult, ProblemSample, ScoringMode, ScoringRule, SubmissionStatus,
+    SubtaskResult, SubtaskSpec, UserRole,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
@@ -206,6 +207,9 @@ pub struct SubmissionDetailRow {
     pub time_ms: Option<i32>,
     pub memory_kb: Option<i32>,
     pub pass_rate: Option<f64>,
+    pub score: Option<f64>,
+    pub score_max: Option<i32>,
+    pub subtask_scores: Option<Json<Vec<SubtaskResult>>>,
     pub code_length: i32,
     pub judge_detail: Json<Vec<JudgeCaseDetail>>,
     pub compile_output: Option<String>,
@@ -233,6 +237,9 @@ pub struct ClaimedJudgeJob {
     pub judge_attempts: i32,
     pub dispatch_token: String,
     pub queued_at: DateTime<Utc>,
+    pub scoring_mode: Option<ScoringMode>,
+    pub subtasks: Vec<SubtaskSpec>,
+    pub virtual_round_id: Option<i64>,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]

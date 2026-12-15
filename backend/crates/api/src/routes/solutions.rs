@@ -188,6 +188,23 @@ pub async fn list_solutions_for_problem(
         )
         .into());
     }
+    if !is_admin {
+        if let Some(u) = viewer {
+            if hgoj_db::virtual_contests::user_active_virtual_round_for_problem(
+                &state.pool,
+                u.id,
+                problem_id,
+            )
+            .await?
+            {
+                return Err(AppError::forbidden(
+                    "problem_in_virtual_round",
+                    "你在该题所属比赛的虚拟场次中，题解已临时锁定",
+                )
+                .into());
+            }
+        }
+    }
 
     let site = get_site_settings(&state.pool).await?;
     let sol_cfg = get_solution_config(&state.pool).await?;
@@ -260,6 +277,18 @@ pub async fn post_solution_for_problem(
 
     let is_admin = user.role.is_admin();
     let is_staff = user.role.is_teacher_or_admin();
+    if !is_admin
+        && hgoj_db::virtual_contests::user_active_virtual_round_for_problem(
+            &state.pool,
+            user.id,
+            problem_id,
+        )
+        .await?
+    {
+        return Err(
+            AppError::forbidden("problem_in_active_contest", "虚拟赛进行中，题解区已锁定").into(),
+        );
+    }
     let guard = check_problem_solution_guard(&state.pool, problem_id, is_admin).await?;
     if !guard.exists || !guard.visible {
         return Err(AppError::not_found("题目不存在").into());
@@ -417,6 +446,23 @@ pub async fn get_solution_by_id(
         site.avatar_provider,
     )
     .await?;
+    if !is_admin {
+        if let Some(u) = viewer {
+            if hgoj_db::virtual_contests::user_active_virtual_round_for_problem(
+                &state.pool,
+                u.id,
+                detail.problem_id,
+            )
+            .await?
+            {
+                return Err(AppError::forbidden(
+                    "problem_in_virtual_round",
+                    "你在该题所属比赛的虚拟场次中，题解已临时锁定",
+                )
+                .into());
+            }
+        }
+    }
     Ok(Json(detail))
 }
 
@@ -457,7 +503,15 @@ pub async fn patch_solution_by_id(
         )
         .into());
     }
-    if !is_admin && is_problem_in_active_contest(&state.pool, existing.problem_id).await? {
+    if !is_admin
+        && (is_problem_in_active_contest(&state.pool, existing.problem_id).await?
+            || hgoj_db::virtual_contests::user_active_virtual_round_for_problem(
+                &state.pool,
+                user.id,
+                existing.problem_id,
+            )
+            .await?)
+    {
         return Err(AppError::forbidden(
             "problem_in_active_contest",
             "该题目正在进行中的比赛内，暂不可编辑题解",

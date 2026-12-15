@@ -1,0 +1,16 @@
+export default {
+  title: 'Homework',
+  due: 'Due at',
+  start: 'Starts at',
+  lateAllowed: 'Late submissions allowed (separate late column)',
+  lateForbidden: 'Closed; no late submissions',
+  problems: 'Homework problems',
+  points: 'Points',
+  open: 'Start solving',
+  notStarted: 'Homework has not started',
+  closed: 'Homework is closed',
+  personalDue: 'My due time',
+  noProblems: 'No problems in this homework',
+  backToClass: 'Back to class',
+  status: { notStarted: 'Upcoming', open: 'Open', closed: 'Closed', late: 'Late window' },
+}

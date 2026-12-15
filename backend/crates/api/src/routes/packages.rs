@@ -2,7 +2,9 @@
 //! one-shot direct transfer tickets that bypass the Cloudflare Worker body limit.
 
 use crate::audit::{actor_from_user, request_context};
-use crate::auth_extract::{load_session_context, require_admin, verify_csrf};
+use crate::auth_extract::{
+    load_session_context, require_admin, require_teacher_or_admin, verify_csrf,
+};
 use crate::error::ApiResult;
 use crate::routes::fps::{build_fps_xml, parse_fps_xml};
 use crate::state::AppState;
@@ -26,12 +28,12 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Write};
 use std::path::Path as FsPath;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use zip::write::SimpleFileOptions;
-use zip::{ZipArchive, ZipWriter};
+use zip::ZipWriter;
 
 const TICKET_TTL_SECS: u64 = 600;
 const MAX_PACKAGE_ENTRIES: usize = 5000;
@@ -371,7 +373,7 @@ pub async fn admin_import_package_ticket(
     headers: HeaderMap,
 ) -> ApiResult<Json<PackageTicket>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, admin) = require_admin(&ctx)?;
+    let (session, admin) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
     let max = state.storage.config().package_max_bytes.max(0);
     let ticket = issue_ticket(
@@ -444,53 +446,8 @@ fn parse_package(raw: &[u8], max_bytes: i64) -> Result<ParsedPackage, AppError> 
             details: None,
         });
     }
-    let mut archive = ZipArchive::new(Cursor::new(raw))
-        .map_err(|e| AppError::bad_request("invalid_package", format!("无效的 ZIP：{e}")))?;
-    if archive.len() > MAX_PACKAGE_ENTRIES {
-        return Err(AppError::bad_request("invalid_package", "ZIP 条目过多"));
-    }
-
-    let mut entries = HashMap::new();
-    let mut total = 0u64;
-    for i in 0..archive.len() {
-        let file = archive
-            .by_index(i)
-            .map_err(|e| AppError::bad_request("invalid_package", e.to_string()))?;
-        let name = file
-            .name()
-            .map_err(|e| AppError::bad_request("invalid_package", e.to_string()))?
-            .replace('\\', "/");
-        if name.is_empty()
-            || name.starts_with('/')
-            || name.split('/').any(|part| part == ".." || part == ".")
-            || name.contains('\0')
-        {
-            return Err(AppError::bad_request("invalid_package", "ZIP 包含非法路径"));
-        }
-        if let Some(mode) = file.unix_mode() {
-            if mode & 0o170000 == 0o120000 {
-                return Err(AppError::bad_request("invalid_package", "ZIP 包含符号链接"));
-            }
-        }
-        if file.is_dir() {
-            continue;
-        }
-        let limit_u64 = limit as u64;
-        if file.size() > limit_u64 {
-            return Err(AppError::bad_request("invalid_package", "单个文件过大"));
-        }
-        let remaining = limit_u64.saturating_sub(total);
-        // Enforce actual decompressed bytes with `.take()` so forged ZIP headers cannot trigger OOM.
-        let mut bytes = Vec::with_capacity(file.size().min(remaining).min(1024 * 1024) as usize);
-        file.take(remaining.saturating_add(1))
-            .read_to_end(&mut bytes)
-            .map_err(|e| AppError::bad_request("invalid_package", e.to_string()))?;
-        if bytes.len() as u64 > remaining {
-            return Err(AppError::bad_request("invalid_package", "解压总大小超限"));
-        }
-        total = total.saturating_add(bytes.len() as u64);
-        entries.insert(name, bytes);
-    }
+    let mut entries =
+        crate::routes::import_zip::read_zip_entries(raw, limit as u64, MAX_PACKAGE_ENTRIES)?;
 
     let manifest_bytes = entries
         .remove("manifest.json")
@@ -662,7 +619,7 @@ async fn import_package(
                 tag_ids: &[],
                 time_limit_ms: item.time_limit_ms,
                 memory_limit_kb: item.memory_limit_kb,
-                is_special_judge: item.spj_code.is_some(),
+                is_special_judge: false,
                 is_visible: true,
                 created_by: Some(admin_id),
             },
@@ -731,6 +688,52 @@ async fn import_package(
         let _ = update_testdata_metadata(&state.pool, problem_id, pairs, sha.as_deref()).await;
     }
 
+    // Compile a packaged checker only after the problem exists; failure never enables SPJ.
+    if let Some(code) = item.spj_code.clone() {
+        let is_c = item
+            .spj_lang
+            .as_deref()
+            .map(|s| s.eq_ignore_ascii_case("c"))
+            .unwrap_or(false);
+        let final_dir = state.problems_data_dir.join(problem_id.to_string());
+        std::fs::create_dir_all(&final_dir).map_err(|e| AppError::Internal(e.to_string()))?;
+        let src = final_dir.join(if is_c { "spj.c" } else { "spj.cc" });
+        let bin = final_dir.join("spj");
+        std::fs::write(
+            final_dir.join("testlib.h"),
+            crate::testdata_bundle::TESTLIB_H,
+        )
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+        std::fs::write(&src, code.as_bytes()).map_err(|e| AppError::Internal(e.to_string()))?;
+        if let Ok(Ok((outcome, Some(sha)))) =
+            tokio::task::spawn_blocking(move || hgoj_sandbox::compile::compile_spj(&src, &bin))
+                .await
+        {
+            if outcome.success {
+                let dir = final_dir.clone();
+                let td_sha = tokio::task::spawn_blocking(move || {
+                    crate::testdata_bundle::compute_problem_dir_sha256(&dir)
+                })
+                .await
+                .ok()
+                .and_then(|r| r.ok())
+                .flatten();
+                let _ = hgoj_db::problems::update_spj_metadata(
+                    &state.pool,
+                    problem_id,
+                    "hustoj",
+                    &sha,
+                    td_sha.as_deref(),
+                )
+                .await;
+                let _ = sqlx::query("UPDATE problems SET is_special_judge = true WHERE id = $1")
+                    .bind(problem_id)
+                    .execute(&state.pool)
+                    .await;
+            }
+        }
+    }
+
     crate::routes::notifications::notify_best_effort(
         &state.pool,
         CreateNotificationInput {
@@ -768,7 +771,7 @@ pub async fn admin_import_package(
     mut multipart: Multipart,
 ) -> ApiResult<(StatusCode, Json<PackageImportResponse>)> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, admin) = require_admin(&ctx)?;
+    let (session, admin) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
     let raw = read_package_multipart(&mut multipart).await?;
     let max_bytes = state.storage.config().package_max_bytes;

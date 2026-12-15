@@ -11,6 +11,8 @@ import problemDetail from './problemDetail'
 import lists from './lists'
 import contests from './contests'
 import contestDetail from './contestDetail'
+import classes from './classes'
+import homework from './homework'
 import ranklist from './ranklist'
 import status from './status'
 import submission from './submission'
@@ -56,6 +58,8 @@ export const messages: MessageSchema = {
   lists,
   contests,
   contestDetail,
+  classes,
+  homework,
   ranklist,
   status,
   submission,

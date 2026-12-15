@@ -109,6 +109,7 @@ export default {
   },
   verdict: {
     accepted: 'Accepted',
+    partiallyAccepted: 'Partially Accepted',
     wrongAnswer: 'Wrong Answer',
     timeLimitExceeded: 'Time Limit Exceeded',
     memoryLimitExceeded: 'Memory Limit Exceeded',
@@ -124,6 +125,7 @@ export default {
   },
   verdictShort: {
     accepted: 'AC',
+    partiallyAccepted: 'PA',
     wrongAnswer: 'WA',
     timeLimitExceeded: 'TLE',
     memoryLimitExceeded: 'MLE',

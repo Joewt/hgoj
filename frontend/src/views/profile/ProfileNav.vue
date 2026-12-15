@@ -2,7 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { House, TopRight } from '@element-plus/icons-vue'
+import { House, TopRight, School } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { PROFILE_MENU, FORCE_PASSWORD_PATH } from './menu'
 
@@ -54,6 +54,12 @@ watch(
       </template>
       <div class="group-title group-spacer" aria-hidden="true" />
       <ul>
+        <li>
+          <router-link v-if="auth.user && !auth.user.must_change_password" to="/classes" class="nav-item">
+            <el-icon><School /></el-icon>
+            <span>{{ t('profile.menu.classes') }}</span>
+          </router-link>
+        </li>
         <li>
           <router-link v-if="auth.user && !auth.user.must_change_password" :to="`/users/${auth.user.id}`" class="nav-item">
             <el-icon><House /></el-icon>

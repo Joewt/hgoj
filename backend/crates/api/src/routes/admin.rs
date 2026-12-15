@@ -1,4 +1,6 @@
-use crate::auth_extract::{load_session_context, require_admin, verify_csrf};
+use crate::auth_extract::{
+    load_session_context, require_admin, require_teacher_or_admin, verify_csrf,
+};
 use crate::error::ApiResult;
 use crate::routes::problems::{
     normalize_sort, normalize_status_filter, parse_difficulties, parse_slug_list, ListProblemsQuery,
@@ -12,8 +14,9 @@ use axum::Json;
 use hgoj_db::models::{LanguageRow, ProblemRow, ProblemSummaryRow};
 use hgoj_db::problems::{
     count_problem_submissions, create_problem_tx, delete_problem_tx, get_problem_by_id,
-    list_problems, update_problem_tx, update_spj_metadata, update_testdata_metadata,
-    CreateProblemInput, ProblemListFilter, UpdateProblemInput,
+    get_problem_subtasks, list_problems, save_problem_subtasks, update_problem_tx,
+    update_spj_metadata, update_testdata_metadata, CreateProblemInput, ProblemListFilter,
+    SubtaskConfigEntry, UpdateProblemInput,
 };
 use hgoj_db::settings::{list_languages, update_language};
 use hgoj_db::submissions::rejudge_by_scope;
@@ -98,8 +101,44 @@ pub struct TestDataInfoResponse {
     pub test_case_count: i32,
     pub has_spj_binary: bool,
     pub spj_sha256: Option<String>,
+    pub testdata_sha256: Option<String>,
+    pub data_updated_at: Option<chrono::DateTime<chrono::Utc>>,
     pub paired_cases: Vec<String>,
     pub files: Vec<TestDataFileItem>,
+    /// Inferred groups (prefix before the first dot) when no explicit config exists yet.
+    pub inferred_subtasks: Vec<SubtaskResponseItem>,
+    /// Finished submissions judged before the current testdata version (manual rejudge hint).
+    pub stale_submissions: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct SubtaskResponseItem {
+    pub key: String,
+    pub points: i32,
+    #[serde(default)]
+    pub depends_on: Vec<String>,
+    #[serde(default)]
+    pub cases: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SubtaskRequestItem {
+    pub key: String,
+    pub points: i32,
+    #[serde(default)]
+    pub depends_on: Vec<String>,
+    #[serde(default)]
+    pub cases: Vec<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateSubtasksRequest {
+    pub subtasks: Vec<SubtaskRequestItem>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SubtasksResponse {
+    pub subtasks: Vec<SubtaskResponseItem>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -127,6 +166,20 @@ pub struct UpdateLanguageRequest {
     pub sort_order: Option<i32>,
 }
 
+fn ensure_problem_owner(
+    user: &hgoj_db::models::UserRow,
+    problem: &ProblemRow,
+) -> Result<(), AppError> {
+    if user.role.is_admin() || problem.created_by == Some(user.id) {
+        Ok(())
+    } else {
+        Err(AppError::forbidden(
+            "problem_not_owner",
+            "只能操作自己创建的题目",
+        ))
+    }
+}
+
 #[utoipa::path(
     get,
     path = "/api/v1/admin/problems",
@@ -134,13 +187,14 @@ pub struct UpdateLanguageRequest {
     params(ListProblemsQuery),
     responses((status = 200, body = PaginatedResponse<ProblemSummaryRow>))
 )]
+
 pub async fn admin_list_problems(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(query): Query<ListProblemsQuery>,
 ) -> ApiResult<Json<PaginatedResponse<ProblemSummaryRow>>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (_session, user) = require_admin(&ctx)?;
+    let (_session, user) = require_teacher_or_admin(&ctx)?;
     let page = query.page.unwrap_or(1).max(1);
     let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
 
@@ -162,6 +216,7 @@ pub async fn admin_list_problems(
         status: normalize_status_filter(query.status.as_deref()),
         list_id: query.list_id,
         favorite_only: query.favorite_only.unwrap_or(false),
+        created_by: (!user.role.is_admin()).then_some(user.id),
         sort: normalize_sort(query.sort.as_deref()),
         order_desc: query
             .order
@@ -196,7 +251,7 @@ pub async fn admin_create_problem(
     Json(req): Json<CreateProblemRequest>,
 ) -> ApiResult<Response> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, user) = require_admin(&ctx)?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
     validate_problem_limits(&req.title, req.time_limit_ms, req.memory_limit_kb)?;
@@ -293,8 +348,12 @@ pub async fn admin_update_problem(
     Json(req): Json<UpdateProblemRequest>,
 ) -> ApiResult<Json<ProblemRow>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, _user) = require_admin(&ctx)?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
+    let existing = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &existing)?;
 
     if let Some(ref title) = req.title {
         if title.trim().is_empty() {
@@ -422,8 +481,12 @@ pub async fn admin_delete_problem(
     Path(id): Path<i64>,
 ) -> ApiResult<StatusCode> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, user) = require_admin(&ctx)?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
+    let existing = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &existing)?;
 
     let sub_count = count_problem_submissions(&state.pool, id).await?;
     if sub_count > 0 {
@@ -459,11 +522,12 @@ pub async fn admin_get_testdata(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<TestDataInfoResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (_session, _user) = require_admin(&ctx)?;
+    let (_session, user) = require_teacher_or_admin(&ctx)?;
 
     let problem = get_problem_by_id(&state.pool, id, true)
         .await?
         .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
 
     let dir = state.problems_data_dir.join(id.to_string());
     let (files, paired_cases, has_spj) = inspect_problem_dir(&dir);
@@ -473,8 +537,149 @@ pub async fn admin_get_testdata(
         test_case_count: paired_cases.len() as i32,
         has_spj_binary: has_spj,
         spj_sha256: problem.spj_sha256,
+        testdata_sha256: problem.testdata_sha256,
+        data_updated_at: problem.data_updated_at,
+        inferred_subtasks: infer_subtasks(&paired_cases),
+        stale_submissions: count_stale_submissions(&state, id).await,
         paired_cases,
         files,
+    }))
+}
+
+async fn count_stale_submissions(state: &AppState, problem_id: i64) -> i64 {
+    sqlx::query_scalar::<_, i64>(
+        r#"
+        SELECT COUNT(*) FROM submissions
+        WHERE problem_id = $1
+          AND status = 'finished'
+          AND virtual_round_id IS NULL
+          AND judged_at < (SELECT data_updated_at FROM problems WHERE id = $1)
+        "#,
+    )
+    .bind(problem_id)
+    .fetch_one(&state.pool)
+    .await
+    .unwrap_or(0)
+}
+
+fn infer_subtasks(cases: &[String]) -> Vec<SubtaskResponseItem> {
+    let mut groups: std::collections::BTreeMap<String, Vec<String>> =
+        std::collections::BTreeMap::new();
+    let mut all_prefixed = !cases.is_empty();
+    for case in cases {
+        match case.split_once('.') {
+            Some((prefix, _)) if !prefix.is_empty() => {
+                groups
+                    .entry(prefix.to_string())
+                    .or_default()
+                    .push(case.clone());
+            }
+            _ => {
+                all_prefixed = false;
+                break;
+            }
+        }
+    }
+    if !all_prefixed {
+        return Vec::new();
+    }
+    groups
+        .into_iter()
+        .map(|(key, cases)| SubtaskResponseItem {
+            key,
+            points: 1,
+            depends_on: Vec::new(),
+            cases,
+        })
+        .collect()
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/problems/{id}/subtasks",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID")),
+    responses((status = 200, body = SubtasksResponse))
+)]
+pub async fn admin_get_subtasks(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<SubtasksResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_teacher_or_admin(&ctx)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+
+    let entries = get_problem_subtasks(&state.pool, id).await?;
+    if entries.is_empty() {
+        let dir = state.problems_data_dir.join(id.to_string());
+        let (_files, paired_cases, _has_spj) = inspect_problem_dir(&dir);
+        return Ok(Json(SubtasksResponse {
+            subtasks: infer_subtasks(&paired_cases),
+        }));
+    }
+    Ok(Json(SubtasksResponse {
+        subtasks: entries
+            .into_iter()
+            .map(|e| SubtaskResponseItem {
+                key: e.key,
+                points: e.points,
+                depends_on: e.depends_on,
+                cases: e.cases,
+            })
+            .collect(),
+    }))
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/v1/admin/problems/{id}/subtasks",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID")),
+    request_body = UpdateSubtasksRequest,
+    responses((status = 200, body = SubtasksResponse))
+)]
+pub async fn admin_put_subtasks(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(req): Json<UpdateSubtasksRequest>,
+) -> ApiResult<Json<SubtasksResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+
+    let dir = state.problems_data_dir.join(id.to_string());
+    let (_files, paired_cases, _has_spj) = inspect_problem_dir(&dir);
+    let entries: Vec<SubtaskConfigEntry> = req
+        .subtasks
+        .into_iter()
+        .map(|s| SubtaskConfigEntry {
+            key: s.key.trim().to_string(),
+            points: s.points,
+            depends_on: s.depends_on,
+            cases: s.cases,
+        })
+        .collect();
+    save_problem_subtasks(&state.pool, id, &entries, &paired_cases).await?;
+
+    Ok(Json(SubtasksResponse {
+        subtasks: entries
+            .into_iter()
+            .map(|e| SubtaskResponseItem {
+                key: e.key,
+                points: e.points,
+                depends_on: e.depends_on,
+                cases: e.cases,
+            })
+            .collect(),
     }))
 }
 
@@ -492,12 +697,13 @@ pub async fn admin_upload_testdata(
     mut multipart: Multipart,
 ) -> ApiResult<Json<TestDataInfoResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, _user) = require_admin(&ctx)?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
     let problem = get_problem_by_id(&state.pool, id, true)
         .await?
         .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
 
     let mut zip_bytes: Option<Vec<u8>> = None;
     while let Some(field) = multipart
@@ -668,11 +874,13 @@ pub async fn admin_upload_testdata(
 
     let (files, paired_cases, has_spj) = extract_res;
     let target_dir_hash = state.problems_data_dir.join(id.to_string());
+    let target_dir_for_version = target_dir_hash.clone();
     let dir_sha = tokio::task::spawn_blocking(move || {
         crate::testdata_bundle::compute_problem_dir_sha256(&target_dir_hash)
     })
     .await
     .map_err(|e| AppError::Internal(e.to_string()))??;
+    crate::testdata_bundle::write_version_sidecar(&target_dir_for_version, dir_sha.as_deref());
     update_testdata_metadata(
         &state.pool,
         id,
@@ -686,6 +894,10 @@ pub async fn admin_upload_testdata(
         test_case_count: paired_cases.len() as i32,
         has_spj_binary: has_spj,
         spj_sha256: problem.spj_sha256,
+        testdata_sha256: dir_sha.clone(),
+        data_updated_at: Some(chrono::Utc::now()),
+        inferred_subtasks: infer_subtasks(&paired_cases),
+        stale_submissions: count_stale_submissions(&state, id).await,
         paired_cases,
         files,
     }))
@@ -704,11 +916,12 @@ pub async fn admin_download_testdata(
     Path(id): Path<i64>,
 ) -> ApiResult<Response> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (_session, _user) = require_admin(&ctx)?;
+    let (_session, user) = require_teacher_or_admin(&ctx)?;
 
-    let _ = get_problem_by_id(&state.pool, id, true)
+    let problem = get_problem_by_id(&state.pool, id, true)
         .await?
         .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
 
     let dir = state.problems_data_dir.join(id.to_string());
     if !dir.is_dir() {
@@ -769,12 +982,13 @@ pub async fn admin_upload_spj(
     mut multipart: Multipart,
 ) -> ApiResult<Json<SpjUploadResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, _user) = require_admin(&ctx)?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
-    let _ = get_problem_by_id(&state.pool, id, true)
+    let problem = get_problem_by_id(&state.pool, id, true)
         .await?
         .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
 
     let mut file_name = String::new();
     let mut file_bytes: Option<Vec<u8>> = None;
@@ -981,4 +1195,619 @@ fn inspect_problem_dir(dir: &std::path::Path) -> (Vec<TestDataFileItem>, Vec<Str
     files.sort_by(|a, b| a.name.cmp(&b.name));
     let paired: Vec<String> = ins.intersection(&outs).cloned().collect();
     (files, paired, has_spj)
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TestdataFileContent {
+    pub name: String,
+    pub content: String,
+    pub size_bytes: i64,
+    pub too_large: bool,
+    pub testdata_sha256: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SaveModelSolutionRequest {
+    pub language_id: i16,
+    pub source: String,
+    #[serde(default)]
+    pub is_primary: bool,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct RegenerateRequest {
+    pub tag: Option<String>,
+}
+
+fn validate_testdata_file_name(name: &str) -> Result<(), AppError> {
+    let valid = !name.is_empty()
+        && name.len() <= 128
+        && !name.starts_with('.')
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains('\0')
+        && !name.contains("..")
+        && (name.ends_with(".in") || name.ends_with(".out"));
+    if valid {
+        Ok(())
+    } else {
+        Err(AppError::bad_request(
+            "invalid_testdata_file",
+            "只允许顶层 .in / .out 测试数据文件",
+        ))
+    }
+}
+
+fn if_match_sha(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(header::IF_MATCH)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.trim().trim_matches('"').to_string())
+        .filter(|s| !s.is_empty())
+}
+
+async fn dir_sha(dir: PathBuf) -> Result<Option<String>, AppError> {
+    tokio::task::spawn_blocking(move || crate::testdata_bundle::compute_problem_dir_sha256(&dir))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+async fn write_testdata_file_atomic(
+    dir: PathBuf,
+    name: String,
+    data: Vec<u8>,
+) -> Result<(), AppError> {
+    tokio::task::spawn_blocking(move || -> Result<(), AppError> {
+        std::fs::create_dir_all(&dir).map_err(|e| AppError::Internal(e.to_string()))?;
+        let target = dir.join(&name);
+        if let Ok(meta) = std::fs::symlink_metadata(&target) {
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(AppError::bad_request(
+                    "invalid_testdata_file",
+                    "目标不是普通文件",
+                ));
+            }
+        }
+        let tmp = dir.join(format!(".{}.{}.tmp", name, uuid::Uuid::new_v4().simple()));
+        {
+            use std::io::Write;
+            let mut f =
+                std::fs::File::create(&tmp).map_err(|e| AppError::Internal(e.to_string()))?;
+            f.write_all(&data)
+                .map_err(|e| AppError::Internal(e.to_string()))?;
+            f.sync_all()
+                .map_err(|e| AppError::Internal(e.to_string()))?;
+        }
+        std::fs::rename(&tmp, &target).map_err(|e| AppError::Internal(e.to_string()))?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))?
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/problems/{id}/testdata/files/{name}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID"), ("name" = String, Path, description = "File name")),
+    responses((status = 200, body = TestdataFileContent))
+)]
+pub async fn admin_get_testdata_file(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, name)): Path<(i64, String)>,
+) -> ApiResult<Json<TestdataFileContent>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_teacher_or_admin(&ctx)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    validate_testdata_file_name(&name)?;
+
+    let dir = state.problems_data_dir.join(id.to_string());
+    let path = dir.join(&name);
+    let (size, too_large, content) =
+        tokio::task::spawn_blocking(move || -> Result<(u64, bool, String), AppError> {
+            let meta = std::fs::symlink_metadata(&path)
+                .map_err(|_| AppError::not_found("测试数据文件不存在"))?;
+            if meta.file_type().is_symlink() || !meta.is_file() {
+                return Err(AppError::bad_request(
+                    "invalid_testdata_file",
+                    "目标不是普通文件",
+                ));
+            }
+            let size = meta.len();
+            let too_large = size > 1024 * 1024;
+            let content = if too_large {
+                String::new()
+            } else {
+                String::from_utf8_lossy(
+                    &std::fs::read(&path).map_err(|e| AppError::Internal(e.to_string()))?,
+                )
+                .into_owned()
+            };
+            Ok((size, too_large, content))
+        })
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
+    let sha = dir_sha(dir).await?;
+    Ok(Json(TestdataFileContent {
+        name,
+        content,
+        size_bytes: size as i64,
+        too_large,
+        testdata_sha256: sha,
+    }))
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/v1/admin/problems/{id}/testdata/files/{name}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID"), ("name" = String, Path, description = "File name")),
+    request_body(content = String, content_type = "text/plain"),
+    responses((status = 200, body = TestDataInfoResponse))
+)]
+pub async fn admin_put_testdata_file(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, name)): Path<(i64, String)>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<TestDataInfoResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    validate_testdata_file_name(&name)?;
+    if body.len() > MAX_SINGLE_FILE_BYTES as usize {
+        return Err(AppError::bad_request("testdata_too_large", "单文件不能超过 32 MiB").into());
+    }
+    let expected = if_match_sha(&headers)
+        .ok_or_else(|| AppError::bad_request("if_match_required", "缺少 If-Match 目录哈希"))?;
+
+    let mut tx = state.pool.begin().await?;
+    sqlx::query("SELECT 1 FROM problems WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+
+    let dir = state.problems_data_dir.join(id.to_string());
+    let before = dir_sha(dir.clone()).await?;
+    let hash_matches = match before.as_deref() {
+        Some(cur) => cur == expected.as_str(),
+        None => expected == "empty" || expected == "*",
+    };
+    if !hash_matches {
+        return Err(AppError::conflict("测试数据已被其他操作修改，请刷新后重试").into());
+    }
+    // Total size guard.
+    let existing_total: u64 = std::fs::read_dir(&dir)
+        .map(|it| {
+            it.flatten()
+                .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
+                .map(|e| e.metadata().map(|m| m.len()).unwrap_or(0))
+                .sum()
+        })
+        .unwrap_or(0);
+    let replaced = std::fs::metadata(dir.join(&name))
+        .map(|m| m.len())
+        .unwrap_or(0);
+    if existing_total
+        .saturating_sub(replaced)
+        .saturating_add(body.len() as u64)
+        > MAX_TOTAL_UNPACKED_BYTES
+    {
+        return Err(
+            AppError::bad_request("testdata_too_large", "题目测资总量不能超过 256 MiB").into(),
+        );
+    }
+
+    write_testdata_file_atomic(dir.clone(), name.clone(), body.to_vec()).await?;
+    let (files, paired_cases, has_spj) = inspect_problem_dir(&dir);
+    let sha = dir_sha(dir.clone()).await?;
+    if let Some(ref value) = sha {
+        crate::testdata_bundle::write_version_sidecar(&dir, Some(value));
+    }
+    sqlx::query(
+        "UPDATE problems SET test_case_count = $2, testdata_sha256 = $3, data_updated_at = now() WHERE id = $1",
+    )
+    .bind(id)
+    .bind(paired_cases.len() as i32)
+    .bind(sha.as_deref())
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+
+    Ok(Json(TestDataInfoResponse {
+        problem_id: id,
+        test_case_count: paired_cases.len() as i32,
+        has_spj_binary: has_spj,
+        spj_sha256: problem.spj_sha256,
+        testdata_sha256: sha,
+        data_updated_at: Some(chrono::Utc::now()),
+        inferred_subtasks: infer_subtasks(&paired_cases),
+        stale_submissions: count_stale_submissions(&state, id).await,
+        paired_cases,
+        files,
+    }))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/problems/{id}/testdata/files/{name}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID"), ("name" = String, Path, description = "File name")),
+    responses((status = 200, body = TestDataInfoResponse))
+)]
+pub async fn admin_delete_testdata_file(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, name)): Path<(i64, String)>,
+) -> ApiResult<Json<TestDataInfoResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    validate_testdata_file_name(&name)?;
+    let expected = if_match_sha(&headers)
+        .ok_or_else(|| AppError::bad_request("if_match_required", "缺少 If-Match 目录哈希"))?;
+
+    let mut tx = state.pool.begin().await?;
+    sqlx::query("SELECT 1 FROM problems WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let dir = state.problems_data_dir.join(id.to_string());
+    let before = dir_sha(dir.clone()).await?;
+    let hash_matches = match before.as_deref() {
+        Some(cur) => cur == expected.as_str(),
+        None => expected == "empty" || expected == "*",
+    };
+    if !hash_matches {
+        return Err(AppError::conflict("测试数据已被其他操作修改，请刷新后重试").into());
+    }
+    let target = dir.join(&name);
+    tokio::task::spawn_blocking(move || -> Result<(), AppError> {
+        let meta = std::fs::symlink_metadata(&target)
+            .map_err(|_| AppError::not_found("测试数据文件不存在"))?;
+        if meta.file_type().is_symlink() || !meta.is_file() {
+            return Err(AppError::bad_request(
+                "invalid_testdata_file",
+                "目标不是普通文件",
+            ));
+        }
+        std::fs::remove_file(&target).map_err(|e| AppError::Internal(e.to_string()))?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))??;
+    let dir_for_inspect = dir.clone();
+    let (files, paired_cases, has_spj) =
+        tokio::task::spawn_blocking(move || inspect_problem_dir(&dir_for_inspect))
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))?;
+    let sha = dir_sha(dir.clone()).await?;
+    let dir_for_sidecar = dir.clone();
+    let sha_for_sidecar = sha.clone();
+    let _ = tokio::task::spawn_blocking(move || {
+        crate::testdata_bundle::write_version_sidecar(&dir_for_sidecar, sha_for_sidecar.as_deref());
+    })
+    .await;
+    sqlx::query(
+        "UPDATE problems SET test_case_count = $2, testdata_sha256 = $3, data_updated_at = now() WHERE id = $1",
+    )
+    .bind(id)
+    .bind(paired_cases.len() as i32)
+    .bind(sha.as_deref())
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(TestDataInfoResponse {
+        problem_id: id,
+        test_case_count: paired_cases.len() as i32,
+        has_spj_binary: has_spj,
+        spj_sha256: problem.spj_sha256,
+        testdata_sha256: sha,
+        data_updated_at: Some(chrono::Utc::now()),
+        inferred_subtasks: infer_subtasks(&paired_cases),
+        stale_submissions: count_stale_submissions(&state, id).await,
+        paired_cases,
+        files,
+    }))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/problems/{id}/model-solutions",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID")),
+    responses((status = 200, body = Vec<hgoj_db::model_solutions::ModelSolutionRow>))
+)]
+pub async fn admin_list_model_solutions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Vec<hgoj_db::model_solutions::ModelSolutionRow>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_teacher_or_admin(&ctx)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    Ok(Json(
+        hgoj_db::model_solutions::list_model_solutions(&state.pool, id).await?,
+    ))
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/v1/admin/problems/{id}/model-solutions/{tag}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID"), ("tag" = String, Path, description = "Solution tag")),
+    request_body = SaveModelSolutionRequest,
+    responses((status = 200, body = hgoj_db::model_solutions::ModelSolutionRow))
+)]
+pub async fn admin_put_model_solution(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, tag)): Path<(i64, String)>,
+    Json(req): Json<SaveModelSolutionRequest>,
+) -> ApiResult<Json<hgoj_db::model_solutions::ModelSolutionRow>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    let tag = tag.trim();
+    if tag.is_empty()
+        || tag.len() > 32
+        || !tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err(
+            AppError::validation("标程标签须为 1-32 位字母/数字/下划线/连字符", None).into(),
+        );
+    }
+    if req.source.trim().is_empty() || req.source.len() > 512 * 1024 {
+        return Err(AppError::validation("标程源码不能为空且不能超过 512 KB", None).into());
+    }
+    let languages = list_languages(&state.pool, false).await?;
+    let lang = languages
+        .iter()
+        .find(|l| l.id == req.language_id)
+        .filter(|l| l.enabled)
+        .ok_or_else(|| AppError::bad_request("language_disabled", "请选择已启用的语言"))?;
+    let sha = {
+        use sha2::{Digest, Sha256};
+        let mut hasher = Sha256::new();
+        hasher.update(req.source.as_bytes());
+        hex::encode(hasher.finalize())
+    };
+    hgoj_db::model_solutions::upsert_model_solution(
+        &state.pool,
+        id,
+        tag,
+        lang.id,
+        &req.source,
+        &sha,
+        req.is_primary,
+        user.id,
+    )
+    .await?;
+    let row = hgoj_db::model_solutions::get_model_solution(&state.pool, id, tag)
+        .await?
+        .ok_or_else(|| AppError::Internal("标程保存后读取失败".into()))?;
+    Ok(Json(row))
+}
+
+#[utoipa::path(
+    delete,
+    path = "/api/v1/admin/problems/{id}/model-solutions/{tag}",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID"), ("tag" = String, Path, description = "Solution tag")),
+    responses((status = 204))
+)]
+pub async fn admin_delete_model_solution(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, tag)): Path<(i64, String)>,
+) -> ApiResult<StatusCode> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    if !hgoj_db::model_solutions::delete_model_solution(&state.pool, id, tag.trim()).await? {
+        return Err(AppError::not_found("标程不存在").into());
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/problems/{id}/testdata/files/{name}/regenerate",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID"), ("name" = String, Path, description = "Input file name")),
+    request_body = RegenerateRequest,
+    responses((status = 201, body = hgoj_db::model_solutions::RegenJobRow))
+)]
+pub async fn admin_regenerate_testdata(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, name)): Path<(i64, String)>,
+    Json(req): Json<RegenerateRequest>,
+) -> ApiResult<(StatusCode, Json<hgoj_db::model_solutions::RegenJobRow>)> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    validate_testdata_file_name(&name)?;
+    if !name.ends_with(".in") {
+        return Err(
+            AppError::bad_request("invalid_testdata_file", "只能基于 .in 输入生成输出").into(),
+        );
+    }
+    let dir = state.problems_data_dir.join(id.to_string());
+    let meta = std::fs::symlink_metadata(dir.join(&name))
+        .map_err(|_| AppError::not_found("输入文件不存在"))?;
+    if meta.file_type().is_symlink() || !meta.is_file() {
+        return Err(AppError::bad_request("invalid_testdata_file", "输入不是普通文件").into());
+    }
+
+    let solutions = hgoj_db::model_solutions::list_model_solutions(&state.pool, id).await?;
+    let solution = match req.tag.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(tag) => solutions.iter().find(|s| s.tag == tag).cloned(),
+        None => solutions.iter().find(|s| s.is_primary).cloned(),
+    }
+    .ok_or_else(|| {
+        AppError::bad_request(
+            "model_solution_missing",
+            "请先保存标程并标记主标程，或在请求中指定 tag",
+        )
+    })?;
+    let job_id = hgoj_db::model_solutions::create_regen_job(
+        &state.pool,
+        id,
+        &name,
+        solution.language_id,
+        &solution.source,
+        &solution.source_sha256,
+        problem.testdata_sha256.as_deref(),
+        user.id,
+    )
+    .await?;
+    state
+        .redis
+        .publish_dispatch(hgoj_domain::DispatchHint {
+            job_type: hgoj_domain::JudgeJobType::TestdataRegen,
+            problem_id: Some(id),
+            testdata_sha256: problem.testdata_sha256.clone(),
+            language_id: Some(solution.language_id),
+            priority: 5,
+        })
+        .await;
+    let job = hgoj_db::model_solutions::get_regen_job(&state.pool, job_id)
+        .await?
+        .ok_or_else(|| AppError::Internal("造数据任务创建后读取失败".into()))?;
+    Ok((StatusCode::CREATED, Json(job)))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/v1/admin/problems/{id}/regen-jobs",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID")),
+    responses((status = 200, body = Vec<hgoj_db::model_solutions::RegenJobRow>))
+)]
+pub async fn admin_list_regen_jobs(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> ApiResult<Json<Vec<hgoj_db::model_solutions::RegenJobRow>>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (_session, user) = require_teacher_or_admin(&ctx)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    Ok(Json(
+        hgoj_db::model_solutions::list_regen_jobs(&state.pool, id).await?,
+    ))
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/v1/admin/problems/{id}/regen-jobs/{job_id}/apply",
+    tag = "Admin",
+    params(("id" = i64, Path, description = "Problem ID"), ("job_id" = i64, Path, description = "Regen job ID")),
+    responses((status = 200, body = TestDataInfoResponse))
+)]
+pub async fn admin_apply_regen_job(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, job_id)): Path<(i64, i64)>,
+) -> ApiResult<Json<TestDataInfoResponse>> {
+    let ctx = load_session_context(&state, &headers).await?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
+    verify_csrf(&headers, session)?;
+    let problem = get_problem_by_id(&state.pool, id, true)
+        .await?
+        .ok_or_else(|| AppError::not_found("题目不存在"))?;
+    ensure_problem_owner(user, &problem)?;
+    let job = hgoj_db::model_solutions::get_regen_job(&state.pool, job_id)
+        .await?
+        .filter(|j| j.problem_id == id)
+        .ok_or_else(|| AppError::not_found("造数据任务不存在"))?;
+    if job.status != "finished" {
+        return Err(AppError::conflict("造数据任务尚未成功完成").into());
+    }
+    let output = job
+        .output
+        .as_deref()
+        .ok_or_else(|| AppError::conflict("造数据任务没有输出"))?;
+    validate_testdata_file_name(&job.input_name)?;
+    let out_name = job
+        .input_name
+        .strip_suffix(".in")
+        .map(|stem| format!("{stem}.out"))
+        .ok_or_else(|| AppError::bad_request("invalid_testdata_file", "输入文件名非法"))?;
+
+    let mut tx = state.pool.begin().await?;
+    sqlx::query("SELECT 1 FROM problems WHERE id = $1 FOR UPDATE")
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await?;
+    let dir = state.problems_data_dir.join(id.to_string());
+    let before = dir_sha(dir.clone()).await?;
+    if let (Some(expected), Some(current)) = (job.testdata_sha256.as_deref(), before.as_deref()) {
+        if expected != current {
+            return Err(AppError::conflict("测资已变化，请重新生成后再应用").into());
+        }
+    }
+    write_testdata_file_atomic(dir.clone(), out_name, output.as_bytes().to_vec()).await?;
+    let (files, paired_cases, has_spj) = inspect_problem_dir(&dir);
+    let sha = dir_sha(dir.clone()).await?;
+    if let Some(ref value) = sha {
+        crate::testdata_bundle::write_version_sidecar(&dir, Some(value));
+    }
+    sqlx::query(
+        "UPDATE problems SET test_case_count = $2, testdata_sha256 = $3, data_updated_at = now() WHERE id = $1",
+    )
+    .bind(id)
+    .bind(paired_cases.len() as i32)
+    .bind(sha.as_deref())
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("UPDATE testdata_regen_jobs SET status = 'applied' WHERE id = $1")
+        .bind(job_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(TestDataInfoResponse {
+        problem_id: id,
+        test_case_count: paired_cases.len() as i32,
+        has_spj_binary: has_spj,
+        spj_sha256: problem.spj_sha256,
+        testdata_sha256: sha,
+        data_updated_at: Some(chrono::Utc::now()),
+        inferred_subtasks: infer_subtasks(&paired_cases),
+        stale_submissions: count_stale_submissions(&state, id).await,
+        paired_cases,
+        files,
+    }))
 }

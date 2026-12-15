@@ -22,6 +22,13 @@ export default {
     addFailed: 'Failed to add to the list',
     removeFailed: 'Failed to remove from the list',
   },
+  askJury: {
+    open: 'Ask the jury',
+    title: 'Ask the jury',
+    submit: 'Submit question',
+    sent: 'Question submitted',
+    failed: 'Failed to submit question',
+  },
   layout: {
     stack: 'Switch to stacked layout',
     split: 'Switch to side-by-side layout',

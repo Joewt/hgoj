@@ -149,6 +149,13 @@ onMounted(loadAll)
             <span class="label">{{ t('submission.metrics.codeLength') }}</span>
             <span class="val">{{ detail.code_length }} B</span>
           </div>
+          <div v-if="detail.score != null" class="metric-item">
+            <span class="label">{{ t('submission.subtasks.score') }}</span>
+            <span class="val tabular-nums">
+              {{ Number.isInteger(detail.score) ? detail.score : detail.score.toFixed(2) }}
+              / {{ detail.score_max ?? '-' }}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -178,7 +185,7 @@ onMounted(loadAll)
 
       <div v-if="displayedCases.length" class="surface-card panel">
         <h3>{{ t('submission.testcases.title', { count: displayedCases.length }) }}</h3>
-        <TestcaseGrid :cases="displayedCases" />
+        <TestcaseGrid :cases="displayedCases" :subtasks="detail.subtask_scores" />
       </div>
 
       <div v-if="source !== null" class="surface-card panel">

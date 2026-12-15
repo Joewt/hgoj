@@ -11,10 +11,12 @@ import {
   type ContestRow,
   type ScoreboardResponse,
   type SubmissionSummary,
+  type VirtualRoundRow,
 } from '@/api/client'
 import MarkdownView from '@/components/MarkdownView.vue'
 import ResultBadge from '@/components/ResultBadge.vue'
 import ContestScoreboardTable from '@/components/contest/ContestScoreboardTable.vue'
+import ContestClarifications from '@/components/contest/ContestClarifications.vue'
 import CommentSection from '@/components/comments/CommentSection.vue'
 import { getBalloonColor } from '@/constants/contestPresets'
 import { formatDateTime } from '@/i18n/datetime'
@@ -27,7 +29,7 @@ const contestId = computed(() => Number(route.params.id))
 const loading = ref(true)
 const boardLoading = ref(false)
 
-const CONTEST_TABS = ['problems', 'scoreboard', 'submissions', 'discussion'] as const
+const CONTEST_TABS = ['problems', 'scoreboard', 'submissions', 'clarifications', 'discussion'] as const
 type ContestTab = (typeof CONTEST_TABS)[number]
 
 /** 读取 ?tab=，未识别时回退到题目 Tab。 */
@@ -56,6 +58,8 @@ const problems = ref<ContestProblemRow[]>([])
 const problemsBlocked = ref(false)
 const scoreboard = ref<ScoreboardResponse | null>(null)
 const submissions = ref<SubmissionSummary[]>([])
+const virtualRound = ref<VirtualRoundRow | null>(null)
+const clarificationPending = ref(0)
 
 const boardQuery = ref<{ q: string; school: string; officialOnly: boolean; view: 'live' | 'frozen' }>({
   q: '',
@@ -66,11 +70,24 @@ const boardQuery = ref<{ q: string; school: string; officialOnly: boolean; view:
 
 let ticker: number | null = null
 
+const virtualRoundId = computed(() => {
+  const raw = route.query.virtual
+  const id = typeof raw === 'string' ? Number(raw) : NaN
+  return Number.isFinite(id) && id > 0 ? id : null
+})
+
+const effectiveStart = computed(() =>
+  new Date(virtualRound.value?.start_at ?? contest.value?.start_at ?? 0).getTime(),
+)
+const effectiveEnd = computed(() =>
+  new Date(virtualRound.value?.end_at ?? contest.value?.end_at ?? 0).getTime(),
+)
+
 const phase = computed(() => {
   if (!contest.value) return 'upcoming'
   const now = nowMs.value + clockOffsetMs.value
-  const start = new Date(contest.value.start_at).getTime()
-  const end = new Date(contest.value.end_at).getTime()
+  const start = effectiveStart.value
+  const end = effectiveEnd.value
   if (now < start) return 'upcoming'
   if (now <= end) return 'running'
   return 'ended'
@@ -79,8 +96,8 @@ const phase = computed(() => {
 const progressPct = computed(() => {
   if (!contest.value) return 0
   const now = nowMs.value + clockOffsetMs.value
-  const start = new Date(contest.value.start_at).getTime()
-  const end = new Date(contest.value.end_at).getTime()
+  const start = effectiveStart.value
+  const end = effectiveEnd.value
   if (now <= start) return 0
   if (now >= end) return 100
   return Math.round(((now - start) / (end - start)) * 100)
@@ -89,8 +106,8 @@ const progressPct = computed(() => {
 const countdownText = computed(() => {
   if (!contest.value) return ''
   const now = nowMs.value + clockOffsetMs.value
-  const start = new Date(contest.value.start_at).getTime()
-  const end = new Date(contest.value.end_at).getTime()
+  const start = effectiveStart.value
+  const end = effectiveEnd.value
   const diffSec = Math.max(0, Math.floor(((phase.value === 'upcoming' ? start : end) - now) / 1000))
   const h = Math.floor(diffSec / 3600)
   const m = Math.floor((diffSec % 3600) / 60)
@@ -114,7 +131,13 @@ async function loadScoreboard(
   boardLoading.value = true
   try {
     const q = boardQuery.value
-    const { data } = await api.GET('/api/v1/contests/{id}/scoreboard', {
+    const { data } = virtualRound.value
+      ? await api.GET('/api/v1/contests/{id}/virtual/{round_id}/scoreboard', {
+          params: {
+            path: { id: contestId.value, round_id: virtualRound.value.id },
+          },
+        })
+      : await api.GET('/api/v1/contests/{id}/scoreboard', {
       params: {
         path: { id: contestId.value },
         query: {
@@ -133,7 +156,14 @@ async function loadScoreboard(
 
 async function loadSubmissions() {
   const { data } = await api.GET('/api/v1/contests/{id}/submissions', {
-    params: { path: { id: contestId.value }, query: { page: 1, page_size: 50 } },
+    params: {
+      path: { id: contestId.value },
+      query: {
+        page: 1,
+        page_size: 50,
+        virtual_round_id: virtualRoundId.value ?? undefined,
+      },
+    },
   })
   if (data) submissions.value = data.items
 }
@@ -165,13 +195,26 @@ async function handleJoin() {
 async function loadAll() {
   loading.value = true
   try {
-    const { data } = await api.GET('/api/v1/contests/{id}', {
-      params: { path: { id: contestId.value } },
+    const { data, error } = await api.GET('/api/v1/contests/{id}', {
+      params: {
+        path: { id: contestId.value },
+        query: { virtual_round_id: virtualRoundId.value ?? undefined },
+      },
     })
-    if (!data) return
+    if (!data) {
+      if (error) ElMessage.error(extractApiError(error, 'contestDetail.loadFailed'))
+      return
+    }
     contest.value = data.contest
+    virtualRound.value = data.virtual_round ?? null
+    if (virtualRound.value && (activeTab.value === 'discussion' || activeTab.value === 'clarifications')) {
+      activeTab.value = 'problems'
+    }
+    if (virtualRound.value && !virtualRound.value.is_member && !route.query.tab) {
+      activeTab.value = 'scoreboard'
+    }
     hasAccess.value = data.has_access
-    canManage.value = data.can_manage
+    canManage.value = data.can_manage && !data.virtual_round
     clockOffsetMs.value = new Date(data.server_time).getTime() - Date.now()
 
     if (!data.has_access) {
@@ -218,12 +261,18 @@ watch(
 watch(activeTab, (tab) => {
   if (normalizeTab(route.query.tab) !== tab) {
     const query: LocationQueryRaw = { ...route.query }
-    if (tab === 'discussion') query.tab = 'discussion'
+    if (tab === 'discussion' || tab === 'clarifications') query.tab = tab
     else delete query.tab
     // 切回其他 Tab 时不再保留讨论楼层锚点
     void router.replace({ query, hash: tab === 'discussion' ? route.hash : '' })
   }
   if (tab === 'discussion') void revealHashComment()
+  if (tab === 'clarifications') {
+    const match = /^#c-(\d+)$/.exec(route.hash)
+    if (match) {
+      void nextTick(() => document.getElementById(`c-${match[1]}`)?.scrollIntoView({ block: 'center' }))
+    }
+  }
 })
 
 // 同一页面内点击其他楼层锚点时（URL hash 变化）重新定位并高亮
@@ -233,6 +282,10 @@ watch(
     void revealHashComment()
   },
 )
+
+watch([contestId, virtualRoundId], () => {
+  void loadAll()
+})
 
 onMounted(() => {
   loadAll()
@@ -253,7 +306,12 @@ onBeforeUnmount(() => {
         <div class="head-top">
           <div>
             <div class="cluster">
-              <h1 class="contest-title">{{ contest.title }}</h1>
+              <h1 class="contest-title">
+                {{ contest.title }}
+                <el-tag v-if="virtualRound" size="small" type="warning">
+                  {{ t('contestDetail.virtual.badge') }}
+                </el-tag>
+              </h1>
               <el-tag size="small">{{ scoringLabel }}</el-tag>
               <el-tag v-if="contest.is_rated" type="success" size="small" effect="plain">Rated</el-tag>
               <el-tag :type="phase === 'running' ? 'success' : phase === 'upcoming' ? 'warning' : 'info'" size="small">
@@ -268,7 +326,7 @@ onBeforeUnmount(() => {
               </el-tag>
             </div>
             <p class="time-range tabular-nums">
-              {{ formatDateTime(contest.start_at) }} ~ {{ formatDateTime(contest.end_at) }}
+              {{ formatDateTime(virtualRound?.start_at ?? contest.start_at) }} ~ {{ formatDateTime(virtualRound?.end_at ?? contest.end_at) }}
             </p>
           </div>
           <div class="countdown mono tabular-nums">{{ countdownText }}</div>
@@ -305,7 +363,7 @@ onBeforeUnmount(() => {
               v-else
               :data="problems" class="w-full"
               row-class-name="clickable-row"
-              @row-click="(row: ContestProblemRow) => router.push(`/contests/${contestId}/problems/${row.label}`)"
+              @row-click="(row: ContestProblemRow) => router.push({ path: `/contests/${contestId}/problems/${row.label}`, query: virtualRound?.is_member ? { virtual: String(virtualRound.id) } : {} })"
             >
               <el-table-column prop="label" :label="t('contestDetail.problems.label')" width="92" align="center">
                 <template #default="{ row, $index }">
@@ -344,6 +402,7 @@ onBeforeUnmount(() => {
               :scoreboard="scoreboard"
               :can-manage="canManage"
               :loading="boardLoading"
+              :virtual-round-id="virtualRoundId"
               @refresh="loadScoreboard"
               @contest-updated="loadAll"
             />
@@ -375,7 +434,28 @@ onBeforeUnmount(() => {
             </el-table>
           </el-tab-pane>
 
-          <el-tab-pane :label="t('contestDetail.tabs.discussion')" name="discussion">
+          <el-tab-pane v-if="!virtualRound" name="clarifications">
+            <template #label>
+              <span class="tab-label">
+                {{ t('contestDetail.tabs.clarifications') }}
+                <el-badge
+                  v-if="canManage && clarificationPending > 0"
+                  :value="clarificationPending"
+                  type="warning"
+                />
+              </span>
+            </template>
+            <ContestClarifications
+              v-if="activeTab === 'clarifications'"
+              :contest-id="contestId"
+              :problems="problems"
+              :can-manage="canManage"
+              :contest-active="phase === 'running'"
+              @pending-count="clarificationPending = $event"
+            />
+          </el-tab-pane>
+
+          <el-tab-pane v-if="!virtualRound" :label="t('contestDetail.tabs.discussion')" name="discussion">
             <CommentSection
               v-if="activeTab === 'discussion'"
               ref="commentSectionRef"
@@ -400,6 +480,7 @@ onBeforeUnmount(() => {
 .blocked-note { padding: 36px 0; text-align: center; color: var(--text-secondary); font-size: var(--fs-base); }
 .label-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .balloon-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.tab-label { display: inline-flex; align-items: center; gap: 6px; }
 .label-badge { font-weight: 700; padding: 2px 8px; border-radius: var(--radius-sm); background: var(--bg-subtle); }
 .board-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
 .lock-card { padding: var(--space-12) var(--space-6); text-align: center; }

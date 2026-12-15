@@ -44,6 +44,7 @@ export default {
     avatarExpired: 'Your pending avatar expired after 7 days and was returned',
     avatarReset: 'An administrator reset your custom avatar',
     packageImported: 'Problem package imported (problem #{problem_id})',
+    clarificationReply: 'Your contest question has been answered (contest #{contest_id})',
     fallback: 'You have a new notification',
   },
 }

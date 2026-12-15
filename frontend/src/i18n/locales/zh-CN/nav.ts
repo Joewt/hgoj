@@ -3,6 +3,7 @@ export default {
   problems: '题库',
   lists: '题单',
   contests: '比赛',
+  classes: '班级作业',
   discussions: '讨论',
   community: '社区',
   myComments: '我的评论',

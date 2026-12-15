@@ -214,7 +214,7 @@ pub async fn list_comments(
         _ => false,
     };
 
-    let target = inspect_comment_target(
+    let mut target = inspect_comment_target(
         &state.pool,
         &cfg,
         query.target_type,
@@ -227,6 +227,35 @@ pub async fn list_comments(
 
     if !target.exists || !target.visible {
         return Err(AppError::not_found("目标不存在或无权访问").into());
+    }
+
+    if !target.can_manage {
+        if let Some(u) = viewer {
+            let in_virtual = match query.target_type {
+                CommentTargetType::Problem => {
+                    hgoj_db::virtual_contests::user_active_virtual_round_for_problem(
+                        &state.pool,
+                        u.id,
+                        query.target_id,
+                    )
+                    .await?
+                }
+                CommentTargetType::Contest => {
+                    hgoj_db::virtual_contests::active_virtual_round_for_user(
+                        &state.pool,
+                        query.target_id,
+                        u.id,
+                    )
+                    .await?
+                    .is_some()
+                }
+                _ => false,
+            };
+            if in_virtual {
+                target.locked = true;
+                target.lock_reason = Some("active_contest".into());
+            }
+        }
     }
 
     let page = query.page.unwrap_or(1).max(1);
@@ -330,7 +359,36 @@ pub async fn get_comment_replies(
     if !target.exists || !target.visible {
         return Err(AppError::not_found("目标不存在或无权访问").into());
     }
-    if target.lock_reason.as_deref() == Some("active_contest") && !target.can_manage {
+    let in_virtual = if !target.can_manage {
+        if let Some(u) = viewer {
+            match meta.target_type {
+                CommentTargetType::Problem => {
+                    hgoj_db::virtual_contests::user_active_virtual_round_for_problem(
+                        &state.pool,
+                        u.id,
+                        meta.target_id,
+                    )
+                    .await?
+                }
+                CommentTargetType::Contest => {
+                    hgoj_db::virtual_contests::active_virtual_round_for_user(
+                        &state.pool,
+                        meta.target_id,
+                        u.id,
+                    )
+                    .await?
+                    .is_some()
+                }
+                _ => false,
+            }
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+    if (target.lock_reason.as_deref() == Some("active_contest") || in_virtual) && !target.can_manage
+    {
         return Err(
             AppError::forbidden("comments_locked", "该题正在比赛中，评论区已临时锁定").into(),
         );
@@ -379,6 +437,31 @@ pub async fn post_comment(
     verify_csrf(&headers, session)?;
     let site = get_site_settings(&state.pool).await?;
     require_verified_email(user, &site)?;
+
+    let virtual_locked = match req.target_type {
+        CommentTargetType::Problem => {
+            hgoj_db::virtual_contests::user_active_virtual_round_for_problem(
+                &state.pool,
+                user.id,
+                req.target_id,
+            )
+            .await?
+        }
+        CommentTargetType::Contest => {
+            hgoj_db::virtual_contests::user_active_virtual_round_for_contest(
+                &state.pool,
+                user.id,
+                req.target_id,
+            )
+            .await?
+        }
+        _ => false,
+    };
+    if virtual_locked {
+        return Err(
+            AppError::forbidden("discussion_locked_virtual", "虚拟赛进行中，讨论区已关闭").into(),
+        );
+    }
 
     let cfg = get_comment_config(&state.pool).await?;
     let is_staff = user.role.is_teacher_or_admin();
