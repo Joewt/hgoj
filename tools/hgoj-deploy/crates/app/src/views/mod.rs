@@ -76,6 +76,9 @@ impl Render for AppRoot {
         if self.doctor_open {
             root = root.child(self.render_doctor_drawer(&theme, cx));
         }
+        if self.env_editor_open {
+            root = root.child(self.render_env_editor_drawer(&theme, window, cx));
+        }
         if self.busy.is_some() {
             root = root.child(self.render_busy_overlay(&theme, cx));
         }
@@ -339,10 +342,10 @@ impl AppRoot {
             if !s.stack.services.is_empty() {
                 s.stack.services.len()
             } else {
-                4 + s.local_judges.len()
+                5 + s.local_judges.len()
             }
         } else {
-            4 + self
+            5 + self
                 .config
                 .as_ref()
                 .map(|c| c.local_judges.len())
@@ -802,6 +805,18 @@ impl AppRoot {
                     )
                     .child(
                         menu_item(
+                            "menu-env-editor",
+                            IconName::FileCode,
+                            pick("服务环境变量（Env）", "Service Env Editor"),
+                            false,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.more_menu_open = false;
+                            this.open_env_editor("api", cx);
+                        })),
+                    )
+                    .child(
+                        menu_item(
                             "menu-doctor",
                             IconName::Shield,
                             pick("环境诊断", "Environment Checkup"),
@@ -849,6 +864,18 @@ impl AppRoot {
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.more_menu_open = false;
                             this.reset_wizard_flow(cx);
+                        })),
+                    )
+                    .child(
+                        menu_item(
+                            "menu-clear-data",
+                            IconName::Trash,
+                            pick("清除数据并重置", "Clear Data & Reset"),
+                            true,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.more_menu_open = false;
+                            this.clear_all_data_flow(cx);
                         })),
                     )
                     .child(
@@ -1126,12 +1153,13 @@ impl AppRoot {
             .child(control)
     }
 
-    fn service_label(id: &str) -> String {
+    pub(super) fn service_label(id: &str) -> String {
         match id {
             "web" => pick("比赛网站", "Web"),
             "api" => pick("业务接口", "API"),
             "postgres" => pick("数据库", "Database"),
             "redis" => pick("缓存", "Cache"),
+            "rustfs" => pick("对象存储", "Object Storage"),
             _ if id.starts_with("judge") => {
                 let suffix = id.trim_start_matches("judge-");
                 if suffix.is_empty() || suffix == "judge" {
@@ -1153,6 +1181,7 @@ impl AppRoot {
             ),
             "postgres" => "PostgreSQL 18".to_string(),
             "redis" => "Redis 7".to_string(),
+            "rustfs" => "RustFS (S3)".to_string(),
             _ if id.starts_with("judge") => "HGOJ judge worker".to_string(),
             _ => String::new(),
         }

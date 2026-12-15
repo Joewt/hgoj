@@ -91,6 +91,35 @@ pub fn normalize_config(config: &mut DeployConfig) {
     config.server.local_judge_concurrency = config.server.local_judge_concurrency.max(1);
     config.judge.instances = config.judge.instances.max(1);
     config.judge.concurrency = config.judge.concurrency.max(1);
+    let mut cleaned_overrides = std::collections::BTreeMap::new();
+    for (svc, vars) in &config.env_overrides {
+        let svc_key = svc.trim().to_ascii_lowercase();
+        if svc_key.is_empty() {
+            continue;
+        }
+        let mut cleaned_vars = std::collections::BTreeMap::new();
+        for (k, v) in vars {
+            let key = k.trim();
+            if is_valid_env_key(key) {
+                cleaned_vars.insert(key.to_string(), v.clone());
+            }
+        }
+        if !cleaned_vars.is_empty() {
+            cleaned_overrides.insert(svc_key, cleaned_vars);
+        }
+    }
+    config.env_overrides = cleaned_overrides;
+}
+
+pub fn is_valid_env_key(key: &str) -> bool {
+    let mut chars = key.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !(first.is_ascii_alphabetic() || first == '_') {
+        return false;
+    }
+    chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
 }
 
 pub fn load_config(path: &Path) -> Result<DeployConfig> {
@@ -110,18 +139,49 @@ pub fn save_config(path: &Path, config: &DeployConfig) -> Result<()> {
     atomic_write(path, &raw, 0o644)
 }
 
+pub fn ensure_secrets_populated(secrets: &mut Secrets) -> bool {
+    let mut changed = false;
+    if secrets.db_password.trim().is_empty() {
+        secrets.db_password = format!("hgoj_db_{}", uuid::Uuid::new_v4().simple());
+        changed = true;
+    }
+    if secrets.bootstrap_token.trim().is_empty() {
+        secrets.bootstrap_token = format!("hgoj_boot_{}", uuid::Uuid::new_v4().simple());
+        changed = true;
+    }
+    if secrets.storage_encryption_key.trim().len() != 64 {
+        secrets.storage_encryption_key = format!(
+            "{}{}",
+            uuid::Uuid::new_v4().simple(),
+            uuid::Uuid::new_v4().simple()
+        );
+        changed = true;
+    }
+    if secrets.rustfs_access_key.trim().is_empty() {
+        let suffix = uuid::Uuid::new_v4().simple().to_string();
+        secrets.rustfs_access_key = format!("hgoj_{}", &suffix[..12]);
+        changed = true;
+    }
+    if secrets.rustfs_secret_key.trim().is_empty() {
+        secrets.rustfs_secret_key = format!("hgoj_s3_{}", uuid::Uuid::new_v4().simple());
+        changed = true;
+    }
+    changed
+}
+
 pub fn load_secrets(path: &Path) -> Result<Secrets> {
     if !path.exists() {
-        let secrets = Secrets {
-            db_password: format!("hgoj_db_{}", uuid::Uuid::new_v4().simple()),
-            bootstrap_token: format!("hgoj_boot_{}", uuid::Uuid::new_v4().simple()),
-            ..Secrets::default()
-        };
+        let mut secrets = Secrets::default();
+        ensure_secrets_populated(&mut secrets);
         save_secrets(path, &secrets)?;
         return Ok(secrets);
     }
     let raw = fs::read_to_string(path)?;
-    Ok(serde_json::from_str(&raw)?)
+    let mut secrets: Secrets = serde_json::from_str(&raw)?;
+    if ensure_secrets_populated(&mut secrets) {
+        save_secrets(path, &secrets)?;
+    }
+    Ok(secrets)
 }
 
 pub fn save_secrets(path: &Path, secrets: &Secrets) -> Result<()> {

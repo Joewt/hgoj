@@ -468,6 +468,79 @@ pub async fn stop_stack_streamed(
     .await
 }
 
+pub async fn purge_project_resources(
+    compose_dir: &Path,
+    project: &str,
+    compose_file: Option<&str>,
+    volume_names: &[&str],
+    tx: mpsc::UnboundedSender<TaskLogEvent>,
+) {
+    let target_file = compose_dir.join(compose_file.unwrap_or("docker-compose.yml"));
+    if target_file.is_file() {
+        let mut args = Vec::new();
+        if let Some(file) = compose_file {
+            args.push("-f".into());
+            args.push(file.into());
+        } else {
+            args.push("--profile".into());
+            args.push("judge".into());
+        }
+        args.extend([
+            "-p".into(),
+            project.into(),
+            "down".into(),
+            "-v".into(),
+            "--remove-orphans".into(),
+        ]);
+        let _ = compose_stream(&args, compose_dir, tx.clone()).await;
+    }
+
+    // Also remove any lingering containers labeled with this compose project.
+    if let Ok(raw) = run(
+        docker_bin(),
+        &[
+            "ps".into(),
+            "-aq".into(),
+            "--filter".into(),
+            format!("label=com.docker.compose.project={project}"),
+        ],
+        None,
+    )
+    .await
+    {
+        let ids: Vec<String> = raw
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty())
+            .map(str::to_string)
+            .collect();
+        if !ids.is_empty() {
+            let mut rm_args = vec!["rm".into(), "-f".into()];
+            rm_args.extend(ids);
+            if let Ok(out) = run(docker_bin(), &rm_args, None).await {
+                for line in out.lines().filter(|l| !l.trim().is_empty()) {
+                    let _ = tx.send(TaskLogEvent::raw(format!("removed container: {line}")));
+                }
+            }
+        }
+    }
+
+    // Remove named Docker volumes belonging to this project.
+    for vol in volume_names {
+        if let Ok(out) = run(
+            docker_bin(),
+            &["volume".into(), "rm".into(), "-f".into(), (*vol).into()],
+            None,
+        )
+        .await
+        {
+            for line in out.lines().filter(|l| !l.trim().is_empty()) {
+                let _ = tx.send(TaskLogEvent::raw(format!("removed volume: {line}")));
+            }
+        }
+    }
+}
+
 pub async fn stop_stack(dir: &Path, project: &str) -> Result<()> {
     compose(
         &[
@@ -505,23 +578,73 @@ pub async fn stack_status_file(
     ]);
     let raw = compose(&args, dir).await?;
     let mut services = Vec::new();
+    let mut running_ids = Vec::new();
+    let mut push_item = |item: &Value| {
+        let svc = parse_service(item);
+        if svc.state == "running" {
+            if let Some(id) = item
+                .get("ID")
+                .or_else(|| item.get("Name"))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                running_ids.push(id.to_string());
+            }
+        }
+        services.push(svc);
+    };
     if let Ok(Value::Array(items)) = serde_json::from_str::<Value>(&raw) {
-        for item in items {
-            services.push(parse_service(&item));
+        for item in &items {
+            push_item(item);
         }
     } else {
         for line in raw.lines().filter(|line| !line.trim().is_empty()) {
             if let Ok(item) = serde_json::from_str::<Value>(line) {
-                services.push(parse_service(&item));
+                push_item(&item);
             }
         }
     }
-    let running = services.iter().any(|service| service.state == "running");
+    let running =
+        !running_ids.is_empty() || services.iter().any(|service| service.state == "running");
+    let uptime_secs = if running {
+        inspect_stack_uptime_secs(&running_ids).await
+    } else {
+        0
+    };
     Ok(StackStatus {
         running,
         services,
-        uptime_secs: 0,
+        uptime_secs,
     })
+}
+
+fn parse_earliest_uptime_secs(raw: &str, now: chrono::DateTime<chrono::Utc>) -> u64 {
+    let earliest = raw
+        .lines()
+        .filter_map(|line| chrono::DateTime::parse_from_rfc3339(line.trim()).ok())
+        .map(|dt| dt.with_timezone(&chrono::Utc))
+        .filter(|dt| dt.timestamp() > 946_684_800)
+        .min();
+    earliest
+        .map(|started| (now - started).num_seconds().max(0) as u64)
+        .unwrap_or(0)
+}
+
+async fn inspect_stack_uptime_secs(container_ids: &[String]) -> u64 {
+    if container_ids.is_empty() {
+        return 0;
+    }
+    let mut args = vec![
+        "inspect".to_string(),
+        "--format".to_string(),
+        "{{.State.StartedAt}}".to_string(),
+    ];
+    args.extend(container_ids.iter().cloned());
+    match run(docker_bin(), &args, None).await {
+        Ok(raw) => parse_earliest_uptime_secs(&raw, chrono::Utc::now()),
+        Err(_) => 0,
+    }
 }
 
 fn parse_service(item: &Value) -> ServiceStatus {
@@ -832,6 +955,149 @@ pub async fn set_captcha_enabled(dir: &Path, project: &str, enabled: bool) -> Re
     Ok(())
 }
 
+pub async fn ensure_rustfs_bucket(dir: &Path, project: &str, bucket: &str) -> Result<()> {
+    let script = format!(
+        "code=$(curl -sS -o /dev/null -w '%{{http_code}}' -X PUT --aws-sigv4 \"aws:amz:${{RUSTFS_REGION:-us-east-1}}:s3\" --user \"$RUSTFS_ACCESS_KEY:$RUSTFS_SECRET_KEY\" \"http://127.0.0.1:9000/{bucket}\"); if [ \"$code\" = \"200\" ] || [ \"$code\" = \"409\" ]; then echo \"bucket {bucket} ready (HTTP $code)\"; exit 0; fi; echo \"failed to ensure bucket {bucket}: HTTP $code\" >&2; exit 1"
+    );
+    let args = vec![
+        "-p".into(),
+        project.into(),
+        "exec".into(),
+        "-T".into(),
+        "rustfs".into(),
+        "/bin/sh".into(),
+        "-c".into(),
+        script,
+    ];
+    compose(&args, dir).await?;
+    Ok(())
+}
+
+/// Encrypt an S3 credential using the exact AES-256-GCM format expected by
+/// `hgoj-api` (`backend/crates/api/src/storage/crypto.rs`):
+/// `v1:` + base64(12-byte nonce || ciphertext || 16-byte tag), AAD = `hgoj-storage-credentials-v1`.
+pub fn encrypt_storage_credential(hex_key: &str, plaintext: &str) -> Result<String> {
+    use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
+    use aws_lc_rs::rand::{SecureRandom, SystemRandom};
+    use base64::Engine;
+
+    let trimmed = hex_key.trim();
+    if trimmed.len() != 64 {
+        return Err(AppError::new(
+            "config.error",
+            "STORAGE_ENCRYPTION_KEY must be 64 hex characters",
+        ));
+    }
+    let mut key_bytes = [0u8; 32];
+    for (i, chunk) in trimmed.as_bytes().chunks(2).enumerate() {
+        let s = std::str::from_utf8(chunk)
+            .map_err(|_| AppError::new("config.error", "Invalid hex in STORAGE_ENCRYPTION_KEY"))?;
+        key_bytes[i] = u8::from_str_radix(s, 16)
+            .map_err(|_| AppError::new("config.error", "Invalid hex in STORAGE_ENCRYPTION_KEY"))?;
+    }
+    let unbound = UnboundKey::new(&AES_256_GCM, &key_bytes)
+        .map_err(|_| AppError::new("internal.error", "Failed to initialize AES-256-GCM key"))?;
+    let key = LessSafeKey::new(unbound);
+    let mut nonce_bytes = [0u8; 12];
+    SystemRandom::new()
+        .fill(&mut nonce_bytes)
+        .map_err(|_| AppError::new("internal.error", "Failed to generate random nonce"))?;
+    let mut in_out = plaintext.as_bytes().to_vec();
+    key.seal_in_place_append_tag(
+        Nonce::assume_unique_for_key(nonce_bytes),
+        Aad::from(b"hgoj-storage-credentials-v1".as_slice()),
+        &mut in_out,
+    )
+    .map_err(|_| AppError::new("internal.error", "Failed to encrypt S3 credential"))?;
+    let mut blob = Vec::with_capacity(12 + in_out.len());
+    blob.extend_from_slice(&nonce_bytes);
+    blob.extend_from_slice(&in_out);
+    Ok(format!(
+        "v1:{}",
+        base64::engine::general_purpose::STANDARD.encode(blob)
+    ))
+}
+
+fn sql_escape_literal(value: &str) -> String {
+    value.replace('\'', "''")
+}
+
+/// Seed RustFS S3 storage settings into PostgreSQL `settings` table when S3 has
+/// not yet been configured in the database (`storage.s3.bucket` is empty).
+/// Returns `Ok(true)` if settings were seeded, `Ok(false)` if already configured.
+pub async fn seed_rustfs_storage_settings(
+    dir: &Path,
+    project: &str,
+    secrets: &crate::models::Secrets,
+    bucket: &str,
+    region: &str,
+) -> Result<bool> {
+    let existing = psql_query(
+        dir,
+        project,
+        "SELECT COALESCE(value #>> '{}', '') FROM settings WHERE key = 'storage.s3.bucket'",
+    )
+    .await?;
+    if !existing.trim().is_empty() {
+        return Ok(false);
+    }
+
+    let ak_enc =
+        encrypt_storage_credential(&secrets.storage_encryption_key, &secrets.rustfs_access_key)?;
+    let sk_enc =
+        encrypt_storage_credential(&secrets.storage_encryption_key, &secrets.rustfs_secret_key)?;
+    let now = chrono::Utc::now().to_rfc3339();
+
+    let rows: [(&str, serde_json::Value); 11] = [
+        ("storage.backend", serde_json::json!("s3")),
+        ("storage.s3.provider", serde_json::json!("rustfs")),
+        (
+            "storage.s3.endpoint",
+            serde_json::json!("http://rustfs:9000"),
+        ),
+        ("storage.s3.bucket", serde_json::json!(bucket)),
+        ("storage.s3.region", serde_json::json!(region)),
+        ("storage.s3.prefix", serde_json::json!("assets")),
+        ("storage.s3.addressing_style", serde_json::json!("path")),
+        ("storage.s3.disable_bulk_delete", serde_json::json!(true)),
+        ("storage.s3.access_key_enc", serde_json::json!(ak_enc)),
+        ("storage.s3.secret_key_enc", serde_json::json!(sk_enc)),
+        ("storage.s3.updated_at", serde_json::json!(now)),
+    ];
+
+    let mut sql = String::from("BEGIN;");
+    for (key, val) in rows {
+        let json_str = serde_json::to_string(&val)?;
+        sql.push_str(&format!(
+            " INSERT INTO settings (key, value, updated_at) VALUES ('{}', '{}'::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();",
+            sql_escape_literal(key),
+            sql_escape_literal(&json_str),
+        ));
+    }
+    sql.push_str(" COMMIT;");
+
+    psql_query(dir, project, &sql).await?;
+
+    // Notify running hgoj-api instances via Redis Pub/Sub to reload storage config immediately.
+    let _ = compose(
+        &[
+            "-p".into(),
+            project.into(),
+            "exec".into(),
+            "-T".into(),
+            "redis".into(),
+            "redis-cli".into(),
+            "PUBLISH".into(),
+            "hgoj:storage.config.changed".into(),
+            "1".into(),
+        ],
+        dir,
+    )
+    .await;
+
+    Ok(true)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -874,6 +1140,45 @@ mod tests {
         let result = run(&script.to_string_lossy(), &[], Some(dir.path())).await;
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(result.unwrap().trim(), "anon-ok");
+    }
+
+    #[test]
+    fn encrypt_storage_credential_matches_backend_aes_gcm_format() {
+        use aws_lc_rs::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
+        use base64::Engine;
+
+        let hex_key = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let encrypted = encrypt_storage_credential(hex_key, "rustfs_secret_demo").expect("encrypt");
+        assert!(encrypted.starts_with("v1:"));
+        let raw = base64::engine::general_purpose::STANDARD
+            .decode(&encrypted[3..])
+            .expect("base64");
+        assert!(raw.len() > 12 + 16);
+
+        let mut key_bytes = [0u8; 32];
+        for (i, chunk) in hex_key.as_bytes().chunks(2).enumerate() {
+            key_bytes[i] = u8::from_str_radix(std::str::from_utf8(chunk).unwrap(), 16).unwrap();
+        }
+        let key = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, &key_bytes).unwrap());
+        let nonce: [u8; 12] = raw[..12].try_into().unwrap();
+        let mut buf = raw[12..].to_vec();
+        let plain = key
+            .open_in_place(
+                Nonce::assume_unique_for_key(nonce),
+                Aad::from(b"hgoj-storage-credentials-v1".as_slice()),
+                &mut buf,
+            )
+            .expect("decrypt");
+        assert_eq!(plain, b"rustfs_secret_demo");
+    }
+
+    #[test]
+    fn parse_earliest_uptime_secs_uses_oldest_valid_started_at() {
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-15T12:42:32Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        let raw = "0001-01-01T00:00:00Z\n2026-12-15T09:43:00.240651314Z\n2026-12-15T09:42:32.000000000Z\nnot-a-date\n";
+        assert_eq!(parse_earliest_uptime_secs(raw, now), 3 * 3600);
     }
 }
 

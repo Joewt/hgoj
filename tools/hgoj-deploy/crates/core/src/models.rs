@@ -218,6 +218,8 @@ pub struct DeployConfig {
     pub language: Option<String>,
     #[serde(default)]
     pub tip_dismissed: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub env_overrides: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 impl Default for DeployConfig {
@@ -242,6 +244,7 @@ impl Default for DeployConfig {
             theme: ThemeMode::System,
             language: None,
             tip_dismissed: false,
+            env_overrides: BTreeMap::new(),
         }
     }
 }
@@ -253,7 +256,24 @@ pub struct Secrets {
     pub db_password: String,
     pub bootstrap_token: String,
     pub judge_token: String,
+    #[serde(default)]
+    pub storage_encryption_key: String,
+    #[serde(default)]
+    pub rustfs_access_key: String,
+    #[serde(default)]
+    pub rustfs_secret_key: String,
     pub local_tokens: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServiceEnvEntry {
+    pub key: String,
+    pub value: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_value: Option<String>,
+    pub overridden: bool,
+    pub sensitive: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

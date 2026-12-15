@@ -16,7 +16,7 @@ use hgoj_deploy_core::doctor::PortCheck;
 use hgoj_deploy_core::models::{
     AddJudgeInput, AdminConfig, BackupInfo, ConfigView, CustomImages, DeployConfig, DeployEvent,
     DeployStatus, EnvironmentCheck, FirstRunInput, ImageMode, JudgeConfig, JudgeOverview,
-    JudgeTokenInfo, RemoteJudge, Role, TaskLogEvent, ThemeMode,
+    JudgeTokenInfo, RemoteJudge, Role, ServiceEnvEntry, TaskLogEvent, ThemeMode,
 };
 use hgoj_deploy_core::service::AppState;
 use hgoj_deploy_core::versions::HgojVersion;
@@ -302,6 +302,9 @@ struct Inputs {
     add_judge_token: Entity<TextInput>,
     token_name: Entity<TextInput>,
     logs_search: Entity<TextInput>,
+    env_key: Entity<TextInput>,
+    env_value: Entity<TextInput>,
+    env_search: Entity<TextInput>,
 }
 
 impl Inputs {
@@ -366,6 +369,19 @@ impl Inputs {
             add_judge_token: input(cx, pick("粘贴令牌", "Paste token"), "", true),
             token_name: input(cx, pick("令牌名称", "Token name"), "", false),
             logs_search: input(cx, pick("搜索日志…", "Search logs…"), "", false),
+            env_key: input(
+                cx,
+                pick("变量名，如 RUST_LOG", "KEY, e.g. RUST_LOG"),
+                "",
+                false,
+            ),
+            env_value: input(cx, pick("变量值", "Value"), "", false),
+            env_search: input(
+                cx,
+                pick("筛选变量名或值…", "Filter key or value…"),
+                "",
+                false,
+            ),
         }
     }
 }
@@ -442,6 +458,12 @@ pub struct AppRoot {
     wizard_log_scroll: ScrollHandle,
     busy_log_scroll: ScrollHandle,
     confirm_dialog: Option<ConfirmDialog>,
+    env_editor_open: bool,
+    env_editor_service: String,
+    env_entries: Vec<ServiceEnvEntry>,
+    env_loading: bool,
+    env_saving: bool,
+    env_error: String,
     access_info: Option<hgoj_deploy_core::AccessInfo>,
     remote_detail: Option<RemoteJudge>,
     settings_port_check: Option<PortCheck>,
@@ -495,6 +517,12 @@ impl AppRoot {
             wizard_log_scroll: ScrollHandle::new(),
             busy_log_scroll: ScrollHandle::new(),
             confirm_dialog: None,
+            env_editor_open: false,
+            env_editor_service: "api".into(),
+            env_entries: Vec::new(),
+            env_loading: false,
+            env_saving: false,
+            env_error: String::new(),
             runtime,
             rx: Rc::new(RefCell::new(ui_rx)),
             poll_task: None,
@@ -669,6 +697,9 @@ impl AppRoot {
             self.inputs.add_judge_token.clone(),
             self.inputs.token_name.clone(),
             self.inputs.logs_search.clone(),
+            self.inputs.env_key.clone(),
+            self.inputs.env_value.clone(),
+            self.inputs.env_search.clone(),
         ]
     }
 
@@ -951,9 +982,14 @@ impl AppRoot {
         self.status_error.clear();
         if status.role == Role::Judge {
             self.judge_running = Some(status.stack.running);
-            if status.stack.running && self.judge_started_at.is_none() {
-                self.judge_started_at =
-                    Some(Instant::now() - Duration::from_secs(status.stack.uptime_secs));
+            if status.stack.running {
+                if status.stack.uptime_secs > 0 || self.judge_started_at.is_none() {
+                    self.judge_started_at = Instant::now()
+                        .checked_sub(Duration::from_secs(status.stack.uptime_secs))
+                        .or_else(|| Some(Instant::now()));
+                }
+            } else {
+                self.judge_started_at = None;
             }
         }
         self.status = Some(status);
@@ -1352,7 +1388,10 @@ impl AppRoot {
             let mut steps = vec![
                 pick("准备 Docker 环境", "Prepare Docker environment"),
                 pick("拉取 HGOJ 发布镜像", "Pull HGOJ release images"),
-                pick("启动数据库与缓存", "Start database and cache"),
+                pick(
+                    "启动数据库、缓存与对象存储",
+                    "Start database, cache & RustFS",
+                ),
                 pick("启动业务接口与网站", "Start API and web"),
             ];
             if self.wizard.auto_local_judge {
@@ -3425,6 +3464,89 @@ impl AppRoot {
         );
     }
 
+    fn clear_all_data_flow(&mut self, cx: &mut Context<Self>) {
+        self.ask_confirm(
+            pick("清除全部数据并重新引导", "Clear All Data & Reset"),
+            pick(
+                "将停止并移除所有 hgoj-deploy 容器与 Docker 数据卷（pgdata / problem_data / asset_data / rustfs_data），清空本地配置、密钥、编排文件、日志与数据库备份，随后从首次启动向导重新开始。",
+                "This stops and removes all hgoj-deploy containers and Docker volumes (pgdata / problem_data / asset_data / rustfs_data), deletes local configs, secrets, compose files, logs, and backups, then restarts from the setup wizard.",
+            ),
+            Some(pick(
+                "高危操作且不可恢复！所有比赛、题目、用户、提交记录与本地备份都会被永久删除。",
+                "Irreversible action! All contests, problems, users, submissions, and local backups will be permanently deleted.",
+            )),
+            pick("确认清除并重置", "Clear Everything & Reset"),
+            true,
+            |root, cx| {
+                let steps = vec![
+                    pick("停止并移除容器与数据卷", "Stop & remove containers and volumes"),
+                    pick("清理本地配置、密钥与备份", "Clean local config, secrets & backups"),
+                    pick("重置并进入初始化向导", "Reset and launch setup wizard"),
+                ];
+                root.run_busy(
+                    cx,
+                    pick("正在清除全部数据", "Clearing All Data"),
+                    steps,
+                    |state| async move { state.clear_all_data().await },
+                    |root, view, cx| {
+                        root.bootstrapped = false;
+                        root.status = None;
+                        root.status_error.clear();
+                        root.judge_running = None;
+                        root.judge_started_at = None;
+                        root.admin_overview = None;
+                        root.admin_overview_error.clear();
+                        root.backups.clear();
+                        root.backups_error.clear();
+                        root.tokens.clear();
+                        root.tokens_error.clear();
+                        root.created_raw_token = None;
+                        root.events.clear();
+                        root.logs.clear();
+                        root.log_new_count = 0;
+                        root.log_error = None;
+                        root.browser_login = None;
+                        root.browser_login_error.clear();
+                        root.compose_preview = None;
+                        root.compose_preview_error.clear();
+                        root.settings_port_check = None;
+                        root.advanced_open = false;
+                        root.version_picker_open = false;
+                        root.more_menu_open = false;
+                        root.doctor_open = false;
+                        root.add_judge_open = false;
+                        root.env_editor_open = false;
+                        root.env_entries.clear();
+                        root.env_error.clear();
+                        root.access_info = None;
+                        root.remote_detail = None;
+                        root.wizard.step = 1;
+                        root.wizard.done = false;
+                        root.wizard.running = false;
+                        root.wizard.error = None;
+                        root.wizard.validation_error.clear();
+                        root.wizard.port_check = None;
+                        root.wizard.checks.clear();
+                        root.apply_config_view(view, cx);
+                        let fresh_pw = Self::generate_password();
+                        root.set_input(&root.inputs.admin_password.clone(), fresh_pw, cx);
+                        root.set_input(&root.inputs.judge_token.clone(), "", cx);
+                        root.wizard_load_checks(cx);
+                        root.load_versions(false, cx);
+                        root.toast_ok(
+                            pick(
+                                "已清除全部数据，请重新完成初始化引导",
+                                "All data cleared; starting fresh setup wizard",
+                            ),
+                            cx,
+                        );
+                    },
+                );
+            },
+            cx,
+        );
+    }
+
     fn load_compose_preview(&mut self, cx: &mut Context<Self>) {
         if self.compose_preview_loading {
             return;
@@ -3441,6 +3563,342 @@ impl AppRoot {
                     Err(error) => root.compose_preview_error = error_text(&error),
                 }
                 cx.notify();
+            },
+        );
+    }
+
+    fn open_env_editor(&mut self, service: impl Into<String>, cx: &mut Context<Self>) {
+        let role = self.config.as_ref().map(|c| c.role).unwrap_or(Role::Server);
+        let svc = if role == Role::Judge {
+            "judge".to_string()
+        } else {
+            let s = service.into();
+            if s.starts_with("judge") {
+                "judge".to_string()
+            } else if hgoj_deploy_core::compose::is_editable_service(&s) {
+                s
+            } else {
+                "api".to_string()
+            }
+        };
+        self.env_editor_open = true;
+        self.env_editor_service = svc.clone();
+        self.env_error.clear();
+        self.set_input(&self.inputs.env_key.clone(), "", cx);
+        self.set_input(&self.inputs.env_value.clone(), "", cx);
+        self.set_input(&self.inputs.env_search.clone(), "", cx);
+        self.load_service_env(svc, cx);
+        cx.notify();
+    }
+
+    fn load_service_env(&mut self, service: String, cx: &mut Context<Self>) {
+        self.env_loading = true;
+        self.env_error.clear();
+        cx.notify();
+        self.dispatch(
+            move |state| async move { state.get_service_env(service).await },
+            |result, root, cx| {
+                root.env_loading = false;
+                match result {
+                    Ok(entries) => root.env_entries = entries,
+                    Err(error) => root.env_error = error_text(&error),
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    fn save_env_entry_flow(&mut self, cx: &mut Context<Self>) {
+        if self.env_saving {
+            return;
+        }
+        let key = self.read_input(&self.inputs.env_key, cx).trim().to_string();
+        let value = self.read_input(&self.inputs.env_value, cx);
+        if key.is_empty() {
+            self.env_error = pick("请输入环境变量名", "Enter an environment variable name");
+            cx.notify();
+            return;
+        }
+        let service = self.env_editor_service.clone();
+        let svc_reload = service.clone();
+        let key_label = key.clone();
+        self.env_saving = true;
+        self.env_error.clear();
+        cx.notify();
+        self.dispatch(
+            move |state| async move { state.set_service_env(service, key, value).await },
+            move |result, root, cx| {
+                root.env_saving = false;
+                match result {
+                    Ok(view) => {
+                        root.apply_config_view(view, cx);
+                        root.set_input(&root.inputs.env_key.clone(), "", cx);
+                        root.set_input(&root.inputs.env_value.clone(), "", cx);
+                        root.compose_preview = None;
+                        root.load_service_env(svc_reload, cx);
+                        root.toast_ok(
+                            pick(
+                                format!("已保存 {key_label}，点击「应用并重建容器」使其生效"),
+                                format!(
+                                    "Saved {key_label}; click \"Apply & Recreate\" to take effect"
+                                ),
+                            ),
+                            cx,
+                        );
+                    }
+                    Err(error) => {
+                        root.env_error = error_text(&error);
+                    }
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    fn remove_env_entry_flow(&mut self, key: String, cx: &mut Context<Self>) {
+        if self.env_saving {
+            return;
+        }
+        let service = self.env_editor_service.clone();
+        let svc_reload = service.clone();
+        let key_label = key.clone();
+        self.env_saving = true;
+        self.env_error.clear();
+        cx.notify();
+        self.dispatch(
+            move |state| async move { state.remove_service_env(service, key).await },
+            move |result, root, cx| {
+                root.env_saving = false;
+                match result {
+                    Ok(view) => {
+                        root.apply_config_view(view, cx);
+                        root.compose_preview = None;
+                        root.load_service_env(svc_reload, cx);
+                        root.toast_ok(
+                            pick(
+                                format!("已恢复 {key_label} 为默认值"),
+                                format!("Reset {key_label} to default"),
+                            ),
+                            cx,
+                        );
+                    }
+                    Err(error) => root.env_error = error_text(&error),
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    fn import_env_from_clipboard_flow(&mut self, cx: &mut Context<Self>) {
+        if self.env_saving {
+            return;
+        }
+        let Some(raw) = cx.read_from_clipboard().and_then(|item| item.text()) else {
+            self.toast_err(
+                pick(
+                    "剪贴板为空，请先复制 KEY=VALUE 内容",
+                    "Clipboard is empty; copy KEY=VALUE lines first",
+                ),
+                cx,
+            );
+            return;
+        };
+        if raw.trim().is_empty() {
+            self.toast_err(
+                pick(
+                    "剪贴板为空，请先复制 KEY=VALUE 内容",
+                    "Clipboard is empty; copy KEY=VALUE lines first",
+                ),
+                cx,
+            );
+            return;
+        }
+        let service = self.env_editor_service.clone();
+        let svc_reload = service.clone();
+        self.env_saving = true;
+        self.env_error.clear();
+        cx.notify();
+        self.dispatch(
+            move |state| async move { state.import_service_env(service, raw).await },
+            move |result, root, cx| {
+                root.env_saving = false;
+                match result {
+                    Ok((view, count)) => {
+                        root.apply_config_view(view, cx);
+                        root.compose_preview = None;
+                        root.load_service_env(svc_reload, cx);
+                        root.toast_ok(
+                            pick(
+                                format!("已导入 {count} 项环境变量覆盖"),
+                                format!("Imported {count} env override(s)"),
+                            ),
+                            cx,
+                        );
+                    }
+                    Err(error) => root.env_error = error_text(&error),
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    fn copy_env_value_flow(&mut self, entry: ServiceEnvEntry, cx: &mut Context<Self>) {
+        if entry.overridden || !entry.sensitive {
+            if entry.value.is_empty() {
+                self.toast_info(
+                    pick(
+                        format!("{} 当前值为空字符串", entry.key),
+                        format!("{} is currently empty", entry.key),
+                    ),
+                    cx,
+                );
+                return;
+            }
+            self.copy_text(
+                entry.value,
+                pick(
+                    format!("已复制 {} 的值", entry.key),
+                    format!("Copied value of {}", entry.key),
+                ),
+                cx,
+            );
+            return;
+        }
+        let service = self.env_editor_service.clone();
+        let key = entry.key;
+        let key_toast = key.clone();
+        self.dispatch(
+            move |state| async move { state.reveal_service_env_value(service, key).await },
+            move |result, root, cx| match result {
+                Ok(value) => {
+                    if value.is_empty() {
+                        root.toast_info(
+                            pick(
+                                format!("{key_toast} 当前值为空字符串"),
+                                format!("{key_toast} is currently empty"),
+                            ),
+                            cx,
+                        );
+                    } else {
+                        root.copy_text(
+                            value,
+                            pick(
+                                format!("已复制 {key_toast} 的值"),
+                                format!("Copied value of {key_toast}"),
+                            ),
+                            cx,
+                        );
+                    }
+                }
+                Err(error) => root.toast_err(error_text(&error), cx),
+            },
+        );
+    }
+
+    fn export_env_to_clipboard_flow(&mut self, cx: &mut Context<Self>) {
+        let lines: Vec<String> = self
+            .env_entries
+            .iter()
+            .filter(|e| e.overridden || !e.sensitive)
+            .map(|e| format!("{}={}", e.key, e.value))
+            .collect();
+        if lines.is_empty() {
+            self.toast_info(
+                pick(
+                    "当前服务没有可导出的非敏感环境变量",
+                    "No non-sensitive env vars to export",
+                ),
+                cx,
+            );
+            return;
+        }
+        self.copy_text(
+            lines.join("\n"),
+            pick(
+                format!("已复制 {} 项环境变量（KEY=VALUE）", lines.len()),
+                format!("Copied {} env vars (KEY=VALUE)", lines.len()),
+            ),
+            cx,
+        );
+    }
+
+    fn reset_service_env_flow(&mut self, cx: &mut Context<Self>) {
+        let service = self.env_editor_service.clone();
+        let label = Self::service_label(&service);
+        self.ask_confirm(
+            pick("清空自定义环境变量", "Reset Service Env Overrides"),
+            pick(
+                format!("确定清空「{label}」({service}) 的全部自定义环境变量覆盖并恢复默认吗？"),
+                format!(
+                    "Clear all custom env overrides for {label} ({service}) and restore defaults?"
+                ),
+            ),
+            None,
+            pick("恢复默认", "Reset Overrides"),
+            true,
+            move |root, _cx| {
+                let svc = service.clone();
+                let svc_reload = service.clone();
+                root.dispatch(
+                    move |state| async move { state.reset_service_env(svc).await },
+                    move |result, root, cx| match result {
+                        Ok(view) => {
+                            root.apply_config_view(view, cx);
+                            root.compose_preview = None;
+                            root.load_service_env(svc_reload, cx);
+                            root.toast_ok(
+                                pick("已恢复默认环境变量", "Service env restored to defaults"),
+                                cx,
+                            );
+                        }
+                        Err(error) => root.toast_err(error_text(&error), cx),
+                    },
+                );
+            },
+            cx,
+        );
+    }
+
+    fn apply_service_env_flow(&mut self, cx: &mut Context<Self>) {
+        let service = self.env_editor_service.clone();
+        let label = Self::service_label(&service);
+        let steps = vec![
+            pick(
+                "写入最新 docker-compose.yml",
+                "Write updated docker-compose.yml",
+            ),
+            pick(
+                format!("重建 {label} ({service}) 容器"),
+                format!("Recreate {label} ({service}) container"),
+            ),
+            pick("刷新服务状态", "Refresh service status"),
+        ];
+        let svc_exec = service.clone();
+        self.run_busy(
+            cx,
+            pick(
+                format!("正在应用 {label} 环境变量"),
+                format!("Applying {label} Environment"),
+            ),
+            steps,
+            move |state| async move { state.apply_service_env(svc_exec).await },
+            move |root, status, cx| {
+                root.apply_status(status);
+                root.compose_preview = None;
+                root.add_event(
+                    pick(
+                        format!("已应用 {label} ({service}) 环境变量"),
+                        format!("Applied env for {label} ({service})"),
+                    ),
+                    Tone::Ok,
+                );
+                root.toast_ok(
+                    pick(
+                        format!("{label} 已按新环境变量重启生效"),
+                        format!("{label} recreated with updated env"),
+                    ),
+                    cx,
+                );
             },
         );
     }
@@ -3590,6 +4048,11 @@ impl AppRoot {
         }
         if self.doctor_open {
             self.doctor_open = false;
+            cx.notify();
+            return;
+        }
+        if self.env_editor_open && !self.env_saving {
+            self.env_editor_open = false;
             cx.notify();
             return;
         }
@@ -3818,7 +4281,7 @@ fn normalize_service(left: &str) -> String {
     let base = trimmed
         .trim_end_matches(|ch: char| ch.is_ascii_digit())
         .trim_end_matches('-');
-    if matches!(base, "web" | "api" | "postgres" | "redis") {
+    if matches!(base, "web" | "api" | "postgres" | "redis" | "rustfs") {
         base.to_string()
     } else {
         trimmed.to_string()

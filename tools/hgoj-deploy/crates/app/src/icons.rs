@@ -200,6 +200,7 @@ impl IconName {
             "api" => IconName::Api,
             "postgres" => IconName::Database,
             "redis" => IconName::Cache,
+            "rustfs" => IconName::Disk,
             _ if id.starts_with("judge") => IconName::Judge,
             _ => IconName::Server,
         }

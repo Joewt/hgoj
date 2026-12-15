@@ -719,7 +719,7 @@ impl AppRoot {
             .gap(px(8.0));
 
         if services.is_empty() {
-            for svc_id in ["web", "api", "postgres", "redis"] {
+            for svc_id in ["web", "api", "postgres", "redis", "rustfs"] {
                 chips = chips.child(
                     div()
                         .px(px(10.0))
