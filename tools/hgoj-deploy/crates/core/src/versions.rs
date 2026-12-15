@@ -10,7 +10,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::error::{DeployError, Result};
+use crate::error::{AppError, Result};
 
 const REPO: &str = "Joewt/hgoj";
 const API: &str = "https://api.github.com";
@@ -125,13 +125,14 @@ async fn curl_json(url: &str) -> Result<Value> {
             .output(),
     )
     .await
-    .map_err(|_| DeployError::other("请求 GitHub 超时"))??;
+    .map_err(|_| AppError::new("github.timeout", "GitHub request timed out"))??;
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(DeployError::other(format!(
-            "GitHub API 请求失败: {}",
-            stderr.trim()
-        )));
+        return Err(
+            AppError::new("github.request_failed", "GitHub API request failed")
+                .with_param("url", url.to_string())
+                .with_detail(stderr.trim().to_string()),
+        );
     }
     Ok(serde_json::from_slice(&output.stdout)?)
 }
@@ -214,7 +215,7 @@ pub async fn list_versions(current_source: Option<&Path>) -> Result<VersionCatal
                 merge_release(&mut merged, &item);
             }
         }
-        Ok(_) => warnings.push("GitHub Releases 返回格式异常".into()),
+        Ok(_) => warnings.push("GitHub Releases returned an unexpected format".into()),
         Err(error) => warnings.push(format!("Releases: {error}")),
     }
     match tags {
@@ -224,15 +225,17 @@ pub async fn list_versions(current_source: Option<&Path>) -> Result<VersionCatal
                 merge_tag(&mut merged, &item);
             }
         }
-        Ok(_) => warnings.push("GitHub Tags 返回格式异常".into()),
+        Ok(_) => warnings.push("GitHub Tags returned an unexpected format".into()),
         Err(error) => warnings.push(format!("Tags: {error}")),
     }
 
     if merged.is_empty() {
-        return Err(DeployError::other(format!(
-            "无法读取 HGOJ 版本：{}",
-            warnings.join("；")
-        )));
+        let warnings_text = warnings.join("; ");
+        return Err(AppError::new(
+            "versions.empty",
+            format!("Unable to read HGOJ versions: {warnings_text}"),
+        )
+        .with_param("warnings", warnings_text));
     }
     let source = match (local_count > 0, api_ok) {
         (true, true) => "local+github",
@@ -249,14 +252,18 @@ pub async fn list_versions(current_source: Option<&Path>) -> Result<VersionCatal
         warning: if warnings.is_empty() {
             None
         } else {
-            Some(warnings.join("；"))
+            Some(warnings.join("; "))
         },
     })
 }
 
 pub fn validate_tag(tag: &str) -> Result<()> {
     if !tag.starts_with('v') || !supported_tag(tag) {
-        return Err(DeployError::config(format!("无效的 HGOJ 版本标签: {tag}")));
+        return Err(AppError::new(
+            "version.invalid_tag",
+            format!("Invalid HGOJ version tag: {tag}"),
+        )
+        .with_param("tag", tag.to_string()));
     }
     Ok(())
 }
@@ -305,13 +312,16 @@ async fn download_source(tag: &str, data_dir: &Path) -> Result<PathBuf> {
             .output(),
     )
     .await
-    .map_err(|_| DeployError::other("下载源码超时"))??;
+    .map_err(|_| AppError::new("version.download_timeout", "Source download timed out"))??;
     if !output.status.success() {
         let _ = fs::remove_file(&tar_path);
-        return Err(DeployError::other(format!(
-            "下载 {tag} 源码失败: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
+        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+        return Err(AppError::new(
+            "version.download_failed",
+            format!("Failed to download {tag} source"),
+        )
+        .with_param("tag", tag.to_string())
+        .with_detail(stderr));
     }
     let temp = sources.join(format!(".tmp-{}", uuid::Uuid::new_v4().simple()));
     fs::create_dir_all(&temp)?;
@@ -331,7 +341,11 @@ async fn download_source(tag: &str, data_dir: &Path) -> Result<PathBuf> {
     if !extracted.join("backend/Cargo.toml").is_file() {
         let _ = fs::remove_dir_all(&temp);
         let _ = fs::remove_file(&tar_path);
-        return Err(DeployError::other(format!("{tag} 源码包结构异常")));
+        return Err(AppError::new(
+            "version.source_invalid",
+            format!("{tag} source archive has an unexpected structure"),
+        )
+        .with_param("tag", tag.to_string()));
     }
     fs::rename(&extracted, &target)?;
     if temp.exists() {
@@ -391,7 +405,7 @@ mod tests {
 
     #[test]
     fn filters_old_major_versions() {
-        assert!(supported_tag("v3.16.3"));
+        assert!(supported_tag("v3.23.0"));
         assert!(supported_tag("v3.0.0"));
         assert!(!supported_tag("v2.0.0"));
         assert!(!supported_tag("v1.9.0"));
@@ -400,9 +414,9 @@ mod tests {
 
     #[test]
     fn sorts_semver_descending() {
-        let mut versions = vec![version("v3.9.2"), version("v3.16.3"), version("v3.10.0")];
+        let mut versions = vec![version("v3.9.2"), version("v3.23.0"), version("v3.10.0")];
         sort_versions(&mut versions);
-        assert_eq!(versions[0].tag, "v3.16.3");
+        assert_eq!(versions[0].tag, "v3.23.0");
         assert_eq!(versions[1].tag, "v3.10.0");
         assert_eq!(versions[2].tag, "v3.9.2");
     }

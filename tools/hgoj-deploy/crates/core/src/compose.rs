@@ -4,10 +4,17 @@ use std::path::{Path, PathBuf};
 
 use serde_yaml::{Mapping, Value};
 
-use crate::error::{DeployError, Result};
+use crate::error::{AppError, Result};
 use crate::models::{DeployConfig, ImageMode, LocalJudge, Secrets};
 
 pub const PROJECT_NAME: &str = "hgoj-deploy";
+pub const JUDGE_PROJECT_NAME: &str = "hgoj-deploy-judge";
+pub const CONTAINER_PREFIX: &str = "hgoj-deploy-";
+pub const JUDGE_CONTAINER_NAME: &str = "hgoj-deploy-judge-1";
+
+pub fn local_judge_container_name(judge_id: &str) -> String {
+    format!("{CONTAINER_PREFIX}{judge_id}-1")
+}
 
 #[derive(Debug, Clone)]
 pub struct ComposePlan {
@@ -36,13 +43,6 @@ fn env_map(pairs: Vec<(&str, String)>) -> Value {
     map(pairs.into_iter().map(|(k, v)| (k, s(v))).collect())
 }
 
-fn build(context: &Path, dockerfile: &str) -> Value {
-    map(vec![
-        ("context", s(context.to_string_lossy().into_owned())),
-        ("dockerfile", s(dockerfile)),
-    ])
-}
-
 fn custom_image<'a>(kind: &str, config: &'a DeployConfig) -> Option<&'a str> {
     let value = match kind {
         "api" => config.custom_images.api.as_deref(),
@@ -67,9 +67,6 @@ fn platform_for(config: &DeployConfig, kind: &str) -> Option<String> {
         return Some(platform.to_string());
     }
     if !matches!(kind, "api" | "judge" | "web") || !host_is_arm() {
-        return None;
-    }
-    if kind == "web" && custom_image("web", config).is_none() {
         return None;
     }
     let official = match custom_image(kind, config) {
@@ -108,43 +105,48 @@ fn image_name(kind: &str, config: &DeployConfig) -> String {
     format!("ghcr.io/joewt/hgoj-{kind}:{}", config.image_tag)
 }
 
-fn image_or_build(config: &DeployConfig, image: &str, dockerfile: &str) -> Result<Value> {
-    match config.image_mode {
-        ImageMode::Build => {
-            let root = hgoj_root(config)?;
-            Ok(map(vec![("build", build(&root, dockerfile))]))
-        }
-        ImageMode::Release => Ok(map(vec![("image", s(image))])),
-    }
+fn image_service(image: &str) -> Value {
+    map(vec![("image", s(image))])
 }
 
 pub fn hgoj_root(config: &DeployConfig) -> Result<PathBuf> {
     let Some(raw) = config.hgoj_dir.as_deref() else {
-        return Err(DeployError::config(
-            "HGOJ 源码目录未配置；请安装包内置资源或设置 HGOJ_DIR",
+        return Err(AppError::new(
+            "compose.source_missing",
+            "HGOJ source directory is not configured; set HGOJ_DIR or choose a source directory",
         ));
     };
     let root = PathBuf::from(raw);
     if !root.join("backend/Cargo.toml").is_file() {
-        return Err(DeployError::config(format!(
-            "{} 不是 HGOJ 源码根目录",
-            root.display()
-        )));
+        return Err(AppError::new(
+            "compose.source_invalid",
+            format!("{} is not an HGOJ source root", root.display()),
+        )
+        .with_param("path", root.to_string_lossy().into_owned()));
     }
     Ok(root)
 }
 
 pub fn hub_url(server_url: &str) -> Result<String> {
-    let url = url::Url::parse(server_url)
-        .map_err(|error| DeployError::config(format!("主控端地址无效: {error}")))?;
+    let url = url::Url::parse(server_url).map_err(|error| {
+        AppError::new("url.invalid", format!("Invalid master server URL: {error}"))
+            .with_param("error", error.to_string())
+            .with_detail(server_url.to_string())
+    })?;
     let scheme = match url.scheme() {
         "https" => "wss",
         "http" => "ws",
-        other => return Err(DeployError::config(format!("不支持的协议: {other}"))),
+        other => {
+            return Err(AppError::new(
+                "url.unsupported_protocol",
+                format!("Unsupported protocol: {other}"),
+            )
+            .with_param("protocol", other.to_string()))
+        }
     };
     let host = url
         .host_str()
-        .ok_or_else(|| DeployError::config("主控端地址缺少主机名"))?;
+        .ok_or_else(|| AppError::new("url.missing_host", "Master server URL is missing a host"))?;
     let port = url.port().map(|p| format!(":{p}")).unwrap_or_default();
     Ok(format!("{scheme}://{host}{port}/api/v1/internal/judge/ws"))
 }
@@ -205,11 +207,7 @@ fn redis_service() -> Value {
 
 fn api_service(config: &DeployConfig, secrets: &Secrets) -> Result<Value> {
     let image = image_name("api", config);
-    let mut service = if custom_image("api", config).is_some() {
-        map(vec![("image", s(image))])
-    } else {
-        image_or_build(config, &image, "deploy/Dockerfile.backend")?
-    };
+    let mut service = image_service(&image);
     let mapping = service.as_mapping_mut().expect("service mapping");
     mapping.insert(s_key("restart"), s("unless-stopped"));
     mapping.insert(
@@ -229,8 +227,14 @@ fn api_service(config: &DeployConfig, secrets: &Secrets) -> Result<Value> {
             ("REDIS_URL", "redis://redis:6379".into()),
             ("BIND_ADDR", "0.0.0.0:8080".to_string()),
             ("PROBLEMS_DATA_DIR", "/data/problems".into()),
+            ("ASSETS_DATA_DIR", "/data/assets".into()),
+            ("STORAGE_BACKEND", "local".into()),
             ("COOKIE_SECURE", "false".into()),
             ("JUDGE_BOOTSTRAP_TOKEN", secrets.bootstrap_token.clone()),
+            ("JUDGE_SIM_ENABLE", "true".into()),
+            ("JUDGE_SIM_THRESHOLD", "75".into()),
+            ("AUDIT_LOG_RETENTION_DAYS", "180".into()),
+            ("NOTIFICATION_RETENTION_DAYS", "90".into()),
             ("INIT_ADMIN_USERNAME", config.admin.username.clone()),
             ("INIT_ADMIN_EMAIL", config.admin.email.clone()),
             ("INIT_ADMIN_PASSWORD", secrets.admin_password.clone()),
@@ -239,7 +243,10 @@ fn api_service(config: &DeployConfig, secrets: &Secrets) -> Result<Value> {
     );
     mapping.insert(
         s_key("volumes"),
-        seq(vec![s("problem_data:/data/problems")]),
+        seq(vec![
+            s("problem_data:/data/problems"),
+            s("asset_data:/data/assets"),
+        ]),
     );
     mapping.insert(
         s_key("healthcheck"),
@@ -263,19 +270,7 @@ fn api_service(config: &DeployConfig, secrets: &Secrets) -> Result<Value> {
 
 fn web_service(config: &DeployConfig) -> Result<Value> {
     let image = image_name("web", config);
-    let web_image_override = std::env::var("HGOJ_IMAGE_WEB")
-        .map(|value| !value.trim().is_empty())
-        .unwrap_or(false);
-    let mut service = if custom_image("web", config).is_some() {
-        map(vec![("image", s(image))])
-    } else if config.image_mode == ImageMode::Build
-        || (config.hgoj_dir.is_some() && !web_image_override)
-    {
-        let root = hgoj_root(config)?;
-        map(vec![("build", build(&root, "deploy/Dockerfile.frontend"))])
-    } else {
-        map(vec![("image", s(image))])
-    };
+    let mut service = image_service(&image);
     let mapping = service.as_mapping_mut().expect("service mapping");
     mapping.insert(s_key("restart"), s("unless-stopped"));
     mapping.insert(
@@ -302,9 +297,7 @@ fn web_service(config: &DeployConfig) -> Result<Value> {
             ("retries", Value::Number(12.into())),
         ]),
     );
-    if custom_image("web", config).is_some() {
-        apply_platform(&mut service, config, "web");
-    }
+    apply_platform(&mut service, config, "web");
     Ok(service)
 }
 
@@ -314,12 +307,12 @@ fn s_key(key: &str) -> Value {
 
 fn judge_service(config: &DeployConfig, judge: &LocalJudge, token: &str) -> Result<Value> {
     let image = image_name("judge", config);
-    let mut service = if custom_image("judge", config).is_some() {
-        map(vec![("image", s(image))])
-    } else {
-        image_or_build(config, &image, "deploy/Dockerfile.judge")?
-    };
+    let mut service = image_service(&image);
     let mapping = service.as_mapping_mut().expect("service mapping");
+    mapping.insert(
+        s_key("container_name"),
+        s(local_judge_container_name(&judge.id)),
+    );
     mapping.insert(s_key("profiles"), seq(vec![s("judge")]));
     mapping.insert(s_key("init"), Value::Bool(true));
     mapping.insert(s_key("restart"), s("unless-stopped"));
@@ -340,6 +333,7 @@ fn judge_service(config: &DeployConfig, judge: &LocalJudge, token: &str) -> Resu
             ("JUDGE_HUB_URL", "ws://web/api/v1/internal/judge/ws".into()),
             ("JUDGE_TOKEN", token.to_string()),
             ("JUDGE_WORKER_ID", judge.id.clone()),
+            ("JUDGE_DISPLAY_NAME", judge.name.clone()),
             ("JUDGE_WORK_DIR", "/data/judge".into()),
             ("JUDGE_CACHE_DIR", "/data/judge-cache".into()),
             ("JUDGE_CACHE_MAX_BYTES", "2147483648".into()),
@@ -348,6 +342,8 @@ fn judge_service(config: &DeployConfig, judge: &LocalJudge, token: &str) -> Resu
             ("JUDGE_USE_PTRACE", "true".into()),
             ("JUDGE_USE_SECCOMP", "true".into()),
             ("JUDGE_USE_LANDLOCK", "true".into()),
+            ("JUDGE_MAX_TOTAL_TIME_MS", "15000".into()),
+            ("JUDGE_HTTP_TIMEOUT_SECS", "300".into()),
             ("RUST_LOG", "info,hgoj_judge=info,hgoj_sandbox=info".into()),
         ]),
     );
@@ -356,19 +352,19 @@ fn judge_service(config: &DeployConfig, judge: &LocalJudge, token: &str) -> Resu
 }
 
 pub fn server_plan(config: &DeployConfig, secrets: &Secrets) -> Result<ComposePlan> {
-    if config.image_mode == ImageMode::Build && !config.custom_images.all_set() {
-        hgoj_root(config)?;
-    }
     let mut services = Mapping::new();
     services.insert(s("postgres"), postgres_service(secrets));
     services.insert(s("redis"), redis_service());
     services.insert(s("api"), api_service(config, secrets)?);
     services.insert(s("web"), web_service(config)?);
     for judge in &config.local_judges {
-        let token = secrets
-            .local_tokens
-            .get(&judge.id)
-            .ok_or_else(|| DeployError::config(format!("判题机 {} 缺少令牌", judge.name)))?;
+        let token = secrets.local_tokens.get(&judge.id).ok_or_else(|| {
+            AppError::new(
+                "compose.judge_token_missing",
+                format!("Judge \"{}\" is missing its token", judge.name),
+            )
+            .with_param("name", judge.name.clone())
+        })?;
         services.insert(s(&judge.id), judge_service(config, judge, token)?);
     }
     let root = map(vec![
@@ -376,7 +372,11 @@ pub fn server_plan(config: &DeployConfig, secrets: &Secrets) -> Result<ComposePl
         ("services", Value::Mapping(services)),
         (
             "volumes",
-            map(vec![("pgdata", map(vec![])), ("problem_data", map(vec![]))]),
+            map(vec![
+                ("pgdata", map(vec![])),
+                ("problem_data", map(vec![])),
+                ("asset_data", map(vec![])),
+            ]),
         ),
     ]);
     let yaml = serde_yaml::to_string(&root)?;
@@ -390,12 +390,9 @@ pub fn server_plan(config: &DeployConfig, secrets: &Secrets) -> Result<ComposePl
 pub fn judge_plan(config: &DeployConfig, token: &str) -> Result<ComposePlan> {
     let hub = hub_url(&config.judge.server_url)?;
     let image = image_name("judge", config);
-    let mut service = if custom_image("judge", config).is_some() {
-        map(vec![("image", s(image))])
-    } else {
-        image_or_build(config, &image, "deploy/Dockerfile.judge")?
-    };
+    let mut service = image_service(&image);
     let mapping = service.as_mapping_mut().expect("service mapping");
+    mapping.insert(s_key("container_name"), s(JUDGE_CONTAINER_NAME));
     mapping.insert(s_key("init"), Value::Bool(true));
     mapping.insert(
         s_key("restart"),
@@ -415,25 +412,29 @@ pub fn judge_plan(config: &DeployConfig, token: &str) -> Result<ComposePlan> {
             ("JUDGE_HUB_URL", hub),
             ("JUDGE_TOKEN", token.to_string()),
             ("JUDGE_WORKER_ID", config.judge.name.clone()),
+            ("JUDGE_DISPLAY_NAME", config.judge.name.clone()),
             ("JUDGE_CONCURRENCY", config.judge.concurrency.to_string()),
             ("JUDGE_WORK_DIR", "/data/judge".into()),
             ("JUDGE_CACHE_DIR", "/data/judge-cache".into()),
+            ("JUDGE_CACHE_MAX_BYTES", "2147483648".into()),
             ("JUDGE_USE_CHROOT", "false".into()),
             ("JUDGE_USE_PTRACE", "true".into()),
             ("JUDGE_USE_SECCOMP", "true".into()),
             ("JUDGE_USE_LANDLOCK", "true".into()),
+            ("JUDGE_MAX_TOTAL_TIME_MS", "15000".into()),
+            ("JUDGE_HTTP_TIMEOUT_SECS", "300".into()),
             ("RUST_LOG", "info,hgoj_judge=info,hgoj_sandbox=info".into()),
         ]),
     );
     apply_platform(&mut service, config, "judge");
     let root = map(vec![
-        ("name", s("hgoj-deploy-judge")),
+        ("name", s(JUDGE_PROJECT_NAME)),
         ("services", map(vec![("judge", service)])),
     ]);
     let yaml = serde_yaml::to_string(&root)?;
     Ok(ComposePlan {
         yaml,
-        project: "hgoj-deploy-judge".into(),
+        project: JUDGE_PROJECT_NAME.into(),
         env: BTreeMap::new(),
     })
 }
@@ -450,8 +451,11 @@ pub fn write_plan(dir: &Path, plan: &ComposePlan, file_name: &str) -> Result<Pat
     Ok(path)
 }
 
-pub fn compose_interpolate_error() -> DeployError {
-    DeployError::config("compose 文件包含未替换变量")
+pub fn compose_interpolate_error() -> AppError {
+    AppError::new(
+        "compose.unresolved_variable",
+        "Compose file contains unresolved variables",
+    )
 }
 
 #[cfg(test)]
@@ -465,12 +469,12 @@ mod tests {
             image_mode: ImageMode::Build,
             local_judges: vec![LocalJudge {
                 id: "judge-1".into(),
-                name: "本机判题 1".into(),
+                name: "Local Judge 1".into(),
                 concurrency: 4,
                 instances: 1,
                 token_ref: "judge-1".into(),
                 token_id: None,
-                container_name: "hgoj-deploy-judge-1".into(),
+                container_name: "hgoj-deploy-judge-1-1".into(),
             }],
             ..DeployConfig::default()
         }
@@ -553,6 +557,16 @@ mod tests {
         assert!(plan.yaml.contains("profiles:"));
         assert!(plan.yaml.contains("judge-secret"));
         assert!(plan.yaml.contains("8080:80"));
+        assert!(plan.yaml.contains("name: hgoj-deploy"));
+        assert!(plan.yaml.contains("hgoj-deploy-judge-1-1"));
+        assert!(plan.yaml.contains("asset_data"));
+        assert!(plan.yaml.contains("ASSETS_DATA_DIR"));
+        assert!(plan.yaml.contains("image: ghcr.io/joewt/hgoj-api:v3.23.0"));
+        assert!(plan.yaml.contains("image: ghcr.io/joewt/hgoj-web:v3.23.0"));
+        assert!(plan
+            .yaml
+            .contains("image: ghcr.io/joewt/hgoj-judge:v3.23.0"));
+        assert!(!plan.yaml.contains("build:"));
         let parsed: Value = serde_yaml::from_str(&plan.yaml).expect("yaml");
         let services = parsed
             .get("services")
@@ -569,8 +583,8 @@ mod tests {
         let cfg = DeployConfig {
             image_mode: ImageMode::Release,
             custom_images: crate::models::CustomImages {
-                api: Some("ghcr.hgoj.ac/joewt/hgoj-api:v3.16.3".into()),
-                judge: Some("ghcr.hgoj.ac/joewt/hgoj-judge:v3.16.3".into()),
+                api: Some("ghcr.hgoj.ac/joewt/hgoj-api:v3.23.0".into()),
+                judge: Some("ghcr.hgoj.ac/joewt/hgoj-judge:v3.23.0".into()),
                 web: None,
             },
             ..DeployConfig::default()
@@ -585,9 +599,9 @@ mod tests {
         cfg.image_mode = ImageMode::Build;
         cfg.hgoj_dir = None;
         cfg.custom_images = crate::models::CustomImages {
-            api: Some("ghcr.io/example/hgoj-api:v3.16.3".into()),
-            judge: Some("ghcr.io/example/hgoj-judge:v3.16.3".into()),
-            web: Some("ghcr.io/example/hgoj-web:v3.16.3".into()),
+            api: Some("ghcr.io/example/hgoj-api:v3.23.0".into()),
+            judge: Some("ghcr.io/example/hgoj-judge:v3.23.0".into()),
+            web: Some("ghcr.io/example/hgoj-web:v3.23.0".into()),
         };
         let secrets = Secrets {
             db_password: "db-secret".into(),
@@ -598,8 +612,8 @@ mod tests {
             ..Secrets::default()
         };
         let plan = server_plan(&cfg, &secrets).expect("plan");
-        assert!(plan.yaml.contains("ghcr.io/example/hgoj-api:v3.16.3"));
-        assert!(plan.yaml.contains("ghcr.io/example/hgoj-web:v3.16.3"));
+        assert!(plan.yaml.contains("ghcr.io/example/hgoj-api:v3.23.0"));
+        assert!(plan.yaml.contains("ghcr.io/example/hgoj-web:v3.23.0"));
         assert!(!plan.yaml.contains("context: /nonexistent"));
     }
 
@@ -613,5 +627,60 @@ mod tests {
             hub_url("https://hgoj.example.com").unwrap(),
             "wss://hgoj.example.com/api/v1/internal/judge/ws"
         );
+    }
+    #[test]
+    fn judge_plan_uses_project_and_container_name() {
+        let mut cfg = DeployConfig {
+            role: crate::models::Role::Judge,
+            image_mode: ImageMode::Release,
+            judge: crate::models::JudgeConfig {
+                name: "remote-judge".into(),
+                server_url: "http://10.0.0.2:8080".into(),
+                concurrency: 3,
+                ..crate::models::JudgeConfig::default()
+            },
+            ..DeployConfig::default()
+        };
+        cfg.image_tag = "v3.23.0".into();
+        let plan = judge_plan(&cfg, "tok").expect("plan");
+        assert_eq!(plan.project, JUDGE_PROJECT_NAME);
+        assert!(plan.yaml.contains("name: hgoj-deploy-judge"));
+        assert!(plan.yaml.contains("container_name: hgoj-deploy-judge-1"));
+        assert!(plan.yaml.contains("JUDGE_DISPLAY_NAME: remote-judge"));
+        assert!(plan
+            .yaml
+            .contains("image: ghcr.io/joewt/hgoj-judge:v3.23.0"));
+        assert!(!plan.yaml.contains("build:"));
+    }
+    #[test]
+    fn pulls_images_without_source_even_for_build_config() {
+        let mut cfg = DeployConfig {
+            image_mode: ImageMode::Build,
+            hgoj_dir: None,
+            ..DeployConfig::default()
+        };
+        cfg.local_judges.push(LocalJudge {
+            id: "judge-1".into(),
+            name: "Local Judge 1".into(),
+            concurrency: 4,
+            instances: 1,
+            token_ref: "judge-1".into(),
+            token_id: None,
+            container_name: "hgoj-deploy-native-judge-1-1".into(),
+        });
+        let secrets = Secrets {
+            db_password: "db".into(),
+            admin_password: "admin".into(),
+            local_tokens: [("judge-1".into(), "tok".into())].into_iter().collect(),
+            ..Secrets::default()
+        };
+        let plan = server_plan(&cfg, &secrets).expect("plan");
+        assert_eq!(plan.project, PROJECT_NAME);
+        assert!(!plan.yaml.contains("build:"));
+        assert!(plan.yaml.contains("image: ghcr.io/joewt/hgoj-api:v3.23.0"));
+        assert!(plan.yaml.contains("image: ghcr.io/joewt/hgoj-web:v3.23.0"));
+        assert!(plan
+            .yaml
+            .contains("image: ghcr.io/joewt/hgoj-judge:v3.23.0"));
     }
 }

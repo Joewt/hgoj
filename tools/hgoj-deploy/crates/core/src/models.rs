@@ -2,7 +2,22 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::error::ErrorPayload;
+
 pub const CONFIG_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 1;
+pub const DEFAULT_IMAGE_TAG: &str = "v3.23.0";
+pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const DOCKER_VOLUME_PREFIX: &str = "hgoj-deploy";
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -15,8 +30,8 @@ pub enum Role {
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ImageMode {
-    #[default]
     Build,
+    #[default]
     Release,
 }
 
@@ -35,6 +50,42 @@ pub struct EnvironmentCheck {
     pub label: String,
     pub level: CheckLevel,
     pub detail: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail_code: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub detail_params: BTreeMap<String, String>,
+}
+
+impl EnvironmentCheck {
+    pub fn new(
+        id: impl Into<String>,
+        label: impl Into<String>,
+        level: CheckLevel,
+        detail: impl Into<String>,
+    ) -> Self {
+        let id = id.into();
+        Self {
+            label_code: Some(format!("doctor.{id}.label")),
+            id,
+            label: label.into(),
+            level,
+            detail: detail.into(),
+            detail_code: None,
+            detail_params: BTreeMap::new(),
+        }
+    }
+
+    pub fn with_detail_code(mut self, code: impl Into<String>) -> Self {
+        self.detail_code = Some(code.into());
+        self
+    }
+
+    pub fn with_detail_param(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.detail_params.insert(key.into(), value.into());
+        self
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,7 +137,7 @@ pub struct JudgeConfig {
 impl Default for JudgeConfig {
     fn default() -> Self {
         Self {
-            name: "本机判题".into(),
+            name: "Local Judge".into(),
             server_url: String::new(),
             instances: 1,
             concurrency: 4,
@@ -103,6 +154,7 @@ pub struct LocalJudge {
     pub concurrency: u8,
     pub instances: u8,
     pub token_ref: String,
+    #[serde(default)]
     pub token_id: Option<i64>,
     pub container_name: String,
 }
@@ -117,6 +169,7 @@ pub struct RemoteJudge {
     pub status: String,
     pub version: String,
     pub node_id: String,
+    #[serde(default)]
     pub token_id: Option<i64>,
 }
 
@@ -144,6 +197,7 @@ pub struct DeployConfig {
     pub role: Role,
     pub port: u16,
     pub data_dir: String,
+    #[serde(default)]
     pub hgoj_dir: Option<String>,
     pub image_mode: ImageMode,
     pub image_tag: String,
@@ -158,6 +212,12 @@ pub struct DeployConfig {
     pub local_judges: Vec<LocalJudge>,
     pub remote_judges: Vec<RemoteJudge>,
     pub wizard_completed: bool,
+    #[serde(default)]
+    pub theme: ThemeMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub tip_dismissed: bool,
 }
 
 impl Default for DeployConfig {
@@ -168,8 +228,8 @@ impl Default for DeployConfig {
             port: 8080,
             data_dir: String::new(),
             hgoj_dir: None,
-            image_mode: ImageMode::Build,
-            image_tag: "v3.16.3".into(),
+            image_mode: ImageMode::Release,
+            image_tag: DEFAULT_IMAGE_TAG.into(),
             image_platform: None,
             custom_images: CustomImages::default(),
             server_url: String::new(),
@@ -179,6 +239,9 @@ impl Default for DeployConfig {
             local_judges: Vec::new(),
             remote_judges: Vec::new(),
             wizard_completed: false,
+            theme: ThemeMode::System,
+            language: None,
+            tip_dismissed: false,
         }
     }
 }
@@ -191,6 +254,157 @@ pub struct Secrets {
     pub bootstrap_token: String,
     pub judge_token: String,
     pub local_tokens: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConfigView {
+    pub config: DeployConfig,
+    pub admin_password_set: bool,
+    pub local_token_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FirstRunInput {
+    #[serde(default)]
+    pub role: Role,
+    pub port: u16,
+    #[serde(default)]
+    pub data_dir: String,
+    #[serde(default)]
+    pub admin_username: String,
+    #[serde(default)]
+    pub admin_email: String,
+    #[serde(default)]
+    pub admin_password: String,
+    #[serde(default)]
+    pub auto_local_judge: bool,
+    #[serde(default)]
+    pub local_concurrency: u8,
+    #[serde(default)]
+    pub judge_server_url: String,
+    #[serde(default)]
+    pub judge_token: String,
+    #[serde(default)]
+    pub judge_name: String,
+    #[serde(default)]
+    pub judge_concurrency: u8,
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub custom_images: Option<CustomImages>,
+    #[serde(default)]
+    pub image_platform: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddJudgeInput {
+    #[serde(default)]
+    pub location: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub address: String,
+    #[serde(default)]
+    pub token: String,
+    #[serde(default)]
+    pub concurrency: u8,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccessInfo {
+    pub name: String,
+    pub address: String,
+    pub token: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddJudgeResult {
+    pub location: String,
+    pub id: String,
+    #[serde(default)]
+    pub access: Option<AccessInfo>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminLoginResult {
+    pub username: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserLoginPoll {
+    pub status: String,
+    #[serde(default)]
+    pub username: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionSelection {
+    pub tag: String,
+    #[serde(default)]
+    pub source_dir: Option<String>,
+    pub image_mode: ImageMode,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InitializeResult {
+    pub protocol_version: u32,
+    pub sidecar_version: String,
+}
+
+/// Structured progress output for first-run, start/stop, version switches and
+/// judge operations. `Message` entries are localized by the native client via
+/// the `code` key; `Raw` entries keep Docker/service output verbatim.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum TaskLogEvent {
+    Message {
+        code: String,
+        #[serde(default)]
+        params: BTreeMap<String, serde_json::Value>,
+    },
+    Raw {
+        line: String,
+    },
+}
+
+impl TaskLogEvent {
+    pub fn message(code: impl Into<String>) -> Self {
+        Self::Message {
+            code: code.into(),
+            params: BTreeMap::new(),
+        }
+    }
+
+    pub fn message_with(
+        code: impl Into<String>,
+        params: impl IntoIterator<Item = (String, serde_json::Value)>,
+    ) -> Self {
+        Self::Message {
+            code: code.into(),
+            params: params.into_iter().collect(),
+        }
+    }
+
+    pub fn raw(line: impl Into<String>) -> Self {
+        Self::Raw { line: line.into() }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum DeployEvent {
+    Log(String),
+    LogError(ErrorPayload),
+    TaskLog(TaskLogEvent),
+    Stopped,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -260,6 +474,7 @@ pub struct JudgeTokenInfo {
     pub name: String,
     pub token_prefix: String,
     pub is_active: bool,
+    #[serde(default)]
     pub last_used_at: Option<String>,
     pub created_at: String,
 }
@@ -283,6 +498,7 @@ pub struct JudgeNodeInfo {
     pub admin_draining: bool,
     pub max_concurrency: i32,
     pub active_jobs: i32,
+    #[serde(default)]
     pub last_heartbeat_at: Option<String>,
 }
 
@@ -296,4 +512,75 @@ pub struct JudgeOverview {
     pub active_slots: i32,
     pub nodes: Vec<JudgeNodeInfo>,
     pub generated_at: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_config_uses_native_baseline_tag() {
+        let config = DeployConfig::default();
+        assert_eq!(config.image_tag, "v3.23.0");
+        assert_eq!(config.port, 8080);
+        assert_eq!(config.image_mode, ImageMode::Release);
+    }
+
+    #[test]
+    fn structured_task_events_serialize_as_tagged_objects() {
+        let message = TaskLogEvent::message_with(
+            "task.server.starting_compose",
+            [(
+                "services".to_string(),
+                serde_json::json!("postgres / redis / api / web"),
+            )],
+        );
+        let value = serde_json::to_value(&message).expect("json");
+        assert_eq!(value["kind"], "message");
+        assert_eq!(value["code"], "task.server.starting_compose");
+        assert_eq!(value["params"]["services"], "postgres / redis / api / web");
+
+        let raw = TaskLogEvent::raw("api-1  | ready");
+        let value = serde_json::to_value(raw).expect("json");
+        assert_eq!(value["kind"], "raw");
+        assert_eq!(value["line"], "api-1  | ready");
+    }
+
+    #[test]
+    fn request_and_response_structs_use_camel_case() {
+        let input = FirstRunInput {
+            role: Role::Judge,
+            port: 28080,
+            data_dir: "/tmp/x".into(),
+            admin_username: "admin".into(),
+            admin_email: "admin@example.com".into(),
+            admin_password: "pw".into(),
+            auto_local_judge: true,
+            local_concurrency: 4,
+            judge_server_url: "http://127.0.0.1:28080".into(),
+            judge_token: "tok".into(),
+            judge_name: "judge".into(),
+            judge_concurrency: 2,
+            version: Some("v3.23.0".into()),
+            custom_images: None,
+            image_platform: None,
+        };
+        let value = serde_json::to_value(&input).expect("json");
+        assert_eq!(value["adminUsername"], "admin");
+        assert_eq!(value["role"], "judge");
+        assert_eq!(value["judgeConcurrency"], 2);
+    }
+
+    #[test]
+    fn config_deserializes_missing_optional_fields() {
+        let mut value = serde_json::to_value(DeployConfig::default()).expect("json");
+        let object = value.as_object_mut().expect("object");
+        object.remove("hgojDir");
+        object.remove("imagePlatform");
+        object.remove("customImages");
+        let config: DeployConfig = serde_json::from_value(value).expect("config");
+        assert!(config.hgoj_dir.is_none());
+        assert!(config.image_platform.is_none());
+        assert!(!config.custom_images.all_set());
+    }
 }
