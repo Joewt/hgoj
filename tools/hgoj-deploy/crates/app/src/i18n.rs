@@ -314,6 +314,10 @@ pub fn task_text(event: &TaskLogEvent) -> String {
                     "Docker keychain 凭据不可用，切换到临时 Docker 配置重试…",
                     "Docker keychain credential helper unavailable; retrying with a temporary Docker config…",
                 ),
+                "task.docker.anonymous_retry" => zh_en(
+                    "本地 Docker 凭据被镜像仓库拒绝（可能已过期），尝试以匿名方式拉取公开镜像…",
+                    "Local Docker credentials were rejected by the registry (possibly expired); retrying anonymously for public images…",
+                ),
                 other => {
                     let fallback = zh_en("任务：{code}", "Task: {code}");
                     let mut result = interp(fallback, params);

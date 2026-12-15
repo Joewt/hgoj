@@ -18,7 +18,7 @@ fn docker_hint(message: &str) -> Option<&'static str> {
         || lower.contains("unauthorized")
         || lower.contains("pull access denied")
     {
-        return Some("Image registry denied the pull. For private packages run docker login ghcr.io first; in mainland China use a mirror such as ghcr.hgoj.ac/joewt/hgoj-* as custom images or configure a registry proxy.");
+        return Some("Image registry denied the pull. If this is a public image and you have an expired ghcr.io token locally, run `docker logout ghcr.io`. For private packages run `docker login ghcr.io`. In mainland China you can also use ghcr.hgoj.ac/joewt/hgoj-* as custom images.");
     }
     if lower.contains("no matching manifest") || lower.contains("exec format error") {
         return Some("The image does not include the current CPU architecture. Official HGOJ images are linux/amd64 only: on Apple Silicon select linux/amd64 under Settings -> Versions -> Image platform (enable Rosetta in Docker Desktop/OrbStack), or deploy to an x86_64 server.");
@@ -91,7 +91,14 @@ fn user_docker_dir() -> Option<PathBuf> {
         .map(|home| PathBuf::from(home).join(".docker"))
 }
 
-fn fallback_docker_config() -> Option<PathBuf> {
+fn is_auth_denied_error(message: &str) -> bool {
+    let lower = message.to_ascii_lowercase();
+    lower.contains("denied: denied")
+        || lower.contains("unauthorized")
+        || lower.contains("authentication required")
+}
+
+fn fallback_docker_config(strip_auths: bool) -> Option<PathBuf> {
     let user = user_docker_dir()?;
     let mut config = if let Ok(raw) = fs::read_to_string(user.join("config.json")) {
         serde_json::from_str::<serde_json::Value>(&raw).ok()?
@@ -101,8 +108,16 @@ fn fallback_docker_config() -> Option<PathBuf> {
     if let Some(object) = config.as_object_mut() {
         object.remove("credsStore");
         object.remove("credHelpers");
+        if strip_auths {
+            object.remove("auths");
+        }
     }
-    let dir = std::env::temp_dir().join("hgoj-deploy-docker-config");
+    let dir_name = if strip_auths {
+        "hgoj-deploy-docker-anon-config"
+    } else {
+        "hgoj-deploy-docker-config"
+    };
+    let dir = std::env::temp_dir().join(dir_name);
     fs::create_dir_all(&dir).ok()?;
     fs::write(
         dir.join("config.json"),
@@ -157,8 +172,16 @@ async fn run(program: &str, args: &[String], cwd: Option<&Path>) -> Result<Strin
     let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
     let mut message = if stderr.is_empty() { stdout } else { stderr };
 
-    if message.contains("docker-credential") {
-        if let Some(config) = fallback_docker_config() {
+    let retry_kind = if message.contains("docker-credential") {
+        Some(false)
+    } else if is_auth_denied_error(&message) {
+        Some(true)
+    } else {
+        None
+    };
+
+    if let Some(strip_auths) = retry_kind {
+        if let Some(config) = fallback_docker_config(strip_auths) {
             let mut retry = Command::new(program);
             retry.env("PATH", docker_path());
             retry.env("DOCKER_CONFIG", &config);
@@ -182,7 +205,12 @@ async fn run(program: &str, args: &[String], cwd: Option<&Path>) -> Result<Strin
                 } else {
                     retry_stderr
                 };
-                message.push_str("\n\nRetry without the keychain credential helper also failed: ");
+                if strip_auths {
+                    message.push_str("\n\nAnonymous pull retry also failed: ");
+                } else {
+                    message
+                        .push_str("\n\nRetry without the keychain credential helper also failed: ");
+                }
                 message.push_str(&retry_message);
             }
         }
@@ -340,8 +368,16 @@ pub async fn compose_stream(
 ) -> Result<()> {
     let (mut status, mut message) = compose_stream_attempt(args, cwd, tx.clone(), None).await?;
     if !status.success() && message.contains("docker-credential") {
-        if let Some(config) = fallback_docker_config() {
+        if let Some(config) = fallback_docker_config(false) {
             let _ = tx.send(TaskLogEvent::message("task.docker.keychain_retry"));
+            let attempt = compose_stream_attempt(args, cwd, tx.clone(), Some(&config)).await?;
+            status = attempt.0;
+            message = attempt.1;
+        }
+    }
+    if !status.success() && is_auth_denied_error(&message) {
+        if let Some(config) = fallback_docker_config(true) {
+            let _ = tx.send(TaskLogEvent::message("task.docker.anonymous_retry"));
             let attempt = compose_stream_attempt(args, cwd, tx, Some(&config)).await?;
             status = attempt.0;
             message = attempt.1;
@@ -350,11 +386,15 @@ pub async fn compose_stream(
     if !status.success() {
         let exit_code = status.code().unwrap_or(-1);
         let command = format!("docker compose {}", args.join(" "));
-        let detail = if message.trim().is_empty() {
+        let mut detail = if message.trim().is_empty() {
             "Docker Compose failed; see the live task log for details".to_string()
         } else {
             message
         };
+        if let Some(hint) = docker_hint(&detail) {
+            detail.push_str("\n\n");
+            detail.push_str(hint);
+        }
         return Err(AppError::new(
             "docker.compose_failed",
             format!("Command `{command}` failed with exit code {exit_code}"),
@@ -814,6 +854,26 @@ mod tests {
         let result = run(&script.to_string_lossy(), &[], Some(dir.path())).await;
         assert!(result.is_ok(), "{result:?}");
         assert_eq!(result.unwrap().trim(), "ok");
+    }
+
+    #[tokio::test]
+    async fn retries_anonymously_on_denied_error() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let script = dir.path().join("fake-docker-denied");
+        std::fs::write(
+            &script,
+            "#!/bin/sh\nif [ -n \"$DOCKER_CONFIG\" ]; then\n  if grep -q '\"auths\"' \"$DOCKER_CONFIG/config.json\"; then exit 2; fi\n  echo anon-ok; exit 0\nfi\necho 'Error response from daemon: Head \"https://ghcr.io/v2/joewt/hgoj-api/manifests/v3.23.0\": denied: denied' >&2\nexit 1\n",
+        )
+        .expect("write");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755))
+                .expect("chmod");
+        }
+        let result = run(&script.to_string_lossy(), &[], Some(dir.path())).await;
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(result.unwrap().trim(), "anon-ok");
     }
 }
 
