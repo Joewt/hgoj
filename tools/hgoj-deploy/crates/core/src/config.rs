@@ -2,17 +2,20 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::error::Result;
-use crate::models::{DeployConfig, Secrets, CONFIG_VERSION};
+use crate::models::{DeployConfig, ImageMode, Secrets, CONFIG_VERSION, DEFAULT_IMAGE_TAG};
+
+pub const DATA_DIR_NAME: &str = "HGOJ Deploy";
+pub const DATA_DIR_ENV: &str = "HGOJ_DEPLOY_DATA_DIR";
 
 pub fn default_data_dir() -> PathBuf {
-    if let Ok(dir) = std::env::var("HGOJ_DEPLOY_DATA_DIR") {
+    if let Ok(dir) = std::env::var(DATA_DIR_ENV) {
         if !dir.trim().is_empty() {
             return PathBuf::from(dir);
         }
     }
     dirs::data_dir()
         .unwrap_or_else(|| PathBuf::from("."))
-        .join("HGOJ Deploy")
+        .join(DATA_DIR_NAME)
 }
 
 pub fn detect_hgoj_dir() -> Option<PathBuf> {
@@ -62,8 +65,11 @@ pub fn normalize_config(config: &mut DeployConfig) {
         config.server_url = format!("http://127.0.0.1:{}", config.port);
     }
     if config.image_tag.trim().is_empty() {
-        config.image_tag = "v3.16.3".into();
+        config.image_tag = DEFAULT_IMAGE_TAG.into();
     }
+    // HGOJ Deploy pulls released images; local image builds are intentionally
+    // disabled. Normalize older configs that saved "build".
+    config.image_mode = ImageMode::Release;
     config.image_platform = config
         .image_platform
         .as_deref()
@@ -82,6 +88,9 @@ pub fn normalize_config(config: &mut DeployConfig) {
             .map(str::to_string);
     }
     config.port = config.port.clamp(1, 65535);
+    config.server.local_judge_concurrency = config.server.local_judge_concurrency.max(1);
+    config.judge.instances = config.judge.instances.max(1);
+    config.judge.concurrency = config.judge.concurrency.max(1);
 }
 
 pub fn load_config(path: &Path) -> Result<DeployConfig> {
@@ -144,4 +153,70 @@ fn atomic_write(path: &Path, bytes: &[u8], mode: u32) -> Result<()> {
 
 pub fn ensure_server_url(port: u16) -> String {
     format!("http://127.0.0.1:{port}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn default_data_dir_uses_native_directory_name() {
+        // The test process does not normally set the native override; if it is
+        // set externally, only verify the env override behaves as documented.
+        let dir = default_data_dir();
+        if std::env::var(DATA_DIR_ENV).is_err() {
+            assert!(dir.ends_with(DATA_DIR_NAME));
+        }
+    }
+
+    #[test]
+    fn atomic_save_applies_expected_permissions() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let config_path = dir.path().join("config.json");
+        let secrets_path = dir.path().join("secrets.json");
+        let mut config = DeployConfig::default();
+        normalize_config(&mut config);
+        save_config(&config_path, &config).expect("save config");
+        save_secrets(
+            &secrets_path,
+            &Secrets {
+                db_password: "db".into(),
+                bootstrap_token: "boot".into(),
+                ..Secrets::default()
+            },
+        )
+        .expect("save secrets");
+        let config_mode = fs::metadata(&config_path).unwrap().permissions().mode() & 0o777;
+        let secrets_mode = fs::metadata(&secrets_path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(config_mode, 0o644);
+        assert_eq!(secrets_mode, 0o600);
+    }
+
+    #[test]
+    fn normalize_fills_native_defaults() {
+        let mut config = DeployConfig {
+            data_dir: String::new(),
+            image_tag: String::new(),
+            image_platform: Some("auto".into()),
+            ..DeployConfig::default()
+        };
+        normalize_config(&mut config);
+        assert!(config.data_dir.ends_with(DATA_DIR_NAME));
+        assert_eq!(config.image_tag, DEFAULT_IMAGE_TAG);
+        assert_eq!(config.image_mode, ImageMode::Release);
+        assert!(config.image_platform.is_none());
+        assert_eq!(config.server_url, "http://127.0.0.1:8080");
+    }
+
+    #[test]
+    fn load_secrets_generates_six_hundred_file() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("secrets.json");
+        let secrets = load_secrets(&path).expect("secrets");
+        assert!(!secrets.db_password.is_empty());
+        assert!(!secrets.bootstrap_token.is_empty());
+        let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o600);
+    }
 }

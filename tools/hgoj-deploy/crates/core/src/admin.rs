@@ -6,10 +6,10 @@ use reqwest::{Client, StatusCode};
 use serde_json::{json, Value};
 use url::Url;
 
-use crate::error::{DeployError, Result};
+use crate::error::{AppError, Result};
 use crate::models::{CreatedToken, JudgeNodeInfo, JudgeOverview, JudgeTokenInfo};
 
-const USER_AGENT: &str = "HGOJ-Deploy/0.1";
+const USER_AGENT: &str = "HGOJ-Deploy/0.3";
 
 pub struct AdminClient {
     http: Client,
@@ -38,10 +38,25 @@ pub enum DeviceLoginPoll {
     Approved(AdminClient),
 }
 
+fn parse_base(base_url: &str) -> Result<Url> {
+    Url::parse(base_url).map_err(|error| {
+        AppError::new("url.invalid", format!("Invalid master server URL: {error}"))
+            .with_param("error", error.to_string())
+            .with_detail(base_url.to_string())
+    })
+}
+
+fn parse_endpoint(base: &Url, path: &str) -> Result<Url> {
+    base.join(path).map_err(|error| {
+        AppError::new("url.invalid_api_path", format!("Invalid API path: {error}"))
+            .with_param("error", error.to_string())
+            .with_param("path", path.to_string())
+    })
+}
+
 impl AdminClient {
     pub async fn connect(base_url: &str) -> Result<Self> {
-        let base = Url::parse(base_url)
-            .map_err(|error| DeployError::config(format!("主控端地址无效: {error}")))?;
+        let base = parse_base(base_url)?;
         let jar = Arc::new(Jar::default());
         let http = Client::builder()
             .no_proxy()
@@ -78,13 +93,17 @@ impl AdminClient {
         csrf: &str,
         user: Option<&str>,
     ) -> Result<Self> {
-        let base = Url::parse(base_url)
-            .map_err(|error| DeployError::config(format!("主控端地址无效: {error}")))?;
+        let base = parse_base(base_url)?;
         let mut headers = HeaderMap::new();
         headers.insert(
             COOKIE,
-            HeaderValue::from_str(cookie)
-                .map_err(|error| DeployError::config(format!("Cookie 无效: {error}")))?,
+            HeaderValue::from_str(cookie).map_err(|error| {
+                AppError::new(
+                    "auth.invalid_cookie",
+                    format!("Invalid session cookie: {error}"),
+                )
+                .with_param("error", error.to_string())
+            })?,
         );
         let http = Client::builder()
             .no_proxy()
@@ -114,16 +133,13 @@ impl AdminClient {
     }
 
     pub async fn device_start(base_url: &str, client_name: &str) -> Result<DeviceLoginStart> {
-        let base = Url::parse(base_url)
-            .map_err(|error| DeployError::config(format!("主控端地址无效: {error}")))?;
+        let base = parse_base(base_url)?;
         let http = Client::builder()
             .no_proxy()
             .user_agent(USER_AGENT)
             .timeout(std::time::Duration::from_secs(20))
             .build()?;
-        let url = base
-            .join("/api/v1/auth/device/start")
-            .map_err(|error| DeployError::config(format!("API 路径无效: {error}")))?;
+        let url = parse_endpoint(&base, "/api/v1/auth/device/start")?;
         let response = http
             .post(url)
             .json(&json!({ "client_name": client_name }))
@@ -139,8 +155,7 @@ impl AdminClient {
     }
 
     pub async fn device_poll(base_url: &str, device_code: &str) -> Result<DeviceLoginPoll> {
-        let base = Url::parse(base_url)
-            .map_err(|error| DeployError::config(format!("主控端地址无效: {error}")))?;
+        let base = parse_base(base_url)?;
         let jar = Arc::new(Jar::default());
         let http = Client::builder()
             .no_proxy()
@@ -148,9 +163,7 @@ impl AdminClient {
             .user_agent(USER_AGENT)
             .timeout(std::time::Duration::from_secs(20))
             .build()?;
-        let url = base
-            .join("/api/v1/auth/device/token")
-            .map_err(|error| DeployError::config(format!("API 路径无效: {error}")))?;
+        let url = parse_endpoint(&base, "/api/v1/auth/device/token")?;
         let response = http
             .post(url)
             .json(&json!({ "device_code": device_code }))
@@ -182,15 +195,16 @@ impl AdminClient {
         };
         client.capture_cookie(&headers);
         if client.cookie.is_none() {
-            return Err(DeployError::other("设备授权成功但未返回会话 Cookie"));
+            return Err(AppError::new(
+                "admin.device_missing_cookie",
+                "Device authorization succeeded but no session cookie was returned",
+            ));
         }
         Ok(DeviceLoginPoll::Approved(client))
     }
 
     fn endpoint(&self, path: &str) -> Result<Url> {
-        self.base
-            .join(path)
-            .map_err(|error| DeployError::config(format!("API 路径无效: {error}")))
+        parse_endpoint(&self.base, path)
     }
 
     async fn ensure_session(&mut self) -> Result<()> {
@@ -334,7 +348,12 @@ impl AdminClient {
                 Some(json!({ "name": name })),
             )
             .await?;
-        let body = body.ok_or_else(|| DeployError::other("创建令牌返回空响应"))?;
+        let body = body.ok_or_else(|| {
+            AppError::new(
+                "admin.token_empty_response",
+                "Creating a judge token returned an empty response",
+            )
+        })?;
         let raw_token = body
             .get("raw_token")
             .and_then(Value::as_str)
@@ -342,7 +361,10 @@ impl AdminClient {
             .to_string();
         let token = parse_token(body.get("token").cloned().unwrap_or(Value::Null))?;
         if raw_token.is_empty() {
-            return Err(DeployError::other("创建令牌响应缺少 raw_token"));
+            return Err(AppError::new(
+                "admin.token_missing_raw",
+                "Creating a judge token response did not include raw_token",
+            ));
         }
         Ok(CreatedToken { token, raw_token })
     }
@@ -373,25 +395,39 @@ fn parse_token(value: Value) -> Result<JudgeTokenInfo> {
     Ok(token)
 }
 
-fn api_error(status: StatusCode, body: &Value) -> DeployError {
-    if status == StatusCode::TOO_MANY_REQUESTS {
-        return DeployError::Api {
-            code: "rate_limited".into(),
-            message: "HGOJ API 请求过于频繁（429）。通常是登录重试次数过多，请等待约 1 分钟后重试；若持续，请确认管理员密码与现有实例一致。".into(),
-        };
-    }
-    let code = body
+fn api_error(status: StatusCode, body: &Value) -> AppError {
+    let backend_code = body
         .get("code")
         .and_then(Value::as_str)
         .unwrap_or("http_error");
-    let message = body
+    let raw_message = body
         .get("message")
         .and_then(Value::as_str)
-        .unwrap_or_else(|| status.canonical_reason().unwrap_or("请求失败"));
-    DeployError::Api {
-        code: code.to_string(),
-        message: message.to_string(),
+        .unwrap_or_default();
+    let (code, fallback) = if status == StatusCode::TOO_MANY_REQUESTS {
+        (
+            "rate_limited".to_string(),
+            "HGOJ API rate limit exceeded (429). Wait about 1 minute and retry; if it persists, verify the admin password matches the existing instance.".to_string(),
+        )
+    } else {
+        let fallback = match backend_code {
+            "captcha_invalid" => "Captcha verification is required".to_string(),
+            "invalid_credentials" => "Invalid username or password".to_string(),
+            "account_disabled" => "This account has been disabled".to_string(),
+            "csrf_invalid" => "CSRF token is invalid or expired".to_string(),
+            "forbidden" => "Permission denied".to_string(),
+            "unauthorized" => "Authentication is required".to_string(),
+            "http_error" => format!("HGOJ API request failed (HTTP {})", status.as_u16()),
+            _ if !raw_message.is_empty() && raw_message.is_ascii() => raw_message.to_string(),
+            _ => format!("HGOJ API request failed: {backend_code}"),
+        };
+        (backend_code.to_string(), fallback)
+    };
+    let mut error = AppError::api(code, fallback).with_param("status", status.as_u16());
+    if !raw_message.is_empty() && raw_message != error.message() {
+        error = error.with_detail(raw_message.to_string());
     }
+    error
 }
 
 #[cfg(test)]
@@ -401,14 +437,26 @@ mod tests {
     #[test]
     fn maps_rate_limit_status() {
         let error = api_error(StatusCode::TOO_MANY_REQUESTS, &json!({}));
-        match error {
-            DeployError::Api { code, message } => {
-                assert_eq!(code, "rate_limited");
-                assert!(message.contains("429"));
-            }
-            other => panic!("unexpected error: {other}"),
-        }
+        assert_eq!(error.code(), "api.rate_limited");
+        assert_eq!(error.api_code(), Some("rate_limited"));
+        assert!(error.message().contains("429"));
+        assert_eq!(error.params()["status"], 429);
     }
+
+    #[test]
+    fn maps_backend_error_code_with_english_fallback() {
+        let error = api_error(
+            StatusCode::BAD_REQUEST,
+            &json!({ "code": "captcha_invalid", "message": "\u{8bf7}\u{5b8c}\u{6210}\u{9a8c}\u{8bc1}\u{7801}" }),
+        );
+        assert_eq!(error.code(), "api.captcha_invalid");
+        assert_eq!(error.message(), "Captcha verification is required");
+        assert_eq!(
+            error.detail(),
+            Some("\u{8bf7}\u{5b8c}\u{6210}\u{9a8c}\u{8bc1}\u{7801}")
+        );
+    }
+
     use axum::http::HeaderMap;
     use axum::response::IntoResponse;
     use axum::{
@@ -460,8 +508,8 @@ mod tests {
         (
             axum::http::StatusCode::CREATED,
             Json(json!({
-                "token": { "id": 7, "name": name, "token_prefix": "hgoj_j_123456", "is_active": true, "last_used_at": null, "created_at": "2026-12-08T00:00:00Z" },
-                "raw_token": "hgoj_j_1234567890"
+                "token": { "id": 7, "name": name, "token_prefix": "hgoj_jt_abc", "is_active": true, "last_used_at": null, "created_at": "2026-12-08T00:00:00Z" },
+                "raw_token": "raw-token-value"
             })),
         )
     }
@@ -489,8 +537,8 @@ mod tests {
         let base = format!("http://{addr}");
         let mut client = AdminClient::connect(&base).await.expect("connect");
         client.login("admin", "password").await.expect("login");
-        let created = client.create_token("本机判题").await.expect("token");
-        assert_eq!(created.raw_token, "hgoj_j_1234567890");
+        let created = client.create_token("local judge").await.expect("token");
+        assert_eq!(created.raw_token, "raw-token-value");
         client.revoke_token(7).await.expect("revoke");
         handle.abort();
     }

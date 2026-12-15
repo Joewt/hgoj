@@ -2,6 +2,7 @@
 name = "hgoj-deploy-core"
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [lib]
 name = "hgoj_deploy_core"
@@ -11,7 +12,6 @@ path = "src/lib.rs"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
-thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 reqwest = { version = "0.13", features = ["json", "cookies", "rustls"] }
 dirs = "7"
@@ -19,10 +19,10 @@ chrono = { version = "0.4", features = ["serde"] }
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 sysinfo = "0.37"
-tracing = "0.1"
 flate2 = "1"
 tar = "0.4"
 semver = "1"
+thiserror = "2"
 
 [dev-dependencies]
 tempfile = "3"

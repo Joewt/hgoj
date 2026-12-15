@@ -9,8 +9,8 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
-use crate::error::{command_failed, DeployError, Result};
-use crate::models::{DockerStatus, ServiceStatus, StackStatus};
+use crate::error::{command_failed, AppError, Result};
+use crate::models::{DockerStatus, ServiceStatus, StackStatus, TaskLogEvent};
 
 fn docker_hint(message: &str) -> Option<&'static str> {
     let lower = message.to_ascii_lowercase();
@@ -18,10 +18,10 @@ fn docker_hint(message: &str) -> Option<&'static str> {
         || lower.contains("unauthorized")
         || lower.contains("pull access denied")
     {
-        return Some("镜像仓库拒绝拉取。私有包需先 docker login ghcr.io；国内网络可把自定义镜像改为 ghcr.hgoj.ac/joewt/hgoj-* 镜像站，或使用 docker 镜像代理。");
+        return Some("Image registry denied the pull. For private packages run docker login ghcr.io first; in mainland China use a mirror such as ghcr.hgoj.ac/joewt/hgoj-* as custom images or configure a registry proxy.");
     }
     if lower.contains("no matching manifest") || lower.contains("exec format error") {
-        return Some("镜像不包含当前 CPU 架构。HGOJ 官方镜像目前只有 linux/amd64：Apple Silicon 请在“设置 → 版本 → 镜像平台”选择 linux/amd64（需 Docker Desktop/OrbStack 开启 Rosetta），或部署到 x86_64 服务器。");
+        return Some("The image does not include the current CPU architecture. Official HGOJ images are linux/amd64 only: on Apple Silicon select linux/amd64 under Settings -> Versions -> Image platform (enable Rosetta in Docker Desktop/OrbStack), or deploy to an x86_64 server.");
     }
     if lower.contains("tls handshake timeout")
         || lower.contains("connection reset")
@@ -29,15 +29,15 @@ fn docker_hint(message: &str) -> Option<&'static str> {
         || lower.contains("deadline exceeded")
         || lower.contains("failed to resolve")
     {
-        return Some("访问镜像仓库网络失败。请检查网络/代理，或使用 ghcr.hgoj.ac、ghcr.nju.edu.cn 等镜像站的自定义镜像。");
+        return Some("Network error while accessing the image registry. Check your network/proxy or use custom images from mirrors such as ghcr.hgoj.ac or ghcr.nju.edu.cn.");
     }
     if lower.contains("docker-credential") && lower.contains("not found") {
-        return Some("Docker 凭据 helper 不在 PATH 中。新版会把 /usr/local/bin、~/.docker/bin、OrbStack/Docker Desktop 路径加入 PATH；请从托盘彻底退出旧版后重新打开。");
+        return Some("The Docker credential helper is not in PATH. HGOJ Deploy adds /usr/local/bin, ~/.docker/bin and OrbStack/Docker Desktop paths to PATH; quit and reopen the app if this persists.");
     }
     if lower.contains("failed to update builder last activity time")
         || lower.contains("operation not permitted")
     {
-        return Some("Docker Buildx 无法写入 ~/.docker/buildx。请确认 Docker Desktop/OrbStack 正常、当前用户有权限，或从桌面启动应用而不是受限沙箱。");
+        return Some("Docker Buildx cannot write ~/.docker/buildx. Ensure Docker Desktop/OrbStack is healthy and the current user has permissions, and launch the app from the desktop rather than a restricted sandbox.");
     }
     None
 }
@@ -49,7 +49,8 @@ fn docker_path() -> std::ffi::OsString {
             dirs.push(path);
         }
     };
-    if let Some(parent) = Path::new(docker_bin()).parent() {
+    let resolved = resolve_docker();
+    if let Some(parent) = Path::new(&resolved).parent() {
         push(parent.to_path_buf());
     }
     if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
@@ -139,9 +140,13 @@ async fn run(program: &str, args: &[String], cwd: Option<&Path>) -> Result<Strin
     }
     let output = command.output().await.map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
-            DeployError::config(format!("未找到 {program}，请先安装 Docker"))
+            AppError::new(
+                "docker.not_found",
+                format!("{program} was not found; install Docker first"),
+            )
+            .with_param("program", program.to_string())
         } else {
-            DeployError::Io(error)
+            AppError::from(error)
         }
     })?;
     if output.status.success() {
@@ -177,7 +182,7 @@ async fn run(program: &str, args: &[String], cwd: Option<&Path>) -> Result<Strin
                 } else {
                     retry_stderr
                 };
-                message.push_str("\n\n禁用 keychain 凭据助手重试后仍失败：");
+                message.push_str("\n\nRetry without the keychain credential helper also failed: ");
                 message.push_str(&retry_message);
             }
         }
@@ -274,7 +279,7 @@ pub async fn compose(args: &[String], cwd: &Path) -> Result<String> {
 async fn compose_stream_attempt(
     args: &[String],
     cwd: &Path,
-    tx: mpsc::UnboundedSender<String>,
+    tx: mpsc::UnboundedSender<TaskLogEvent>,
     docker_config: Option<&Path>,
 ) -> Result<(std::process::ExitStatus, String)> {
     let mut full = vec!["compose".to_string()];
@@ -288,19 +293,19 @@ async fn compose_stream_attempt(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| DeployError::other("无法读取 Docker 输出"))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| DeployError::other("无法读取 Docker 错误"))?;
+    let stdout = child.stdout.take().ok_or_else(|| {
+        AppError::new("docker.io_unavailable", "Unable to read Docker output")
+            .with_param("stream", "stdout")
+    })?;
+    let stderr = child.stderr.take().ok_or_else(|| {
+        AppError::new("docker.io_unavailable", "Unable to read Docker output")
+            .with_param("stream", "stderr")
+    })?;
     let tx_out = tx.clone();
     let out_task = tokio::spawn(async move {
         let mut lines = BufReader::new(stdout).lines();
         while let Ok(Some(line)) = lines.next_line().await {
-            let _ = tx_out.send(line);
+            let _ = tx_out.send(TaskLogEvent::raw(line));
         }
     });
     let stderr_buffer = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
@@ -315,7 +320,7 @@ async fn compose_stream_attempt(
                     buffer.push('\n');
                 }
             }
-            let _ = tx.send(line);
+            let _ = tx.send(TaskLogEvent::raw(line));
         }
     });
     let status = child.wait().await?;
@@ -331,29 +336,32 @@ async fn compose_stream_attempt(
 pub async fn compose_stream(
     args: &[String],
     cwd: &Path,
-    tx: mpsc::UnboundedSender<String>,
+    tx: mpsc::UnboundedSender<TaskLogEvent>,
 ) -> Result<()> {
     let (mut status, mut message) = compose_stream_attempt(args, cwd, tx.clone(), None).await?;
     if !status.success() && message.contains("docker-credential") {
         if let Some(config) = fallback_docker_config() {
-            let _ = tx.send(
-                "[hgoj-deploy] Docker keychain 凭据不可用，切换到临时 Docker 配置重试…".to_string(),
-            );
+            let _ = tx.send(TaskLogEvent::message("task.docker.keychain_retry"));
             let attempt = compose_stream_attempt(args, cwd, tx, Some(&config)).await?;
             status = attempt.0;
             message = attempt.1;
         }
     }
     if !status.success() {
-        return Err(command_failed(
-            format!("docker compose {}", args.join(" ")),
-            status.code().unwrap_or(-1),
-            if message.trim().is_empty() {
-                "Docker Compose 执行失败，详情见实时日志".to_string()
-            } else {
-                message
-            },
-        ));
+        let exit_code = status.code().unwrap_or(-1);
+        let command = format!("docker compose {}", args.join(" "));
+        let detail = if message.trim().is_empty() {
+            "Docker Compose failed; see the live task log for details".to_string()
+        } else {
+            message
+        };
+        return Err(AppError::new(
+            "docker.compose_failed",
+            format!("Command `{command}` failed with exit code {exit_code}"),
+        )
+        .with_param("command", command)
+        .with_param("exitCode", exit_code)
+        .with_detail(detail));
     }
     Ok(())
 }
@@ -385,7 +393,7 @@ pub async fn start_stack_streamed(
     project: &str,
     services: &[String],
     profile: Option<&str>,
-    tx: mpsc::UnboundedSender<String>,
+    tx: mpsc::UnboundedSender<TaskLogEvent>,
 ) -> Result<()> {
     let mut args = vec![
         "-p".into(),
@@ -405,7 +413,7 @@ pub async fn start_stack_streamed(
 pub async fn stop_stack_streamed(
     dir: &Path,
     project: &str,
-    tx: mpsc::UnboundedSender<String>,
+    tx: mpsc::UnboundedSender<TaskLogEvent>,
 ) -> Result<()> {
     compose_stream(
         &[
@@ -532,9 +540,11 @@ pub async fn wait_health(server_url: &str, expected_secs: u64) -> Result<()> {
         }
         tokio::time::sleep(Duration::from_secs(2)).await;
     }
-    Err(DeployError::other(format!(
-        "等待 HGOJ API 就绪超时（{expected_secs}s）"
-    )))
+    Err(AppError::new(
+        "docker.health_timeout",
+        format!("Timed out waiting for HGOJ API after {expected_secs}s"),
+    )
+    .with_param("seconds", expected_secs))
 }
 
 pub async fn ensure_image(image: &str) -> Result<()> {
@@ -654,14 +664,14 @@ pub async fn logs_follow(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| DeployError::other("无法读取日志输出"))?;
-    let stderr = child
-        .stderr
-        .take()
-        .ok_or_else(|| DeployError::other("无法读取日志错误"))?;
+    let stdout = child.stdout.take().ok_or_else(|| {
+        AppError::new("docker.io_unavailable", "Unable to read Docker log output")
+            .with_param("stream", "logs-stdout")
+    })?;
+    let stderr = child.stderr.take().ok_or_else(|| {
+        AppError::new("docker.io_unavailable", "Unable to read Docker log output")
+            .with_param("stream", "logs-stderr")
+    })?;
     let mut out_lines = BufReader::new(stdout).lines();
     let mut err_lines = BufReader::new(stderr).lines();
     loop {
@@ -691,10 +701,10 @@ pub async fn backup_database(dir: &Path, project: &str, output: &Path) -> Result
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let mut stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| DeployError::other("无法读取备份输出"))?;
+    let mut stdout = child.stdout.take().ok_or_else(|| {
+        AppError::new("docker.io_unavailable", "Unable to read pg_dump output")
+            .with_param("stream", "backup-stdout")
+    })?;
     if let Some(parent) = output.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -702,7 +712,10 @@ pub async fn backup_database(dir: &Path, project: &str, output: &Path) -> Result
     let bytes = tokio::io::copy(&mut stdout, &mut file).await?;
     let status = child.wait().await?;
     if !status.success() {
-        return Err(DeployError::other("pg_dump 执行失败"));
+        return Err(AppError::new(
+            "docker.backup_failed",
+            "pg_dump failed while creating the database backup",
+        ));
     }
     Ok(bytes)
 }
@@ -717,20 +730,22 @@ pub async fn restore_database(dir: &Path, project: &str, input: &Path) -> Result
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()?;
-    let mut stdin = child
-        .stdin
-        .take()
-        .ok_or_else(|| DeployError::other("无法写入恢复输入"))?;
+    let mut stdin = child.stdin.take().ok_or_else(|| {
+        AppError::new("docker.io_unavailable", "Unable to write restore input")
+            .with_param("stream", "restore-stdin")
+    })?;
     let bytes = tokio::fs::read(input).await?;
     tokio::io::AsyncWriteExt::write_all(&mut stdin, &bytes).await?;
     drop(stdin);
     let output = child.wait_with_output().await?;
     if !output.status.success() {
-        return Err(command_failed(
-            "docker compose exec psql",
-            output.status.code().unwrap_or(-1),
-            String::from_utf8_lossy(&output.stderr),
-        ));
+        let exit_code = output.status.code().unwrap_or(-1);
+        return Err(AppError::new(
+            "docker.restore_failed",
+            format!("Restoring the database with psql failed with exit code {exit_code}"),
+        )
+        .with_param("exitCode", exit_code)
+        .with_detail(String::from_utf8_lossy(&output.stderr).into_owned()));
     }
     Ok(())
 }
@@ -745,11 +760,13 @@ pub async fn psql_query(dir: &Path, project: &str, sql: &str) -> Result<String> 
         .output()
         .await?;
     if !output.status.success() {
-        return Err(command_failed(
-            "docker compose exec psql",
-            output.status.code().unwrap_or(-1),
-            String::from_utf8_lossy(&output.stderr),
-        ));
+        let exit_code = output.status.code().unwrap_or(-1);
+        return Err(AppError::new(
+            "docker.psql_failed",
+            format!("psql query failed with exit code {exit_code}"),
+        )
+        .with_param("exitCode", exit_code)
+        .with_detail(String::from_utf8_lossy(&output.stderr).into_owned()));
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
@@ -818,11 +835,11 @@ async fn compose_stream_retries_without_keychain_helper() {
     let (tx, mut rx) = mpsc::unbounded_channel();
     let result = compose_stream(&["version".into()], dir.path(), tx).await;
     assert!(result.is_ok(), "{result:?}");
-    let mut lines = Vec::new();
-    while let Ok(line) = rx.try_recv() {
-        lines.push(line);
+    let mut events = Vec::new();
+    while let Ok(event) = rx.try_recv() {
+        events.push(event);
     }
-    assert!(lines
-        .iter()
-        .any(|line| line.contains("切换到临时 Docker 配置重试")));
+    assert!(events.iter().any(|event| {
+        matches!(event, TaskLogEvent::Message { code, .. } if code == "task.docker.keychain_retry")
+    }));
 }

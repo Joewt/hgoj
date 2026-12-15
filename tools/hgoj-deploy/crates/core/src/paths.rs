@@ -12,6 +12,7 @@ pub struct AppPaths {
     pub compose_dir: PathBuf,
     pub backups_dir: PathBuf,
     pub logs_dir: PathBuf,
+    pub lock_file: PathBuf,
 }
 
 impl AppPaths {
@@ -27,6 +28,7 @@ impl AppPaths {
             compose_dir: data_dir.join("stack"),
             backups_dir: data_dir.join("backups"),
             logs_dir: data_dir.join("logs"),
+            lock_file: data_dir.join(".app.lock"),
             data_dir,
         }
     }
@@ -64,4 +66,28 @@ impl Default for AppPaths {
 
 pub fn path_display(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_documented_layout() {
+        let paths = AppPaths::resolve("/tmp/hgoj-native-test");
+        assert_eq!(
+            paths.config_file,
+            Path::new("/tmp/hgoj-native-test/config.json")
+        );
+        assert_eq!(
+            paths.secrets_file,
+            Path::new("/tmp/hgoj-native-test/secrets.json")
+        );
+        assert_eq!(paths.compose_dir, Path::new("/tmp/hgoj-native-test/stack"));
+        assert_eq!(
+            paths.backups_dir,
+            Path::new("/tmp/hgoj-native-test/backups")
+        );
+        assert_eq!(paths.logs_dir, Path::new("/tmp/hgoj-native-test/logs"));
+    }
 }

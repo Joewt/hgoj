@@ -71,3 +71,20 @@ pub async fn create_backup(
 pub async fn restore_backup(compose_dir: &Path, project: &str, path: &Path) -> Result<()> {
     docker::restore_database(compose_dir, project, path).await
 }
+
+pub fn delete_backup(backup_dir: &Path, path: &Path) -> Result<()> {
+    let canonical_dir = fs::canonicalize(backup_dir)?;
+    let canonical_file = fs::canonicalize(path)?;
+    if !canonical_file.starts_with(&canonical_dir)
+        || canonical_file.extension().and_then(|ext| ext.to_str()) != Some("sql")
+        || !canonical_file.is_file()
+    {
+        return Err(crate::error::AppError::new(
+            "backup.file_not_found",
+            "Backup file was not found",
+        )
+        .with_param("path", path.to_string_lossy().into_owned()));
+    }
+    fs::remove_file(canonical_file)?;
+    Ok(())
+}
