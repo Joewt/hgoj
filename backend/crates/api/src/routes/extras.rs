@@ -1,5 +1,6 @@
 use crate::auth_extract::{
-    load_session_context, require_admin, require_user, require_verified_email, verify_csrf,
+    load_session_context, require_admin, require_teacher_or_admin, require_user,
+    require_verified_email, verify_csrf,
 };
 use crate::error::ApiResult;
 use crate::mail::{extract_email_domain, EmailPurpose};
@@ -458,6 +459,7 @@ pub async fn home_stats(
                 status: None,
                 result: None,
                 query: None,
+                virtual_round_id: None,
                 page: 1,
                 page_size: 10,
             },
@@ -1070,12 +1072,30 @@ pub async fn admin_reset_user_password(
     Path(id): Path<i64>,
 ) -> ApiResult<Json<ResetPasswordResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, _admin) = require_admin(&ctx)?;
+    let (session, actor) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
     let _target = find_by_id(&state.pool, id)
         .await?
         .ok_or_else(|| AppError::not_found("用户不存在"))?;
+    if !actor.role.is_admin() {
+        let target_scope: Option<(UserRole, Option<i64>)> =
+            sqlx::query_as("SELECT role, owning_class_id FROM users WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&state.pool)
+                .await?;
+        let Some((role, Some(class_id))) = target_scope else {
+            return Err(
+                AppError::forbidden("not_class_account", "该账号不属于可管理的教学班级").into(),
+            );
+        };
+        if role != UserRole::User {
+            return Err(AppError::forbidden("not_class_account", "只能重置本班学生账号").into());
+        }
+        if !hgoj_db::classes::class_manageable(&state.pool, class_id, actor.id, false).await? {
+            return Err(AppError::forbidden("not_class_account", "只能重置本班学生账号").into());
+        }
+    }
 
     const CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let temp_pwd: String = {
@@ -1374,6 +1394,15 @@ pub async fn admin_list_email_logs(
     }))
 }
 
+/// Generate a 10-character password from an unambiguous alphabet (shared by class imports).
+pub(crate) fn generate_plain_password() -> String {
+    const CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut rng = rand::rng();
+    (0..10)
+        .map(|_| CHARS[rng.random_range(0..CHARS.len())] as char)
+        .collect()
+}
+
 #[utoipa::path(
     post,
     path = "/api/v1/admin/users/batch-generate",
@@ -1416,7 +1445,6 @@ pub async fn admin_batch_generate_users(
         .map(str::trim)
         .filter(|s| !s.is_empty());
 
-    const CHARS: &[u8] = b"abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let mut created = Vec::with_capacity(req.count as usize);
 
     for offset in 0..req.count {
@@ -1424,12 +1452,7 @@ pub async fn admin_batch_generate_users(
         let username = format!("{}_{:03}", prefix, num);
         let email = format!("{}@{}", username, domain);
         let nickname = username.clone();
-        let plain_pwd: String = {
-            let mut rng = rand::rng();
-            (0..10)
-                .map(|_| CHARS[rng.random_range(0..CHARS.len())] as char)
-                .collect()
-        };
+        let plain_pwd = generate_plain_password();
         let hash = hash_password(&plain_pwd)?;
         let user = hgoj_db::users::create_user(
             &state.pool,

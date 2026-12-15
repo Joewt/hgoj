@@ -1,6 +1,7 @@
 pub mod assets;
 pub mod audit;
 pub mod comments;
+pub mod contest;
 pub mod contest_rules;
 pub mod error;
 pub mod judge_protocol;
@@ -41,6 +42,7 @@ pub use comments::{
     SensitiveWordRule, ADMIN_COMMENT_PAGE_SIZE_MAX, COMMENT_FEED_PAGE_SIZE_MAX,
     COMMENT_ME_PAGE_SIZE_MAX, DISCUSSION_CHANNEL_ACCENTS, MAX_DISCUSSION_CHANNELS,
 };
+pub use contest::ContestEvent;
 pub use contest_rules::{
     is_valid_hex_color, ContestRuleConfig, ContestVisibilityState, MedalKind, MedalMode,
     OiScoreStrategy, PenaltyMode, TieBreaker, TimePrecision,
@@ -49,7 +51,8 @@ pub use error::{AppError, ErrorBody, ErrorEnvelope};
 pub use judge_protocol::{
     CustomRunDispatchPayload, CustomRunEvent, CustomRunOutcome, DispatchHint, HubToJudge,
     JudgeControlCommand, JudgeJobType, JudgeNodeMetrics, JudgeNodeRuntime, JudgeStage, JudgeToHub,
-    RunningJobSnapshot, SubmissionDispatchPayload, SubmissionJudgeOutcome,
+    RunningJobSnapshot, ScoringMode, SubmissionDispatchPayload, SubmissionJudgeOutcome,
+    SubtaskResult, SubtaskSpec, TestdataRegenDispatchPayload, TestdataRegenOutcome,
 };
 pub use language::{LanguageSpec, MemoryMeasureMode};
 pub use notifications::{

@@ -84,6 +84,28 @@ pub fn build_problem_testdata_zip(dir: &Path) -> Result<(Vec<u8>, String), AppEr
     Ok((buf.into_inner(), sha256))
 }
 
+/// Directory hash sidecar (`<dir>/.version`) keeps the authoritative hash on the shared volume,
+/// so a stale DB row cannot serve a wrong 304 after a concurrent replacement.
+pub fn read_version_sidecar(dir: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(dir.join(".version")).ok()?;
+    let trimmed = text.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_string())
+}
+
+pub fn write_version_sidecar(dir: &Path, sha: Option<&str>) {
+    let Some(sha) = sha.filter(|s| !s.is_empty()) else {
+        let _ = std::fs::remove_file(dir.join(".version"));
+        return;
+    };
+    let tmp = dir.join(".version.tmp");
+    if std::fs::write(&tmp, sha.as_bytes()).is_ok() {
+        let _ = std::fs::rename(&tmp, dir.join(".version"));
+    }
+}
+
+/// Vendored testlib.h (MikeMirzayanov/testlib) written next to a checker before compilation.
+pub const TESTLIB_H: &str = include_str!("../assets/testlib.h");
+
 #[cfg(test)]
 mod tests {
     use super::*;

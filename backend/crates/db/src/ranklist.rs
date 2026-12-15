@@ -180,7 +180,8 @@ pub async fn fetch_full_practice_ranklist(
                 COUNT(*) FILTER (WHERE s.result = 'accepted')::bigint AS accepted_submissions
             FROM submissions s
             JOIN problems p ON p.id = s.problem_id
-            WHERE p.is_visible = true
+            WHERE s.virtual_round_id IS NULL
+              AND p.is_visible = true
               AND ($1::int IS NULL OR s.queued_at >= now() - make_interval(days => $1))
             GROUP BY s.user_id
         ),
@@ -478,7 +479,7 @@ pub async fn get_user_global_ranks(
             SELECT s.user_id, COUNT(*)::bigint AS submission_count
             FROM submissions s
             JOIN problems p ON p.id = s.problem_id
-            WHERE p.is_visible = true
+            WHERE p.is_visible = true AND s.virtual_round_id IS NULL
             GROUP BY s.user_id
         ),
         ranked AS (
@@ -544,7 +545,7 @@ pub async fn get_all_user_global_ranks(
             SELECT s.user_id, COUNT(*)::bigint AS submission_count
             FROM submissions s
             JOIN problems p ON p.id = s.problem_id
-            WHERE p.is_visible = true
+            WHERE p.is_visible = true AND s.virtual_round_id IS NULL
             GROUP BY s.user_id
         ),
         solved_ranked AS (
@@ -621,6 +622,8 @@ struct ReplaySubRow {
     status: SubmissionStatus,
     result: Option<JudgeResult>,
     pass_rate: Option<f64>,
+    score: Option<f64>,
+    score_max: Option<i32>,
     queued_at: DateTime<Utc>,
 }
 
@@ -746,10 +749,13 @@ pub async fn recalculate_all_rated_contests(
                 s.status,
                 s.result,
                 s.pass_rate::float8 AS pass_rate,
+                s.score::float8 AS score,
+                s.score_max,
                 s.queued_at
             FROM submissions s
             JOIN users u ON u.id = s.user_id
             WHERE s.contest_id = $1
+              AND s.virtual_round_id IS NULL
               AND s.status <> 'failed'
               AND s.queued_at >= $2
               AND s.queued_at <= $3
@@ -796,6 +802,8 @@ pub async fn recalculate_all_rated_contests(
                 status: s.status,
                 result: s.result,
                 pass_rate: s.pass_rate,
+                score: s.score,
+                score_max: s.score_max,
                 queued_at: s.queued_at,
             })
             .collect();
@@ -811,6 +819,7 @@ pub async fn recalculate_all_rated_contests(
             now,
             viewer_is_manager: true,
             preview_frozen: false,
+            is_virtual: false,
             problems: &prob_metas,
             overrides: &ov_map,
             submissions: &sub_inputs,

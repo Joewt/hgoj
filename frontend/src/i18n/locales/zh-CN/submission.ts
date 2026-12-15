@@ -24,6 +24,12 @@ export default {
   testcases: {
     title: '测试点明细 ({count})',
   },
+  subtasks: {
+    group: '子任务',
+    dependencySkipped: '依赖未满足，未执行',
+    score: '得分',
+    summaryTitle: '子任务得分',
+  },
   source: {
     title: '提交源码',
   },

@@ -10,11 +10,48 @@
 ## [Unreleased]
 
 ### Planned
-- 下一版 TODO 候选：
-  - **教学与竞赛**：教学班级 / 课程作业与赛中答疑（Clarifications）。
+- 后续 TODO 候选：
   - **社区与国际化**：悬赏问答 / 积分商店、后端 `Accept-Language` 服务端文案本地化。
+  - **教学跟进**：班级作业手工调分、课程表、赛中裁判指派。
   - **题面图床 / 图库**：图片上传、存储托管（本地持久化卷 / 对象存储）与后台图库管理。
 - 工程跟进：TypeScript 7 跟进（待 `vue-tsc` 适配 `typescript/lib/tsc` 变更）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存；桌面端商业签名公证与三平台实机验收。
+
+---
+
+## [3.23.0] - 2026-12-15
+
+> 需求文档：[docs/releases/v3.23.0/PRD.md](docs/releases/v3.23.0/PRD.md) ｜ 技术设计：[docs/releases/v3.23.0/DESIGN.md](docs/releases/v3.23.0/DESIGN.md) ｜ 实施清单：[docs/releases/v3.23.0/TASKS.md](docs/releases/v3.23.0/TASKS.md) ｜ 发布说明：[docs/releases/v3.23.0/RELEASE_NOTES.md](docs/releases/v3.23.0/RELEASE_NOTES.md) ｜ 验收矩阵：[docs/releases/v3.23.0/ACCEPTANCE.md](docs/releases/v3.23.0/ACCEPTANCE.md)
+
+### Added
+
+- **班级与课程作业**：`/admin/classes` 教师端与学生端 `/classes`；固定邀请码 + 邀请链接、CSV 名单预览 / 批量建号（`{slug}_{学号}`、一次性凭据、强制改密）、协作者、作业与题目分值、个人延期、按时 / 补交矩阵、UTF-8 BOM CSV 导出。
+- **赛中答疑（Clarifications）**：比赛详情新增答疑 Tab、Markdown + 图片、公开 / 私密、赛中提问赛后只读、Admin / 赛主答复、站内通知、SSE `contest_events` 实时通道（私密事件逐订阅者过滤）与轮询降级。
+- **虚拟参赛**：已结束比赛可开局、15 分钟内可加入、多局并行、独立公开榜单（`hgoj:vscoreboard:{round_id}`）；局内关闭答疑 / 讨论、锁定题解、隐藏他人提交。
+- **Subtask 部分分**：`problem_subtasks` / `problem_subtask_cases`、组内最小用例分 × 组分数、依赖拓扑、按比赛分值归一化、`partially_accepted`、提交详情 / 结果抽屉 / 榜单下钻与后台子任务编辑器。
+- **测资在线管理**：单文件 `.in/.out` 编辑 / 删除、`If-Match` 目录哈希 + 行锁 + 原子写入、32 MiB / 256 MiB 上限、`.version` sidecar；标程按 tag 多份与主标程；异步造数据任务（预览后写 `.out`）；Teacher 建题权下放（仅本人 `created_by`）。
+- **题包导入**：统一「预览 → apply」导入 Polygon / Hydro / HGOJ 包 / FPS；Polygon HTML 题面转 Markdown、Hydro cases/subtasks 映射与 `std.*` 标程；validator / interactor / 文件 IO 跳过并警告；修复 FPS / 包导入 checker 编译失败仍启用 SPJ 的缺陷。
+- 新依赖 `quick-xml 0.42` 与 `serde_yaml_ng 0.10`。
+
+### Changed
+
+- 判题协议新增 `scoring_mode` / `subtasks` / `score` / `score_max` / `subtask_scores`，新增造数据任务消息；`JUDGE_OI_MODE` 仅在没有 payload 计分模式时作为兼容回退。
+- `result == Accepted` 的语义保持不变（满分才 AC）；新增 `partially_accepted` 用于展示部分分。
+- 虚拟提交从题目计数、`user_problem_status`、积分、查重、Rating、正式 / 练习榜、公开 Status、赛内提交 Tab 与重判中全部排除。
+- `TestDataInfoResponse` 新增 `testdata_sha256` / `data_updated_at` / `inferred_subtasks` / `stale_submissions`。
+
+### Migrations
+
+- `0021_subtask_scoring.sql`、`0022_contest_clarifications.sql`、`0023_virtual_contest.sql`、`0024_class_homework.sql`、`0025_testdata_model_solutions.sql`。
+
+### Breaking Changes
+
+- 判题协议不向后兼容：API 与全部判题节点必须同批升级（先升级 API，或同批滚动）。
+- 已显式设置 `JUDGE_OI_MODE` 的部署升级后以比赛 / 题目 payload 为准；该环境变量只保留一个版本的回退读取。
+
+### Notes
+
+- 无历史迁移修改；`schema.d.ts` 仅由 `./scripts/export-openapi.sh` 生成。
+- 测资多副本依赖共享卷与原子 rename；文件与 DB 元数据以行锁 + 哈希 + `.version` sidecar 保持一致。
 
 ---
 

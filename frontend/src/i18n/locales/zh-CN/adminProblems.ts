@@ -3,6 +3,7 @@ export default {
   subtitle: '管理题面、分区与 4 级难度、算法标签、批量打标、测试数据及 FPS 导入导出',
   actions: {
     create: '新建题目',
+    importBundle: '导入题包',
     importPackage: '导入完整包',
     exportPackage: '导出完整包',
     importFps: '导入 FPS XML',
@@ -100,4 +101,19 @@ export default {
     importFailed: '导入题目包失败',
     importSuccess: '题目包已导入为题目 #{id}',
   },
+  import: {
+    title: '导入题包（先预览）',
+    hint: '支持 Polygon / Hydro / HGOJ 完整包 / FPS。validator、interactor 与文件 IO 会跳过并提示；checker 编译失败不会启用 SPJ。',
+    apply: '确认导入',
+    imported: '已导入 {count} 道题目',
+    partialFailed: '成功导入 {imported} 道，失败 {failed} 道',
+    failed: '题包导入失败',
+    format: '格式',
+    tests: '测资组数',
+    solutions: '标程数',
+    subtasks: '子任务',
+    spj: 'SPJ',
+    packageHash: '题包哈希',
+  },
+  fields: { title: '标题' },
 }

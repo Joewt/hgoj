@@ -6,7 +6,8 @@
 mod linux_tests {
     use hgoj_domain::language::{LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON, LANG_RUST};
     use hgoj_domain::{
-        CustomRunDispatchPayload, JudgeResult, SubmissionDispatchPayload, SubmissionJudgeOutcome,
+        CustomRunDispatchPayload, JudgeResult, ScoringMode, SubmissionDispatchPayload,
+        SubmissionJudgeOutcome, SubtaskSpec,
     };
     use hgoj_judge::runner::{execute_custom_run, execute_judge_job, JudgeRunnerConfig};
     use hgoj_sandbox::compile::compile_spj;
@@ -114,6 +115,8 @@ mod linux_tests {
                 spj_sha256: spj_sha,
                 testdata_sha256: None,
                 judge_attempts: 1,
+                scoring_mode: None,
+                subtasks: vec![],
             };
             let pdir = self.problems_dir.join(pid.to_string());
             let cancel = AtomicBool::new(false);
@@ -467,6 +470,8 @@ int main(){ int fd = socket(AF_INET, SOCK_STREAM, 0); return fd < 0 ? 1 : 0; }"#
             spj_sha256: None,
             testdata_sha256: None,
             judge_attempts: 1,
+            scoring_mode: None,
+            subtasks: vec![],
         };
         let cancel = AtomicBool::new(false);
         let seccomp_res = execute_judge_job(
@@ -551,6 +556,8 @@ int main(int argc, char** argv) {
             spj_sha256: Some(tpj_sha),
             testdata_sha256: None,
             judge_attempts: 1,
+            scoring_mode: None,
+            subtasks: vec![],
         };
         let cancel = AtomicBool::new(false);
         let tpj_res = execute_judge_job(
@@ -594,6 +601,8 @@ int main(int argc, char** argv) {
             spj_sha256: None,
             testdata_sha256: None,
             judge_attempts: 1,
+            scoring_mode: None,
+            subtasks: vec![],
         };
         let sub_res = execute_judge_job(
             &oi_cfg,
@@ -610,6 +619,79 @@ int main(int argc, char** argv) {
             "expected subtask bundled pass_rate 0.5, got {}",
             sub_rate
         );
+
+        // 3b. Explicit subtask points + dependency gating
+        env.add_problem(
+            5004,
+            &[
+                ("subA.01", "1\n", "1\n"),
+                ("subA.02", "2\n", "2\n"),
+                ("subB.01", "3\n", "3\n"),
+            ],
+        );
+        let explicit_specs = vec![
+            SubtaskSpec {
+                key: "A".into(),
+                points: 30,
+                depends_on: vec![],
+                cases: vec!["subA.01".into(), "subA.02".into()],
+            },
+            SubtaskSpec {
+                key: "B".into(),
+                points: 70,
+                depends_on: vec!["A".into()],
+                cases: vec!["subB.01".into()],
+            },
+        ];
+        let mut explicit_job = SubmissionDispatchPayload {
+            id: NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst),
+            user_id: 1,
+            problem_id: 5004,
+            contest_id: None,
+            language_id: LANG_CPP,
+            source:
+                "#include <iostream>\nint main(){ int x; std::cin>>x; std::cout<<0<<\"\\n\"; }\n"
+                    .to_string(),
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: false,
+            spj_type: "none".to_string(),
+            spj_sha256: None,
+            testdata_sha256: None,
+            judge_attempts: 1,
+            scoring_mode: Some(ScoringMode::Subtask),
+            subtasks: explicit_specs.clone(),
+        };
+        let failed = execute_judge_job(
+            &oi_cfg,
+            &env.problems_dir.join("5004"),
+            &explicit_job,
+            &cancel,
+            |_, _, _, _| {},
+        )
+        .unwrap();
+        assert_eq!(failed.result, JudgeResult::WrongAnswer);
+        assert_eq!(failed.score, 0.0);
+        assert_eq!(failed.score_max, 100);
+        let b = failed.subtasks.iter().find(|s| s.key == "B").unwrap();
+        assert!(!b.depends_on_met, "B must be skipped when A is not solved");
+
+        explicit_job.source =
+            "#include <iostream>\nint main(){ int x; std::cin>>x; std::cout<<x<<\"\\n\"; }\n"
+                .to_string();
+        explicit_job.id = NEXT_SUB_ID.fetch_add(1, Ordering::SeqCst);
+        let passed = execute_judge_job(
+            &oi_cfg,
+            &env.problems_dir.join("5004"),
+            &explicit_job,
+            &cancel,
+            |_, _, _, _| {},
+        )
+        .unwrap();
+        assert_eq!(passed.result, JudgeResult::Accepted);
+        assert_eq!(passed.score, 100.0);
+        assert_eq!(passed.score_max, 100);
+        assert!(passed.subtasks.iter().all(|s| s.solved && s.depends_on_met));
 
         // 4. Online custom run returns stdout & timing
         let run = CustomRunDispatchPayload {

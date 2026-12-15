@@ -14,6 +14,7 @@ const { t } = useI18n()
 
 type VerdictKey =
   | 'accepted'
+  | 'partiallyAccepted'
   | 'wrongAnswer'
   | 'timeLimitExceeded'
   | 'memoryLimitExceeded'
@@ -43,6 +44,8 @@ const meta = computed<{ key: VerdictKey; color: string; bg: string; pulse: boole
   switch (props.result) {
     case 'accepted':
       return { key: 'accepted', color: 'var(--verdict-ac)', bg: 'var(--verdict-ac-bg)', pulse: false }
+    case 'partially_accepted':
+      return { key: 'partiallyAccepted', color: 'var(--accent-amber)', bg: 'var(--verdict-tle-bg)', pulse: false }
     case 'wrong_answer':
       return { key: 'wrongAnswer', color: 'var(--verdict-wa)', bg: 'var(--verdict-wa-bg)', pulse: false }
     case 'time_limit_exceeded':

@@ -1,15 +1,34 @@
 use crate::models::{ClaimedJudgeJob, SubmissionDetailRow};
 use crate::search::like_pattern;
 use chrono::{DateTime, Utc};
-use hgoj_domain::{JudgeCaseDetail, JudgeResult, SubmissionStatus};
+use hgoj_domain::{
+    JudgeCaseDetail, JudgeResult, ScoringMode, ScoringRule, SubmissionStatus, SubtaskResult,
+    SubtaskSpec,
+};
 use sqlx::types::Json;
 use sqlx::PgPool;
 
 /// Columns returned by `claim_next_submission` when a queued submission is claimed.
-type ClaimedSubmissionRow = (i64, i64, i64, Option<i64>, i16, i32, DateTime<Utc>);
+type ClaimedSubmissionRow = (
+    i64,
+    i64,
+    i64,
+    Option<i64>,
+    i16,
+    i32,
+    DateTime<Utc>,
+    Option<i64>,
+);
 
 /// Columns returned by `finish_submission` before the job is re-assembled.
-type FinishedSubmissionRow = (i64, i64, Option<i64>, DateTime<Utc>, Option<DateTime<Utc>>);
+type FinishedSubmissionRow = (
+    i64,
+    i64,
+    Option<i64>,
+    DateTime<Utc>,
+    Option<DateTime<Utc>>,
+    Option<i64>,
+);
 
 pub struct CreateSubmissionInput<'a> {
     pub user_id: i64,
@@ -19,6 +38,8 @@ pub struct CreateSubmissionInput<'a> {
     pub source: &'a str,
     pub ip: Option<&'a str>,
     pub priority: i16,
+    pub virtual_round_id: Option<i64>,
+    pub homework_id: Option<i64>,
 }
 
 pub struct ListSubmissionsFilter<'a> {
@@ -32,6 +53,8 @@ pub struct ListSubmissionsFilter<'a> {
     pub status: Option<SubmissionStatus>,
     pub result: Option<JudgeResult>,
     pub query: Option<&'a str>,
+    /// `None` hides every virtual submission; `Some(round)` selects one virtual round only.
+    pub virtual_round_id: Option<i64>,
     pub page: i64,
     pub page_size: i64,
 }
@@ -44,6 +67,9 @@ pub struct FinishSubmissionInput {
     pub memory_kb: i32,
     pub pass_rate: Option<f64>,
     pub judge_detail: Vec<JudgeCaseDetail>,
+    pub score: f64,
+    pub score_max: i32,
+    pub subtask_scores: Vec<SubtaskResult>,
     pub compile_output: Option<String>,
     pub runtime_output: Option<String>,
     pub error_message: Option<String>,
@@ -57,6 +83,7 @@ pub struct FinishedSubmissionMeta {
     pub queued_at: DateTime<Utc>,
     pub judge_started_at: Option<DateTime<Utc>>,
     pub newly_solved: bool,
+    pub virtual_round_id: Option<i64>,
 }
 
 pub async fn create_submission(
@@ -69,9 +96,10 @@ pub async fn create_submission(
     let (id,): (i64,) = sqlx::query_as(
         r#"
         INSERT INTO submissions (
-            user_id, problem_id, contest_id, language_id, status, code_length, ip, priority
+            user_id, problem_id, contest_id, language_id, status, code_length, ip, priority,
+            virtual_round_id, homework_id
         )
-        VALUES ($1, $2, $3, $4, 'queued', $5, $6::inet, $7)
+        VALUES ($1, $2, $3, $4, 'queued', $5, $6::inet, $7, $8, $9)
         RETURNING id
         "#,
     )
@@ -82,6 +110,8 @@ pub async fn create_submission(
     .bind(code_length)
     .bind(input.ip)
     .bind(input.priority)
+    .bind(input.virtual_round_id)
+    .bind(input.homework_id)
     .fetch_one(&mut *tx)
     .await?;
 
@@ -91,25 +121,27 @@ pub async fn create_submission(
         .execute(&mut *tx)
         .await?;
 
-    sqlx::query("UPDATE problems SET submission_count = submission_count + 1 WHERE id = $1")
+    if input.virtual_round_id.is_none() {
+        sqlx::query("UPDATE problems SET submission_count = submission_count + 1 WHERE id = $1")
+            .bind(input.problem_id)
+            .execute(&mut *tx)
+            .await?;
+
+        sqlx::query(
+            r#"
+            INSERT INTO user_problem_status (user_id, problem_id, status, attempt_count, last_submitted_at)
+            VALUES ($1, $2, 'attempted', 1, now())
+            ON CONFLICT (user_id, problem_id) DO UPDATE
+            SET
+                attempt_count = user_problem_status.attempt_count + 1,
+                last_submitted_at = now()
+            "#,
+        )
+        .bind(input.user_id)
         .bind(input.problem_id)
         .execute(&mut *tx)
         .await?;
-
-    sqlx::query(
-        r#"
-        INSERT INTO user_problem_status (user_id, problem_id, status, attempt_count, last_submitted_at)
-        VALUES ($1, $2, 'attempted', 1, now())
-        ON CONFLICT (user_id, problem_id) DO UPDATE
-        SET
-            attempt_count = user_problem_status.attempt_count + 1,
-            last_submitted_at = now()
-        "#,
-    )
-    .bind(input.user_id)
-    .bind(input.problem_id)
-    .execute(&mut *tx)
-    .await?;
+    }
 
     tx.commit().await?;
     Ok(id)
@@ -151,7 +183,7 @@ pub async fn claim_next_submission(
             judge_attempts = judge_attempts + 1
         FROM next
         WHERE s.id = next.id
-        RETURNING s.id, s.user_id, s.problem_id, s.contest_id, s.language_id, s.judge_attempts, s.queued_at
+        RETURNING s.id, s.user_id, s.problem_id, s.contest_id, s.language_id, s.judge_attempts, s.queued_at, s.virtual_round_id
         "#,
     )
     .bind(worker_id)
@@ -162,8 +194,16 @@ pub async fn claim_next_submission(
     .fetch_optional(&mut *tx)
     .await?;
 
-    let Some((id, user_id, problem_id, contest_id, language_id, judge_attempts, queued_at)) =
-        claimed
+    let Some((
+        id,
+        user_id,
+        problem_id,
+        contest_id,
+        language_id,
+        judge_attempts,
+        queued_at,
+        virtual_round_id,
+    )) = claimed
     else {
         tx.commit().await?;
         return Ok(None);
@@ -189,6 +229,51 @@ pub async fn claim_next_submission(
     .fetch_one(&mut *tx)
     .await?;
 
+    let subtask_rows: Vec<(String, i32, Vec<String>)> = sqlx::query_as(
+        "SELECT key, points, depends_on FROM problem_subtasks WHERE problem_id = $1 ORDER BY ordinal ASC, key ASC",
+    )
+    .bind(problem_id)
+    .fetch_all(&mut *tx)
+    .await?;
+    let case_rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT subtask_key, case_name FROM problem_subtask_cases WHERE problem_id = $1 ORDER BY case_name ASC",
+    )
+    .bind(problem_id)
+    .fetch_all(&mut *tx)
+    .await?;
+    let subtasks: Vec<SubtaskSpec> = subtask_rows
+        .into_iter()
+        .map(|(key, points, depends_on)| SubtaskSpec {
+            cases: case_rows
+                .iter()
+                .filter(|(sub, _)| *sub == key)
+                .map(|(_, case)| case.clone())
+                .collect(),
+            key,
+            points,
+            depends_on,
+        })
+        .collect();
+
+    let contest_scoring_rule: Option<ScoringRule> = match contest_id {
+        Some(cid) => {
+            sqlx::query_scalar("SELECT scoring_rule FROM contests WHERE id = $1")
+                .bind(cid)
+                .fetch_optional(&mut *tx)
+                .await?
+        }
+        None => None,
+    };
+    let scoring_mode = if !subtasks.is_empty() {
+        Some(ScoringMode::Subtask)
+    } else {
+        contest_scoring_rule.map(|rule| match rule {
+            ScoringRule::Acm => ScoringMode::Acm,
+            ScoringRule::Oi => ScoringMode::Oi,
+            ScoringRule::Leetcode => ScoringMode::Leetcode,
+        })
+    };
+
     tx.commit().await?;
 
     Ok(Some(ClaimedJudgeJob {
@@ -207,6 +292,9 @@ pub async fn claim_next_submission(
         judge_attempts,
         dispatch_token: dispatch_token.to_string(),
         queued_at,
+        scoring_mode,
+        subtasks,
+        virtual_round_id,
     }))
 }
 
@@ -385,12 +473,15 @@ pub async fn finish_submission(
                 compile_output = $7,
                 runtime_output = $8,
                 error_message = $9,
+                score = $10::numeric(7,2),
+                score_max = $11,
+                subtask_scores = $12,
                 dispatch_token = NULL,
                 judged_at = now()
             WHERE id = $1
               AND status = 'judging'
-              AND dispatch_token = $10
-            RETURNING user_id, problem_id, contest_id, queued_at, judge_started_at
+              AND dispatch_token = $13
+            RETURNING user_id, problem_id, contest_id, queued_at, judge_started_at, virtual_round_id
         "#,
     )
     .bind(input.submission_id)
@@ -402,17 +493,23 @@ pub async fn finish_submission(
     .bind(input.compile_output.as_deref())
     .bind(input.runtime_output.as_deref())
     .bind(input.error_message.as_deref())
+    .bind(input.score)
+    .bind(input.score_max)
+    .bind(Json(&input.subtask_scores))
     .bind(dispatch_token)
     .fetch_optional(&mut *tx)
     .await?;
 
-    let Some((user_id, problem_id, contest_id, queued_at, judge_started_at)) = updated else {
+    let Some((user_id, problem_id, contest_id, queued_at, judge_started_at, virtual_round_id)) =
+        updated
+    else {
         tx.commit().await?;
         return Ok(None);
     };
 
     let mut newly_solved = false;
-    if input.result == JudgeResult::Accepted {
+    let full_score = input.score_max > 0 && input.score >= input.score_max as f64 - 1e-9;
+    if virtual_round_id.is_none() && (input.result == JudgeResult::Accepted || full_score) {
         sqlx::query("UPDATE problems SET accepted_count = accepted_count + 1 WHERE id = $1")
             .bind(problem_id)
             .execute(&mut *tx)
@@ -444,7 +541,7 @@ pub async fn finish_submission(
         .bind(problem_id)
         .execute(&mut *tx)
         .await?;
-    } else {
+    } else if virtual_round_id.is_none() {
         sqlx::query(
             r#"
             INSERT INTO user_problem_status (user_id, problem_id, status, attempt_count, last_submitted_at)
@@ -466,6 +563,7 @@ pub async fn finish_submission(
         queued_at,
         judge_started_at,
         newly_solved,
+        virtual_round_id,
     }))
 }
 
@@ -526,6 +624,9 @@ pub async fn get_submission_detail(
             s.time_ms,
             s.memory_kb,
             s.pass_rate::float8 AS pass_rate,
+            s.score::float8 AS score,
+            s.score_max,
+            s.subtask_scores,
             s.code_length,
             s.judge_detail,
             s.compile_output,
@@ -590,7 +691,8 @@ pub async fn list_submissions(
         FROM submissions s
         JOIN users u ON u.id = s.user_id
         JOIN problems p ON p.id = s.problem_id
-        WHERE ($1 OR p.is_visible = true OR s.user_id = $2)
+        WHERE s.virtual_round_id IS NOT DISTINCT FROM $12
+          AND ($1 OR p.is_visible = true OR s.user_id = $2)
           AND ($3::bigint IS NULL OR s.user_id = $3)
           AND ($4::text IS NULL OR u.username::text ILIKE $4 OR u.nickname ILIKE $4)
           AND ($5::bigint IS NULL OR s.problem_id = $5)
@@ -618,6 +720,7 @@ pub async fn list_submissions(
     .bind(filter.result)
     .bind(exact_id)
     .bind(pattern.as_deref())
+    .bind(filter.virtual_round_id)
     .fetch_one(pool)
     .await?;
 
@@ -647,6 +750,9 @@ pub async fn list_submissions(
             s.time_ms,
             s.memory_kb,
             s.pass_rate::float8 AS pass_rate,
+            s.score::float8 AS score,
+            s.score_max,
+            s.subtask_scores,
             s.code_length,
             '[]'::jsonb AS judge_detail,
             NULL::text AS compile_output,
@@ -660,7 +766,8 @@ pub async fn list_submissions(
         JOIN problems p ON p.id = s.problem_id
         JOIN languages l ON l.id = s.language_id
         LEFT JOIN contests c ON c.id = s.contest_id
-        WHERE ($1 OR p.is_visible = true OR s.user_id = $2)
+        WHERE s.virtual_round_id IS NOT DISTINCT FROM $12
+          AND ($1 OR p.is_visible = true OR s.user_id = $2)
           AND ($3::bigint IS NULL OR s.user_id = $3)
           AND ($4::text IS NULL OR u.username::text ILIKE $4 OR u.nickname ILIKE $4)
           AND ($5::bigint IS NULL OR s.problem_id = $5)
@@ -676,7 +783,7 @@ pub async fn list_submissions(
               OR p.title ILIKE $11
           )
         ORDER BY s.id DESC
-        LIMIT $12 OFFSET $13
+        LIMIT $13 OFFSET $14
         "#,
     )
     .bind(filter.include_hidden_problems)
@@ -690,6 +797,7 @@ pub async fn list_submissions(
     .bind(filter.result)
     .bind(exact_id)
     .bind(pattern.as_deref())
+    .bind(filter.virtual_round_id)
     .bind(filter.page_size)
     .bind(offset)
     .fetch_all(pool)
@@ -710,11 +818,11 @@ pub async fn rejudge_by_scope(
                 r#"
             UPDATE submissions
             SET status = 'queued', result = NULL, time_ms = NULL, memory_kb = NULL,
-                pass_rate = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
+                pass_rate = NULL, score = NULL, score_max = NULL, subtask_scores = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
                 runtime_output = NULL, error_message = NULL, judge_worker = NULL,
                 api_instance_id = NULL, dispatch_token = NULL,
                 judge_started_at = NULL, judged_at = NULL, priority = 10, judge_attempts = 0
-            WHERE id = $1
+            WHERE id = $1 AND virtual_round_id IS NULL
             RETURNING user_id, problem_id
             "#,
             )
@@ -727,11 +835,11 @@ pub async fn rejudge_by_scope(
                 r#"
             UPDATE submissions
             SET status = 'queued', result = NULL, time_ms = NULL, memory_kb = NULL,
-                pass_rate = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
+                pass_rate = NULL, score = NULL, score_max = NULL, subtask_scores = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
                 runtime_output = NULL, error_message = NULL, judge_worker = NULL,
                 api_instance_id = NULL, dispatch_token = NULL,
                 judge_started_at = NULL, judged_at = NULL, priority = 0, judge_attempts = 0
-            WHERE problem_id = $1
+            WHERE problem_id = $1 AND virtual_round_id IS NULL
             RETURNING user_id, problem_id
             "#,
             )
@@ -744,11 +852,11 @@ pub async fn rejudge_by_scope(
                 r#"
             UPDATE submissions
             SET status = 'queued', result = NULL, time_ms = NULL, memory_kb = NULL,
-                pass_rate = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
+                pass_rate = NULL, score = NULL, score_max = NULL, subtask_scores = NULL, judge_detail = '[]'::jsonb, compile_output = NULL,
                 runtime_output = NULL, error_message = NULL, judge_worker = NULL,
                 api_instance_id = NULL, dispatch_token = NULL,
                 judge_started_at = NULL, judged_at = NULL, priority = 0, judge_attempts = 0
-            WHERE contest_id = $1
+            WHERE contest_id = $1 AND virtual_round_id IS NULL
             RETURNING user_id, problem_id
             "#,
             )
@@ -768,8 +876,8 @@ pub async fn rejudge_by_scope(
             r#"
             UPDATE problems p
             SET
-                submission_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id),
-                accepted_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id AND s.result = 'accepted')
+                submission_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id AND s.virtual_round_id IS NULL),
+                accepted_count = (SELECT COUNT(*)::int FROM submissions s WHERE s.problem_id = p.id AND s.result = 'accepted' AND s.virtual_round_id IS NULL)
             WHERE p.id = ANY($1)
             "#,
         )
@@ -791,15 +899,16 @@ pub async fn rejudge_by_scope(
             SELECT
                 s.user_id,
                 s.problem_id,
-                CASE WHEN bool_or(s.result = 'accepted') THEN 'solved'::user_problem_solve_status
+                CASE WHEN bool_or(s.result = 'accepted' AND s.virtual_round_id IS NULL) THEN 'solved'::user_problem_solve_status
                      ELSE 'attempted'::user_problem_solve_status
                 END AS status,
                 COUNT(*)::int AS attempt_count,
-                MIN(COALESCE(s.judged_at, s.queued_at)) FILTER (WHERE s.result = 'accepted') AS first_ac_at,
+                MIN(COALESCE(s.judged_at, s.queued_at)) FILTER (WHERE s.result = 'accepted' AND s.virtual_round_id IS NULL) AS first_ac_at,
                 MAX(s.queued_at) AS last_submitted_at
             FROM submissions s
             JOIN unnest($1::bigint[], $2::bigint[]) AS pairs(u_id, p_id)
               ON s.user_id = pairs.u_id AND s.problem_id = pairs.p_id
+            WHERE s.virtual_round_id IS NULL
             GROUP BY s.user_id, s.problem_id
             ON CONFLICT (user_id, problem_id) DO UPDATE
             SET

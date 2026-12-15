@@ -13,6 +13,7 @@ const props = defineProps<{
   userDisplay: string
   problemId: number | null
   problemLabel: string
+  virtualRoundId?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -34,6 +35,7 @@ async function loadCellSubs() {
         query: {
           user_id: props.userId,
           problem_id: props.problemId,
+          virtual_round_id: props.virtualRoundId ?? undefined,
           page: 1,
           page_size: 50,
         },
@@ -76,6 +78,16 @@ watch(
         </template>
       </el-table-column>
       <el-table-column prop="language_name" :label="t('common.fields.language')" width="84" />
+      <el-table-column
+        v-if="items.some((row) => row.score != null)"
+        :label="t('submission.subtasks.score')"
+        width="92"
+        align="right"
+      >
+        <template #default="{ row }">
+          <span class="tabular-nums">{{ row.score }} / {{ row.score_max ?? '-' }}</span>
+        </template>
+      </el-table-column>
       <el-table-column :label="t('common.fields.time')" width="78" align="right">
         <template #default="{ row }">
           <span class="tabular-nums">{{ row.time_ms != null ? `${row.time_ms}ms` : '-' }}</span>

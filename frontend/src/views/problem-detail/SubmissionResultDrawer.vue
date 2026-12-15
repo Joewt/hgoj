@@ -133,6 +133,12 @@ onBeforeUnmount(stopResize)
         <template v-if="drawerTab === 'submit' && liveEvent">
           <span class="mono sub-id">#{{ liveEvent.id }}</span>
           <ResultBadge :status="liveEvent.status" :result="liveEvent.result" />
+          <span
+            v-if="liveEvent.score != null && liveEvent.score_max"
+            class="drawer-metric tabular-nums"
+          >
+            {{ liveEvent.score }} / {{ liveEvent.score_max }}
+          </span>
           <span v-if="liveEvent.time_ms != null" class="drawer-metric tabular-nums">
             {{ liveEvent.time_ms }} ms · {{ Math.round((liveEvent.memory_kb ?? 0) / 1024) }} MB
           </span>
@@ -225,7 +231,11 @@ onBeforeUnmount(stopResize)
           <pre v-if="liveEvent.compile_output" class="diag-pre mono">{{ liveEvent.compile_output }}</pre>
           <pre v-if="liveEvent.runtime_output" class="diag-pre mono">{{ liveEvent.runtime_output }}</pre>
           <p v-if="liveEvent.error_message" class="err-line">{{ liveEvent.error_message }}</p>
-          <TestcaseGrid v-if="liveEvent.judge_detail.length" :cases="liveEvent.judge_detail" />
+          <TestcaseGrid
+            v-if="liveEvent.judge_detail.length || liveEvent.subtask_scores?.length"
+            :cases="liveEvent.judge_detail"
+            :subtasks="liveEvent.subtask_scores"
+          />
         </template>
       </template>
     </div>

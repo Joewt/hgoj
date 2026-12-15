@@ -31,6 +31,7 @@ const props = defineProps<{
   scoreboard: ScoreboardResponse | null
   canManage: boolean
   loading?: boolean
+  virtualRoundId?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -540,6 +541,7 @@ function rankText(row: ScoreboardRow): string {
       :user-display="drawerUserDisplay"
       :problem-id="drawerProblemId"
       :problem-label="drawerProblemLabel"
+      :virtual-round-id="virtualRoundId"
     />
   </div>
 </template>

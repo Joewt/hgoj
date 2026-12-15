@@ -5,9 +5,12 @@ use hgoj_domain::language::{LANG_C, LANG_CPP, LANG_GO, LANG_JAVA, LANG_PYTHON, L
 use hgoj_domain::{
     CustomRunDispatchPayload, CustomRunOutcome, HubToJudge, JudgeJobType, JudgeResult, JudgeStage,
     JudgeToHub, RunningJobSnapshot, SubmissionDispatchPayload, SubmissionJudgeOutcome,
+    TestdataRegenDispatchPayload, TestdataRegenOutcome,
 };
 use hgoj_judge::cache::TestdataCache;
-use hgoj_judge::runner::{execute_custom_run, execute_judge_job, JudgeRunnerConfig};
+use hgoj_judge::runner::{
+    execute_custom_run, execute_judge_job, execute_testdata_regen, JudgeRunnerConfig,
+};
 use hgoj_judge::telemetry::TelemetryCollector;
 use hgoj_sandbox::SandboxConfig;
 use rand::RngExt;
@@ -397,6 +400,17 @@ async fn run_ws_session(runtime: Arc<WorkerRuntime>, hub_url: &str, token: &str)
                         job,
                     );
                 }
+                Ok(HubToJudge::DispatchTestdataRegen {
+                    dispatch_token,
+                    job,
+                }) => {
+                    handle_dispatch_testdata_regen(
+                        runtime.clone(),
+                        out_tx.clone(),
+                        dispatch_token,
+                        job,
+                    );
+                }
                 Ok(HubToJudge::CancelJob {
                     job_type,
                     job_id,
@@ -532,6 +546,9 @@ fn handle_dispatch_submission(
                         memory_kb: 0,
                         pass_rate: None,
                         judge_detail: vec![],
+                        score: 0.0,
+                        score_max: 1,
+                        subtasks: vec![],
                         compile_output: None,
                         runtime_output: None,
                         error_message: Some(format!("{:#}", e)),
@@ -600,6 +617,9 @@ fn handle_dispatch_submission(
                     memory_kb: 0,
                     pass_rate: None,
                     judge_detail: vec![],
+                    score: 0.0,
+                    score_max: 1,
+                    subtasks: vec![],
                     compile_output: None,
                     runtime_output: None,
                     error_message: Some(e.to_string()),
@@ -615,6 +635,9 @@ fn handle_dispatch_submission(
                     memory_kb: 0,
                     pass_rate: None,
                     judge_detail: vec![],
+                    score: 0.0,
+                    score_max: 1,
+                    subtasks: vec![],
                     compile_output: None,
                     runtime_output: None,
                     error_message: Some("判题进程异常中止".to_string()),
@@ -725,6 +748,116 @@ fn handle_dispatch_custom_run(
 
         let _ = out_tx.send(JudgeToHub::CustomRunFinished {
             run_id,
+            dispatch_token,
+            outcome,
+        });
+    });
+}
+
+fn handle_dispatch_testdata_regen(
+    runtime: Arc<WorkerRuntime>,
+    out_tx: mpsc::UnboundedSender<JudgeToHub>,
+    dispatch_token: String,
+    job: TestdataRegenDispatchPayload,
+) {
+    if runtime.draining.load(Ordering::Relaxed) {
+        let _ = out_tx.send(JudgeToHub::JobReject {
+            job_type: JudgeJobType::TestdataRegen,
+            job_id: job.id,
+            dispatch_token,
+            reason: "node_draining".to_string(),
+        });
+        return;
+    }
+    let Ok(permit) = runtime.sem.clone().try_acquire_owned() else {
+        let _ = out_tx.send(JudgeToHub::JobReject {
+            job_type: JudgeJobType::TestdataRegen,
+            job_id: job.id,
+            dispatch_token,
+            reason: "concurrency_full".to_string(),
+        });
+        return;
+    };
+
+    let job_id = job.id;
+    let problem_id = job.problem_id;
+    let cancel = Arc::new(AtomicBool::new(false));
+    {
+        let mut guard = runtime.active_jobs.lock().unwrap();
+        guard.insert(
+            (JudgeJobType::TestdataRegen, job_id),
+            ActiveJobEntry {
+                snapshot: RunningJobSnapshot {
+                    job_type: JudgeJobType::TestdataRegen,
+                    job_id,
+                    problem_id: Some(problem_id),
+                    language_id: job.language_id,
+                    started_at: Utc::now(),
+                    stage: JudgeStage::FetchingData,
+                    completed_cases: 0,
+                    total_cases: 1,
+                },
+                cancel: cancel.clone(),
+            },
+        );
+    }
+    let _ = out_tx.send(JudgeToHub::JobAck {
+        job_type: JudgeJobType::TestdataRegen,
+        job_id,
+        dispatch_token: dispatch_token.clone(),
+    });
+
+    tokio::spawn(async move {
+        let _permit = permit;
+        let problem_dir = runtime
+            .cache
+            .ensure_problem_testdata(problem_id, job.testdata_sha256.as_deref())
+            .await;
+        let outcome = match problem_dir {
+            Ok((dir, _)) => {
+                let cfg = runtime.runner_cfg.clone();
+                match tokio::task::spawn_blocking(move || execute_testdata_regen(&cfg, &dir, &job))
+                    .await
+                {
+                    Ok(Ok(outcome)) => outcome,
+                    Ok(Err(e)) => TestdataRegenOutcome {
+                        id: job_id,
+                        result: JudgeResult::InternalError,
+                        time_ms: 0,
+                        memory_kb: 0,
+                        output: None,
+                        error_message: Some(e.to_string()),
+                    },
+                    Err(_) => TestdataRegenOutcome {
+                        id: job_id,
+                        result: JudgeResult::InternalError,
+                        time_ms: 0,
+                        memory_kb: 0,
+                        output: None,
+                        error_message: Some("造数据进程异常中止".to_string()),
+                    },
+                }
+            }
+            Err(e) => TestdataRegenOutcome {
+                id: job_id,
+                result: JudgeResult::InternalError,
+                time_ms: 0,
+                memory_kb: 0,
+                output: None,
+                error_message: Some(format!("{e:#}")),
+            },
+        };
+
+        runtime
+            .active_jobs
+            .lock()
+            .unwrap()
+            .remove(&(JudgeJobType::TestdataRegen, job_id));
+        if cancel.load(Ordering::Relaxed) {
+            return;
+        }
+        let _ = out_tx.send(JudgeToHub::TestdataRegenFinished {
+            job_id,
             dispatch_token,
             outcome,
         });

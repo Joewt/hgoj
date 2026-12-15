@@ -1,6 +1,8 @@
 //! HUSTOJ Free Problem Set (FPS 1.1 / 1.2) XML import & export.
 
-use crate::auth_extract::{load_session_context, require_admin, verify_csrf};
+use crate::auth_extract::{
+    load_session_context, require_admin, require_teacher_or_admin, verify_csrf,
+};
 use crate::error::ApiResult;
 use crate::state::AppState;
 use axum::extract::{Multipart, Path, State};
@@ -236,7 +238,7 @@ pub async fn admin_import_fps(
     mut multipart: Multipart,
 ) -> ApiResult<Json<FpsImportResponse>> {
     let ctx = load_session_context(&state, &headers).await?;
-    let (session, user) = require_admin(&ctx)?;
+    let (session, user) = require_teacher_or_admin(&ctx)?;
     verify_csrf(&headers, session)?;
 
     let mut xml_bytes: Option<Vec<u8>> = None;
@@ -262,7 +264,6 @@ pub async fn admin_import_fps(
 
     let mut imported = Vec::with_capacity(items.len());
     for item in items {
-        let has_spj = item.spj_code.is_some();
         let problem = create_problem(
             &state.pool,
             CreateProblemInput {
@@ -280,7 +281,7 @@ pub async fn admin_import_fps(
                 tag_ids: &[],
                 time_limit_ms: item.time_limit_ms,
                 memory_limit_kb: item.memory_limit_kb,
-                is_special_judge: has_spj,
+                is_special_judge: false,
                 is_visible: true,
                 created_by: Some(user.id),
             },
@@ -329,6 +330,8 @@ pub async fn admin_import_fps(
                 .unwrap_or(false);
             let src_path = dir.join(if is_c { "spj.c" } else { "spj.cc" });
             let bin_path = dir.join("spj");
+            std::fs::write(dir.join("testlib.h"), crate::testdata_bundle::TESTLIB_H)
+                .map_err(|e| AppError::Internal(e.to_string()))?;
             std::fs::write(&src_path, code.as_bytes())
                 .map_err(|e| AppError::Internal(e.to_string()))?;
             if let Ok(Ok((out, Some(sha)))) =
@@ -344,6 +347,10 @@ pub async fn admin_import_fps(
                     .and_then(|r| r.ok())
                     .flatten();
                     update_spj_metadata(&state.pool, problem.id, "hustoj", &sha, td_sha.as_deref())
+                        .await?;
+                    sqlx::query("UPDATE problems SET is_special_judge = true WHERE id = $1")
+                        .bind(problem.id)
+                        .execute(&state.pool)
                         .await?;
                     spj_compiled = true;
                 }

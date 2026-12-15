@@ -7,7 +7,7 @@
       "name": "Apache-2.0",
       "identifier": "Apache-2.0"
     },
-    "version": "3.22.0"
+    "version": "3.23.0"
   },
   "paths": {
     "/api/v1/admin/announcements": {
@@ -3109,6 +3109,35 @@
         }
       }
     },
+    "/api/v1/admin/problems/import/apply": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_import_apply",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportApplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportApplyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/problems/import/fps": {
       "post": {
         "tags": [
@@ -3170,6 +3199,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PackageTicket"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/import/preview": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_import_preview",
+        "requestBody": {
+          "description": "Problem package ZIP",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreviewResponse"
                 }
               }
             }
@@ -3320,6 +3379,195 @@
         }
       }
     },
+    "/api/v1/admin/problems/{id}/model-solutions": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_model_solutions",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelSolutionRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/model-solutions/{tag}": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_put_model_solution",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "path",
+            "description": "Solution tag",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveModelSolutionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSolutionRow"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_delete_model_solution",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "path",
+            "description": "Solution tag",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/regen-jobs": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_list_regen_jobs",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RegenJobRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/regen-jobs/{job_id}/apply": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_apply_regen_job",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "job_id",
+            "in": "path",
+            "description": "Regen job ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestDataInfoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/problems/{id}/solutions-lock": {
       "patch": {
         "tags": [
@@ -3385,6 +3633,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SpjUploadResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/subtasks": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_subtasks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtasksResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_put_subtasks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSubtasksRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtasksResponse"
                 }
               }
             }
@@ -3473,6 +3791,182 @@
         "responses": {
           "200": {
             "description": "ZIP archive of test data"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/testdata/files/{name}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_get_testdata_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "File name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestdataFileContent"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_put_testdata_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "File name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "text/plain": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestDataInfoResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_delete_testdata_file",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "File name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestDataInfoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/problems/{id}/testdata/files/{name}/regenerate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "admin_regenerate_testdata",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Problem ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Input file name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegenJobRow"
+                }
+              }
+            }
           }
         }
       }
@@ -5467,6 +5961,1102 @@
         }
       }
     },
+    "/api/v1/classes": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "list_my_classes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClassRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "create_class_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/join": {
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "join_class_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/join/{token}": {
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "join_class_by_token_route",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "Invite token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "get_class_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassRow"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "delete_class_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      },
+      "patch": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "update_class_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClassRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}/co-teachers": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "list_co_teachers_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClassCoTeacherRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "add_co_teacher_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCoTeacherRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {}
+        }
+      }
+    },
+    "/api/v1/classes/{id}/co-teachers/{user_id}": {
+      "delete": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "remove_co_teacher_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "Co-teacher user ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/classes/{id}/export.csv": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "export_class_csv_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {}
+        }
+      }
+    },
+    "/api/v1/classes/{id}/homeworks": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "list_homeworks_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HomeworkRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "create_homework_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHomeworkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}/homeworks/{hid}": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "get_homework_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkRow"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "delete_homework_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      },
+      "patch": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "update_homework_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateHomeworkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}/homeworks/{hid}/export.csv": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "export_homework_csv_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {}
+        }
+      }
+    },
+    "/api/v1/classes/{id}/homeworks/{hid}/extensions/{user_id}": {
+      "put": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "set_extension_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "Student user ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetExtensionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {}
+        }
+      },
+      "delete": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "delete_extension_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "Student user ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/classes/{id}/homeworks/{hid}/matrix": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "homework_matrix_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeworkMatrixResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}/homeworks/{hid}/problems": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "list_homework_problems_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HomeworkProblemRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "set_homework_problems_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "hid",
+            "in": "path",
+            "description": "Homework ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetHomeworkProblemsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {}
+        }
+      }
+    },
+    "/api/v1/classes/{id}/invite-links": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "list_invite_links_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClassInviteLinkRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "create_invite_link_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInviteLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassInviteLinkRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}/invite-links/{link_id}": {
+      "delete": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "revoke_invite_link_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "link_id",
+            "in": "path",
+            "description": "Invite link ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      }
+    },
+    "/api/v1/classes/{id}/invite/reset": {
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "reset_invite_code_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {}
+        }
+      }
+    },
+    "/api/v1/classes/{id}/members": {
+      "get": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "list_members_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClassMemberRow"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}/members/import": {
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "import_members_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportMembersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassImportMembersResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}/members/import/preview": {
+      "post": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "import_members_preview_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportMembersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClassImportPreviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/classes/{id}/members/{user_id}": {
+      "delete": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "remove_member_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "Member user ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {}
+        }
+      },
+      "patch": {
+        "tags": [
+          "Classes"
+        ],
+        "operationId": "update_member_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Class ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "path",
+            "description": "Member user ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {}
+        }
+      }
+    },
     "/api/v1/comments": {
       "get": {
         "tags": [
@@ -6120,6 +7710,18 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "virtual_round_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
           }
         ],
         "responses": {
@@ -6162,6 +7764,152 @@
                   "items": {
                     "$ref": "#/components/schemas/AdminAssetItem"
                   }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contests/{id}/clarifications": {
+      "get": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "list_contest_clarifications",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "create_contest_clarification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateClarificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contests/{id}/clarifications/events": {
+      "get": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "contest_clarification_events",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream of contest clarifications"
+          }
+        }
+      }
+    },
+    "/api/v1/contests/{id}/clarifications/{cid}": {
+      "patch": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "update_contest_clarification",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "cid",
+            "in": "path",
+            "description": "Clarification ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateClarificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClarificationRow"
                 }
               }
             }
@@ -6470,6 +8218,18 @@
             }
           },
           {
+            "name": "virtual_round_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -6500,6 +8260,148 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedResponse_SubmissionSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contests/{id}/virtual": {
+      "get": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "list_contest_virtual_rounds",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VirtualRoundsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "create_contest_virtual_round",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VirtualRoundRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contests/{id}/virtual/{round_id}/join": {
+      "post": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "join_contest_virtual_round",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "round_id",
+            "in": "path",
+            "description": "Virtual round ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VirtualRoundRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/contests/{id}/virtual/{round_id}/scoreboard": {
+      "get": {
+        "tags": [
+          "Contests"
+        ],
+        "operationId": "get_virtual_round_scoreboard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Contest ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "round_id",
+            "in": "path",
+            "description": "Virtual round ID",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreboardResponse"
                 }
               }
             }
@@ -9040,6 +10942,18 @@
             "items": {
               "$ref": "#/components/schemas/ActiveSessionItem"
             }
+          }
+        }
+      },
+      "AddCoTeacherRequest": {
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -11950,6 +13864,412 @@
           }
         }
       },
+      "ClarificationRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "contest_id",
+          "asker_id",
+          "asker_username",
+          "asker_nickname",
+          "question_md",
+          "is_private",
+          "is_withdrawn",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "answer_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "answered_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "answered_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "answered_by_username": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "asker_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "asker_nickname": {
+            "type": "string"
+          },
+          "asker_username": {
+            "type": "string"
+          },
+          "contest_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_private": {
+            "type": "boolean"
+          },
+          "is_withdrawn": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "question_md": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClarificationsResponse": {
+        "type": "object",
+        "required": [
+          "items",
+          "pending_count"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClarificationRow"
+            }
+          },
+          "pending_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unanswered count for contest managers (0 for regular viewers)."
+          }
+        }
+      },
+      "ClassCoTeacherRow": {
+        "type": "object",
+        "required": [
+          "class_id",
+          "user_id",
+          "username",
+          "nickname",
+          "added_at"
+        ],
+        "properties": {
+          "added_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "class_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ClassExportRow": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "nickname",
+          "on_time_score",
+          "late_count",
+          "late_score",
+          "homeworks"
+        ],
+        "properties": {
+          "homeworks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassHomeworkScore"
+            }
+          },
+          "late_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "late_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "on_time_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "real_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "student_no": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ClassHomeworkScore": {
+        "type": "object",
+        "required": [
+          "homework_id",
+          "title",
+          "on_time_score",
+          "late_score"
+        ],
+        "properties": {
+          "homework_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "late_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "on_time_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ClassImportMembersResponse": {
+        "type": "object",
+        "required": [
+          "created_count",
+          "rows"
+        ],
+        "properties": {
+          "created_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportResultRow"
+            }
+          }
+        }
+      },
+      "ClassImportPreviewResponse": {
+        "type": "object",
+        "required": [
+          "rows"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRowPreview"
+            }
+          }
+        }
+      },
+      "ClassInviteLinkRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "class_id",
+          "token",
+          "used_count",
+          "created_at"
+        ],
+        "properties": {
+          "class_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max_uses": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "token": {
+            "type": "string"
+          },
+          "used_count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ClassMemberRow": {
+        "type": "object",
+        "required": [
+          "class_id",
+          "user_id",
+          "username",
+          "nickname",
+          "joined_at"
+        ],
+        "properties": {
+          "class_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "real_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "student_no": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ClassRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "description",
+          "owner_id",
+          "owner_nickname",
+          "invite_code",
+          "is_archived",
+          "member_count",
+          "homework_count",
+          "my_role",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "description": {
+            "type": "string"
+          },
+          "homework_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invite_code": {
+            "type": "string"
+          },
+          "is_archived": {
+            "type": "boolean"
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "my_role": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "owner_nickname": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ClawbackContestRequest": {
         "type": "object",
         "required": [
@@ -12648,6 +14968,18 @@
           }
         }
       },
+      "ContestDetailQuery": {
+        "type": "object",
+        "properties": {
+          "virtual_round_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "ContestDetailResponse": {
         "type": "object",
         "required": [
@@ -12669,6 +15001,16 @@
           "server_time": {
             "type": "string",
             "format": "date-time"
+          },
+          "virtual_round": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/VirtualRoundRow"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -13067,6 +15409,51 @@
           }
         }
       },
+      "CreateClarificationRequest": {
+        "type": "object",
+        "required": [
+          "question_md"
+        ],
+        "properties": {
+          "is_private": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "question_md": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateClassRequest": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          }
+        }
+      },
       "CreateCommentRequest": {
         "type": "object",
         "required": [
@@ -13244,6 +15631,52 @@
           },
           "sort_order": {
             "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CreateHomeworkRequest": {
+        "type": "object",
+        "required": [
+          "title",
+          "start_at",
+          "due_at"
+        ],
+        "properties": {
+          "allow_late": {
+            "type": "boolean"
+          },
+          "description_md": {
+            "type": "string"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateInviteLinkRequest": {
+        "type": "object",
+        "properties": {
+          "expires_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "max_uses": {
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32"
           }
         }
@@ -13466,6 +15899,13 @@
             ],
             "format": "int64"
           },
+          "homework_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
           "language_id": {
             "type": "integer",
             "format": "int32"
@@ -13476,6 +15916,13 @@
           },
           "source": {
             "type": "string"
+          },
+          "virtual_round_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -14298,6 +16745,497 @@
           }
         }
       },
+      "HomeworkCell": {
+        "type": "object",
+        "required": [
+          "problem_id",
+          "points",
+          "score",
+          "solved",
+          "on_time",
+          "late"
+        ],
+        "properties": {
+          "first_ac_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "late": {
+            "type": "boolean"
+          },
+          "late_ac_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "on_time": {
+            "type": "boolean"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "score": {
+            "type": "number",
+            "format": "double"
+          },
+          "solved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "HomeworkExtensionRow": {
+        "type": "object",
+        "required": [
+          "homework_id",
+          "user_id",
+          "extended_due_at",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "extended_due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "homework_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "HomeworkMatrixResponse": {
+        "type": "object",
+        "required": [
+          "homework",
+          "problems",
+          "members"
+        ],
+        "properties": {
+          "homework": {
+            "$ref": "#/components/schemas/HomeworkRow"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeworkMatrixRow"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeworkProblemRow"
+            }
+          }
+        }
+      },
+      "HomeworkMatrixRow": {
+        "type": "object",
+        "required": [
+          "user_id",
+          "username",
+          "nickname",
+          "on_time_score",
+          "late_score",
+          "late_count",
+          "cells"
+        ],
+        "properties": {
+          "cells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeworkCell"
+            }
+          },
+          "extended_due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "late_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "late_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "on_time_score": {
+            "type": "number",
+            "format": "double"
+          },
+          "real_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "student_no": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "HomeworkProblemRequest": {
+        "type": "object",
+        "required": [
+          "problem_id"
+        ],
+        "properties": {
+          "ordinal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "HomeworkProblemRow": {
+        "type": "object",
+        "required": [
+          "homework_id",
+          "problem_id",
+          "title",
+          "difficulty",
+          "is_visible",
+          "ordinal",
+          "points"
+        ],
+        "properties": {
+          "difficulty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "homework_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_visible": {
+            "type": "boolean"
+          },
+          "ordinal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "HomeworkRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "class_id",
+          "title",
+          "description_md",
+          "start_at",
+          "due_at",
+          "allow_late",
+          "problem_count",
+          "total_points",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "allow_late": {
+            "type": "boolean"
+          },
+          "class_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "description_md": {
+            "type": "string"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "problem_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total_points": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ImportApplyRequest": {
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportApplyResponse": {
+        "type": "object",
+        "required": [
+          "imported",
+          "failed",
+          "warnings"
+        ],
+        "properties": {
+          "failed": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportFailure"
+            }
+          },
+          "imported": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportedProblemSummary"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ImportFailure": {
+        "type": "object",
+        "required": [
+          "title",
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportMembersRequest": {
+        "type": "object",
+        "required": [
+          "csv"
+        ],
+        "properties": {
+          "csv": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportPreviewProblem": {
+        "type": "object",
+        "required": [
+          "title",
+          "format",
+          "test_case_count",
+          "has_checker",
+          "solution_count",
+          "subtask_count",
+          "warnings",
+          "skipped"
+        ],
+        "properties": {
+          "format": {
+            "type": "string"
+          },
+          "has_checker": {
+            "type": "boolean"
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "solution_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subtask_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "test_case_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ImportPreviewResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "package_sha256",
+          "problems",
+          "warnings"
+        ],
+        "properties": {
+          "package_sha256": {
+            "type": "string"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportPreviewProblem"
+            }
+          },
+          "token": {
+            "type": "string"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ImportResultRow": {
+        "type": "object",
+        "required": [
+          "student_no",
+          "username",
+          "real_name",
+          "status"
+        ],
+        "properties": {
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "real_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "student_no": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportRowPreview": {
+        "type": "object",
+        "required": [
+          "student_no",
+          "real_name",
+          "username",
+          "status",
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "real_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "student_no": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        }
+      },
       "ImportedProblemSummary": {
         "type": "object",
         "required": [
@@ -14320,6 +17258,26 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "JoinClassRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "real_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "student_no": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -14346,12 +17304,32 @@
           "case": {
             "type": "string"
           },
+          "max_points": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
           "memory_kb": {
             "type": "integer",
             "format": "int32"
           },
+          "points": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
           "result": {
             "$ref": "#/components/schemas/JudgeResult"
+          },
+          "subtask": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "time_ms": {
             "type": "integer",
@@ -14424,7 +17402,8 @@
         "type": "string",
         "enum": [
           "submission",
-          "custom_run"
+          "custom_run",
+          "testdata_regen"
         ]
       },
       "JudgeNodeMetrics": {
@@ -14593,6 +17572,7 @@
         "type": "string",
         "enum": [
           "accepted",
+          "partially_accepted",
           "presentation_error",
           "wrong_answer",
           "time_limit_exceeded",
@@ -14845,6 +17825,55 @@
           "updated_at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "ModelSolutionRow": {
+        "type": "object",
+        "required": [
+          "problem_id",
+          "tag",
+          "language_id",
+          "language_code",
+          "source",
+          "source_sha256",
+          "is_primary",
+          "updated_at"
+        ],
+        "properties": {
+          "is_primary": {
+            "type": "boolean"
+          },
+          "language_code": {
+            "type": "string"
+          },
+          "language_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_sha256": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -17607,6 +20636,20 @@
                     }
                   ]
                 },
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "double"
+                },
+                "score_max": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32"
+                },
                 "status": {
                   "$ref": "#/components/schemas/SubmissionStatus"
                 },
@@ -19445,6 +22488,115 @@
           }
         }
       },
+      "RegenJobRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "problem_id",
+          "input_name",
+          "language_id",
+          "status",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "error_message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "input_name": {
+            "type": "string"
+          },
+          "language_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "memory_kb": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/JudgeResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string"
+          },
+          "testdata_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "RegenerateRequest": {
+        "type": "object",
+        "properties": {
+          "tag": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "RegisterRequest": {
         "type": "object",
         "required": [
@@ -19758,6 +22910,25 @@
           "rustfs",
           "generic"
         ]
+      },
+      "SaveModelSolutionRequest": {
+        "type": "object",
+        "required": [
+          "language_id",
+          "source"
+        ],
+        "properties": {
+          "is_primary": {
+            "type": "boolean"
+          },
+          "language_id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
       },
       "ScoreboardProblemCell": {
         "type": "object",
@@ -20192,6 +23363,38 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ContestProblemAssignment"
+            }
+          }
+        }
+      },
+      "SetExtensionRequest": {
+        "type": "object",
+        "required": [
+          "extended_due_at"
+        ],
+        "properties": {
+          "extended_due_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "SetHomeworkProblemsRequest": {
+        "type": "object",
+        "required": [
+          "problems"
+        ],
+        "properties": {
+          "problems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HomeworkProblemRequest"
             }
           }
         }
@@ -21229,6 +24432,7 @@
           "language_code",
           "language_name",
           "status",
+          "subtask_scores",
           "code_length",
           "can_view_source",
           "judge_detail",
@@ -21342,8 +24546,28 @@
               "null"
             ]
           },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "score_max": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "status": {
             "$ref": "#/components/schemas/SubmissionStatus"
+          },
+          "subtask_scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubtaskResult"
+            }
           },
           "time_ms": {
             "type": [
@@ -21429,6 +24653,20 @@
               "null"
             ]
           },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "score_max": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "stage": {
             "oneOf": [
               {
@@ -21441,6 +24679,12 @@
           },
           "status": {
             "$ref": "#/components/schemas/SubmissionStatus"
+          },
+          "subtask_scores": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubtaskResult"
+            }
           },
           "time_ms": {
             "type": [
@@ -21583,6 +24827,20 @@
               }
             ]
           },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "score_max": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
           "status": {
             "$ref": "#/components/schemas/SubmissionStatus"
           },
@@ -21599,6 +24857,106 @@
           },
           "username": {
             "type": "string"
+          }
+        }
+      },
+      "SubtaskRequestItem": {
+        "type": "object",
+        "required": [
+          "key",
+          "points"
+        ],
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "key": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SubtaskResponseItem": {
+        "type": "object",
+        "required": [
+          "key",
+          "points"
+        ],
+        "properties": {
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "depends_on": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "key": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SubtaskResult": {
+        "type": "object",
+        "description": "Per-group outcome reported back to the API.",
+        "required": [
+          "key",
+          "points",
+          "max_points",
+          "solved",
+          "depends_on_met"
+        ],
+        "properties": {
+          "depends_on_met": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "max_points": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "points": {
+            "type": "number",
+            "format": "double"
+          },
+          "solved": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SubtasksResponse": {
+        "type": "object",
+        "required": [
+          "subtasks"
+        ],
+        "properties": {
+          "subtasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubtaskResponseItem"
+            }
           }
         }
       },
@@ -21697,9 +25055,18 @@
           "test_case_count",
           "has_spj_binary",
           "paired_cases",
-          "files"
+          "files",
+          "inferred_subtasks",
+          "stale_submissions"
         ],
         "properties": {
+          "data_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "files": {
             "type": "array",
             "items": {
@@ -21708,6 +25075,13 @@
           },
           "has_spj_binary": {
             "type": "boolean"
+          },
+          "inferred_subtasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubtaskResponseItem"
+            },
+            "description": "Inferred groups (prefix before the first dot) when no explicit config exists yet."
           },
           "paired_cases": {
             "type": "array",
@@ -21725,9 +25099,50 @@
               "null"
             ]
           },
+          "stale_submissions": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Finished submissions judged before the current testdata version (manual rejudge hint)."
+          },
           "test_case_count": {
             "type": "integer",
             "format": "int32"
+          },
+          "testdata_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "TestdataFileContent": {
+        "type": "object",
+        "required": [
+          "name",
+          "content",
+          "size_bytes",
+          "too_large"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "testdata_sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "too_large": {
+            "type": "boolean"
           }
         }
       },
@@ -21875,6 +25290,49 @@
             ]
           },
           "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UpdateClarificationRequest": {
+        "type": "object",
+        "properties": {
+          "answer_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_private": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "withdraw": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UpdateClassRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
             "type": [
               "string",
               "null"
@@ -22035,6 +25493,43 @@
           }
         }
       },
+      "UpdateHomeworkRequest": {
+        "type": "object",
+        "properties": {
+          "allow_late": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "description_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "start_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "UpdateLanguageRequest": {
         "type": "object",
         "properties": {
@@ -22050,6 +25545,23 @@
               "null"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "UpdateMemberRequest": {
+        "type": "object",
+        "properties": {
+          "real_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "student_no": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -22405,6 +25917,20 @@
           }
         }
       },
+      "UpdateSubtasksRequest": {
+        "type": "object",
+        "required": [
+          "subtasks"
+        ],
+        "properties": {
+          "subtasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubtaskRequestItem"
+            }
+          }
+        }
+      },
       "UpdateTagRequest": {
         "type": "object",
         "properties": {
@@ -22697,6 +26223,71 @@
           },
           "user": {
             "$ref": "#/components/schemas/UserInfo"
+          }
+        }
+      },
+      "VirtualRoundRow": {
+        "type": "object",
+        "required": [
+          "id",
+          "contest_id",
+          "created_by",
+          "start_at",
+          "end_at",
+          "join_deadline",
+          "created_at",
+          "member_count",
+          "is_member"
+        ],
+        "properties": {
+          "contest_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "created_by": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "is_member": {
+            "type": "boolean"
+          },
+          "join_deadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "VirtualRoundsResponse": {
+        "type": "object",
+        "required": [
+          "rounds"
+        ],
+        "properties": {
+          "rounds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VirtualRoundRow"
+            }
           }
         }
       }

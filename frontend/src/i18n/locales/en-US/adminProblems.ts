@@ -4,6 +4,7 @@ export default {
     'Manage statements, banks, 4-level difficulty, algorithm tags, batch tagging, test data, and FPS import/export',
   actions: {
     create: 'New Problem',
+    importBundle: 'Import bundle',
     importPackage: 'Import package',
     exportPackage: 'Export package',
     importFps: 'Import FPS XML',
@@ -101,4 +102,19 @@ export default {
     importFailed: 'Failed to import package',
     importSuccess: 'Package imported as problem #{id}',
   },
+  import: {
+    title: 'Import bundle (preview first)',
+    hint: 'Supports Polygon / Hydro / HGOJ packages / FPS. Validators, interactors and file IO are skipped with warnings; a checker that fails to compile never enables SPJ.',
+    apply: 'Apply import',
+    imported: '{count} problems imported',
+    partialFailed: '{imported} imported, {failed} failed',
+    failed: 'Bundle import failed',
+    format: 'Format',
+    tests: 'Tests',
+    solutions: 'Solutions',
+    subtasks: 'Subtasks',
+    spj: 'SPJ',
+    packageHash: 'Package SHA-256',
+  },
+  fields: { title: 'Title' },
 }

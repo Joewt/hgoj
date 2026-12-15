@@ -25,9 +25,12 @@ import {
 import DifficultyBadge from '@/components/DifficultyBadge.vue'
 import { DIFFICULTY_OPTIONS } from '@/utils/difficulty'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import { useAuthStore } from '@/stores/auth'
 
 const { t } = useI18n()
 const router = useRouter()
+const auth = useAuthStore()
+const isAdmin = computed(() => auth.isAdmin)
 const loading = ref(false)
 const items = ref<ProblemSummary[]>([])
 const total = ref(0)
@@ -66,6 +69,21 @@ const saving = ref(false)
 const importingFps = ref(false)
 const fpsInputRef = ref<HTMLInputElement | null>(null)
 const importingPackage = ref(false)
+const importInputRef = ref<HTMLInputElement | null>(null)
+const importPreviewOpen = ref(false)
+const importingPreview = ref(false)
+const importApplying = ref(false)
+const importToken = ref('')
+const importPreview = ref<{
+  package_sha256?: string
+  problems: { title: string; format: string; test_case_count: number; has_checker: boolean; solution_count: number; subtask_count: number; warnings: string[]; skipped: string[] }[]
+  warnings: string[]
+} | null>(null)
+const importApplyResult = ref<{
+  importedCount: number
+  failed: { title: string; error: string }[]
+  warnings: string[]
+} | null>(null)
 const packageInputRef = ref<HTMLInputElement | null>(null)
 const form = reactive({
   title: '',
@@ -98,10 +116,9 @@ const tagGroups = computed(() => {
 })
 
 async function fetchTaxonomy() {
-  const [bRes, tRes] = await Promise.all([
-    api.GET('/api/v1/admin/problem-banks'),
-    api.GET('/api/v1/admin/tags'),
-  ])
+  const [bRes, tRes] = isAdmin.value
+    ? await Promise.all([api.GET('/api/v1/admin/problem-banks'), api.GET('/api/v1/admin/tags')])
+    : await Promise.all([api.GET('/api/v1/problem-banks'), api.GET('/api/v1/tags')])
   if (bRes.data) banks.value = bRes.data
   if (tRes.data) tags.value = tRes.data
 }
@@ -384,6 +401,62 @@ async function exportPackage(id: number) {
   window.open(data.url, '_blank', 'noopener')
 }
 
+async function onImportSelected(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  importingPreview.value = true
+  try {
+    const res = await uploadMultipart<{ token: string; problems: any[]; warnings: string[] }>(
+      '/api/v1/admin/problems/import/preview',
+      file,
+      'file',
+    )
+    importToken.value = res.token
+    importPreview.value = res
+    importApplyResult.value = null
+    importPreviewOpen.value = true
+  } catch (err: unknown) {
+    ElMessage.error(err instanceof Error ? err.message : t('adminProblems.import.failed'))
+  } finally {
+    importingPreview.value = false
+    input.value = ''
+  }
+}
+
+async function applyImport() {
+  if (!importToken.value) return
+  importApplying.value = true
+  try {
+    const { data, error } = await api.POST('/api/v1/admin/problems/import/apply', {
+      body: { token: importToken.value },
+    })
+    if (error || !data) {
+      ElMessage.error(extractApiError(error, 'adminProblems.import.failed'))
+      return
+    }
+    importApplyResult.value = {
+      importedCount: data.imported.length,
+      failed: data.failed ?? [],
+      warnings: data.warnings ?? [],
+    }
+    if (data.failed.length > 0 || data.warnings.length > 0) {
+      ElMessage.warning(
+        t('adminProblems.import.partialFailed', {
+          imported: data.imported.length,
+          failed: data.failed.length,
+        }),
+      )
+    } else {
+      ElMessage.success(t('adminProblems.import.imported', { count: data.imported.length }))
+      importPreviewOpen.value = false
+    }
+    await fetchList()
+  } finally {
+    importApplying.value = false
+  }
+}
+
 async function onPackageSelected(e: Event) {
   const input = e.target as HTMLInputElement
   const file = input.files?.[0]
@@ -457,6 +530,17 @@ onMounted(async () => {
         <el-button :icon="Upload" :loading="importingPackage" @click="packageInputRef?.click()">
           {{ t('adminProblems.actions.importPackage') }}
         </el-button>
+        <input
+          ref="importInputRef"
+          type="file"
+          accept=".zip"
+          hidden
+          :disabled="importingPreview"
+          @change="onImportSelected"
+        />
+        <el-button :icon="Upload" :loading="importingPreview" @click="importInputRef?.click()">
+          {{ t('adminProblems.actions.importBundle') }}
+        </el-button>
         <el-button type="primary" :icon="Plus" @click="openCreate">
           {{ t('adminProblems.actions.create') }}
         </el-button>
@@ -503,7 +587,7 @@ onMounted(async () => {
         </el-option-group>
       </el-select>
 
-      <div v-if="selectedRows.length > 0" class="batch-bar">
+      <div v-if="isAdmin && selectedRows.length > 0" class="batch-bar">
         <span class="batch-hint">{{ t('adminProblems.batch.selected', { count: selectedRows.length }) }}</span>
         <el-button size="small" type="primary" plain :icon="PriceTag" @click="openBatchDialog">
           {{ t('adminProblems.batch.open') }}
@@ -518,7 +602,7 @@ onMounted(async () => {
           :data="items" class="w-full"
           @selection-change="onSelectionChange"
         >
-          <el-table-column type="selection" width="44" />
+          <el-table-column v-if="isAdmin" type="selection" width="44" />
           <el-table-column prop="id" label="#" width="72">
             <template #default="{ row }"><span class="mono">{{ row.id }}</span></template>
           </el-table-column>
@@ -780,6 +864,46 @@ onMounted(async () => {
       <template #footer>
         <el-button @click="batchVisible = false">{{ t('common.actions.cancel') }}</el-button>
         <el-button type="primary" :loading="batchSaving" @click="handleBatchSave">{{ t('adminProblems.batch.submit') }}</el-button>
+      </template>
+    </el-dialog>
+    <el-dialog v-model="importPreviewOpen" :title="t('adminProblems.import.title')" width="760px">
+      <p class="hint">{{ t('adminProblems.import.hint') }}</p>
+      <p v-if="importPreview?.package_sha256" class="hint mono">
+        {{ t('adminProblems.import.packageHash') }}: {{ importPreview.package_sha256 }}
+      </p>
+      <el-table :data="importPreview?.problems ?? []" size="small">
+        <el-table-column prop="title" :label="t('adminProblems.fields.title')" min-width="200" />
+        <el-table-column prop="format" :label="t('adminProblems.import.format')" width="100" />
+        <el-table-column prop="test_case_count" :label="t('adminProblems.import.tests')" width="90" align="right" />
+        <el-table-column prop="solution_count" :label="t('adminProblems.import.solutions')" width="100" align="right" />
+        <el-table-column prop="subtask_count" :label="t('adminProblems.import.subtasks')" width="100" align="right" />
+        <el-table-column :label="t('adminProblems.import.spj')" width="70">
+          <template #default="{ row }">{{ row.has_checker ? '✓' : '-' }}</template>
+        </el-table-column>
+      </el-table>
+      <div v-if="importPreview?.warnings?.length" class="import-warnings">
+        <div v-for="w in importPreview.warnings" :key="w" class="warn">⚠ {{ w }}</div>
+      </div>
+      <div v-for="(p, idx) in importPreview?.problems ?? []" :key="idx" class="import-warnings">
+        <div v-for="w in p.warnings" :key="w" class="warn">⚠ {{ w }}</div>
+        <div v-for="w in p.skipped" :key="w" class="skip">↷ {{ w }}</div>
+      </div>
+      <div v-if="importApplyResult" class="import-warnings">
+        <div v-for="w in importApplyResult.warnings" :key="w" class="warn">⚠ {{ w }}</div>
+        <div v-for="f in importApplyResult.failed" :key="f.title" class="warn">
+          ✕ {{ f.title }}: {{ f.error }}
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="importPreviewOpen = false">{{ t('common.actions.cancel') }}</el-button>
+        <el-button
+          v-if="!importApplyResult"
+          type="primary"
+          :loading="importApplying"
+          @click="applyImport"
+        >
+          {{ t('adminProblems.import.apply') }}
+        </el-button>
       </template>
     </el-dialog>
   </div>

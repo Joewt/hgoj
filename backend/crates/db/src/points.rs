@@ -245,6 +245,9 @@ pub async fn award_submission_ac_points(
     meta: &FinishedSubmissionMeta,
     submission_id: i64,
 ) -> Result<(), AppError> {
+    if meta.virtual_round_id.is_some() {
+        return Ok(());
+    }
     let cfg = get_points_config(pool)
         .await
         .map_err(|e| AppError::Internal(format!("load points config: {e}")))?;

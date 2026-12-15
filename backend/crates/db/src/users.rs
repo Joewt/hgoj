@@ -136,7 +136,7 @@ pub async fn list_admin_users(
             {ADMIN_USER_STATS_SELECT}
         FROM page_users p
         LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM user_passkeys WHERE user_id = p.id) pk ON true
-        LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM submissions WHERE user_id = p.id) sub ON true
+        LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM submissions WHERE user_id = p.id AND virtual_round_id IS NULL) sub ON true
         LEFT JOIN LATERAL (
             SELECT COUNT(*) AS cnt
             FROM user_problem_status ups
@@ -193,7 +193,7 @@ pub async fn get_admin_user_list_row(
             {ADMIN_USER_STATS_SELECT}
         FROM users u
         LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM user_passkeys WHERE user_id = u.id) pk ON true
-        LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM submissions WHERE user_id = u.id) sub ON true
+        LEFT JOIN LATERAL (SELECT COUNT(*) AS cnt FROM submissions WHERE user_id = u.id AND virtual_round_id IS NULL) sub ON true
         LEFT JOIN LATERAL (
             SELECT COUNT(*) AS cnt
             FROM user_problem_status ups
@@ -510,7 +510,7 @@ pub async fn get_user_submission_stats(
             COUNT(*),
             COUNT(*) FILTER (WHERE result = 'accepted')
         FROM submissions
-        WHERE user_id = $1
+        WHERE user_id = $1 AND virtual_round_id IS NULL
         "#,
     )
     .bind(user_id)

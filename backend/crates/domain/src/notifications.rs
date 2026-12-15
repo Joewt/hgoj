@@ -13,6 +13,7 @@ pub mod notification_kind {
     pub const SECURITY_ALERT: &str = "security_alert";
     pub const AVATAR_APPROVED: &str = "avatar_approved";
     pub const AVATAR_REJECTED: &str = "avatar_rejected";
+    pub const CLARIFICATION_REPLY: &str = "clarification_reply";
 }
 
 /// Sanitize an in-app relative link path to prevent open redirects or control-character injection.

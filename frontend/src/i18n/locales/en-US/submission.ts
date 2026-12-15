@@ -24,6 +24,12 @@ export default {
   testcases: {
     title: 'Test Case Details ({count})',
   },
+  subtasks: {
+    group: 'Subtask',
+    dependencySkipped: 'Skipped: dependency not satisfied',
+    score: 'Score',
+    summaryTitle: 'Subtask Scores',
+  },
   source: {
     title: 'Submitted Source Code',
   },

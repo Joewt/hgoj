@@ -56,3 +56,5 @@ utoipa-scalar = { workspace = true }
 uuid = { workspace = true }
 webauthn-rs = { workspace = true }
 zip = { workspace = true }
+quick-xml = { workspace = true }
+serde_yaml_ng = { workspace = true }

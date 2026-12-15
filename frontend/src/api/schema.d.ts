@@ -980,6 +980,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/problems/import/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_import_apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/problems/import/fps": {
         parameters: {
             query?: never;
@@ -1022,6 +1038,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["admin_import_package_ticket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_import_preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1092,6 +1124,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/problems/{id}/model-solutions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_model_solutions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/{id}/model-solutions/{tag}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["admin_put_model_solution"];
+        post?: never;
+        delete: operations["admin_delete_model_solution"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/{id}/regen-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_list_regen_jobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/{id}/regen-jobs/{job_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_apply_regen_job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/problems/{id}/solutions-lock": {
         parameters: {
             query?: never;
@@ -1124,6 +1220,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/problems/{id}/subtasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_subtasks"];
+        put: operations["admin_put_subtasks"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/problems/{id}/testdata": {
         parameters: {
             query?: never;
@@ -1150,6 +1262,38 @@ export interface paths {
         get: operations["admin_download_testdata"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/{id}/testdata/files/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["admin_get_testdata_file"];
+        put: operations["admin_put_testdata_file"];
+        post?: never;
+        delete: operations["admin_delete_testdata_file"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/problems/{id}/testdata/files/{name}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["admin_regenerate_testdata"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2007,6 +2151,326 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_my_classes"];
+        put?: never;
+        post: operations["create_class_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["join_class_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/join/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["join_class_by_token_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_class_route"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_class_route"];
+        options?: never;
+        head?: never;
+        patch: operations["update_class_route"];
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/co-teachers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_co_teachers_route"];
+        put?: never;
+        post: operations["add_co_teacher_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/co-teachers/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_co_teacher_route"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_class_csv_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/homeworks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_homeworks_route"];
+        put?: never;
+        post: operations["create_homework_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/homeworks/{hid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_homework_route"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_homework_route"];
+        options?: never;
+        head?: never;
+        patch: operations["update_homework_route"];
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/homeworks/{hid}/export.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_homework_csv_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/homeworks/{hid}/extensions/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_extension_route"];
+        post?: never;
+        delete: operations["delete_extension_route"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/homeworks/{hid}/matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["homework_matrix_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/homeworks/{hid}/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_homework_problems_route"];
+        put: operations["set_homework_problems_route"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/invite-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_invite_links_route"];
+        put?: never;
+        post: operations["create_invite_link_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/invite-links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revoke_invite_link_route"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/invite/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reset_invite_code_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_members_route"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/members/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["import_members_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/members/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["import_members_preview_route"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/classes/{id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_member_route"];
+        options?: never;
+        head?: never;
+        patch: operations["update_member_route"];
+        trace?: never;
+    };
     "/api/v1/comments": {
         parameters: {
             query?: never;
@@ -2215,6 +2679,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/contests/{id}/clarifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_contest_clarifications"];
+        put?: never;
+        post: operations["create_contest_clarification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contests/{id}/clarifications/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["contest_clarification_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contests/{id}/clarifications/{cid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_contest_clarification"];
+        trace?: never;
+    };
     "/api/v1/contests/{id}/join": {
         parameters: {
             query?: never;
@@ -2303,6 +2815,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["get_contest_submissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contests/{id}/virtual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_contest_virtual_rounds"];
+        put?: never;
+        post: operations["create_contest_virtual_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contests/{id}/virtual/{round_id}/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["join_contest_virtual_round"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contests/{id}/virtual/{round_id}/scoreboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_virtual_round_scoreboard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3164,6 +3724,10 @@ export interface components {
         ActiveSessionsResponse: {
             items: components["schemas"]["ActiveSessionItem"][];
         };
+        AddCoTeacherRequest: {
+            /** Format: int64 */
+            user_id: number;
+        };
         AddProblemListItemsRequest: {
             items: components["schemas"]["ProblemListItemInput"][];
         };
@@ -4008,6 +4572,129 @@ export interface components {
             new_password: string;
             old_password: string;
         };
+        ClarificationRow: {
+            answer_md?: string | null;
+            /** Format: date-time */
+            answered_at?: string | null;
+            /** Format: int64 */
+            answered_by?: number | null;
+            answered_by_username?: string | null;
+            /** Format: int64 */
+            asker_id: number;
+            asker_nickname: string;
+            asker_username: string;
+            /** Format: int64 */
+            contest_id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            id: number;
+            is_private: boolean;
+            is_withdrawn: boolean;
+            label?: string | null;
+            /** Format: int64 */
+            problem_id?: number | null;
+            question_md: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ClarificationsResponse: {
+            items: components["schemas"]["ClarificationRow"][];
+            /**
+             * Format: int64
+             * @description Unanswered count for contest managers (0 for regular viewers).
+             */
+            pending_count: number;
+        };
+        ClassCoTeacherRow: {
+            /** Format: date-time */
+            added_at: string;
+            /** Format: int64 */
+            class_id: number;
+            nickname: string;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+        };
+        ClassExportRow: {
+            homeworks: components["schemas"]["ClassHomeworkScore"][];
+            /** Format: int32 */
+            late_count: number;
+            /** Format: double */
+            late_score: number;
+            nickname: string;
+            /** Format: double */
+            on_time_score: number;
+            real_name?: string | null;
+            student_no?: string | null;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+        };
+        ClassHomeworkScore: {
+            /** Format: int64 */
+            homework_id: number;
+            /** Format: double */
+            late_score: number;
+            /** Format: double */
+            on_time_score: number;
+            title: string;
+        };
+        ClassImportMembersResponse: {
+            created_count: number;
+            rows: components["schemas"]["ImportResultRow"][];
+        };
+        ClassImportPreviewResponse: {
+            rows: components["schemas"]["ImportRowPreview"][];
+        };
+        ClassInviteLinkRow: {
+            /** Format: int64 */
+            class_id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            max_uses?: number | null;
+            token: string;
+            /** Format: int32 */
+            used_count: number;
+        };
+        ClassMemberRow: {
+            /** Format: int64 */
+            class_id: number;
+            /** Format: date-time */
+            joined_at: string;
+            nickname: string;
+            real_name?: string | null;
+            student_no?: string | null;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+        };
+        ClassRow: {
+            /** Format: date-time */
+            created_at: string;
+            description: string;
+            /** Format: int64 */
+            homework_count: number;
+            /** Format: int64 */
+            id: number;
+            invite_code: string;
+            is_archived: boolean;
+            /** Format: int64 */
+            member_count: number;
+            my_role: string;
+            name: string;
+            /** Format: int64 */
+            owner_id: number;
+            owner_nickname: string;
+            slug: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
         ClawbackContestRequest: {
             /** Format: int64 */
             contest_id: number;
@@ -4220,12 +4907,17 @@ export interface components {
         ConfirmPasswordResetResponse: {
             ok: boolean;
         };
+        ContestDetailQuery: {
+            /** Format: int64 */
+            virtual_round_id?: number | null;
+        };
         ContestDetailResponse: {
             can_manage: boolean;
             contest: components["schemas"]["ContestRow"];
             has_access: boolean;
             /** Format: date-time */
             server_time: string;
+            virtual_round?: components["schemas"]["VirtualRoundRow"] | null;
         };
         ContestParticipantRow: {
             /** Format: int64 */
@@ -4343,6 +5035,18 @@ export interface components {
             is_visible?: boolean;
             title: string;
         };
+        CreateClarificationRequest: {
+            is_private?: boolean;
+            label?: string | null;
+            /** Format: int64 */
+            problem_id?: number | null;
+            question_md: string;
+        };
+        CreateClassRequest: {
+            description?: string;
+            name: string;
+            slug: string;
+        };
         CreateCommentRequest: {
             contains_spoiler?: boolean;
             content_md: string;
@@ -4398,6 +5102,21 @@ export interface components {
             slug: string;
             /** Format: int32 */
             sort_order?: number;
+        };
+        CreateHomeworkRequest: {
+            allow_late?: boolean;
+            description_md?: string;
+            /** Format: date-time */
+            due_at: string;
+            /** Format: date-time */
+            start_at: string;
+            title: string;
+        };
+        CreateInviteLinkRequest: {
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: int32 */
+            max_uses?: number | null;
         };
         CreateJudgeTokenRequest: {
             name: string;
@@ -4456,11 +5175,15 @@ export interface components {
         CreateSubmissionRequest: {
             /** Format: int64 */
             contest_id?: number | null;
+            /** Format: int64 */
+            homework_id?: number | null;
             /** Format: int32 */
             language_id: number;
             /** Format: int64 */
             problem_id: number;
             source: string;
+            /** Format: int64 */
+            virtual_round_id?: number | null;
         };
         CreateSubmissionResponse: {
             /** Format: int64 */
@@ -4688,6 +5411,144 @@ export interface components {
             spotlight?: components["schemas"]["HomeContestSpotlight"] | null;
             trend: components["schemas"]["DailySubmissionStat"][];
         };
+        HomeworkCell: {
+            /** Format: date-time */
+            first_ac_at?: string | null;
+            late: boolean;
+            /** Format: date-time */
+            late_ac_at?: string | null;
+            on_time: boolean;
+            /** Format: int32 */
+            points: number;
+            /** Format: int64 */
+            problem_id: number;
+            /** Format: double */
+            score: number;
+            solved: boolean;
+        };
+        HomeworkExtensionRow: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            extended_due_at: string;
+            /** Format: int64 */
+            homework_id: number;
+            note?: string | null;
+            /** Format: int64 */
+            user_id: number;
+        };
+        HomeworkMatrixResponse: {
+            homework: components["schemas"]["HomeworkRow"];
+            members: components["schemas"]["HomeworkMatrixRow"][];
+            problems: components["schemas"]["HomeworkProblemRow"][];
+        };
+        HomeworkMatrixRow: {
+            cells: components["schemas"]["HomeworkCell"][];
+            /** Format: date-time */
+            extended_due_at?: string | null;
+            /** Format: int32 */
+            late_count: number;
+            /** Format: double */
+            late_score: number;
+            nickname: string;
+            /** Format: double */
+            on_time_score: number;
+            real_name?: string | null;
+            student_no?: string | null;
+            /** Format: int64 */
+            user_id: number;
+            username: string;
+        };
+        HomeworkProblemRequest: {
+            /** Format: int32 */
+            ordinal?: number;
+            /** Format: int32 */
+            points?: number;
+            /** Format: int64 */
+            problem_id: number;
+        };
+        HomeworkProblemRow: {
+            /** Format: int32 */
+            difficulty: number;
+            /** Format: int64 */
+            homework_id: number;
+            is_visible: boolean;
+            /** Format: int32 */
+            ordinal: number;
+            /** Format: int32 */
+            points: number;
+            /** Format: int64 */
+            problem_id: number;
+            title: string;
+        };
+        HomeworkRow: {
+            allow_late: boolean;
+            /** Format: int64 */
+            class_id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            created_by?: number | null;
+            description_md: string;
+            /** Format: date-time */
+            due_at: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            problem_count: number;
+            /** Format: date-time */
+            start_at: string;
+            title: string;
+            /** Format: int64 */
+            total_points: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ImportApplyRequest: {
+            token: string;
+        };
+        ImportApplyResponse: {
+            failed: components["schemas"]["ImportFailure"][];
+            imported: components["schemas"]["ImportedProblemSummary"][];
+            warnings: string[];
+        };
+        ImportFailure: {
+            error: string;
+            title: string;
+        };
+        ImportMembersRequest: {
+            csv: string;
+        };
+        ImportPreviewProblem: {
+            format: string;
+            has_checker: boolean;
+            skipped: string[];
+            solution_count: number;
+            subtask_count: number;
+            test_case_count: number;
+            title: string;
+            warnings: string[];
+        };
+        ImportPreviewResponse: {
+            package_sha256: string;
+            problems: components["schemas"]["ImportPreviewProblem"][];
+            token: string;
+            warnings: string[];
+        };
+        ImportResultRow: {
+            password?: string | null;
+            real_name: string;
+            status: string;
+            student_no: string;
+            username: string;
+        };
+        ImportRowPreview: {
+            message: string;
+            real_name: string;
+            status: string;
+            student_no: string;
+            username: string;
+        };
         ImportedProblemSummary: {
             /** Format: int64 */
             id: number;
@@ -4696,14 +5557,24 @@ export interface components {
             test_case_count: number;
             title: string;
         };
+        JoinClassRequest: {
+            code?: string;
+            real_name?: string | null;
+            student_no?: string | null;
+        };
         JoinContestRequest: {
             password: string;
         };
         JudgeCaseDetail: {
             case: string;
+            /** Format: double */
+            max_points?: number | null;
             /** Format: int32 */
             memory_kb: number;
+            /** Format: double */
+            points?: number | null;
             result: components["schemas"]["JudgeResult"];
+            subtask?: string | null;
             /** Format: int32 */
             time_ms: number;
         };
@@ -4724,7 +5595,7 @@ export interface components {
             total_concurrency: number;
         };
         /** @enum {string} */
-        JudgeJobType: "submission" | "custom_run";
+        JudgeJobType: "submission" | "custom_run" | "testdata_regen";
         JudgeNodeMetrics: {
             /** Format: int64 */
             cache_bytes: number;
@@ -4772,7 +5643,7 @@ export interface components {
             version: string;
         };
         /** @enum {string} */
-        JudgeResult: "accepted" | "presentation_error" | "wrong_answer" | "time_limit_exceeded" | "memory_limit_exceeded" | "output_limit_exceeded" | "runtime_error" | "compile_error" | "internal_error";
+        JudgeResult: "accepted" | "partially_accepted" | "presentation_error" | "wrong_answer" | "time_limit_exceeded" | "memory_limit_exceeded" | "output_limit_exceeded" | "runtime_error" | "compile_error" | "internal_error";
         /** @enum {string} */
         JudgeStage: "fetching_data" | "compiling" | "running_case";
         JudgeTokenRow: {
@@ -4849,6 +5720,21 @@ export interface components {
             total_bytes: number;
             /** Format: date-time */
             updated_at: string;
+        };
+        ModelSolutionRow: {
+            is_primary: boolean;
+            language_code: string;
+            /** Format: int32 */
+            language_id: number;
+            /** Format: int64 */
+            problem_id: number;
+            source: string;
+            source_sha256: string;
+            tag: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** Format: int64 */
+            updated_by?: number | null;
         };
         /** @enum {string} */
         ModerateCommentAction: "approve" | "delete" | "dismiss_reports";
@@ -5670,6 +6556,10 @@ export interface components {
                 /** Format: date-time */
                 queued_at: string;
                 result?: components["schemas"]["JudgeResult"] | null;
+                /** Format: double */
+                score?: number | null;
+                /** Format: int32 */
+                score_max?: number | null;
                 status: components["schemas"]["SubmissionStatus"];
                 /** Format: int32 */
                 time_ms?: number | null;
@@ -6226,6 +7116,35 @@ export interface components {
             target_title: string;
             target_type: components["schemas"]["CommentTargetType"];
         };
+        RegenJobRow: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            created_by?: number | null;
+            error_message?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: int64 */
+            id: number;
+            input_name: string;
+            /** Format: int32 */
+            language_id: number;
+            /** Format: int32 */
+            memory_kb?: number | null;
+            output?: string | null;
+            /** Format: int64 */
+            problem_id: number;
+            result?: components["schemas"]["JudgeResult"] | null;
+            /** Format: date-time */
+            started_at?: string | null;
+            status: string;
+            testdata_sha256?: string | null;
+            /** Format: int32 */
+            time_ms?: number | null;
+        };
+        RegenerateRequest: {
+            tag?: string | null;
+        };
         RegisterRequest: {
             captcha_code?: string | null;
             captcha_id?: string | null;
@@ -6321,6 +7240,12 @@ export interface components {
          * @enum {string}
          */
         S3Provider: "minio" | "aliyun_oss" | "rustfs" | "generic";
+        SaveModelSolutionRequest: {
+            is_primary?: boolean;
+            /** Format: int32 */
+            language_id: number;
+            source: string;
+        };
         ScoreboardProblemCell: {
             /** Format: int64 */
             ac_time_min?: number | null;
@@ -6441,6 +7366,14 @@ export interface components {
         };
         SetContestProblemsRequest: {
             problems: components["schemas"]["ContestProblemAssignment"][];
+        };
+        SetExtensionRequest: {
+            /** Format: date-time */
+            extended_due_at: string;
+            note?: string | null;
+        };
+        SetHomeworkProblemsRequest: {
+            problems: components["schemas"]["HomeworkProblemRequest"][];
         };
         SetProblemSolutionsLockRequest: {
             locked: boolean;
@@ -6757,7 +7690,12 @@ export interface components {
             queued_at: string;
             result?: components["schemas"]["JudgeResult"] | null;
             runtime_output?: string | null;
+            /** Format: double */
+            score?: number | null;
+            /** Format: int32 */
+            score_max?: number | null;
             status: components["schemas"]["SubmissionStatus"];
+            subtask_scores: components["schemas"]["SubtaskResult"][];
             /** Format: int32 */
             time_ms?: number | null;
             /** Format: int64 */
@@ -6778,8 +7716,13 @@ export interface components {
             pass_rate?: number | null;
             result?: components["schemas"]["JudgeResult"] | null;
             runtime_output?: string | null;
+            /** Format: double */
+            score?: number | null;
+            /** Format: int32 */
+            score_max?: number | null;
             stage?: components["schemas"]["JudgeStage"] | null;
             status: components["schemas"]["SubmissionStatus"];
+            subtask_scores?: components["schemas"]["SubtaskResult"][];
             /** Format: int32 */
             time_ms?: number | null;
             /** Format: int32 */
@@ -6820,12 +7763,43 @@ export interface components {
             /** Format: date-time */
             queued_at: string;
             result?: components["schemas"]["JudgeResult"] | null;
+            /** Format: double */
+            score?: number | null;
+            /** Format: int32 */
+            score_max?: number | null;
             status: components["schemas"]["SubmissionStatus"];
             /** Format: int32 */
             time_ms?: number | null;
             /** Format: int64 */
             user_id: number;
             username: string;
+        };
+        SubtaskRequestItem: {
+            cases?: string[];
+            depends_on?: string[];
+            key: string;
+            /** Format: int32 */
+            points: number;
+        };
+        SubtaskResponseItem: {
+            cases?: string[];
+            depends_on?: string[];
+            key: string;
+            /** Format: int32 */
+            points: number;
+        };
+        /** @description Per-group outcome reported back to the API. */
+        SubtaskResult: {
+            depends_on_met: boolean;
+            key: string;
+            /** Format: int32 */
+            max_points: number;
+            /** Format: double */
+            points: number;
+            solved: boolean;
+        };
+        SubtasksResponse: {
+            subtasks: components["schemas"]["SubtaskResponseItem"][];
         };
         TagBrief: {
             color: string;
@@ -6855,14 +7829,32 @@ export interface components {
             size_bytes: number;
         };
         TestDataInfoResponse: {
+            /** Format: date-time */
+            data_updated_at?: string | null;
             files: components["schemas"]["TestDataFileItem"][];
             has_spj_binary: boolean;
+            /** @description Inferred groups (prefix before the first dot) when no explicit config exists yet. */
+            inferred_subtasks: components["schemas"]["SubtaskResponseItem"][];
             paired_cases: string[];
             /** Format: int64 */
             problem_id: number;
             spj_sha256?: string | null;
+            /**
+             * Format: int64
+             * @description Finished submissions judged before the current testdata version (manual rejudge hint).
+             */
+            stale_submissions: number;
             /** Format: int32 */
             test_case_count: number;
+            testdata_sha256?: string | null;
+        };
+        TestdataFileContent: {
+            content: string;
+            name: string;
+            /** Format: int64 */
+            size_bytes: number;
+            testdata_sha256?: string | null;
+            too_large: boolean;
         };
         /**
          * @description Built-in visual themes. The id is the only stable contract between backend and frontend.
@@ -6917,6 +7909,16 @@ export interface components {
             is_visible?: boolean | null;
             title?: string | null;
         };
+        UpdateClarificationRequest: {
+            answer_md?: string | null;
+            is_private?: boolean | null;
+            withdraw?: boolean;
+        };
+        UpdateClassRequest: {
+            description?: string | null;
+            is_archived?: boolean | null;
+            name?: string | null;
+        };
         UpdateContestRequest: {
             allowed_language_ids?: number[] | null;
             description_md?: string | null;
@@ -6947,10 +7949,23 @@ export interface components {
             /** Format: int32 */
             sort_order?: number | null;
         };
+        UpdateHomeworkRequest: {
+            allow_late?: boolean | null;
+            description_md?: string | null;
+            /** Format: date-time */
+            due_at?: string | null;
+            /** Format: date-time */
+            start_at?: string | null;
+            title?: string | null;
+        };
         UpdateLanguageRequest: {
             enabled?: boolean | null;
             /** Format: int32 */
             sort_order?: number | null;
+        };
+        UpdateMemberRequest: {
+            real_name?: string | null;
+            student_no?: string | null;
         };
         UpdateProblemBankRequest: {
             description?: string | null;
@@ -7020,6 +8035,9 @@ export interface components {
             language_id?: number | null;
             summary?: string | null;
             title?: string | null;
+        };
+        UpdateSubtasksRequest: {
+            subtasks: components["schemas"]["SubtaskRequestItem"][];
         };
         UpdateTagRequest: {
             color?: string | null;
@@ -7119,6 +8137,28 @@ export interface components {
             /** Format: int32 */
             points_awarded: number;
             user: components["schemas"]["UserInfo"];
+        };
+        VirtualRoundRow: {
+            /** Format: int64 */
+            contest_id: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: int64 */
+            created_by: number;
+            /** Format: date-time */
+            end_at: string;
+            /** Format: int64 */
+            id: number;
+            is_member: boolean;
+            /** Format: date-time */
+            join_deadline: string;
+            /** Format: int64 */
+            member_count: number;
+            /** Format: date-time */
+            start_at: string;
+        };
+        VirtualRoundsResponse: {
+            rounds: components["schemas"]["VirtualRoundRow"][];
         };
     };
     responses: never;
@@ -8880,6 +9920,29 @@ export interface operations {
             };
         };
     };
+    admin_import_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportApplyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportApplyResponse"];
+                };
+            };
+        };
+    };
     admin_import_fps: {
         parameters: {
             query?: never;
@@ -8938,6 +10001,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackageTicket"];
+                };
+            };
+        };
+    };
+    admin_import_preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Problem package ZIP */
+        requestBody: {
+            content: {
+                "multipart/form-data": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreviewResponse"];
                 };
             };
         };
@@ -9052,6 +10139,124 @@ export interface operations {
             };
         };
     };
+    admin_list_model_solutions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSolutionRow"][];
+                };
+            };
+        };
+    };
+    admin_put_model_solution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+                /** @description Solution tag */
+                tag: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveModelSolutionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSolutionRow"];
+                };
+            };
+        };
+    };
+    admin_delete_model_solution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+                /** @description Solution tag */
+                tag: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_list_regen_jobs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegenJobRow"][];
+                };
+            };
+        };
+    };
+    admin_apply_regen_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+                /** @description Regen job ID */
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDataInfoResponse"];
+                };
+            };
+        };
+    };
     admin_set_problem_solutions_lock: {
         parameters: {
             query?: never;
@@ -9096,6 +10301,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpjUploadResponse"];
+                };
+            };
+        };
+    };
+    admin_get_subtasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtasksResponse"];
+                };
+            };
+        };
+    };
+    admin_put_subtasks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSubtasksRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtasksResponse"];
                 };
             };
         };
@@ -9162,6 +10415,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    admin_get_testdata_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+                /** @description File name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestdataFileContent"];
+                };
+            };
+        };
+    };
+    admin_put_testdata_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+                /** @description File name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "text/plain": string;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDataInfoResponse"];
+                };
+            };
+        };
+    };
+    admin_delete_testdata_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+                /** @description File name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDataInfoResponse"];
+                };
+            };
+        };
+    };
+    admin_regenerate_testdata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Problem ID */
+                id: number;
+                /** @description Input file name */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegenerateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegenJobRow"];
+                };
             };
         };
     };
@@ -10612,6 +11969,735 @@ export interface operations {
             };
         };
     };
+    list_my_classes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRow"][];
+                };
+            };
+        };
+    };
+    create_class_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateClassRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRow"];
+                };
+            };
+        };
+    };
+    join_class_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinClassRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRow"];
+                };
+            };
+        };
+    };
+    join_class_by_token_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Invite token */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinClassRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRow"];
+                };
+            };
+        };
+    };
+    get_class_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRow"];
+                };
+            };
+        };
+    };
+    delete_class_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_class_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateClassRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassRow"];
+                };
+            };
+        };
+    };
+    list_co_teachers_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassCoTeacherRow"][];
+                };
+            };
+        };
+    };
+    add_co_teacher_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddCoTeacherRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_co_teacher_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Co-teacher user ID */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    export_class_csv_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_homeworks_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkRow"][];
+                };
+            };
+        };
+    };
+    create_homework_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateHomeworkRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkRow"];
+                };
+            };
+        };
+    };
+    get_homework_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkRow"];
+                };
+            };
+        };
+    };
+    delete_homework_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_homework_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateHomeworkRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkRow"];
+                };
+            };
+        };
+    };
+    export_homework_csv_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_extension_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+                /** @description Student user ID */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetExtensionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_extension_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+                /** @description Student user ID */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    homework_matrix_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkMatrixResponse"];
+                };
+            };
+        };
+    };
+    list_homework_problems_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeworkProblemRow"][];
+                };
+            };
+        };
+    };
+    set_homework_problems_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Homework ID */
+                hid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetHomeworkProblemsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_invite_links_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassInviteLinkRow"][];
+                };
+            };
+        };
+    };
+    create_invite_link_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInviteLinkRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassInviteLinkRow"];
+                };
+            };
+        };
+    };
+    revoke_invite_link_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Invite link ID */
+                link_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reset_invite_code_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_members_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassMemberRow"][];
+                };
+            };
+        };
+    };
+    import_members_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportMembersRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassImportMembersResponse"];
+                };
+            };
+        };
+    };
+    import_members_preview_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportMembersRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassImportPreviewResponse"];
+                };
+            };
+        };
+    };
+    remove_member_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Member user ID */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_member_route: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Class ID */
+                id: number;
+                /** @description Member user ID */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemberRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_comments: {
         parameters: {
             query: {
@@ -10926,7 +13012,9 @@ export interface operations {
     };
     get_public_contest: {
         parameters: {
-            query?: never;
+            query?: {
+                virtual_round_id?: number | null;
+            };
             header?: never;
             path: {
                 /** @description Contest ID */
@@ -10964,6 +13052,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminAssetItem"][];
+                };
+            };
+        };
+    };
+    list_contest_clarifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClarificationsResponse"];
+                };
+            };
+        };
+    };
+    create_contest_clarification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateClarificationRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClarificationRow"];
+                };
+            };
+        };
+    };
+    contest_clarification_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Sent Events stream of contest clarifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_contest_clarification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+                /** @description Clarification ID */
+                cid: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateClarificationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClarificationRow"];
                 };
             };
         };
@@ -11104,6 +13289,7 @@ export interface operations {
             query?: {
                 user_id?: number | null;
                 problem_id?: number | null;
+                virtual_round_id?: number | null;
                 page?: number | null;
                 page_size?: number | null;
             };
@@ -11122,6 +13308,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponse_SubmissionSummary"];
+                };
+            };
+        };
+    };
+    list_contest_virtual_rounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VirtualRoundsResponse"];
+                };
+            };
+        };
+    };
+    create_contest_virtual_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VirtualRoundRow"];
+                };
+            };
+        };
+    };
+    join_contest_virtual_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+                /** @description Virtual round ID */
+                round_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VirtualRoundRow"];
+                };
+            };
+        };
+    };
+    get_virtual_round_scoreboard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Contest ID */
+                id: number;
+                /** @description Virtual round ID */
+                round_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreboardResponse"];
                 };
             };
         };

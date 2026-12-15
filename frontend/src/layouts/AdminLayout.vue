@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
 import {
   Document,
+  School,
   Refresh,
   Cpu,
   Monitor,
@@ -96,10 +97,11 @@ const navItems = computed<AdminNavItem[]>(() =>
   (
     [
       { to: '/admin', key: 'admin.menu.dashboard', icon: DataLine, adminOnly: true, group: 'admin.groups.overview', exact: true },
-      { to: '/admin/problems', key: 'admin.menu.problems', icon: Document, adminOnly: true, group: 'admin.groups.content' },
+      { to: '/admin/problems', key: 'admin.menu.problems', icon: Document, adminOnly: false, group: 'admin.groups.content' },
       { to: '/admin/taxonomy', key: 'admin.menu.taxonomy', icon: PriceTag, adminOnly: true, group: 'admin.groups.content' },
       { to: '/admin/problem-lists', key: 'admin.menu.problemLists', icon: Collection, adminOnly: false, group: 'admin.groups.content' },
       { to: '/admin/assets', key: 'admin.menu.assets', icon: FolderOpened, adminOnly: true, group: 'admin.groups.content' },
+      { to: '/admin/classes', key: 'admin.menu.classes', icon: School, adminOnly: false, group: 'admin.groups.contests' },
       { to: '/admin/contests', key: 'admin.menu.contests', icon: Trophy, adminOnly: false, group: 'admin.groups.contests' },
       { to: '/admin/plagiarism', key: 'admin.menu.plagiarism', icon: WarnTriangleFilled, adminOnly: false, group: 'admin.groups.contests' },
       { to: '/admin/rejudge', key: 'admin.menu.rejudge', icon: Refresh, adminOnly: true, group: 'admin.groups.contests' },

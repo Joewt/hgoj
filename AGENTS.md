@@ -9,8 +9,8 @@
 - **技术栈**：Rust Workspace（`axum 0.8` + `sqlx 0.9` + `utoipa 6` + `redis 1.8` + `zip 9`）+ PostgreSQL 18 + Redis 7 + Vue 3（Vite 8/rolldown + TypeScript 6 + Element Plus + Pinia 4 + CodeMirror 6 + `openapi-fetch` 0.17）。判题语言：**C / C++ / Java / Python / Go / Rust**（`backend/crates/domain/src/language.rs` 为唯一定义处）。
 - **版本基线**：
   - 早期 `v1.0` / `v1.1` / `v2.0.0` 为旧版 Go（Beego）+ MySQL + C 判题核心，仅保留于历史 Git Tag 与 `oracle/`（测试差分参考），**不要参考或复活旧版设计**。
-  - **当前代码基线**：`v3.22.0`（MINOR，列表 / 个人中心 / 后台布局重排：题库粘性筛选条 + 可折叠统计栏 + 移动端筛选抽屉、比赛标题列宽、个人中心 220px / 用户主页 280px 侧栏、后台 13 个页面统一 `PageHeader` 与列表页粘性页头、设置表单 960px；无迁移、无契约变更）。继承 `v3.21.0` 核心页布局（1320px 内容宽度、响应式导航三档、首页 1.9 栅格、题目详情 52/48 分栏与结果面板拖拽）、`v3.20.0` 多主题体系与 `v3.19.x` 站点设置 / 资源存储、`v3.18.0` 社区盘活与 `v3.17.0` 通用日志审计，判题仍在远端。
-  - **后续版本 TODO 候选**：教学班级/课程作业与赛中答疑（Clarifications）、悬赏问答/积分商店、后端 `Accept-Language` 服务端文案本地化；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
+  - **当前代码基线**：`v3.23.0`（MINOR，教学竞赛闭环与判题进阶：班级 / 课程作业、赛中答疑 Clarifications、虚拟参赛、Subtask 部分分、测资在线管理与标程、Polygon / Hydro 题包导入；迁移 `0021`–`0025`）。继承 `v3.22.0` 列表 / 个人中心 / 后台布局重排、`v3.21.0` 核心页布局、`v3.20.0` 多主题体系与 `v3.19.x` 站点设置 / 资源存储、`v3.18.0` 社区盘活与 `v3.17.0` 通用日志审计，判题仍在远端。
+  - **后续版本 TODO 候选**：悬赏问答/积分商店、后端 `Accept-Language` 服务端文案本地化、教学班级手工调分与课程表；**TypeScript 7 跟进**（待 `vue-tsc` 适配 `typescript/lib/tsc`）；judge 镜像瘦身与 `ghcr.hgoj.ac` pull-through 缓存（见 `docs/releases/v3.11.0/DESIGN.md` §1.3）；桌面端商业签名公证与真机三平台验收矩阵。
 
 ---
 
@@ -115,7 +115,8 @@ scripts/
 
 1. **防隐藏题泄题红线**：
    - 所有公开读接口（题库列表、分区/标签计数、题单、统计、随机抽题、提交列表）面对非 `Admin` 用户时，**必须强制过滤 `problems.is_visible = true`**。
-   - 唯一例外：正在进行中的比赛通过 `/api/v1/contests/{cid}/problems/{label}` 访问挂载的隐藏赛题。
+   - 受控例外一：正在进行中的比赛通过 `/api/v1/contests/{cid}/problems/{label}` 访问挂载的隐藏赛题。
+   - 受控例外二（v3.23.0）：`is_visible=false` 的作业题仅对**该作业所属班级的成员**开放；非成员在题库列表、分区计数、题单、随机题、提交列表与题面直读路径必须 404 / 不可见。实现只能通过 `homework_problems → class_homeworks → class_members` 的窄查询，不得扩大为任意用户可读。
 2. **RBAC 与 CSRF 红线**：
    - 所有状态变更接口（`POST / PUT / PATCH / DELETE`）必须按 `auth_extract.rs` 规范校验 `verify_csrf(&ctx, &headers)`，并严格校验角色（`Teacher` 仅可操作 `created_by / owner_id == me` 的比赛与课程资源，不可越权管理全站题目/用户/设置）。
    - 源码与 CE/RE 详情访问严格保持本人 / 自建赛 Teacher / Admin 权限隔离。
@@ -149,7 +150,18 @@ scripts/
     - 所有 `/api/v1/admin/` 写接口必须落入 `audit_logs`；新增后台路由需在 `backend/crates/api/src/audit/registry.rs` 补充动作规格，未登记时由 resource + method 兜底。
     - 禁止记录请求体、密码、验证码、Token、源码、测试数据；登录只记录脱敏 identifier。
     - 审计日志仅 Admin 可读；新增事件来源/分类优先复用 `AuditEvent` 与 `AuditRecorder`，不为单一来源另建表。
-12. **多主题红线（v3.20.0+）**：
+12. **虚拟提交隔离红线（v3.23.0+）**：
+    - 虚拟赛场次提交必须全链路不计：不增加 `problems.submission_count / accepted_count`，不写 `user_problem_status`，不触发积分 / 查重 / Rating，不进入正式榜单、练习榜、公开 Status、赛内提交 Tab 与原赛重判；虚拟局使用独立榜单缓存 `hgoj:vscoreboard:{round_id}`。
+    - 所有涉及提交的统计与榜单查询必须显式写 `virtual_round_id IS NULL`（或按虚拟场次限定）；新增查询同样适用，并用集成测试锁定五项不变量。
+    - 虚拟局不向后兼容旧判题协议；API 与全部判题节点必须同批升级（见 `docs/releases/v3.23.0/RELEASE_NOTES.md`）。
+
+13. **测资在线编辑红线（v3.23.0+）**：
+    - 测资文件只允许题目目录顶层的 `.in` / `.out` 普通文件；拒绝路径分隔符、`NUL`、`..`、符号链接与子目录。
+    - 单文件 ≤ 32 MiB、单题总量 ≤ 256 MiB；写入必须先取得 `problems` 行锁、校验 `If-Match` 目录哈希（不匹配 409），再以 UUID 临时文件 + fsync + rename 原子替换。
+    - 目录哈希以共享卷上的 `.version` sidecar 为权威；DB 哈希仅作缓存，内部下载发现不一致时以 sidecar 为准并回写。
+    - 测资变更只提示受影响提交数，不自动重判。
+
+14. **多主题红线（v3.20.0+）**：
     - 主题 id 唯一定义：后端 `backend/crates/domain/src/theme.rs` 的 `ThemeId` 与前端 `frontend/src/constants/themes.ts` 的 `THEME_IDS` 必须一致（`classic | geek | paper | solarized | nord`），新增主题两处同步。
     - 主题色值只允许出现在 `frontend/src/styles/tokens.css` 与 `frontend/src/styles/themes/*.css`；业务组件、Vue 模板与 TS 中禁止写死颜色，`pnpm style:check` 为强门禁。
     - 主题选择器必须使用 `:is(html[data-theme='x']:not(.dark), [data-theme-preview='x']:not(.dark))` 与 `:is(html[data-theme='x'].dark, [data-theme-preview='x'].dark)`；禁止只写 `html[data-theme='x']`。

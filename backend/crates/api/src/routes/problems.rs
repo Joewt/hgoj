@@ -178,6 +178,7 @@ pub async fn list_public_problems(
             .as_deref()
             .map(|o| o.eq_ignore_ascii_case("desc"))
             .unwrap_or(false),
+        created_by: None,
         viewer_user_id: viewer_id,
         page,
         page_size,
@@ -237,6 +238,7 @@ pub async fn pick_random_public_problem(
         favorite_only: query.favorite_only.unwrap_or(false),
         sort: "id",
         order_desc: false,
+        created_by: None,
         viewer_user_id: viewer_id,
         page: 1,
         page_size: 1,
@@ -327,9 +329,22 @@ pub async fn get_public_problem(
         .map(|u| u.role.is_admin())
         .unwrap_or(false);
 
-    let problem = get_problem_by_id_for_viewer(&state.pool, id, is_admin, viewer_id)
+    let mut problem = get_problem_by_id_for_viewer(&state.pool, id, is_admin, viewer_id)
         .await?
         .ok_or_else(|| AppError::not_found("题目不存在"))?;
+
+    if let Some(uid) = viewer_id {
+        if !is_admin
+            && hgoj_db::virtual_contests::user_active_virtual_round_for_problem(
+                &state.pool,
+                uid,
+                id,
+            )
+            .await?
+        {
+            problem.solutions_locked = true;
+        }
+    }
 
     Ok(Json(problem))
 }

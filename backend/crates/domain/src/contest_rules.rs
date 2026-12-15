@@ -302,6 +302,42 @@ pub struct ContestVisibilityState {
     pub is_oi_feedback_hidden: bool,
 }
 
+/// Effective time window for a contest view. Virtual rounds replace the original
+/// window with `[round.start_at, round.end_at)` while keeping the contest rules.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContestEffectiveWindow {
+    pub start: DateTime<Utc>,
+    pub end: DateTime<Utc>,
+    pub freeze_at: Option<DateTime<Utc>>,
+    pub is_virtual: bool,
+}
+
+impl ContestEffectiveWindow {
+    pub fn new(
+        start: DateTime<Utc>,
+        end: DateTime<Utc>,
+        freeze_minutes: i32,
+        is_virtual: bool,
+    ) -> Self {
+        let freeze_at = if freeze_minutes > 0 {
+            let candidate = end - Duration::minutes(freeze_minutes as i64);
+            Some(if candidate < start { start } else { candidate })
+        } else {
+            None
+        };
+        Self {
+            start,
+            end,
+            freeze_at,
+            is_virtual,
+        }
+    }
+
+    pub fn is_active(&self, now: DateTime<Utc>) -> bool {
+        now >= self.start && now <= self.end
+    }
+}
+
 impl ContestVisibilityState {
     pub fn evaluate(
         scoring_rule: ScoringRule,
@@ -312,16 +348,19 @@ impl ContestVisibilityState {
         unfrozen_at: Option<DateTime<Utc>>,
         now: DateTime<Utc>,
     ) -> Self {
-        let freeze_at = if freeze_minutes > 0 {
-            let candidate = end_at - Duration::minutes(freeze_minutes as i64);
-            Some(if candidate < start_at {
-                start_at
-            } else {
-                candidate
-            })
-        } else {
-            None
-        };
+        let window = ContestEffectiveWindow::new(start_at, end_at, freeze_minutes, false);
+        Self::evaluate_window(scoring_rule, rule_config, &window, unfrozen_at, now)
+    }
+
+    pub fn evaluate_window(
+        scoring_rule: ScoringRule,
+        rule_config: &ContestRuleConfig,
+        window: &ContestEffectiveWindow,
+        unfrozen_at: Option<DateTime<Utc>>,
+        now: DateTime<Utc>,
+    ) -> Self {
+        let freeze_at = window.freeze_at;
+        let end_at = window.end;
 
         let is_contest_frozen = match freeze_at {
             None => false,
@@ -333,7 +372,8 @@ impl ContestVisibilityState {
 
         let is_oi_feedback_hidden = scoring_rule == ScoringRule::Oi
             && rule_config.oi_hide_feedback_during_contest
-            && now <= end_at;
+            && now <= end_at
+            && !window.is_virtual;
 
         Self {
             freeze_at,

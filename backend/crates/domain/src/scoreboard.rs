@@ -1,6 +1,6 @@
 use crate::contest_rules::{
-    ContestRuleConfig, ContestVisibilityState, MedalKind, MedalMode, OiScoreStrategy, PenaltyMode,
-    TieBreaker, TimePrecision,
+    ContestEffectiveWindow, ContestRuleConfig, ContestVisibilityState, MedalKind, MedalMode,
+    OiScoreStrategy, PenaltyMode, TieBreaker, TimePrecision,
 };
 use crate::{JudgeResult, ScoringRule, SubmissionStatus, UserRole};
 use chrono::{DateTime, Utc};
@@ -33,6 +33,9 @@ pub struct ScoreboardSubmissionInput {
     pub status: SubmissionStatus,
     pub result: Option<JudgeResult>,
     pub pass_rate: Option<f64>,
+    /// Real score reported by the judge (`None` for legacy submissions).
+    pub score: Option<f64>,
+    pub score_max: Option<i32>,
     pub queued_at: DateTime<Utc>,
 }
 
@@ -103,6 +106,8 @@ pub struct ScoreboardComputeParams<'a> {
     pub viewer_is_manager: bool,
     /// When `viewer_is_manager` is true and `preview_frozen` is true, render the public frozen view.
     pub preview_frozen: bool,
+    /// Virtual rounds keep the same rules but never hide OI feedback.
+    pub is_virtual: bool,
     pub problems: &'a [ScoreboardProblemMeta],
     pub overrides: &'a HashMap<i64, ScoreboardParticipantOverride>,
     /// Submissions MUST be sorted chronologically by `(queued_at ASC, id ASC)`.
@@ -128,12 +133,16 @@ struct RankSortKey {
 }
 
 pub fn compute_scoreboard_pure(params: &ScoreboardComputeParams<'_>) -> ScoreboardComputeOutput {
-    let vis = ContestVisibilityState::evaluate(
-        params.scoring_rule,
-        params.rule_config,
+    let window = ContestEffectiveWindow::new(
         params.start_at,
         params.end_at,
         params.freeze_minutes,
+        params.is_virtual,
+    );
+    let vis = ContestVisibilityState::evaluate_window(
+        params.scoring_rule,
+        params.rule_config,
+        &window,
         params.unfrozen_at,
         params.now,
     );
@@ -323,13 +332,15 @@ pub fn compute_scoreboard_pure(params: &ScoreboardComputeParams<'_>) -> Scoreboa
             ScoringRule::Oi => {
                 cell.attempt_count += 1;
                 let ignored = params.rule_config.ignored_penalty_results.contains(&result);
-                let s = if result == JudgeResult::Accepted {
-                    prob_meta.score as f64
-                } else if ignored {
+                let s = if ignored {
                     0.0
                 } else {
-                    let raw =
-                        sub.pass_rate.unwrap_or(0.0).clamp(0.0, 1.0) * (prob_meta.score as f64);
+                    let ratio = match (sub.score, sub.score_max) {
+                        (Some(score), Some(max)) if max > 0 => (score / max as f64).clamp(0.0, 1.0),
+                        _ if result == JudgeResult::Accepted => 1.0,
+                        _ => sub.pass_rate.unwrap_or(0.0).clamp(0.0, 1.0),
+                    };
+                    let raw = ratio * (prob_meta.score as f64);
                     (raw * 10.0).round() / 10.0
                 };
 
@@ -643,6 +654,8 @@ mod tests {
             status: SubmissionStatus::Finished,
             result: Some(res),
             pass_rate,
+            score: None,
+            score_max: None,
             queued_at: t0() + Duration::seconds(offset_sec),
         }
     }
@@ -698,6 +711,7 @@ mod tests {
             now: t0() + Duration::hours(1),
             viewer_is_manager: false,
             preview_frozen: false,
+            is_virtual: false,
             problems: &problems,
             overrides: &overrides,
             submissions: &subs,
@@ -767,6 +781,7 @@ mod tests {
             now: t0() + Duration::minutes(60),
             viewer_is_manager: false,
             preview_frozen: false,
+            is_virtual: false,
             problems: &problems,
             overrides: &HashMap::new(),
             submissions: &subs,
@@ -811,6 +826,7 @@ mod tests {
             now: t0() + Duration::hours(1),
             viewer_is_manager: false,
             preview_frozen: false,
+            is_virtual: false,
             problems: &problems,
             overrides: &HashMap::new(),
             submissions: &subs,
@@ -830,6 +846,7 @@ mod tests {
             now: t0() + Duration::hours(3),
             viewer_is_manager: false,
             preview_frozen: false,
+            is_virtual: false,
             problems: &problems,
             overrides: &HashMap::new(),
             submissions: &subs,
@@ -875,6 +892,7 @@ mod tests {
             now: t0() + Duration::minutes(150),
             viewer_is_manager: false,
             preview_frozen: false,
+            is_virtual: false,
             problems: &problems,
             overrides: &HashMap::new(),
             submissions: &subs,
@@ -898,6 +916,7 @@ mod tests {
             now: t0() + Duration::minutes(150),
             viewer_is_manager: true,
             preview_frozen: false,
+            is_virtual: false,
             problems: &problems,
             overrides: &HashMap::new(),
             submissions: &subs,
@@ -948,6 +967,7 @@ mod tests {
             now: t0() + Duration::hours(1),
             viewer_is_manager: false,
             preview_frozen: false,
+            is_virtual: false,
             problems: &problems,
             overrides: &HashMap::new(),
             submissions: &subs,
@@ -959,5 +979,74 @@ mod tests {
         assert_eq!(out.rows[1].user_id, 1);
         assert_eq!(out.rows[1].rank, 2);
         assert_eq!(out.rows[1].penalty_min, 40);
+    }
+
+    #[test]
+    fn oi_prefers_real_subtask_score_and_only_full_score_is_solved() {
+        let problems = vec![ScoreboardProblemMeta {
+            problem_id: 1,
+            label: "T1".into(),
+            score: 100,
+        }];
+        let cfg = ContestRuleConfig::defaults_for(ScoringRule::Oi);
+        let mut partial = mk_sub(1, 1, JudgeResult::PartiallyAccepted, 100, Some(0.9));
+        partial.score = Some(60.0);
+        partial.score_max = Some(100);
+        let mut full = mk_sub(2, 1, JudgeResult::Accepted, 200, Some(0.1));
+        full.score = Some(100.0);
+        full.score_max = Some(100);
+        let subs = vec![partial, full];
+        let out = compute_scoreboard_pure(&ScoreboardComputeParams {
+            scoring_rule: ScoringRule::Oi,
+            rule_config: &cfg,
+            start_at: t0(),
+            end_at: t0() + Duration::hours(2),
+            freeze_minutes: 0,
+            unfrozen_at: None,
+            created_by: None,
+            now: t0() + Duration::hours(3),
+            viewer_is_manager: false,
+            preview_frozen: false,
+            is_virtual: false,
+            problems: &problems,
+            overrides: &HashMap::new(),
+            submissions: &subs,
+        });
+        let p_row = out.rows.iter().find(|r| r.user_id == 1).unwrap();
+        assert_eq!(p_row.total_score, 60.0);
+        assert!(!p_row.problems[0].solved);
+        let f_row = out.rows.iter().find(|r| r.user_id == 2).unwrap();
+        assert_eq!(f_row.total_score, 100.0);
+        assert!(f_row.problems[0].solved);
+    }
+
+    #[test]
+    fn oi_score_max_zero_and_missing_score_falls_back_to_pass_rate() {
+        let problems = vec![ScoreboardProblemMeta {
+            problem_id: 1,
+            label: "T1".into(),
+            score: 100,
+        }];
+        let cfg = ContestRuleConfig::defaults_for(ScoringRule::Oi);
+        let mut legacy = mk_sub(1, 1, JudgeResult::WrongAnswer, 100, Some(0.4));
+        legacy.score = Some(50.0);
+        legacy.score_max = Some(0);
+        let out = compute_scoreboard_pure(&ScoreboardComputeParams {
+            scoring_rule: ScoringRule::Oi,
+            rule_config: &cfg,
+            start_at: t0(),
+            end_at: t0() + Duration::hours(2),
+            freeze_minutes: 0,
+            unfrozen_at: None,
+            created_by: None,
+            now: t0() + Duration::hours(3),
+            viewer_is_manager: false,
+            preview_frozen: false,
+            is_virtual: false,
+            problems: &problems,
+            overrides: &HashMap::new(),
+            submissions: &[legacy],
+        });
+        assert_eq!(out.rows[0].total_score, 40.0);
     }
 }

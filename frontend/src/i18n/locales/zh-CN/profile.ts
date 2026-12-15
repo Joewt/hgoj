@@ -94,6 +94,7 @@ export default {
     cell: '{date}：{count} 次提交',
   },
   menu: {
+    classes: '班级作业',
     navLabel: '个人中心导航',
     groupMine: '我的',
     groupSettings: '设置',

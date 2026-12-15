@@ -282,6 +282,7 @@ pub async fn get_stats_overview(pool: &PgPool) -> Result<StatsOverview, sqlx::Er
             COUNT(*) FILTER (WHERE queued_at >= date_trunc('day', now()) AND result = 'accepted'),
             COUNT(*)
         FROM submissions
+        WHERE virtual_round_id IS NULL
         "#,
     )
     .fetch_one(pool)
@@ -324,7 +325,7 @@ pub async fn get_submission_trend(
             COUNT(s.id) AS total,
             COUNT(s.id) FILTER (WHERE s.result = 'accepted') AS accepted
         FROM dates
-        LEFT JOIN submissions s ON s.queued_at::date = dates.d
+        LEFT JOIN submissions s ON s.queued_at::date = dates.d AND s.virtual_round_id IS NULL
         GROUP BY dates.d
         ORDER BY dates.d ASC
         "#,

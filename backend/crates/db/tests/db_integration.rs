@@ -492,6 +492,7 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
         favorite_only: false,
         sort: "id",
         order_desc: false,
+        created_by: None,
         viewer_user_id: Some(student.id),
         page: 1,
         page_size: 20,
@@ -513,6 +514,7 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
         favorite_only: false,
         sort: "id",
         order_desc: false,
+        created_by: None,
         viewer_user_id: Some(student.id),
         page: 1,
         page_size: 20,
@@ -627,6 +629,8 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             source: "#include <iostream>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b;}\n",
             ip: Some("127.0.0.1"),
             priority: 10,
+            virtual_round_id: None,
+            homework_id: None,
         },
     )
     .await
@@ -667,6 +671,9 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             memory_kb: 1024,
             pass_rate: Some(1.0),
             judge_detail: vec![],
+            score: 0.0,
+            score_max: 0,
+            subtask_scores: vec![],
             compile_output: None,
             runtime_output: None,
             error_message: None,
@@ -692,7 +699,13 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
                 result: JudgeResult::Accepted,
                 time_ms: 12,
                 memory_kb: 2048,
+                subtask: None,
+                points: None,
+                max_points: None,
             }],
+            score: 100.0,
+            score_max: 100,
+            subtask_scores: vec![],
             compile_output: None,
             runtime_output: None,
             error_message: None,
@@ -764,6 +777,8 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             source: "#include <iostream>\nint main(){int x,y;std::cin>>x>>y;std::cout<<x+y;}\n",
             ip: None,
             priority: 10,
+            virtual_round_id: None,
+            homework_id: None,
         },
     )
     .await
@@ -783,6 +798,9 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             memory_kb: 1024,
             pass_rate: Some(1.0),
             judge_detail: vec![],
+            score: 0.0,
+            score_max: 0,
+            subtask_scores: vec![],
             compile_output: None,
             runtime_output: None,
             error_message: None,
@@ -824,6 +842,9 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             memory_kb: 2048,
             pass_rate: Some(0.0),
             judge_detail: vec![],
+            score: 0.0,
+            score_max: 0,
+            subtask_scores: vec![],
             compile_output: None,
             runtime_output: None,
             error_message: None,
@@ -871,6 +892,7 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             status: Some(SubmissionStatus::Finished),
             result: Some(JudgeResult::WrongAnswer),
             query: None,
+            virtual_round_id: None,
             page: 1,
             page_size: 20,
         },
@@ -891,6 +913,8 @@ async fn problems_taxonomy_lists_submissions_rejudge_consistency_and_points() {
             source: "bad",
             ip: None,
             priority: 10,
+            virtual_round_id: None,
+            homework_id: None,
         },
     )
     .await
@@ -2633,4 +2657,143 @@ async fn v3_19_asset_library_avatars_and_migration_jobs() {
     assert!(hgoj_db::assets::purge_asset_row(&pool, pending.id)
         .await
         .unwrap());
+}
+
+#[tokio::test]
+async fn subtask_partial_score_is_not_accepted_and_rejudge_downgrades() {
+    let Some(pool) = test_pool().await else {
+        return;
+    };
+    let student = make_user(&pool, "subtask_student", UserRole::User).await;
+    let problem = create_problem(
+        &pool,
+        CreateProblemInput {
+            title: "Subtask partial score",
+            statement_md: "sum",
+            input_md: "",
+            output_md: "",
+            sample_input: "1 2",
+            sample_output: "3",
+            samples: None,
+            hint_md: "",
+            source: None,
+            difficulty: 100,
+            bank_id: None,
+            tag_ids: &[],
+            time_limit_ms: 1000,
+            memory_limit_kb: 65536,
+            is_special_judge: false,
+            is_visible: true,
+            created_by: Some(student.id),
+        },
+    )
+    .await
+    .unwrap();
+
+    // Clean queued jobs from earlier tests so this test claims its own submission.
+    sqlx::query("UPDATE submissions SET status = 'failed' WHERE status = 'queued'")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let sid = create_submission(
+        &pool,
+        CreateSubmissionInput {
+            user_id: student.id,
+            problem_id: problem.id,
+            contest_id: None,
+            language_id: 1,
+            source: "int main(){}",
+            ip: None,
+            priority: 10,
+            virtual_round_id: None,
+            homework_id: None,
+        },
+    )
+    .await
+    .unwrap();
+
+    let finish = |result: JudgeResult, score: f64| FinishSubmissionInput {
+        submission_id: sid,
+        problem_id: problem.id,
+        result,
+        time_ms: 10,
+        memory_kb: 1024,
+        pass_rate: Some(score / 100.0),
+        judge_detail: vec![],
+        score,
+        score_max: 100,
+        subtask_scores: vec![],
+        compile_output: None,
+        runtime_output: None,
+        error_message: None,
+    };
+
+    let tok = uniq("subtask_tok");
+    claim_next_submission(&pool, "node-subtask", "api-subtask", &tok, &[1], &[])
+        .await
+        .unwrap()
+        .expect("claim");
+    finish_submission(&pool, finish(JudgeResult::PartiallyAccepted, 60.0), &tok)
+        .await
+        .unwrap()
+        .expect("finish partial");
+
+    let row = get_problem_by_id(&pool, problem.id, true)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.accepted_count, 0, "partial score must not count as AC");
+    let status: (UserProblemSolveStatus,) = sqlx::query_as(
+        "SELECT status FROM user_problem_status WHERE user_id = $1 AND problem_id = $2",
+    )
+    .bind(student.id)
+    .bind(problem.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(status.0, UserProblemSolveStatus::Attempted);
+
+    // Rejudge as full score -> AC.
+    rejudge_by_scope(&pool, "submission", sid).await.unwrap();
+    let tok2 = uniq("subtask_tok");
+    claim_next_submission(&pool, "node-subtask", "api-subtask", &tok2, &[1], &[])
+        .await
+        .unwrap()
+        .expect("claim 2");
+    finish_submission(&pool, finish(JudgeResult::Accepted, 100.0), &tok2)
+        .await
+        .unwrap()
+        .expect("finish full");
+    let row = get_problem_by_id(&pool, problem.id, true)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.accepted_count, 1);
+
+    // Rejudge down to partial -> accepted_count and user status must downgrade.
+    rejudge_by_scope(&pool, "submission", sid).await.unwrap();
+    let tok3 = uniq("subtask_tok");
+    claim_next_submission(&pool, "node-subtask", "api-subtask", &tok3, &[1], &[])
+        .await
+        .unwrap()
+        .expect("claim 3");
+    finish_submission(&pool, finish(JudgeResult::PartiallyAccepted, 30.0), &tok3)
+        .await
+        .unwrap()
+        .expect("finish partial again");
+    let row = get_problem_by_id(&pool, problem.id, true)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.accepted_count, 0);
+    let status: (UserProblemSolveStatus,) = sqlx::query_as(
+        "SELECT status FROM user_problem_status WHERE user_id = $1 AND problem_id = $2",
+    )
+    .bind(student.id)
+    .bind(problem.id)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(status.0, UserProblemSolveStatus::Attempted);
 }

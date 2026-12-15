@@ -16,17 +16,28 @@ use crate::auth_extract::load_session_context;
 use crate::state::AppState;
 
 const ADMIN_PREFIX: &str = "/api/v1/admin/";
+const CLASSES_PREFIX: &str = "/api/v1/classes";
 const AUDIT_EXPORT_ROUTE: &str = "/api/v1/admin/audit-logs/export";
 
-/// Whether an admin request should produce an audit record.
+/// Whether an admin or class management request should produce an audit record.
 pub fn should_audit(method: &Method, route: &str) -> bool {
-    if !route.starts_with(ADMIN_PREFIX) {
-        return false;
-    }
     if route == AUDIT_EXPORT_ROUTE {
         return method.as_str() == "GET";
     }
-    !matches!(method.as_str(), "GET" | "HEAD" | "OPTIONS")
+    let is_mutation = !matches!(method.as_str(), "GET" | "HEAD" | "OPTIONS");
+    if !is_mutation {
+        return false;
+    }
+    if route.starts_with(ADMIN_PREFIX) {
+        return true;
+    }
+    if route.starts_with(CLASSES_PREFIX)
+        && route != "/api/v1/classes/join"
+        && route != "/api/v1/classes/join/{token}"
+    {
+        return true;
+    }
+    false
 }
 
 /// Pair route template segments with real path segments in template order.

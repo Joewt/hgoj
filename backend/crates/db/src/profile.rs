@@ -36,12 +36,13 @@ pub async fn get_user_activity_days(
         SELECT
             (s.queued_at AT TIME ZONE $4)::date AS date,
             COUNT(*) AS submissions,
-            COUNT(*) FILTER (WHERE s.result = 'accepted') AS accepted
+            COUNT(*) FILTER (WHERE s.result = 'accepted' AND s.virtual_round_id IS NULL) AS accepted
         FROM submissions s
         JOIN problems p ON p.id = s.problem_id
         WHERE s.user_id = $1
           AND s.queued_at >= $2
           AND s.queued_at < $3
+          AND s.virtual_round_id IS NULL
           AND ($5 OR p.is_visible = true)
         GROUP BY 1
         ORDER BY 1 ASC
@@ -70,6 +71,7 @@ pub async fn get_user_language_stats(
         JOIN problems p ON p.id = s.problem_id
         JOIN languages l ON l.id = s.language_id
         WHERE s.user_id = $1
+          AND s.virtual_round_id IS NULL
           AND s.result = 'accepted'
           AND ($2 OR p.is_visible = true)
         GROUP BY l.id, l.name

@@ -392,6 +392,7 @@ async fn load_trend(pool: &PgPool) -> Result<Vec<AdminTrendPoint>, sqlx::Error> 
                 COUNT(*) FILTER (WHERE result = 'accepted')::bigint AS accepted
             FROM submissions
             WHERE queued_at >= current_date - 13
+              AND virtual_round_id IS NULL
             GROUP BY 1
         ),
         regs AS (
